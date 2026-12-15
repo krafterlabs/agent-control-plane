@@ -1,19 +1,19 @@
 ┌─ [1] Agents (2) ─────────┐┌─ T1 Verify release ────────────────────┐
-│> HOLD  Verify rele… Codex││ [Status] Output Deps Log               │
-│  RUN   Update docs Claude││                                        │
-│                          ││ State    HOLD blocked                  │
+│ 1 RUN · 1 HOLD           ││ [Status] Output Deps Log               │
+│> HOLD  Verify release 45s││                                        │
+│  RUN   Update docs    12s││ State    HOLD [##---] blocked          │
 │                          ││ Reason   permission request · 45s      │
 │                          ││ Role     reviewer                      │
 │                          ││ Provider Codex                         │
 │                          ││ Model    gpt-5.1-codex-max-extra-long-…│
 └──────────────────────────┘│ Effort   high                          │
 ┌─ [2] Queue (2) ──────────┐│ Profile  review                        │
-│  WAIT  Package build     ││ Owner    orch                          │
+│  WAIT  Package build   3m││ Owner    orch                          │
 │  WAIT  Update fixtures   ││ Scope    handoffs/**                   │
 │                          ││ Attempt  att-1 · generation 2          │
-└──────────────────────────┘│ Native   1 running · 1 done · 0 stale …│
-┌─ [3] Health ─────────────┐│                                        │
-│ tmux · 2s ago            ││                                        │
+└──────────────────────────┘│ Started  45s ago                       │
+┌─ [3] Health ─────────────┐│ Updated  10s ago                       │
+│ tmux · 2s ago            ││ Native   1 running · 1 done · 0 stale …│
 │ 1 RUN · 2 WAIT · 1 HOLD  ││                                        │
 │ 1 FAIL · 1 DONE          ││                                        │
 └──────────────────────────┘└────────────────────────────────────────┘

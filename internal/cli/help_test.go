@@ -83,9 +83,23 @@ func TestHelpListsFlagsWithDefaults(t *testing.T) {
 			t.Errorf("launch -h lacks %q:\n%s", want, out)
 		}
 	}
+	_, out, _ = h.run("quota", "-h")
+	for _, want := range []string{"Flags:", "-json", "-pool", "-ttl", "-resets"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("quota -h lacks %q:\n%s", want, out)
+		}
+	}
+	_, out, _ = h.run("quota", "status", "-h")
+	_, flags, _ := strings.Cut(out, "\nFlags:\n")
+	flags, _, _ = strings.Cut(flags, "\nExample:\n")
+	if !strings.Contains(flags, "-json") || strings.Contains(flags, "-pool") {
+		t.Errorf("quota status -h should list only -json:\n%s", out)
+	}
 	_, out, _ = h.run("quota", "record", "-h")
-	if !strings.Contains(out, "(default 24h0m0s)") {
-		t.Errorf("quota record -h lacks the ttl default:\n%s", out)
+	_, flags, _ = strings.Cut(out, "\nFlags:\n")
+	flags, _, _ = strings.Cut(flags, "\nExample:\n")
+	if !strings.Contains(flags, "(default 24h0m0s)") || strings.Contains(flags, "-json") {
+		t.Errorf("quota record -h lacks the ttl default or leaked -json:\n%s", out)
 	}
 	_, out, _ = h.run("setup", "--help")
 	if !strings.Contains(out, "-g") {

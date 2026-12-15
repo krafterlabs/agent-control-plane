@@ -348,4 +348,64 @@ env -u ACP_HOME \
 [ "$sym_rc" -eq 1 ] || fail "symlinked config_dir returned $sym_rc, want 1"
 [ -e "$sym_outside/precious" ] || fail "symlink target was removed"
 
+leg_dir="$tmp/legacy-no-g"
+leg_home="$leg_dir/home"
+leg_bin="$leg_dir/bin"
+leg_acp_log="$leg_dir/acp.log"
+leg_tmux_log="$leg_dir/tmux.log"
+mkdir -p "$leg_home" "$leg_bin" "$leg_dir/fakebin"
+make_fake_tmux "$leg_dir/fakebin/tmux" "$leg_tmux_log" 1
+cat >"$leg_bin/acp" <<EOF
+#!/bin/sh
+printf '%s live=%s\n' "\$*" "\${ACP_SETUP_LIVE:-}" >>"$leg_acp_log"
+for arg in "\$@"; do
+	if [ "\$arg" = "-g" ]; then
+		printf 'flag provided but not defined: -g\n' >&2
+		exit 2
+	fi
+done
+exit 0
+EOF
+chmod 0755 "$leg_bin/acp"
+
+env -u ACP_HOME -u ACP_INSTALL_HOME \
+	PATH="$leg_dir/fakebin:$PATH" \
+	HOME="$leg_home" \
+	ACP_INSTALL_DIR="$leg_bin" \
+	XDG_CONFIG_HOME="$leg_dir/xdg-cfg" \
+	XDG_STATE_HOME="$leg_dir/xdg-state" \
+	sh "$uninstaller" --yes </dev/null >/dev/null || fail "legacy binary without -g failed"
+[ ! -e "$leg_bin/acp" ] || fail "legacy binary was not removed"
+grep -q -- "^setup --rollback --generation 0 live=1$" "$leg_acp_log" || fail "legacy fallback missing ACP_SETUP_LIVE=1: $(cat "$leg_acp_log")"
+
+leg2_dir="$tmp/legacy-install-home"
+leg2_home="$leg2_dir/home"
+leg2_install_home="$leg2_dir/install-home"
+leg2_bin="$leg2_dir/bin"
+leg2_acp_log="$leg2_dir/acp.log"
+mkdir -p "$leg2_home" "$leg2_install_home" "$leg2_bin" "$leg2_dir/fakebin"
+make_fake_tmux "$leg2_dir/fakebin/tmux" "$leg2_dir/tmux.log" 1
+cat >"$leg2_bin/acp" <<EOF
+#!/bin/sh
+printf '%s\n' "\$*" >>"$leg2_acp_log"
+for arg in "\$@"; do
+	if [ "\$arg" = "-g" ]; then
+		printf 'flag provided but not defined: -g\n' >&2
+		exit 2
+	fi
+done
+exit 0
+EOF
+chmod 0755 "$leg2_bin/acp"
+
+env -u ACP_HOME \
+	PATH="$leg2_dir/fakebin:$PATH" \
+	HOME="$leg2_home" \
+	ACP_INSTALL_DIR="$leg2_bin" \
+	ACP_INSTALL_HOME="$leg2_install_home" \
+	XDG_CONFIG_HOME="$leg2_dir/xdg-cfg" \
+	XDG_STATE_HOME="$leg2_dir/xdg-state" \
+	sh "$uninstaller" --yes </dev/null >/dev/null || fail "legacy binary with ACP_INSTALL_HOME failed"
+grep -q -- "^setup --rollback --home $leg2_install_home --generation 0$" "$leg2_acp_log" || fail "legacy fallback did not pass --home: $(cat "$leg2_acp_log")"
+
 printf 'ok: uninstall script checks passed\n'

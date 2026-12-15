@@ -269,3 +269,26 @@ func TestReadersAreNotBlockedByAWriter(t *testing.T) {
 	}
 	close(hold)
 }
+
+func TestTicketUpdatedTracksLatestEvent(t *testing.T) {
+	ctx := context.Background()
+	s, _ := open(t)
+	if err := s.Tx(ctx, func(tx *Tx) error {
+		if _, _, err := tx.Submit(mk("T1", "r1")); err != nil {
+			return err
+		}
+		return tx.Event("T1", "note", "progressed")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	s.View(ctx, func(tx *Tx) error {
+		times, err := tx.TicketUpdated()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if times["T1"].IsZero() {
+			t.Fatalf("expected non-zero TicketUpdated for T1: %+v", times)
+		}
+		return nil
+	})
+}

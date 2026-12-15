@@ -16,7 +16,11 @@ func TestQuotaCommands(t *testing.T) {
 		code int
 		err  string
 	}{
-		{"no subcommand", []string{"quota"}, ExitUsage, "usage: acp quota"},
+		{"unknown subcommand", []string{"quota", "bogus"}, ExitUsage, "usage: acp quota"},
+		{"extra status arg", []string{"quota", "status", "extra"}, ExitUsage, "usage: acp quota"},
+		{"status rejects pool", []string{"quota", "status", "--pool", "weekly"}, ExitUsage, "not defined"},
+		{"bare rejects pool", []string{"quota", "--pool", "weekly"}, ExitUsage, "not defined"},
+		{"record rejects json", []string{"quota", "record", "custom", "10", "--json"}, ExitUsage, "not defined"},
 		{"unknown provider", []string{"quota", "record", "nope", "10"}, ExitError, "unknown provider"},
 		{"bad percent", []string{"quota", "record", "custom", "101"}, ExitUsage, "PERCENT"},
 		{"missing args", []string{"quota", "record", "custom"}, ExitUsage, "usage"},
@@ -33,21 +37,35 @@ func TestQuotaCommands(t *testing.T) {
 			}
 		})
 	}
-	code, out, _ := h.run("quota", "status")
+	code, out, _ := h.run("quota")
+	if code != ExitOK || !strings.Contains(out, "Unknown") {
+		t.Fatalf("empty bare quota %d %q", code, out)
+	}
+	code, out, _ = h.run("quota", "--json")
+	if code != ExitOK || strings.TrimSpace(out) != "[]" {
+		t.Fatalf("empty bare quota json %d %q", code, out)
+	}
+	code, out, _ = h.run("quota", "status")
 	if code != ExitOK || !strings.Contains(out, "Unknown") {
 		t.Fatalf("empty status %d %q", code, out)
 	}
 	if code, out, errs := h.run("quota", "record", "custom", "42", "--pool", "weekly"); code != ExitOK || !strings.Contains(out, "recorded custom weekly 42%") {
 		t.Fatalf("record %d %q %q", code, out, errs)
 	}
+	code, out, _ = h.run("quota")
+	if code != ExitOK || !strings.Contains(out, "42%") || strings.Contains(out, "\x1b") {
+		t.Fatalf("bare quota %d %q", code, out)
+	}
 	code, out, _ = h.run("quota", "status")
 	if code != ExitOK || !strings.Contains(out, "42%") || strings.Contains(out, "\x1b") {
 		t.Fatalf("status %d %q", code, out)
 	}
-	_, out, _ = h.run("quota", "status", "--json")
-	var rows []map[string]any
-	if err := json.Unmarshal([]byte(out), &rows); err != nil || len(rows) != 1 || rows[0]["percent"].(float64) != 42 {
-		t.Fatalf("json %q %v", out, err)
+	for _, args := range [][]string{{"quota", "--json"}, {"quota", "status", "--json"}} {
+		_, out, _ = h.run(args...)
+		var rows []map[string]any
+		if err := json.Unmarshal([]byte(out), &rows); err != nil || len(rows) != 1 || rows[0]["percent"].(float64) != 42 {
+			t.Fatalf("%v json %q %v", args, out, err)
+		}
 	}
 }
 

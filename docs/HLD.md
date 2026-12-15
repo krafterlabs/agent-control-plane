@@ -219,7 +219,7 @@ Standard exit codes defined in `internal/cli`:
 - `2`: usage error on stderr (unknown command, missing or invalid positional arguments, invalid or mutually exclusive flags).
 - `3`: ticket is in `queued` state (returned by `launch` when the submitted ticket stays queued after `Tick`, and by `status TICKET` when the requested ticket is queued).
 
-Flags may appear before or after positional arguments on commands that use the flag parser, except `acp quota`, which requires `record` or `status` as the first argument before any flags, and `acp version` / `acp hook`, which do not parse flags.
+Flags may appear before or after positional arguments on commands that use the flag parser, except `acp quota record`, which requires `record` as the first argument before any flags, and `acp version` / `acp hook`, which do not parse flags.
 
 | Command | Aliases | Purpose | Who may run it |
 |---|---|---|---|
@@ -230,7 +230,7 @@ Flags may appear before or after positional arguments on commands that use the f
 | `acp close` | | Accept, fail, or drop a ticket and run a scheduler pass | Orchestrator (ticket owner) |
 | `acp rework` | | Bump ticket generation, requeue it, and update dependents | Orchestrator (ticket owner) |
 | `acp quota record` | | Store a provider quota usage reading | Anyone (operator, orchestrator, driver) |
-| `acp quota status` | | Display current non-expired provider quota readings | Anyone (operator, orchestrator, driver, worker) |
+| `acp quota` | `acp quota status` | Display current non-expired provider quota readings | Anyone (operator, orchestrator, driver, worker) |
 | `acp tui` | | Open the interactive dashboard | Operator (interactive terminal) |
 | `acp doctor` | | Check config, ledger, terminal host, providers, roles, tmux, and PATH | Anyone (operator, orchestrator, driver) |
 | `acp tick` | | Run one scheduler pass (reconcile terminals and admit queued tickets) | Anyone (operator, orchestrator, driver) |
@@ -351,7 +351,6 @@ Store a quota usage percentage reading for a configured provider and pool.
   - `--pool` (`string`, default `"default"`): quota pool name (for example `weekly`, `monthly`).
   - `--ttl` (`duration`, default `24h`): how long the reading is trusted (must be positive; mutually exclusive with `--resets`).
   - `--resets` (`string`, default `""`): local reset date (`YYYY-MM-DD`); reading expires at the end of that day (mutually exclusive with explicit `--ttl`).
-  - `--json` (`bool`, default `false`): accepted by the shared flag set, has no output effect on `record`.
 - **Required arguments**: `record` as the first argument, followed by `PROVIDER` (must exist in configured ruleset providers) and `PERCENT` (whole number `0`..`100`).
 - **Exit codes**: `0` reading stored; `1` unknown `PROVIDER` or store/config error; `2` wrong argument count, invalid `PERCENT`, `--ttl <= 0`, both `--ttl` and `--resets` set, invalid or past `--resets` date, or invalid flag.
 - **Who may run it**: anyone (operator, orchestrator, driver).
@@ -360,20 +359,19 @@ Store a quota usage percentage reading for a configured provider and pool.
   acp quota record claude 72 --pool weekly --resets 2026-12-20
   ```
 
-### `acp quota status`
+### `acp quota` (alias `acp quota status`)
 
 Display current non-expired provider quota readings.
 
-- **Usage**: `acp quota status [--json]`
+- **Usage**: `acp quota [status] [--json]`
 - **Flags**:
   - `--json` (`bool`, default `false`): output JSON array of `provider`, `pool`, `percent`, `recorded_at`, `expires_at`.
-  - `--pool` (`string`, default `"default"`), `--ttl` (`duration`, default `24h`), `--resets` (`string`, default `""`): accepted by the shared flag set, ignored by `status`.
-- **Required arguments**: `status` as the first argument.
-- **Exit codes**: `0` displayed (including when no current readings exist); `1` store/config error; `2` invalid flag.
+- **Required arguments**: none (`status` is optional; extra positional arguments exit `2`).
+- **Exit codes**: `0` displayed (including when no current readings exist); `1` store/config error; `2` extra positional argument or invalid flag.
 - **Who may run it**: anyone (operator, orchestrator, driver, worker).
 - **Example**:
   ```
-  acp quota status --json
+  acp quota --json
   ```
 
 ### `acp tui`
