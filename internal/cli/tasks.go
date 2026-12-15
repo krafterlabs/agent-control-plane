@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"acp/internal/app"
+	"acp/internal/constants"
 	"acp/internal/scheduler"
 	"acp/internal/store"
 	"acp/internal/task"
@@ -241,7 +242,7 @@ func ticketArg(fs interface {
 	if fs.NArg() == 1 {
 		return fs.Arg(0), nil
 	}
-	if t := io.Getenv("ACP_TICKET"); t != "" && fs.NArg() == 0 {
+	if t := io.Getenv(constants.ENV_ACP_TICKET); t != "" && fs.NArg() == 0 {
 		return t, nil
 	}
 	return "", usageError{"a TICKET argument is required"}

@@ -25,7 +25,7 @@ tar -czf "$archive" -C "$tmp/stage" acp
 
 ok="$tmp/ok"
 out=$(ACP_TEST_MODE=1 ACP_BASE_URL="file://$rel" ACP_VERSION=v0.0.0-test ACP_INSTALL_DIR="$ok" HOME="$tmp/home" sh "$installer" 2>"$tmp/ok.err") || fail "install failed: $out $(cat "$tmp/ok.err")"
-for step in "install: downloading acp_0.0.0-test" "install: verifying checksum" "install: installed $ok/acp"; do
+for step in "install: downloading acp_0.0.0-test_${os}_${arch}.tar.gz (v0.0.0-test, pinned)" "install: verifying checksum" "install: installed $ok/acp"; do
 	grep -q "$step" "$tmp/ok.err" || fail "step line missing on stderr: $step"
 done
 case "$out" in *"acp setup -g"*) ;; *) fail "next steps must contain acp setup -g: $out" ;; esac
@@ -34,7 +34,7 @@ case "$out" in *"nothing was configured"*) ;; *) fail "next steps must say nothi
 [ -x "$ok/acp" ] || fail "binary not installed"
 [ "$("$ok/acp" version)" = "acp v0.0.0-test" ] || fail "unexpected version output: $("$ok/acp" version)"
 case "$out" in *"acp setup --apply"*) fail "installer must not suggest applying setup" ;; esac
-[ ! -e "$tmp/home/.config" ] && [ ! -e "$tmp/home/.claude" ] || fail "installer touched the home directory"
+if [ -e "$tmp/home/.config" ] || [ -e "$tmp/home/.claude" ]; then fail "installer touched the home directory"; fi
 
 latest="$tmp/latest"
 mkdir -p "$latest/releases"

@@ -30,8 +30,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.syncViewport()
 		return m, nil
 	case tickMsg:
+		m.clock = time.Time(msg)
 		return m, tea.Batch(m.refresh(), m.tick())
 	case SnapshotMsg:
+		m.clock = m.now()
 		if msg.Err != nil {
 			m.refreshErr = msg.Err
 			return m, nil
@@ -54,7 +56,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case ActionMsg:
 		if msg.Err != nil {
-			m.notice = "action failed: " + msg.Err.Error()
+			m.notice = "action failed: " + clean(msg.Err.Error(), false)
 		} else {
 			m.notice = "done"
 		}
@@ -360,7 +362,7 @@ func (m *Model) age() string {
 	if !m.have {
 		return "loading"
 	}
-	d := m.now().Sub(m.snap.At).Round(time.Second)
+	d := m.clock.Sub(m.snap.At).Round(time.Second)
 	if d < 0 {
 		d = 0
 	}

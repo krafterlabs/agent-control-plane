@@ -2,7 +2,11 @@ package task
 
 import (
 	"fmt"
+
+	"acp/internal/constants"
 )
+
+func SessionID(ticket string) string { return constants.SESSION_RUN_PREFIX + ticket }
 
 func (s State) Terminal() bool {
 	return s == Closed || s == Failed || s == Dropped

@@ -2,9 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,27 +9,12 @@ import (
 )
 
 func TestPublicDeclarationsComeFirst(t *testing.T) {
-	root := repoRoot(t)
-	fset := token.NewFileSet()
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			if n := d.Name(); n == ".git" || n == "testdata" || n == "bin" {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") || generated(path) {
-			return nil
-		}
-		f, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution|parser.ParseComments)
-		if err != nil {
-			return err
+	for _, g := range goFiles(t) {
+		if g.test {
+			continue
 		}
 		var firstPrivate string
-		for _, decl := range f.Decls {
+		for _, decl := range g.ast.Decls {
 			name, public, ok := classify(decl)
 			if !ok {
 				continue
@@ -41,14 +23,9 @@ func TestPublicDeclarationsComeFirst(t *testing.T) {
 			case !public && firstPrivate == "":
 				firstPrivate = name
 			case public && firstPrivate != "":
-				rel, _ := filepath.Rel(root, path)
-				t.Errorf("%s:%d: exported %s is declared after unexported %s", rel, fset.Position(decl.Pos()).Line, name, firstPrivate)
+				t.Errorf("%s:%d: exported %s is declared after unexported %s", g.rel, g.line(decl.Pos()), name, firstPrivate)
 			}
 		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 }
 

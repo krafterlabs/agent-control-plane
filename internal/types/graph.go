@@ -1,8 +1,8 @@
-package graph
+package types
 
 import "time"
 
-type Node struct {
+type GraphNode struct {
 	ID         string        `json:"id"`
 	Name       string        `json:"name,omitempty"`
 	Role       string        `json:"role"`
@@ -15,14 +15,14 @@ type Node struct {
 	Dependents []string      `json:"dependents,omitempty"`
 }
 
-type Edge struct {
+type GraphEdge struct {
 	From   string `json:"from"`
 	To     string `json:"to"`
 	Broken bool   `json:"broken,omitempty"`
 }
 
 type Graph struct {
-	Nodes  []Node     `json:"nodes"`
-	Edges  []Edge     `json:"edges"`
-	Layers [][]string `json:"layers"`
+	Nodes  []GraphNode `json:"nodes"`
+	Edges  []GraphEdge `json:"edges"`
+	Layers [][]string  `json:"layers"`
 }

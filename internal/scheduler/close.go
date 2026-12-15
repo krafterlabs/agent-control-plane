@@ -31,7 +31,7 @@ func (s *Scheduler) Close(ctx context.Context, id, byOwner string, d task.Dispos
 		if err := tx.Move(id, t.State, target, reason); err != nil {
 			return err
 		}
-		sess, _ = tx.GetSession(SessionID(id))
+		sess, _ = tx.GetSession(task.SessionID(id))
 		return nil
 	})
 	if err != nil {
@@ -132,8 +132,10 @@ func (s *Scheduler) OperatorClose(ctx context.Context, id, attempt string, d tas
 		if err := tx.Move(id, t.State, target, reason); err != nil {
 			return err
 		}
-		tx.Event(id, "operator-close", string(d)+": "+reason)
-		sess, _ = tx.GetSession(SessionID(id))
+		if err := tx.Event(id, "operator-close", string(d)+": "+reason); err != nil {
+			return err
+		}
+		sess, _ = tx.GetSession(task.SessionID(id))
 		return nil
 	})
 	if err != nil {

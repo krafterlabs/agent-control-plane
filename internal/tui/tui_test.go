@@ -739,3 +739,29 @@ func TestStageMeterAgentsSummaryElapsedAndHelpLegend(t *testing.T) {
 		t.Fatalf("expected usage line:\n%s", uout)
 	}
 }
+
+func TestViewNeverReadsTheClock(t *testing.T) {
+	m, _, _ := newModel(t, sample(), Theme{NoColor: true}, 100, 28)
+	reads := 0
+	m.now = func() time.Time { reads++; return t0.Add(time.Hour) }
+	first := m.Render()
+	_ = m.View()
+	if reads != 0 {
+		t.Fatalf("View read the clock %d times", reads)
+	}
+	if m.Render() != first {
+		t.Fatal("two renders of one model differ")
+	}
+	m.Update(tickMsg(t0.Add(time.Minute)))
+	if !strings.Contains(m.Render(), "1m0s ago") {
+		t.Fatalf("a tick must advance the shown age:\n%s", m.Render())
+	}
+}
+
+func TestActionErrorNoticeIsCleaned(t *testing.T) {
+	m, _, _ := newModel(t, sample(), Theme{NoColor: true}, 100, 28)
+	m.Update(ActionMsg{Err: errors.New("bad \x1b]0;pwned\x07 reason\nline")})
+	if out := m.Render(); strings.ContainsAny(out, "\x1b\x07") {
+		t.Fatalf("notice carries control characters: %q", out)
+	}
+}

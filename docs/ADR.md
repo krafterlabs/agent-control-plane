@@ -29,15 +29,18 @@ Every design decision in one place, compressed. Each entry has a number, title, 
 | [0021](#0021-releases-and-install) | Releases and install | Accepted |
 | [0022](#0022-go-only) | Go only; Python removed | Accepted |
 | [0023](#0023-acp-03-scope) | ACP 0.3 scope | Accepted (reduced) |
-| [0024](#0024-go-structure-and-naming) | Go structure and naming | Proposed |
-| [0025](#0025-cli-registry-and-in-process-tests) | CLI registry and in-process tests | Proposed |
+| [0024](#0024-go-structure-and-naming) | Go structure and naming | Accepted (reduced) |
+| [0025](#0025-cli-registry-and-in-process-tests) | CLI registry and in-process tests | Accepted (reduced); test replacement pending |
 | [0026](#0026-bot-approval-after-ci) | Bot approval after CI | Accepted |
 | [0027](#0027-one-command-setup-with--g) | One-command setup with `-g` | Accepted |
-| [0028](#0028-opt-in-self-update-with-checksum-verification) | Opt-in self-update with checksum verification | Proposed |
+| [0028](#0028-opt-in-self-update-with-checksum-verification) | Opt-in self-update with checksum verification | Accepted (reduced) |
 | [0029](#0029-git-hooks-and-the-verify-pipeline) | Git hooks and the verify pipeline | Accepted |
 | [0030](#0030-repository-recreated-with-a-clean-history-and-a-protected-master) | Clean-history repository and protected master | Accepted |
 | [0031](#0031-cli-help-comes-from-one-table) | CLI help comes from one table | Accepted |
 | [0032](#0032-uninstall-script-and-binary-aware-rollback) | Uninstall script and binary-aware rollback | Accepted |
+| [0033](#0033-config-editing-effective-view-and-usage-collector) | Config editing, effective view and usage collector | Accepted |
+| [0034](#0034-dependency-graph-has-one-layering-function) | Dependency graph has one layering function | Accepted |
+| [0035](#0035-convention-tests-scope-and-the-05-review-fixes) | Convention tests scope and the 0.5 review fixes | Accepted |
 
 ## 0001 Python core behind a backend adapter
 
@@ -128,7 +131,7 @@ Consequence: frames are plain strings and tests compare them directly. Render co
 Status: Accepted.
 
 Decision: `modernc.org/sqlite` (pure Go), WAL, `busy_timeout` 10 s, all writes in `BEGIN IMMEDIATE` transactions, compare-and-set state moves, and a reservation, attempt ID and lease written in one transaction (never spanning a subprocess). Schema version in `user_version`; a database newer than the binary is refused. The file and its `-wal`/`-shm` are mode 0600.
-Consequence: native subagent events are kept 7 days; tickets and the event journal are the audit trail. Brief text sits in the ledger, so a brief with secrets is stored in plain text. Retention was added later (`retention_days`).
+Consequence: native subagent events are kept 7 days; tickets and the event journal are the audit trail. Migration 5 (0.5 review, ADR 0035) indexes `events(ticket, ts)` and `deps(on_id)` so the 2 second dashboard snapshot and retention no longer scan whole tables. The DSN is built with `net/url` from the absolute path, so a state path containing `?`, `#` or `%` opens the right file and a relative path still works. Brief text sits in the ledger, so a brief with secrets is stored in plain text. Retention was added later (`retention_days`).
 
 ## 0014 Command-driven scheduling
 
@@ -205,7 +208,7 @@ Consequence: config gains `usage` and `update` keys, so `Generation()` changes a
 Status: Accepted in a reduced form (2026-12-15).
 
 Decision: shared constants, types and helpers move into three flat foundation packages (`internal/constants`, `internal/types`, `internal/utils`), one file per domain, importing only downward. Every `const`, lookup table and sentinel error is SCREAMING_SNAKE_CASE and lives in `constants`; env names, config keys and hook events appear as literals only there. Plain-data types and interfaces live in `types`, except service types with unexported state. The default config moves to `configs/default.yml` with `configs/embed.go`. Files are split by job, with soft ceilings (400 lines, 60 lines per function) reported by an advisory test, and every file with functions gets a sibling test. A package opts into the checks with a `.migrated` marker, so the build stays green during a stepwise migration (config first, scaffold, then packages in dependency order, finishing with `buildinfo` and removing aliases and markers).
-Consequence: imports get longer and godoc linters would object to underscores. Cross-cutting refactors become add alias, switch importers, delete alias. Resolved conflicts: methods stay with service types (Go rule), the interface-with-consumer principle survives as "declare only for a current consumer", and name collisions take a domain prefix.
+Consequence: imports get longer and godoc linters would object to underscores (staticcheck ST1012 flags `ERR_*`; AGENTS.md wins). Residual service types: none yet; a migrated package that keeps one lists it here and in `RESIDUAL_SERVICE_TYPES` in `internal/archtest`. Migrated so far (0.5 review): `buildinfo`, `graph`, `update`, `usage`. Cross-cutting refactors become add alias, switch importers, delete alias. Resolved conflicts: methods stay with service types (Go rule), the interface-with-consumer principle survives as "declare only for a current consumer", and name collisions take a domain prefix.
 
 ## 0025 CLI registry and in-process tests
 
@@ -278,3 +281,21 @@ Status: Accepted (2026-12-16), from the 0.4.0 review.
 
 Decision: `graph.Build` is the only place that computes dependency layers. The dashboard receives `Ticket.Layer` in its snapshot instead of repeating the algorithm, because `tui` imports foundation only. `Build` strips control characters from names, roles and providers with `utils.Safe`, so text, layers, Mermaid, DOT and JSON never carry terminal escapes from ticket text. DOT output escapes backslash and quote once.
 Consequence: a new snapshot field must also be copied in `tui` sanitizing (a test covers `Layer`).
+
+## 0035 Convention tests scope and the 0.5 review fixes
+
+Status: Accepted (2026-12-15), from the 0.5 whole-codebase review.
+
+Decision:
+- AGENTS.md named seven `internal/archtest` checks that did not exist (`TestImportDirections`, `TestConstantsLiveInConstantsPackage`, `TestTypesLiveInTypesPackage`, `TestConstantsAreScreamingSnake`, `TestStringKeysAreConstants`, `TestEveryGoFileHasSiblingTest`, `TestSizeReport`). They now exist. Import directions and the env-name, config-key and hook-event literal rule apply to the whole repository; the layout rules (constants, types, SCREAMING_SNAKE, sibling tests) apply to the foundation packages and to packages with a `.migrated` marker, as the stepwise migration in 0024 intends. 40 legacy files without a sibling test are the migration backlog, not failures. `TestSizeReport` only logs.
+- `buildinfo`, `graph`, `update` and `usage`, which AGENTS.md said were born migrated, are migrated: their types are in `internal/types/<domain>.go` (prefixed `Graph*`, `Update*`, `Usage*`, `BuildInfo`), their constants in `internal/constants/<domain>.go`. `internal/constants` is split by domain (`env.go`, `exit.go`, `hook_events.go`, `update.go`, `usage.go`). The unused `types.EnvFunc` is gone. `cli.Exit*` alias `constants.EXIT_*`, so there is one table of exit codes. Other packages stay unmigrated: moving them is mechanical churn with no defect behind it.
+- Reconcile reads the Running tickets (and their attempts) before it takes the terminal inventory and only blocks a ticket that was already Running, with the same attempt, then. A ticket launched by a concurrent `launch` or `tick` while the inventory ran was wrongly blocked before.
+- A worker that runs `acp role driver` before its launch is recorded gets the ticket's session `run-<ticket>`, found by the attempt ID stored at reservation. Before, it got `run-<attempt>`, and `acp report` was refused for its own ticket. This was the cause of the `TestFullFlowWithGenericProvider` flake. `task.SessionID` builds the name from `constants.SESSION_RUN_PREFIX`, which `session` and the dashboard also use.
+- One `utils.WriteFileAtomic` (temp file in the same directory, write, chmod, fsync, rename, fsync the directory; a filesystem that rejects directory fsync with EINVAL or ENOTSUP is not an error) replaces four copies in `config`, `install` and `update`, none of which synced. Install state directories are created 0700.
+- `acp update` refuses any redirect from https to another scheme and checks every redirect target with the same https-or-loopback rule, also for a caller-supplied client.
+- The dashboard `View` no longer reads the clock: the age shown comes from the last tick or snapshot time held in the model. Action error notices are sanitized like every other string.
+- A relative `XDG_CONFIG_HOME` or `XDG_STATE_HOME` is ignored, as the XDG Base Directory spec requires; a relative `ACP_HOME` is made absolute so hooks running elsewhere open the same ledger.
+- `install.sh` and `uninstall.sh` run everything from a `main` function called on the last line, so a download cut short by the network runs nothing (`scripts/test-truncation.sh`).
+- CI and release: `actions/checkout` runs with `persist-credentials: false`; the release job does not restore the Go cache (a cache written by another ref could reach a release build); GoReleaser is pinned to v2.20.6 instead of `~> v2`; CI runs the `cmd-race` and `setup-dry-run` stages so it matches `make verify`.
+
+Consequence: a convention named in AGENTS.md is now enforced, and adding a `.migrated` file opts a package into all of it. Actions stay pinned to major tags (0021): pinning to commit SHAs is recommended by GitHub's hardening guide and is listed for the owner in TODO.md, because resolving the SHAs needs read access outside this repository. A worker that daemonizes itself so that its parent becomes a session subreaper (for example `systemd --user`) could enroll that subreaper as an orchestrator; this is part of the heuristic identity limit of 0015 and is unverified on a desktop session.

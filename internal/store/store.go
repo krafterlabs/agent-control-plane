@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strconv"
 
 	_ "modernc.org/sqlite"
@@ -25,7 +26,12 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	q.Add("_pragma", "foreign_keys(ON)")
 	q.Add("_pragma", "synchronous(NORMAL)")
 	q.Set("_txlock", "immediate")
-	db, err := sql.Open("sqlite", "file:"+path+"?"+q.Encode())
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return nil, err
+	}
+	dsn := url.URL{Scheme: "file", Path: abs, RawQuery: q.Encode()}
+	db, err := sql.Open("sqlite", dsn.String())
 	if err != nil {
 		return nil, err
 	}
@@ -95,6 +101,9 @@ var migrations = []string{
 
 	`ALTER TABLE tickets ADD COLUMN closed_at INTEGER NOT NULL DEFAULT 0;
 	UPDATE tickets SET closed_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000 WHERE state IN ('closed','failed','dropped');`,
+
+	`CREATE INDEX events_ticket ON events(ticket, ts);
+	CREATE INDEX deps_on ON deps(on_id);`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {

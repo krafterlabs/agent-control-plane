@@ -1,10 +1,12 @@
 package cli
 
+import "acp/internal/constants"
+
 const (
-	ExitOK     = 0
-	ExitError  = 1
-	ExitUsage  = 2
-	ExitQueued = 3
+	ExitOK     = constants.EXIT_OK
+	ExitError  = constants.EXIT_ERROR
+	ExitUsage  = constants.EXIT_USAGE
+	ExitQueued = constants.EXIT_QUEUED
 )
 
 var Version = "dev"

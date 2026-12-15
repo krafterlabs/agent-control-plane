@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"acp/internal/task"
+	"acp/internal/types"
 )
 
 func TestBuildAndRenderers(t *testing.T) {
@@ -51,7 +52,7 @@ func TestBuildStripsControlCharactersFromLabels(t *testing.T) {
 }
 
 func TestRenderDOTEscapesOnce(t *testing.T) {
-	dot := RenderDOT(Graph{Nodes: []Node{{ID: "T1", Name: `say "hi" \o/`, State: "running"}}})
+	dot := RenderDOT(types.Graph{Nodes: []types.GraphNode{{ID: "T1", Name: `say "hi" \o/`, State: "running"}}})
 	want := `"T1" [label="T1: say \"hi\" \\o/\nrunning"];`
 	if !strings.Contains(dot, want) {
 		t.Fatalf("dot label wrong:\n%s\nwant %s", dot, want)

@@ -15,6 +15,9 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"acp/internal/constants"
+	"acp/internal/types"
 )
 
 func makeArchive(t *testing.T, content []byte) []byte {
@@ -63,12 +66,12 @@ func TestCheckAndApply(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	opt := Options{Client: srv.Client(), LatestURL: srv.URL + "/releases/latest", BaseURL: srv.URL + "/dl/v0.4.0", OS: "linux", Arch: "amd64"}
+	opt := types.UpdateOptions{Client: srv.Client(), LatestURL: srv.URL + "/releases/latest", BaseURL: srv.URL + "/dl/v0.4.0", OS: "linux", Arch: "amd64"}
 	if dev, err := Check(context.Background(), "dev", opt); err != nil || dev.Skipped == "" {
 		t.Fatalf("dev check: %+v %v", dev, err)
 	}
 	chk, err := Check(context.Background(), "v0.3.0", opt)
-	if err != nil || !chk.Newer || chk.Latest != "v0.4.0" || ua != UPDATE_USER_AGENT {
+	if err != nil || !chk.Newer || chk.Latest != "v0.4.0" || ua != constants.UPDATE_USER_AGENT {
 		t.Fatalf("check: %+v err=%v ua=%q", chk, err, ua)
 	}
 
@@ -76,7 +79,7 @@ func TestCheckAndApply(t *testing.T) {
 	exe := filepath.Join(dir, "acp")
 	os.WriteFile(exe, []byte("old-binary"), 0o755)
 	badSum = true
-	if _, err := Apply(context.Background(), "v0.3.0", exe, opt); !errors.Is(err, ERR_CHECKSUM_MISMATCH) {
+	if _, err := Apply(context.Background(), "v0.3.0", exe, opt); !errors.Is(err, constants.ERR_UPDATE_CHECKSUM_MISMATCH) {
 		t.Fatalf("expected checksum mismatch, got %v", err)
 	}
 	if b, _ := os.ReadFile(exe); string(b) != "old-binary" {
@@ -94,7 +97,7 @@ func TestCheckAndApply(t *testing.T) {
 		t.Fatalf("backup mismatch: %q", bak)
 	}
 	st := t.TempDir()
-	if err := WriteCache(st, Cache{CheckedAt: time.Now(), Latest: "v0.4.0"}); err != nil {
+	if err := WriteCache(st, types.UpdateCache{CheckedAt: time.Now(), Latest: "v0.4.0"}); err != nil {
 		t.Fatal(err)
 	}
 	if c, ok, err := ReadCache(st); err != nil || !ok || c.Latest != "v0.4.0" {
@@ -133,7 +136,27 @@ func TestOverrideURLsMustBeHTTPSOrLoopback(t *testing.T) {
 			t.Errorf("%s accepted", u)
 		}
 	}
-	if _, err := Check(context.Background(), "v0.1.0", Options{LatestURL: "http://example.com/releases/latest"}); err == nil {
+	if _, err := Check(context.Background(), "v0.1.0", types.UpdateOptions{LatestURL: "http://example.com/releases/latest"}); err == nil {
 		t.Fatal("Check must refuse plain http to a remote host")
+	}
+}
+
+func TestRedirectsNeverDowngradeFromHTTPS(t *testing.T) {
+	var plainHits int
+	plain := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		plainHits++
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer plain.Close()
+	secure := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, plain.URL+"/releases/tag/v9.9.9", http.StatusFound)
+	}))
+	defer secure.Close()
+	opt := types.UpdateOptions{Client: secure.Client(), LatestURL: secure.URL + "/releases/latest"}
+	if _, err := Check(context.Background(), "v0.1.0", opt); err == nil {
+		t.Fatal("an https request followed a redirect to plain http")
+	}
+	if plainHits != 0 {
+		t.Fatalf("plain http target was contacted %d times", plainHits)
 	}
 }

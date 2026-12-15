@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"acp/internal/constants"
 	"acp/internal/store"
 	"acp/internal/task"
 	"acp/internal/terminal"
@@ -54,7 +55,7 @@ func (s *Scheduler) launch(ctx context.Context, t task.Ticket) error {
 			})
 		}
 	}
-	env := []string{"ACP_TICKET=" + t.ID, "ACP_ATTEMPT=" + t.Attempt, "ACP_ROLE=" + t.Brief.Role}
+	env := []string{constants.ENV_ACP_TICKET + "=" + t.ID, constants.ENV_ACP_ATTEMPT + "=" + t.Attempt, constants.ENV_ACP_ROLE + "=" + t.Brief.Role}
 	briefFile, werr := s.writeBrief(t)
 	if werr != nil {
 		return s.Store.Tx(ctx, func(tx *store.Tx) error {
@@ -62,13 +63,13 @@ func (s *Scheduler) launch(ctx context.Context, t task.Ticket) error {
 		})
 	}
 	if briefFile != "" {
-		env = append(env, "ACP_BRIEF_FILE="+briefFile)
+		env = append(env, constants.ENV_ACP_BRIEF_FILE+"="+briefFile)
 	}
 	h, err := s.Host.Launch(lctx, terminal.LaunchSpec{AttemptID: t.Attempt, Title: t.ID + " " + t.Brief.Name, CWD: t.Brief.CWD, Argv: argv, Env: env})
 	switch {
 	case err == nil:
 		err := s.Store.Tx(ctx, func(tx *store.Tx) error {
-			if err := tx.PutSession(store.Session{ID: SessionID(t.ID), Role: t.Brief.Role, Locator: h.Locator, Birth: h.Birth, Attempt: h.AttemptID}); err != nil {
+			if err := tx.PutSession(store.Session{ID: task.SessionID(t.ID), Role: t.Brief.Role, Locator: h.Locator, Birth: h.Birth, Attempt: h.AttemptID}); err != nil {
 				return err
 			}
 			return tx.Move(t.ID, task.Reserved, task.Running, "")

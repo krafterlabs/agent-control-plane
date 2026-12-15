@@ -13,7 +13,6 @@ import (
 	"acp/internal/app"
 	"acp/internal/graph"
 	"acp/internal/monitor"
-	"acp/internal/scheduler"
 	"acp/internal/store"
 	"acp/internal/task"
 	"acp/internal/tui"
@@ -116,7 +115,7 @@ func (d dashSource) Detail(ctx context.Context, id string) (tui.Detail, error) {
 	if err != nil {
 		return det, err
 	}
-	out, rerr := d.a.Sess.Read(ctx, scheduler.SessionID(id), 60)
+	out, rerr := d.a.Sess.Read(ctx, task.SessionID(id), 60)
 	if rerr != nil {
 		det.OutputErr = rerr.Error()
 	} else {

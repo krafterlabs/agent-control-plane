@@ -5,6 +5,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"acp/internal/constants"
 )
 
 func (m *Model) detailTitle() string {
@@ -64,7 +66,7 @@ func (m *Model) tabText(t Ticket) string {
 			m.kv("Updated", relOrDash(t.UpdatedAt, m.snap.At)),
 		}
 		for _, n := range m.snap.Native {
-			if n.Parent == "run-"+t.ID {
+			if n.Parent == constants.SESSION_RUN_PREFIX+t.ID {
 				nativeLine := fmt.Sprintf("%s %s %s %s %s (%s)",
 					m.theme.Paint("RUN", fmt.Sprintf("%d running", n.Running)), m.dot(),
 					m.theme.Paint("DONE", fmt.Sprintf("%d done", n.Done)), m.dot(),

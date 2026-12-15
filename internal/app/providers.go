@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 
 	"acp/internal/config"
+	"acp/internal/constants"
 	"acp/internal/provider"
 	"acp/internal/scheduler"
 	"acp/internal/session"
@@ -31,9 +32,9 @@ func ProvideRules(p Paths) (*config.Ruleset, error) {
 }
 
 func ProvideHost(env Env) (terminal.Host, error) {
-	switch b := env("ACP_BACKEND"); b {
+	switch b := env(constants.ENV_ACP_BACKEND); b {
 	case "", "tmux":
-		sock := env("ACP_TMUX_SOCKET")
+		sock := env(constants.ENV_ACP_TMUX_SOCKET)
 		if sock == "" {
 			sock = "acp"
 		}

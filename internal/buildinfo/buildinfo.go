@@ -3,13 +3,15 @@ package buildinfo
 import (
 	"runtime"
 	"runtime/debug"
+
+	"acp/internal/types"
 )
 
-func Current(version string) Info {
+func Current(version string) types.BuildInfo {
 	if version == "" {
 		version = "dev"
 	}
-	info := Info{
+	info := types.BuildInfo{
 		Version:   version,
 		GoVersion: runtime.Version(),
 		OS:        runtime.GOOS,

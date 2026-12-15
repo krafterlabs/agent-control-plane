@@ -95,12 +95,14 @@ echo "$out"
 t=$(echo "$out" | sed -n 's/.*"ticket": "\([^"]*\)".*/\1/p')
 again=$("$ACP_BIN" launch implementer --text 'do work' --paths 'a/**' --receipt rc-1 --json)
 echo "RETRY $again"
-for i in $(seq 1 50); do
+s=""
+for i in $(seq 1 300); do
   s=$("$ACP_BIN" status "$t" || true)
   case "$s" in *reported*) break;; esac
   sleep 0.2
 done
 echo "STATUS $s"
+case "$s" in *reported*) ;; *) echo "driver never reported within 60s"; exit 9;; esac
 "$ACP_BIN" close "$t"
 "$ACP_BIN" status "$t"
 "$ACP_BIN" state --json

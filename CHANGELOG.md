@@ -2,6 +2,24 @@
 
 All notable changes are listed here. Releases are tag-driven: pushing a tag `v*` runs GoReleaser, which builds the archives and writes the GitHub release notes from the commit history. Format: [Keep a Changelog](https://keepachangelog.com/), versions follow [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- A worker that enrolled before its launch was recorded got its own session ID, so `acp report` was refused for its ticket (the cause of the intermittent `TestFullFlowWithGenericProvider` failure). It now gets `run-<ticket>`.
+- `acp tick` or `acp launch` running beside another launch could mark the new worker Blocked ("terminal lost"). Reconcile now judges only tickets that were Running before its terminal inventory.
+- A state path containing `?`, `#` or `%` opened a different SQLite file; the DSN is built with `net/url`.
+- `acp update` followed redirects from https to plain http; it now refuses them.
+- The dashboard read the clock inside `View`; action error notices were shown without sanitizing.
+- A relative `XDG_CONFIG_HOME` or `XDG_STATE_HOME` was used relative to the current directory; it is ignored now, and a relative `ACP_HOME` is made absolute.
+- `install.sh` printed `(vX, pinnedvX)` for a pinned version.
+
+### Changed
+- Ledger migration 5 adds indexes on `events(ticket, ts)` and `deps(on_id)`.
+- Config, installer and update writes go through one atomic write that fsyncs the file and its directory; install state directories are 0700.
+- `install.sh` and `uninstall.sh` run from a `main` function, so a truncated download runs nothing (`scripts/test-truncation.sh`).
+- CI checks out without persisted credentials, runs the `cmd-race` and `setup-dry-run` stages, and pins GoReleaser to v2.20.6; the release job does not restore the Go cache. `scripts/apply-settings.sh` also enables secret scanning and push protection.
+- `internal/archtest` now has every check AGENTS.md names; `buildinfo`, `graph`, `update` and `usage` follow the foundation layout ([ADR 0035](docs/ADR.md#0035-convention-tests-scope-and-the-05-review-fixes)).
+
 ## [0.4.0] - 2026-12-16
 
 ### Added

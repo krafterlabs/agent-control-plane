@@ -30,6 +30,8 @@ jobs:
       release: ${{ steps.filter.outputs.release }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: dorny/paths-filter@v4
         id: filter
         with:
@@ -58,6 +60,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -76,12 +80,16 @@ jobs:
         run: sh scripts/verify.sh build
       - name: race
         run: sh scripts/verify.sh race
+      - name: cmd-race
+        run: sh scripts/verify.sh cmd-race
       - name: scripts
         run: sh scripts/verify.sh scripts
+      - name: setup-dry-run
+        run: sh scripts/verify.sh setup-dry-run
       - if: needs.changes.outputs.release == 'true' || github.event_name == 'workflow_dispatch'
         uses: goreleaser/goreleaser-action@v7
         with:
-          version: "~> v2"
+          version: "v2.20.6"
           install-only: true
       - name: goreleaser-check
         if: needs.changes.outputs.release == 'true' || github.event_name == 'workflow_dispatch'
