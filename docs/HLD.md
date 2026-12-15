@@ -52,8 +52,8 @@ flowchart TD
 - **scheduler** is the single place tickets change state: submit, preview, admission, reconcile, close and rework. Admission reserves in a transaction, spawns outside it and records afterward.
 - **session** resolves who is calling from process evidence and enrolls external agents; it never trusts a claimed name.
 - **terminal** defines the `Host` contract with a tmux backend and an in-memory fake used by end-to-end tests.
-- **provider** turns a ticket into a vendor command line (Claude, Gemini, generic) and runs flag canaries, so brief text never reaches argv and vendor flag drift is detected.
-- **monitor** summarizes native subagents and the advisor from hook events; observation is never counted as managed work.
+- **provider** turns a ticket into a vendor command line (Claude, Gemini, generic) and runs flag canaries, so brief text never reaches argv and vendor flag drift is detected. It also holds the per-adapter pane hint (`PaneHint`), which cleans and caps pane text and today only recognises Claude input dialogs.
+- **monitor** summarizes native subagents and the advisor from hook events, and decides each live ticket's activity (hook reading for the current attempt, else a labelled pane hint, else `unknown`); observation is never counted as managed work and never moves a ticket.
 - **install** writes agents, the driver skill and subagent hooks for each host with a manifest, generations and rollback.
 
 ## A ticket from launch to close
@@ -78,6 +78,8 @@ sequenceDiagram
     S->>T: spawn worker pane
     S->>L: record Running
     T->>W: start agent in pane
+    W->>C: acp hook claude turn-start / turn-end (Claude hooks)
+    C->>L: record activity (working, idle, waiting_input)
     W->>C: acp report TICKET --evidence ...
     C->>L: record Reported
     O->>C: acp close TICKET
@@ -85,6 +87,8 @@ sequenceDiagram
     S->>L: record Closed, release lease
     S->>S: remove brief file, run next admission pass
 ```
+
+With `acp launch --wait` the orchestrator's command stays in the loop: it reconciles and admits each second until the ticket is Reported or ends, then prints the report.
 
 If the spawn outcome is unknown the ticket is Uncertain and keeps its reservation until the terminal host proves absence. If a Running ticket's terminal vanishes it becomes Blocked and is never relaunched on its own.
 
@@ -94,12 +98,12 @@ If the spawn outcome is unknown the ticket is Uncertain and keeps its reservatio
 |---|---|
 | `task` | Types and rules for tickets, states, briefs, dependencies and leases; stores nothing |
 | `config` | The parsed ruleset, routes and generation (from `config.yml` and the embedded default); reads files, writes none |
-| `store` | The ledger: tickets, attempts, leases, events, enrolled sessions, quota readings, native subagent events |
+| `store` | The ledger: tickets, attempts, leases, events, enrolled sessions, quota readings, native subagent events, the latest hook activity reading per ticket (schema v5) |
 | `scheduler` | No data of its own; moves tickets through states by writing the ledger |
 | `session` | Process-evidence identities of enrolled callers (kept in the ledger) |
 | `terminal` | Live panes and their identity (pane, process birth, attempt ID); nothing durable |
 | `provider` | Argv construction rules and canary results; nothing durable |
-| `monitor` | Derived summaries of native subagents and the advisor; reads the ledger |
+| `monitor` | Derived summaries of native subagents, the advisor and ticket activity; reads the ledger |
 | `install` | Manifest, generation backups, journal and lock under `<state>/acp/install/go/`; the files it manages in each host home |
 | `cli` | Briefs written to `<state>/briefs/` through the scheduler; nothing else durable |
 | `tui` | View state only (selection, tab, last good snapshot) |
@@ -109,7 +113,8 @@ Operator files: `config.yml` in `${XDG_CONFIG_HOME:-~/.config}/acp/` (or `$ACP_H
 ## Security boundaries
 
 - Brief text never goes in argv or the environment; it travels in a private file (0600, directory 0700) named by `ACP_BRIEF_FILE`, and argv carries a fixed pointer after `--`.
-- Text from tickets, reports and terminals is untrusted: escape sequences and control characters are stripped on ingestion in `tui` and `cli`.
+- Text from tickets, reports and terminals is untrusted: escape sequences and control characters are stripped on ingestion in `tui` and `cli`. Pane text read for an activity hint is cleaned and capped at 8 KB, reduced to one state word, and never stored, shown or logged.
+- Activity is observation only: a reading never moves a ticket or kills a pane, and a turn hook is attributed by process evidence and attempt, never by `ACP_TICKET`.
 - Identity comes from process evidence (pid plus start time, pane birth, attempt ID), never from a claimed name; a reused terminal address is refused.
 - Roles are enforced: only an orchestrator launches, closes or reworks, a managed worker cannot enroll as orchestrator, and acceptance is owner-only.
 - The ledger and its `-wal` and `-shm` files are mode 0600.
@@ -137,7 +142,7 @@ Also planned: `internal/constants`, `types` and `utils` foundation packages and 
 | Agents | `~/.claude/agents/acp-<role>.md` | `~/.gemini/agents/acp-<role>.md` | `~/.cursor/agents/acp-<role>.md` | `~/.codex/agents/acp-<role>.toml` |
 | Skill `acp-driver` | `~/.claude/skills/` | `~/.agents/skills/` (shared) | `~/.agents/skills/` (shared) | `~/.agents/skills/` (shared) |
 | Hooks file | `~/.claude/settings.json` | none | `~/.cursor/hooks.json` | `~/.codex/hooks.json` |
-| Hook events | `SubagentStart`, `SubagentStop` | none (no documented subagent hook) | `subagentStart`, `subagentStop` | `SubagentStart`, `SubagentStop` |
+| Hook events | `SubagentStart`, `SubagentStop`, `UserPromptSubmit`, `Stop`, `PermissionRequest` | none (no documented subagent hook) | `subagentStart`, `subagentStop` | `SubagentStart`, `SubagentStop` |
 
 - Hook entries are merged, never replaced: foreign hooks are kept and rollback restores them. Hook commands call `$HOME/.local/bin/acp`, not `acp` from `PATH`.
 - Codex agent files cannot enforce read-only, so reviewer and explorer carry a read-only instruction there. Cursor enforces `readonly: true`.
@@ -198,6 +203,8 @@ Example: [configs/example.yml](configs/example.yml). Changing the schema changes
 │ tmux · 0s ago   2 WAIT           ││                                                              │
  Tab pane  ↑↓ select  x drop  f fail  [ ] tab  r refresh  ? help  q quit        acp v0.3.0 · tmux · 0s ago
 ```
+
+Agents rows at least 44 columns wide show the worker's activity after the state word (`busy`, `idle`, `input`, `unknown`, with `~` for a pane-text guess); the Status tab shows it with its source.
 
 Keys: `Tab` pane, `↑↓` select, `[` `]` tab, `x` drop, `f` fail, `r` refresh, `?` help, `q` quit. The state word always shows, so color is never the only signal; `NO_COLOR` removes all color.
 
@@ -262,11 +269,13 @@ Enroll the calling process's agent ancestor as `driver` or `orchestrator` and pr
 
 ### `acp launch` (alias `acp pick`)
 
-Submit a scoped ticket and run one scheduler pass, or preview routing without creating state (`--preview`).
+Submit a scoped ticket and run one scheduler pass, preview routing without creating state (`--preview`), or block until the worker reports (`--wait`).
 
-- **Usage**: `acp launch [--preview] [--brief FILE | --text TEXT] [flags] ROLE[/KIND] [PRIORITY]`
+- **Usage**: `acp launch [--preview | --wait [--timeout D]] [--brief FILE | --text TEXT] [flags] ROLE[/KIND] [PRIORITY]`
 - **Flags**:
   - `--preview` (`bool`, default `false`): show routing explanation without writing state or submitting a ticket.
+  - `--wait` (`bool`, default `false`): after submitting, reconcile and admit each second until the ticket is `reported`, `closed`, `failed`, `dropped`, `blocked` or `stale`, then print the last report (with `--json`: `ticket`, `state`, `reason`, `evidence`, `timed_out`). Exclusive with `--preview`.
+  - `--timeout` (`duration`, default `30m`): with `--wait`, stop waiting after this long; the worker keeps running.
   - `--brief` (`string`, default `""`): path to a file containing the brief text (overrides `--text` when non-empty).
   - `--text` (`string`, default `""`): inline brief text.
   - `--paths` (`string`, default `""`): comma-separated write-scope glob patterns (omit both `--paths` and `--read-only` for unbounded write scope).
@@ -279,11 +288,12 @@ Submit a scoped ticket and run one scheduler pass, or preview routing without cr
   - `--score` (`[]string`, repeatable, default empty): routing score in `name=N:reason` form (`scope` 0..3, `uncertainty` 0..3, `impact` 0..3, `coordination` 0..2; reason required when `N > 0`).
   - `--json` (`bool`, default `false`): output JSON (`Explanation` for `--preview`, or ticket/state/receipt summary on submit).
 - **Required arguments**: `ROLE[/KIND]` (`ROLE` required, `/KIND` optional). Optional `PRIORITY` (`low`, `normal`, or `high`; default `normal`). Non-whitespace brief text (max 32768 bytes) via `--brief` or `--text` is required at validation time.
-- **Exit codes**: `0` preview succeeded, or ticket submitted and not `queued`; `1` file read error, brief validation error, caller not enrolled as `orchestrator`, unknown role route, unknown prerequisite or cycle, or scheduler/store error; `2` missing/extra positional args, unknown `PRIORITY`, malformed `--score`, `--read-only` combined with `--paths`, or invalid flag; `3` ticket submitted and remains `queued`.
+- **Exit codes**: with `--wait`: `0` reported or closed, `1` failed, dropped, blocked, stale or timed out, `3` still queued at the timeout. Otherwise: `0` preview succeeded, or ticket submitted and not `queued`; `1` file read error, brief validation error, caller not enrolled as `orchestrator`, unknown role route, unknown prerequisite or cycle, or scheduler/store error; `2` missing/extra positional args, unknown `PRIORITY`, malformed `--score`, `--read-only` combined with `--paths`, or invalid flag; `3` ticket submitted and remains `queued`.
 - **Who may run it**: anyone when `--preview` is set; enrolled `orchestrator` otherwise.
 - **Example**:
   ```
   acp launch implementer normal --name "Add CLI tests" --paths "internal/cli/**" --text "Add unit tests for flag parsing"
+  acp launch --wait --timeout 20m implementer --paths "internal/cli/**" --text "Add unit tests for flag parsing"
   ```
 
 ### `acp status` (alias `acp queue`)
@@ -465,7 +475,7 @@ Print a human-readable control-plane summary, or a machine-readable JSON snapsho
 
 - **Usage**: `acp state [--json]`
 - **Flags**:
-  - `--json` (`bool`, default `false`): emit the schema v1 JSON snapshot.
+  - `--json` (`bool`, default `false`): emit the schema v1 JSON snapshot. Each live ticket (`running`, `reported`, `uncertain`) has an `activity` object: `state` (`working`, `idle`, `waiting_input`, `unknown`), `source` (`hook` or `pane`), `heuristic` (true for a pane-text guess) and `since` (hook readings). The human form prints an `activity:` count line.
 - **Required arguments**: none positional.
 - **Exit codes**: `0` state printed (including when no ledger exists yet or terminal inventory degraded); `1` config or store error; `2` extra positional argument or invalid flag.
 - **Who may run it**: anyone (operator, orchestrator, driver, external tools).
@@ -484,9 +494,10 @@ Print a human-readable control-plane summary, or a machine-readable JSON snapsho
 
 ### `acp hook`
 
-Ingest a host subagent or advisor hook JSON payload from stdin.
+Ingest a host subagent or advisor hook JSON payload from stdin, or a managed worker's turn activity.
 
-- **Usage**: `acp hook PROVIDER subagent-start|subagent-stop|advisor`
+- **Usage**: `acp hook PROVIDER subagent-start|subagent-stop|advisor|turn-start|turn-end|needs-input`
+- **Turn events**: `turn-start` (working), `turn-end` (idle) and `needs-input` (waiting_input) ignore stdin, exit at once when `ACP_TICKET` is unset, and record only when the caller resolves by process evidence to the ticket's own worker session and current attempt.
 - **Flags**: none.
 - **Required arguments**: `PROVIDER` (for example `claude`, `cursor`, `codex`) and event (`subagent-start`, `subagent-stop`, or `advisor`), plus optional JSON on stdin (up to 1 MiB) with `session_id` (or `conversation_id`), `agent_id` (or `subagent_id`, required except for `advisor`), and optional `event_id` (or `tool_use_id`).
 - **Exit codes**: `0` recorded, no ledger exists yet, or soft-ignored payload/store error (prints warning to stderr so host agents are not disrupted); `2` wrong argument count or unknown event name.

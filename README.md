@@ -7,6 +7,7 @@ A local control plane for coding agents, as one Go binary. It routes scoped task
 - **Runs workers in tmux.** Brief text travels in a private 0600 file, never in argv or the environment.
 - **Enforces roles:** only an orchestrator launches, closes or reworks; only the owner reports.
 - **Installs agents, the driver skill and subagent hooks** for every supported host with rollback (`acp setup -g`).
+- **Shows what each worker is doing:** `working`, `idle`, `waiting_input` or `unknown`, from provider hooks, with a labelled guess from the pane when no hook has fired (`acp state`, dashboard).
 - **Shows the plan:** a dependency graph (`acp graph`, or `g` in the dashboard), a read-only config view (`c`) and opt-in local token usage.
 
 ## Install
@@ -39,7 +40,7 @@ acp tui               # open the dashboard
 | `acp doctor` | Check ruleset, ledger, tmux, provider flags and PATH |
 | `acp setup -g [--plan\|--rollback]` | Install, preview or roll back agents, skills and hooks |
 | `acp tui` | Open the dashboard |
-| `acp launch ROLE[/KIND] --text TEXT` | Submit a ticket or preview its routing (`--preview`) |
+| `acp launch ROLE[/KIND] --text TEXT` | Submit a ticket, preview its routing (`--preview`) or wait for its report (`--wait`) |
 | `acp status [TICKET]` | Show one ticket or the queue |
 | `acp report TICKET --evidence TEXT` | Report work done and how it was verified |
 | `acp close TICKET` / `acp rework TICKET` | Accept, fail or drop a ticket; requeue one (orchestrator) |
@@ -57,7 +58,7 @@ The full per-command reference is in [docs/HLD.md](docs/HLD.md#cli-reference).
 
 ## Dashboard keys
 
-`Tab` switches pane, arrows select, `g` opens the dependency graph, `c` the config view (routes, installed hosts, usage, providers), `Esc` goes back, `?` shows help and the color legend, `q` quits. State is always a word as well as a color; `NO_COLOR` turns color off.
+`Tab` switches pane, arrows select, `g` opens the dependency graph, `c` the config view (routes, installed hosts, usage, providers), `Esc` goes back, `?` shows help and the color legend, `q` quits. State is always a word as well as a color; `NO_COLOR` turns color off. Wide Agents rows also show the worker's activity (`busy`, `idle`, `input`, `unknown`); `~` marks a guess from pane text, and the detail pane names the source.
 
 ## Configuration
 

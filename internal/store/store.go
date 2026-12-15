@@ -95,6 +95,10 @@ var migrations = []string{
 
 	`ALTER TABLE tickets ADD COLUMN closed_at INTEGER NOT NULL DEFAULT 0;
 	UPDATE tickets SET closed_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000 WHERE state IN ('closed','failed','dropped');`,
+
+	`CREATE TABLE activity(
+		ticket TEXT PRIMARY KEY, attempt TEXT NOT NULL, state TEXT NOT NULL,
+		event TEXT NOT NULL DEFAULT '', ts INTEGER NOT NULL);`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {

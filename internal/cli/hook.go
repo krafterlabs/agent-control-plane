@@ -8,14 +8,18 @@ import (
 	"time"
 
 	"acp/internal/app"
+	"acp/internal/constants"
 	"acp/internal/store"
 )
 
 func cmdHook(ctx context.Context, args []string, io_ IO) (int, error) {
 	if len(args) != 2 {
-		return ExitUsage, usageError{"usage: acp hook PROVIDER subagent-start|subagent-stop|advisor"}
+		return ExitUsage, usageError{"usage: acp hook PROVIDER subagent-start|subagent-stop|advisor|turn-start|turn-end|needs-input"}
 	}
 	provider, event := args[0], args[1]
+	if _, ok := constants.HOOK_ACTIVITY[event]; ok {
+		return activityHook(ctx, event, io_)
+	}
 	kind := map[string]string{"subagent-start": "start", "subagent-stop": "stop", "advisor": "advisor"}[event]
 	if kind == "" {
 		return ExitUsage, usageError{"unknown hook event " + event}

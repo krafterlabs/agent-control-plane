@@ -2,6 +2,15 @@
 
 All notable changes are listed here. Releases are tag-driven: pushing a tag `v*` runs GoReleaser, which builds the archives and writes the GitHub release notes from the commit history. Format: [Keep a Changelog](https://keepachangelog.com/), versions follow [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- Agent activity state for live tickets (`working`, `idle`, `waiting_input`, `unknown`) in `acp state` (human and `--json`, field `activity`) and the dashboard. Claude workers report it through new `UserPromptSubmit`, `Stop` and `PermissionRequest` hooks (`acp hook claude turn-start|turn-end|needs-input`), attributed by process evidence; without a hook reading ACP reads the pane and may report `waiting_input`, labelled a heuristic. Other providers show `unknown`. Run `acp setup -g` again to install the hooks ([ADR 0035](docs/ADR.md#0035-agent-activity-state-and-blocking-launch)).
+- `acp launch --wait [--timeout D]` blocks until the ticket is reported or ends and prints the report (exit 0, 1, or 3 when still queued).
+
+### Changed
+- Ledger schema v5 adds an `activity` table; older ledgers upgrade on open.
+
 ## [0.4.0] - 2026-12-16
 
 ### Added

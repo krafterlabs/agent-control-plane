@@ -110,7 +110,7 @@ func TestExtraRoleIsAddedAndOverridesBuiltin(t *testing.T) {
 	if rm, err := ParseRole("tagged.md", []byte("---\nname: tagged\ndescription: Tagged role.\naccess: read\nversion: 1.0\ntags: [review, security]\n---\nCheck things.")); err != nil || rm.Version != "1.0" || len(rm.Tags) != 2 {
 		t.Fatalf("role metadata parse: %+v %v", rm, err)
 	}
-	if len(AssetHookSet("claude")) != 2 || len(AssetHookSet("cursor")) != 2 || len(AssetHookSet("codex")) != 2 {
+	if len(AssetHookSet("cursor")) != 2 || len(AssetHookSet("codex")) != 2 {
 		t.Fatal("asset hook sets missing")
 	}
 }

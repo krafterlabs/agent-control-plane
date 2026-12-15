@@ -15,6 +15,26 @@ What is left, by who can unblock it. Updated 2026-12-16. Finished work is in [CH
 - `uninstall.sh` (plan, confirmation, `--dry-run`, `--purge`) and two rollback fixes: generation 0 is a no-op, an updated `acp` binary no longer blocks rollback ([ADR 0032](ADR.md#0032-uninstall-script-and-binary-aware-rollback)).
 - `make verify` passed all 13 stages on the final tree.
 
+## Agent activity and CAO review
+
+Decisions are in [ADR 0035](ADR.md#0035-agent-activity-state-and-blocking-launch). Ideas came from AWS CLI Agent Orchestrator (CAO); each was kept only if it fixed a concrete ACP failure.
+
+Done (tests first):
+
+- [x] Activity state per live ticket (`working`, `idle`, `waiting_input`, `unknown`) in `acp state` (human and `--json`) and the dashboard, from Claude `UserPromptSubmit`, `Stop` and `PermissionRequest` hooks attributed by process evidence and attempt; ledger schema v5 (`activity` table, upgrade from v4 tested, pruned with its ticket).
+- [x] Pane hint when no hook reading exists: Claude input dialogs only (`waiting_input`, labelled heuristic), from two real Claude 2.1.348 captures in `internal/provider/claude/testdata`; pane text is cleaned, capped at 8 KB and never stored.
+- [x] `acp launch --wait [--timeout D]` with real-tmux end-to-end coverage (`cmd/acp/launch_wait_e2e_test.go`).
+
+Open, by who unblocks them:
+
+- [ ] **Owner:** run `acp setup -g` again so Claude gets the turn hooks, then launch one real Claude worker and check `acp state --json` shows `working` then `idle` from `source: hook`. Nobody has seen these hooks fire in a logged-in worker; there is no Claude login in the build environment.
+- [ ] **Needs a logged-in Claude:** capture the idle prompt, a working spinner and the folder-trust dialog as fixtures before any pane hint may say `idle` or `working`.
+- [ ] **Unverified providers show `unknown`:** Gemini, Codex and Cursor turn hooks and screens, and generic commands. Each needs its CLI installed here and real captures.
+- [ ] **`acp send TICKET MESSAGE` (deferred, owner: whoever closes the two items above):** needs an `idle` reading proven on real workers. CAO needed bracketed paste, submit confirmation, per-terminal locks and a dialog guard to deliver safely (`docs/inbox-delivery.md`); without a daemon, delivery would also need a trigger (the `Stop` hook or `acp tick`).
+- [ ] **herdr backend (blocked on a real herdr):** herdr is not installable in the build environment (its site is not reachable). CAO's backend starts agents by typing a command into a pane shell (`herdr pane run`), which breaks the argv rule (ADR 0016); verify a herdr way to start an argv array with a custom environment first, then turn `internal/terminal/tmux/tmux_test.go` into a contract test shared by both adapters.
+- [ ] **MCP front (rejected for now):** no evidence that agents fail or waste tokens with the CLI and the `acp-driver` skill. Revisit with transcripts that show it.
+- [ ] `waiting_input` stays until the next turn event after a permission is granted, and an interrupted turn stays `working` (`Interrupt` and `StopFailure` hooks are newer than some installed Claude versions).
+
 ## Handoff
 
 For the next agent or person (Gemini, Claude or a human). Read [AGENTS.md](../AGENTS.md) first; it is the source of truth for rules.

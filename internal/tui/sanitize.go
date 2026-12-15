@@ -5,6 +5,8 @@ import (
 	"unicode"
 
 	"github.com/charmbracelet/x/ansi"
+
+	"acp/internal/types"
 )
 
 func clean(s string, multiline bool) string {
@@ -39,7 +41,8 @@ func cleanSnapshot(s Snapshot) Snapshot {
 		}
 		out.Tickets[i] = Ticket{ID: clean(t.ID, false), State: clean(t.State, false), Role: clean(t.Role, false), Name: clean(t.Name, false),
 			Provider: clean(t.Provider, false), Profile: clean(t.Profile, false), Model: clean(t.Model, false), Effort: clean(t.Effort, false), Owner: clean(t.Owner, false), Reason: clean(t.Reason, false),
-			Scope: clean(t.Scope, false), Attempt: clean(t.Attempt, false), Generation: t.Generation, StartedAt: t.StartedAt, UpdatedAt: t.UpdatedAt, Deps: deps, Layer: t.Layer}
+			Scope: clean(t.Scope, false), Attempt: clean(t.Attempt, false), Generation: t.Generation, StartedAt: t.StartedAt, UpdatedAt: t.UpdatedAt, Deps: deps, Layer: t.Layer,
+			Activity: types.Activity{State: clean(t.Activity.State, false), Source: clean(t.Activity.Source, false), Heuristic: t.Activity.Heuristic, Since: t.Activity.Since}}
 	}
 	out.Native = make([]SubSummary, len(s.Native))
 	for i, n := range s.Native {

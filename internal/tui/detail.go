@@ -5,6 +5,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"acp/internal/constants"
 )
 
 func (m *Model) detailTitle() string {
@@ -62,6 +64,9 @@ func (m *Model) tabText(t Ticket) string {
 			m.kv("Attempt", orDash(t.Attempt)+fmt.Sprintf(" %s generation %d", m.dot(), t.Generation)),
 			m.kv("Started", relOrDash(t.StartedAt, m.snap.At)),
 			m.kv("Updated", relOrDash(t.UpdatedAt, m.snap.At)),
+		}
+		if t.Activity.State != "" {
+			ls = append(ls[:2], append([]string{m.kv("Activity", m.activityLine(t))}, ls[2:]...)...)
 		}
 		for _, n := range m.snap.Native {
 			if n.Parent == "run-"+t.ID {
@@ -171,4 +176,19 @@ func relOrDash(ts, ref time.Time) string {
 		return ts.UTC().Format("15:04:05 UTC")
 	}
 	return fmt.Sprintf("%s ago", max(ref.Sub(ts), 0).Round(time.Second))
+}
+
+func (m *Model) activityLine(t Ticket) string {
+	word, tok := ActivityLabel(t.Activity)
+	src := "no signal yet"
+	switch {
+	case t.Activity.Heuristic:
+		src = "heuristic from pane text"
+	case t.Activity.Source == constants.ACTIVITY_SOURCE_HOOK:
+		src = "provider hook, " + relOrDash(t.Activity.Since, m.snap.At)
+	}
+	if strings.TrimPrefix(word, "~") != t.Activity.State {
+		src = t.Activity.State + ", " + src
+	}
+	return m.theme.Paint(tok, word) + " (" + src + ")"
 }

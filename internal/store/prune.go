@@ -38,5 +38,6 @@ func (t *Tx) PruneEnded(before time.Time) ([]string, error) {
 
 var pruneStatements = strings.Split(`DELETE FROM deps WHERE ticket_id=?1 OR on_id=?1
 DELETE FROM events WHERE ticket=?1
+DELETE FROM activity WHERE ticket=?1
 DELETE FROM sessions WHERE id='run-'||?1
 DELETE FROM tickets WHERE id=?1`, "\n")

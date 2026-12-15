@@ -1,7 +1,10 @@
 {
   "claude": {
     "SubagentStart": "subagent-start",
-    "SubagentStop": "subagent-stop"
+    "SubagentStop": "subagent-stop",
+    "UserPromptSubmit": "turn-start",
+    "Stop": "turn-end",
+    "PermissionRequest": "needs-input"
   },
   "cursor": {
     "subagentStart": "subagent-start",

@@ -15,7 +15,7 @@ var commandTable = []helpEntry{
 	{"doctor", "Start here", "", "Check ruleset, ledger, tmux, provider flags and PATH", "acp doctor [--json]", "acp doctor --json"},
 	{"setup", "Start here", " -g", "Install agents, skills and hooks for every host (--plan to preview, --rollback to undo)", "acp setup -g [--plan|--rollback]  |  acp setup --home DIR --plan|--apply|--rollback", "acp setup -g --plan"},
 	{"tui", "Start here", "", "Open the dashboard", "acp tui [--ascii]", "acp tui"},
-	{"launch", "Work on tickets", "", "Submit a ticket or preview its routing (alias: pick)", "acp launch [--preview] ROLE[/KIND] [PRIORITY] (--brief FILE | --text TEXT) [flags]", "acp launch implementer --name \"Add tests\" --paths 'internal/cli/**' --text \"Add flag tests\""},
+	{"launch", "Work on tickets", "", "Submit a ticket or preview its routing; --wait blocks until it is reported (alias: pick)", "acp launch [--preview | --wait [--timeout D]] ROLE[/KIND] [PRIORITY] (--brief FILE | --text TEXT) [flags]", "acp launch --wait --timeout 20m implementer --paths 'internal/cli/**' --text \"Add flag tests\""},
 	{"status", "Work on tickets", " [TICKET]", "Show one ticket or the queue (alias: queue)", "acp status [TICKET] [--json]", "acp status --json"},
 	{"graph", "Work on tickets", "", "Show the ticket dependency graph", "acp graph [--mermaid | --dot | --json | --layers]", "acp graph --layers"},
 	{"report", "Work on tickets", " [TICKET]", "Report work done with verification evidence (TICKET defaults to $ACP_TICKET)", "acp report [TICKET] --evidence TEXT", "acp report T1234 --evidence \"go test ./... passed\""},
@@ -23,14 +23,14 @@ var commandTable = []helpEntry{
 	{"rework", "Work on tickets", " [TICKET]", "Requeue a closed, failed or stale ticket (orchestrator; TICKET defaults to $ACP_TICKET)", "acp rework [TICKET]", "acp rework T1234"},
 	{"quota", "Providers", "", "Show or record provider quota readings", "acp quota [status] [--json]  |  acp quota record PROVIDER PERCENT [--pool NAME] [--ttl DURATION | --resets YYYY-MM-DD]", "acp quota record claude 72 --pool weekly"},
 	{"role", "Session and tools", "", "Enroll this process as driver or orchestrator", "acp role [--json] driver|orchestrator", "acp role orchestrator"},
-	{"state", "Session and tools", "", "Show control-plane state (human or --json)", "acp state [--json]", "acp state --json"},
+	{"state", "Session and tools", "", "Show control-plane state and agent activity (human or --json)", "acp state [--json]", "acp state --json"},
 	{"tick", "Session and tools", "", "Run one scheduler pass (reconcile and admit)", "acp tick", "acp tick"},
 	{"version", "Session and tools", "", "Print the version", "acp version [--json]", "acp version --json"},
 	{"completion", "Session and tools", " SHELL", "Print shell completions (bash, zsh or fish)", "acp completion bash|zsh|fish", "acp completion zsh"},
 	{"update", "Session and tools", "", "Check for or install a newer acp release", "acp update [--check] [--force] [--json]", "acp update --check"},
 	{"config", "Session and tools", "", "Show, validate, edit or update config.yml", "acp config [show|path|validate|init|set KEY VAL|edit]", "acp config set retention_days 30"},
 	{"roles", "Session and tools", "", "List, add or edit agent roles", "acp roles [list|path|add NAME|edit NAME]", "acp roles list"},
-	{"hook", "", "", "Ingest a host subagent or advisor hook payload from stdin (called by installed hooks)", "acp hook PROVIDER subagent-start|subagent-stop|advisor", "echo '{\"session_id\":\"s\",\"agent_id\":\"a\"}' | acp hook claude subagent-start"},
+	{"hook", "", "", "Ingest a host hook payload from stdin: subagents, advisor, or a worker's turn activity (called by installed hooks)", "acp hook PROVIDER subagent-start|subagent-stop|advisor|turn-start|turn-end|needs-input", "echo '{\"session_id\":\"s\",\"agent_id\":\"a\"}' | acp hook claude subagent-start"},
 }
 
 func topHelp() string {

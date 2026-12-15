@@ -19,7 +19,7 @@ ACP routes scoped tasks between coding agents. This skill is the one provider-ne
 1. Run `acp role orchestrator`. Only an orchestrator launches, closes or reworks.
 2. Preview first: `acp launch --preview ROLE --text "..." --paths "a/**"` is read-only and shows the chosen provider, the score and why other candidates were skipped.
 3. Launch: `acp launch ROLE --text "..." --paths "a/**" --score scope=1:reason`. Use `--receipt ID` so a retry cannot create a second ticket.
-4. Watch: `acp status [TICKET]`. Exit code 3 means the ticket is queued, not failed.
+4. Watch: `acp status [TICKET]`. Exit code 3 means the ticket is queued, not failed. For a step you must finish before the next one, `acp launch --wait --timeout 20m ...` blocks until the worker reports and prints the report; on timeout the worker keeps running. `acp state --json` shows each live worker's `activity` (`working`, `idle`, `waiting_input`, `unknown`); `heuristic: true` means a guess from screen text, so check before acting on it.
 5. Review the report, then `acp close TICKET` to accept, or `acp close TICKET --failed|--dropped --reason "..."`. Only the ticket's owner closes it, and never accept your own work.
 6. Redo a closed or failed ticket with `acp rework TICKET`. Its running dependents are held, not released.
 

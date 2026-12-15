@@ -176,6 +176,7 @@ func TestNativeDedupeAndMigrationFromV1(t *testing.T) {
 	}
 	s.db.Exec(`DROP TABLE native_events`)
 	s.db.Exec(`DROP TABLE quota`)
+	s.db.Exec(`DROP TABLE activity`)
 	s.db.Exec(`ALTER TABLE tickets DROP COLUMN closed_at`)
 	s.db.Exec(`PRAGMA user_version = 1`)
 	s.Close()
