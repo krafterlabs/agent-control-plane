@@ -97,4 +97,20 @@ func TestExtraRoleIsAddedAndOverridesBuiltin(t *testing.T) {
 	if missing, err := LoadRoles(filepath.Join(dir, "nope")); err != nil || len(missing) != 0 {
 		t.Errorf("missing dir should be empty: %v %v", missing, err)
 	}
+	b, err := FormatRole("auditor", "Checks security rules.", "read", "Inspect code carefully.")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, err := ParseRole("auditor.md", b); err != nil || r.Name != "auditor" || !r.ReadOnly {
+		t.Fatalf("round trip formatted role: %+v %v", r, err)
+	}
+	if _, err := FormatRole("BadName", "desc", "read", "body"); err == nil {
+		t.Fatal("expected invalid role name error")
+	}
+	if rm, err := ParseRole("tagged.md", []byte("---\nname: tagged\ndescription: Tagged role.\naccess: read\nversion: 1.0\ntags: [review, security]\n---\nCheck things.")); err != nil || rm.Version != "1.0" || len(rm.Tags) != 2 {
+		t.Fatalf("role metadata parse: %+v %v", rm, err)
+	}
+	if len(AssetHookSet("claude")) != 2 || len(AssetHookSet("cursor")) != 2 || len(AssetHookSet("codex")) != 2 {
+		t.Fatal("asset hook sets missing")
+	}
 }

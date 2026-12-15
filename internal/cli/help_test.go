@@ -49,7 +49,7 @@ func TestEveryCommandHasDescriptionUsageAndExample(t *testing.T) {
 			t.Errorf("%s usage %q does not start with the command", e.Name, e.Usage)
 		}
 	}
-	for _, name := range []string{"role", "launch", "status", "report", "close", "rework", "quota", "tui", "doctor", "tick", "version", "setup", "state", "hook"} {
+	for _, name := range []string{"role", "launch", "status", "report", "close", "rework", "quota", "tui", "doctor", "tick", "version", "setup", "state", "hook", "config", "roles", "graph", "completion", "update"} {
 		if !seen[name] {
 			t.Errorf("command %s has no help entry", name)
 		}

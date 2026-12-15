@@ -39,7 +39,7 @@ func sample() Snapshot {
 		{ID: "T2", State: "running", Name: "Update docs", Role: "writer", Provider: "Claude", Profile: "balanced", Model: "sonnet", Effort: "medium", Attempt: "att-2", Generation: 1, StartedAt: t0.Add(-12 * time.Second), UpdatedAt: t0.Add(-12 * time.Second)},
 		{ID: "T3", State: "closed", Name: "Review config", Role: "reviewer", Provider: "Cursor", Attempt: "att-3", Generation: 1},
 		{ID: "T4", State: "failed", Name: "Lint fixtures", Role: "implementer", Provider: "Gemini", Reason: "launch failed", Attempt: "att-4", Generation: 1},
-		{ID: "T5", State: "queued", Name: "Package build", Role: "implementer", Reason: "waiting for T1", Deps: []string{"T1"}, Generation: 1, UpdatedAt: t0.Add(-3 * time.Minute)},
+		{ID: "T5", State: "queued", Name: "Package build", Role: "implementer", Reason: "waiting for T1", Deps: []string{"T1"}, Layer: 1, Generation: 1, UpdatedAt: t0.Add(-3 * time.Minute)},
 		{ID: "T6", State: "queued", Name: "Update fixtures", Role: "implementer", Reason: "capacity", Generation: 1},
 	}, Native: []SubSummary{{Parent: "run-T1", Running: 1, Done: 1, Source: "provider hook events"}}}
 }
@@ -730,5 +730,12 @@ func TestStageMeterAgentsSummaryElapsedAndHelpLegend(t *testing.T) {
 		if !strings.Contains(help, want) {
 			t.Fatalf("help missing legend %q:\n%s", want, help)
 		}
+	}
+	s := sample()
+	s.Quota = []QuotaEntry{{Provider: "claude", Ceiling: 90}}
+	s.Usage = []UsageEntry{{Provider: "claude", Percent: 80, Tokens: 4000, Known: true}, {Provider: "gemini", Tokens: 600}}
+	mu, _, _ := newModel(t, s, Theme{NoColor: true}, 140, 40)
+	if uout := mu.Render(); !strings.Contains(uout, "usage claude 80% · gemini 600tok") {
+		t.Fatalf("expected usage line:\n%s", uout)
 	}
 }

@@ -25,6 +25,9 @@ func cmdSetup(ctx context.Context, args []string, io IO) (int, error) {
 	if err := parse(fs, io, args); err != nil {
 		return ExitUsage, err
 	}
+	if fs.NArg() > 0 {
+		return ExitUsage, usageError{"usage: acp setup -g [--plan|--rollback] | acp setup --home DIR --plan|--apply|--rollback"}
+	}
 	if *global && *home != "" {
 		return ExitUsage, usageError{"-g and --home cannot be used together"}
 	}
@@ -49,11 +52,11 @@ func cmdSetup(ctx context.Context, args []string, io IO) (int, error) {
 	} else {
 		h, err := os.UserHomeDir()
 		if err != nil {
-			return ExitError, err
+			return ExitError, fmt.Errorf("%w (hint: run with --dry-run to inspect pending changes)", err)
 		}
 		paths, err := app.ResolvePaths(io.Getenv)
 		if err != nil {
-			return ExitError, err
+			return ExitError, fmt.Errorf("%w (hint: run with --dry-run to inspect pending changes)", err)
 		}
 		l = install.Layout{Home: h, StateDir: filepath.Join(paths.State, "install", "go")}
 		if !*plan && !*dry && !*global {
@@ -79,7 +82,7 @@ func cmdSetup(ctx context.Context, args []string, io IO) (int, error) {
 			fmt.Fprintf(io.Out, "%s%s\n", prefix, d)
 		}
 		if err != nil {
-			return ExitError, err
+			return ExitError, fmt.Errorf("%w (hint: run with --dry-run to inspect pending changes)", err)
 		}
 		return ExitOK, nil
 	}
@@ -101,7 +104,7 @@ func cmdSetup(ctx context.Context, args []string, io IO) (int, error) {
 			return ExitError, err
 		}
 	}
-	items, err := install.Desired(exe, extra...)
+	items, err := install.DesiredWithVersion(exe, Version, extra...)
 	if err != nil {
 		return ExitError, err
 	}
@@ -109,7 +112,7 @@ func cmdSetup(ctx context.Context, args []string, io IO) (int, error) {
 	if *plan {
 		acts, err = l.Plan(items)
 	} else {
-		acts, err = l.Apply(items, install.Options{})
+		acts, err = l.Apply(items, install.Options{Version: Version})
 	}
 	for _, a := range acts {
 		if a.Op == "noop" {

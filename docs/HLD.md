@@ -219,7 +219,7 @@ Standard exit codes defined in `internal/cli`:
 - `2`: usage error on stderr (unknown command, missing or invalid positional arguments, invalid or mutually exclusive flags).
 - `3`: ticket is in `queued` state (returned by `launch` when the submitted ticket stays queued after `Tick`, and by `status TICKET` when the requested ticket is queued).
 
-Flags may appear before or after positional arguments on commands that use the flag parser, except `acp quota record`, which requires `record` as the first argument before any flags, and `acp version` / `acp hook`, which do not parse flags.
+Flags may appear before or after positional arguments on commands that use the flag parser (`--` stops reordering), except `acp quota record`, which requires `record` as the first argument before any flags, and `acp hook`, which does not parse flags.
 
 | Command | Aliases | Purpose | Who may run it |
 |---|---|---|---|
@@ -234,9 +234,14 @@ Flags may appear before or after positional arguments on commands that use the f
 | `acp tui` | | Open the interactive dashboard | Operator (interactive terminal) |
 | `acp doctor` | | Check config, ledger, terminal host, providers, roles, tmux, and PATH | Anyone (operator, orchestrator, driver) |
 | `acp tick` | | Run one scheduler pass (reconcile terminals and admit queued tickets) | Anyone (operator, orchestrator, driver) |
-| `acp version` | `--version` | Print the `acp` version | Anyone |
+| `acp version` | `--version` | Print the `acp` version (`--json` for build metadata) | Anyone |
+| `acp config` | | Show, validate, initialize, set, or edit `config.yml` | Operator |
+| `acp roles` | | List, add, or edit agent roles | Operator |
+| `acp graph` | | Print ticket dependency graph (`text`, `--layers`, `--mermaid`, `--dot`, `--json`) | Anyone |
+| `acp completion` | | Print shell completions (`bash`, `zsh`, `fish`) | Anyone |
+| `acp update` | | Check for or install a newer `acp` release | Operator |
 | `acp setup` | | Preview, install, or roll back agents, skills, and hooks for every host (`-g`) | Operator |
-| `acp state` | | Print a schema v1 JSON snapshot of control-plane state | Anyone (operator, orchestrator, driver) |
+| `acp state` | | Print a human summary or schema v1 JSON snapshot of control-plane state | Anyone (operator, orchestrator, driver) |
 | `acp hook` | | Ingest a host subagent or advisor hook payload from stdin | Host agent hooks (not run manually) |
 | `acp help` | `-h`, `--help` | Print the grouped summary or one command's help | Anyone |
 
@@ -456,18 +461,26 @@ Preview, install, or roll back the `acp` binary, built-in and custom roles, the 
 
 ### `acp state`
 
-Print a machine-readable JSON snapshot (schema version 1) of tickets, terminal inventory, counts, quotas, native subagent summaries, and advisor state.
+Print a human-readable control-plane summary, or a machine-readable JSON snapshot (`--json`, schema version 1).
 
-- **Usage**: `acp state --json`
+- **Usage**: `acp state [--json]`
 - **Flags**:
-  - `--json` (`bool`, default `false`, required): emit the JSON snapshot.
-- **Required arguments**: none positional (`--json` is required).
-- **Exit codes**: `0` JSON printed (including when no ledger exists yet or terminal inventory degraded); `1` config or store error; `2` `--json` omitted or invalid flag.
+  - `--json` (`bool`, default `false`): emit the schema v1 JSON snapshot.
+- **Required arguments**: none positional.
+- **Exit codes**: `0` state printed (including when no ledger exists yet or terminal inventory degraded); `1` config or store error; `2` extra positional argument or invalid flag.
 - **Who may run it**: anyone (operator, orchestrator, driver, external tools).
 - **Example**:
   ```
   acp state --json
   ```
+
+### `acp config` / `acp roles` / `acp graph` / `acp completion` / `acp update`
+
+- `acp config [show|path|validate|init|set KEY VALUE|edit]`: manage `config.yml` with strict validation before atomic `0600` writes.
+- `acp roles [list|path|add NAME|edit NAME]`: manage built-in and custom Markdown roles (`~/.config/acp/roles/`).
+- `acp graph [--mermaid | --dot | --json | --layers]`: render ticket dependency layers and edges.
+- `acp completion bash|zsh|fish`: print shell completion scripts.
+- `acp update [--check] [--force] [--json]`: verify SHA-256 and atomically replace `acp` from GitHub Releases (backing up to `.acp.prev`).
 
 ### `acp hook`
 

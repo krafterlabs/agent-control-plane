@@ -140,10 +140,32 @@ func (m *Model) healthLines(w, inner int) []string {
 			lines = append(lines, " quota "+strings.Join(q, " "+m.dot()+" "))
 		}
 	}
+	if u := m.usageParts(); len(u) > 0 {
+		lines = append(lines, " usage "+strings.Join(u, " "+m.dot()+" "))
+	}
 	if m.snap.Advisor != "" && m.snap.Advisor != "off" {
 		lines = append(lines, " advisor "+m.snap.Advisor)
 	}
 	return lines
+}
+
+func (m *Model) usageParts() []string {
+	var out []string
+	ceil := map[string]int{}
+	for _, q := range m.snap.Quota {
+		ceil[q.Provider] = q.Ceiling
+	}
+	for _, u := range m.snap.Usage {
+		if u.Off || u.Tokens == 0 && !u.Known {
+			continue
+		}
+		if u.Known {
+			out = append(out, u.Provider+" "+m.theme.Paint(Severity(u.Percent, ceil[u.Provider]), fmt.Sprintf("%d%%", u.Percent)))
+			continue
+		}
+		out = append(out, u.Provider+" "+m.theme.Muted(fmt.Sprintf("%dtok", u.Tokens)))
+	}
+	return out
 }
 
 func (m *Model) quotaParts() []string {

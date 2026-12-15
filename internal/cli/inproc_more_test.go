@@ -127,7 +127,7 @@ func TestTickDoctorAndRework(t *testing.T) {
 	if d.Checks[0].Name != "ruleset" || !d.Checks[0].OK {
 		t.Fatalf("ruleset check %+v", d.Checks[0])
 	}
-	if _, out, _ := h.run("doctor"); !strings.Contains(out, "ruleset") || strings.Contains(out, "\x1b") {
+	if _, out, _ := h.run("doctor"); !strings.Contains(out, "ruleset") || !strings.Contains(out, "acp version") || !strings.Contains(out, "host setup") || strings.Contains(out, "\x1b") {
 		t.Fatalf("doctor text %q", out)
 	}
 

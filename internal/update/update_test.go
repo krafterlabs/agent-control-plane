@@ -1,0 +1,121 @@
+package update
+
+import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+func makeArchive(t *testing.T, content []byte) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	gz := gzip.NewWriter(&buf)
+	tw := tar.NewWriter(gz)
+	hdr := &tar.Header{Name: "acp", Mode: 0o755, Size: int64(len(content))}
+	if err := tw.WriteHeader(hdr); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tw.Write(content); err != nil {
+		t.Fatal(err)
+	}
+	tw.Close()
+	gz.Close()
+	return buf.Bytes()
+}
+
+func TestCheckAndApply(t *testing.T) {
+	newBin := []byte("#!/bin/sh\necho acp v0.4.0\n")
+	tgz := makeArchive(t, newBin)
+	sum := sha256.Sum256(tgz)
+	sumLine := fmt.Sprintf("%s  acp_0.4.0_linux_amd64.tar.gz\n", hex.EncodeToString(sum[:]))
+	badSum := false
+	var ua string
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ua = r.Header.Get("User-Agent")
+		switch r.URL.Path {
+		case "/releases/latest":
+			http.Redirect(w, r, srv.URL+"/releases/tag/v0.4.0", http.StatusFound)
+		case "/releases/tag/v0.4.0":
+			w.WriteHeader(http.StatusOK)
+		case "/dl/v0.4.0/checksums.txt":
+			if badSum {
+				w.Write([]byte("0000  acp_0.4.0_linux_amd64.tar.gz\n"))
+				return
+			}
+			w.Write([]byte(sumLine))
+		case "/dl/v0.4.0/acp_0.4.0_linux_amd64.tar.gz":
+			w.Write(tgz)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	opt := Options{Client: srv.Client(), LatestURL: srv.URL + "/releases/latest", BaseURL: srv.URL + "/dl/v0.4.0", OS: "linux", Arch: "amd64"}
+	if dev, err := Check(context.Background(), "dev", opt); err != nil || dev.Skipped == "" {
+		t.Fatalf("dev check: %+v %v", dev, err)
+	}
+	chk, err := Check(context.Background(), "v0.3.0", opt)
+	if err != nil || !chk.Newer || chk.Latest != "v0.4.0" || ua != UPDATE_USER_AGENT {
+		t.Fatalf("check: %+v err=%v ua=%q", chk, err, ua)
+	}
+
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "acp")
+	os.WriteFile(exe, []byte("old-binary"), 0o755)
+	badSum = true
+	if _, err := Apply(context.Background(), "v0.3.0", exe, opt); !errors.Is(err, ERR_CHECKSUM_MISMATCH) {
+		t.Fatalf("expected checksum mismatch, got %v", err)
+	}
+	if b, _ := os.ReadFile(exe); string(b) != "old-binary" {
+		t.Fatalf("binary modified on bad checksum: %q", b)
+	}
+	badSum = false
+	res, err := Apply(context.Background(), "v0.3.0", exe, opt)
+	if err != nil || res.To != "v0.4.0" {
+		t.Fatalf("apply: %+v err=%v", res, err)
+	}
+	if b, _ := os.ReadFile(exe); string(b) != string(newBin) {
+		t.Fatalf("updated binary mismatch: %q", b)
+	}
+	if bak, _ := os.ReadFile(res.Backup); string(bak) != "old-binary" {
+		t.Fatalf("backup mismatch: %q", bak)
+	}
+	st := t.TempDir()
+	if err := WriteCache(st, Cache{CheckedAt: time.Now(), Latest: "v0.4.0"}); err != nil {
+		t.Fatal(err)
+	}
+	if c, ok, err := ReadCache(st); err != nil || !ok || c.Latest != "v0.4.0" {
+		t.Fatalf("cache: %+v ok=%v err=%v", c, ok, err)
+	}
+}
+
+func TestNewerOrdersPrereleaseBeforeRelease(t *testing.T) {
+	cases := []struct {
+		cur, latest string
+		want        bool
+	}{
+		{"v0.4.0-rc1", "v0.4.0", true},
+		{"v0.4.0", "v0.4.0-rc1", false},
+		{"v0.4.0-rc1", "v0.4.0-rc2", true},
+		{"v0.4.0", "v0.4.0", false},
+		{"v0.4.0+build", "v0.4.0", false},
+	}
+	for _, c := range cases {
+		if got := Newer(c.cur, c.latest); got != c.want {
+			t.Errorf("Newer(%q,%q)=%v want %v", c.cur, c.latest, got, c.want)
+		}
+	}
+}

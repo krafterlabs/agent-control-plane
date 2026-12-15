@@ -39,12 +39,30 @@ func cleanSnapshot(s Snapshot) Snapshot {
 		}
 		out.Tickets[i] = Ticket{ID: clean(t.ID, false), State: clean(t.State, false), Role: clean(t.Role, false), Name: clean(t.Name, false),
 			Provider: clean(t.Provider, false), Profile: clean(t.Profile, false), Model: clean(t.Model, false), Effort: clean(t.Effort, false), Owner: clean(t.Owner, false), Reason: clean(t.Reason, false),
-			Scope: clean(t.Scope, false), Attempt: clean(t.Attempt, false), Generation: t.Generation, StartedAt: t.StartedAt, UpdatedAt: t.UpdatedAt, Deps: deps}
+			Scope: clean(t.Scope, false), Attempt: clean(t.Attempt, false), Generation: t.Generation, StartedAt: t.StartedAt, UpdatedAt: t.UpdatedAt, Deps: deps, Layer: t.Layer}
 	}
 	out.Native = make([]SubSummary, len(s.Native))
 	for i, n := range s.Native {
 		n.Parent, n.Source = clean(n.Parent, false), clean(n.Source, false)
 		out.Native[i] = n
+	}
+	out.Routes = make([]RouteEntry, len(s.Routes))
+	for i, r := range s.Routes {
+		out.Routes[i] = RouteEntry{Role: clean(r.Role, false), Band: clean(r.Band, false), Profiles: clean(r.Profiles, false), Chosen: clean(r.Chosen, false), Why: clean(r.Why, false)}
+	}
+	out.Installed = make([]InstalledEntry, len(s.Installed))
+	for i, in := range s.Installed {
+		out.Installed[i] = InstalledEntry{Host: clean(in.Host, false), Path: clean(in.Path, false), Version: clean(in.Version, false), Status: clean(in.Status, false)}
+	}
+	out.Usage = make([]UsageEntry, len(s.Usage))
+	for i, u := range s.Usage {
+		u.Provider, u.Source = clean(u.Provider, false), clean(u.Source, false)
+		out.Usage[i] = u
+	}
+	out.Versions = make([]VersionEntry, len(s.Versions))
+	for i, v := range s.Versions {
+		v.Name, v.Version = clean(v.Name, false), clean(v.Version, false)
+		out.Versions[i] = v
 	}
 	return out
 }

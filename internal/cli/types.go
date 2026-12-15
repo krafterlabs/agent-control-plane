@@ -3,7 +3,10 @@ package cli
 import (
 	"acp/internal/app"
 	"acp/internal/session"
+	"acp/internal/usage"
 	"io"
+	"sync"
+	"time"
 )
 
 type IO struct {
@@ -24,7 +27,16 @@ type check struct {
 
 type scoreFlags []string
 
-type dashSource struct{ a *app.App }
+type dashSource struct {
+	a     *app.App
+	usage *usageCache
+}
+
+type usageCache struct {
+	mu   sync.Mutex
+	at   time.Time
+	read []usage.Reading
+}
 
 type helpEntry struct {
 	Name    string

@@ -1,0 +1,68 @@
+package cli
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestConfigCommands(t *testing.T) {
+	h := newHarness(t)
+	code, out, errs := h.run("config", "path")
+	if code != ExitOK || errs != "" || !strings.HasSuffix(strings.TrimSpace(out), "config.yml") {
+		t.Fatalf("path: %d %q %q", code, out, errs)
+	}
+	cfgPath := strings.TrimSpace(out)
+
+	if code, out, _ := h.run("config", "validate"); code != ExitOK || !strings.Contains(out, "valid, generation") {
+		t.Fatalf("validate existing: %d %q", code, out)
+	}
+	os.Remove(cfgPath)
+	if code, out, _ := h.run("config", "validate"); code != ExitOK || !strings.Contains(out, "embedded defaults") {
+		t.Fatalf("validate missing: %d %q", code, out)
+	}
+	if code, out, _ := h.run("config", "show"); code != ExitOK || !strings.Contains(out, "providers:") {
+		t.Fatalf("show defaults: %d %q", code, out)
+	}
+	if code, out, _ := h.run("config", "show", "--effective", "--json"); code != ExitOK || !strings.Contains(out, `"providers"`) && !strings.Contains(out, `"Providers"`) {
+		t.Fatalf("show effective json: %d %q", code, out)
+	}
+	if code, _, _ := h.run("config", "init"); code != ExitOK {
+		t.Fatalf("init failed: %d", code)
+	}
+	if code, _, errs := h.run("config", "init"); code != ExitError || !strings.Contains(errs, "already exists") {
+		t.Fatalf("second init must refuse: %d %q", code, errs)
+	}
+	if code, _, _ := h.run("config", "set", "retention_days", "30"); code != ExitOK {
+		t.Fatalf("set failed: %d", code)
+	}
+	if code, _, errs := h.run("config", "set", "bogus", "1"); code != ExitError || !strings.Contains(errs, "invalid keys") {
+		t.Fatalf("bad key must refuse: %d %q", code, errs)
+	}
+	b, err := os.ReadFile(cfgPath)
+	if err != nil || !strings.Contains(string(b), "retention_days: 30") {
+		t.Fatalf("config not updated: %v\n%s", err, b)
+	}
+	ed := filepath.Join(t.TempDir(), "ed.sh")
+	os.WriteFile(ed, []byte("#!/bin/sh\nprintf 'version: 1\\nretention_days: 45\\n' >\"$1\"\n"), 0o755)
+	h.env["EDITOR"] = ed
+	if code, _, errs := h.run("config", "edit"); code != ExitOK {
+		t.Fatalf("edit failed: %d %q", code, errs)
+	}
+	b, _ = os.ReadFile(cfgPath)
+	if !strings.Contains(string(b), "retention_days: 45") {
+		t.Fatalf("edit did not persist: %s", b)
+	}
+	os.WriteFile(ed, []byte("#!/bin/sh\nprintf 'version: 99\\n' >\"$1\"\n"), 0o755)
+	if code, _, _ := h.run("config", "edit"); code != ExitError {
+		t.Fatalf("invalid edit must refuse: %d", code)
+	}
+	b, _ = os.ReadFile(cfgPath)
+	if !strings.Contains(string(b), "retention_days: 45") {
+		t.Fatalf("invalid edit overwrote config: %s", b)
+	}
+	if code, _, _ := h.run("config", "bogus"); code != ExitUsage {
+		t.Fatalf("unknown subcommand: %d", code)
+	}
+}

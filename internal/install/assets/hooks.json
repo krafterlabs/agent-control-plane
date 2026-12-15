@@ -1,0 +1,14 @@
+{
+  "claude": {
+    "SubagentStart": "subagent-start",
+    "SubagentStop": "subagent-stop"
+  },
+  "cursor": {
+    "subagentStart": "subagent-start",
+    "subagentStop": "subagent-stop"
+  },
+  "codex": {
+    "SubagentStart": "subagent-start",
+    "SubagentStop": "subagent-stop"
+  }
+}

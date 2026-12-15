@@ -35,6 +35,7 @@ func (m *Model) helpBox() []string {
 		"[ ]              previous / next detail tab",
 		"/                filter   Esc clears",
 		"x f              drop / fail selected (asks first)",
+		"g c              graph / config view",
 		"r                refresh now",
 		"?                this help   q quit",
 		"",

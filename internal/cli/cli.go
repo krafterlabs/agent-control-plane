@@ -31,7 +31,7 @@ func Run(args []string, io IO) int {
 	}
 	ctx := context.Background()
 	cmd, rest := args[0], args[1:]
-	if len(rest) > 0 && isHelpFlag(rest[0]) && (cmd == "hook" || cmd == "version" || cmd == "--version") {
+	if len(rest) > 0 && isHelpFlag(rest[0]) && cmd == "hook" {
 		printHelp(io.Out, cmd, nil)
 		return ExitOK
 	}
@@ -72,7 +72,17 @@ func Run(args []string, io IO) int {
 	case "tui":
 		code, err = cmdTUI(ctx, rest, io)
 	case "version", "--version":
-		fmt.Fprintf(io.Out, "acp %s\n", Version)
+		code, err = cmdVersion(ctx, rest, io)
+	case "config":
+		code, err = cmdConfig(ctx, rest, io)
+	case "roles":
+		code, err = cmdRoles(ctx, rest, io)
+	case "graph":
+		code, err = cmdGraph(ctx, rest, io)
+	case "completion":
+		code, err = cmdCompletion(ctx, rest, io)
+	case "update":
+		code, err = cmdUpdate(ctx, rest, io)
 	default:
 		fmt.Fprintf(io.Err, "acp: unknown command %q; run 'acp help' for the list\n", cmd)
 		return ExitUsage
@@ -117,7 +127,11 @@ func parse(fs *flag.FlagSet, io IO, args []string) error {
 	var flags, pos []string
 	for i := 0; i < len(args); i++ {
 		a := args[i]
-		if strings.HasPrefix(a, "-") && a != "-" {
+		if a == "--" {
+			pos = append(pos, args[i:]...)
+			break
+		}
+		if strings.HasPrefix(a, "-") && a != "-" && !(isNegativeNumber(a) && fs.Lookup(strings.TrimLeft(a, "-")) == nil) {
 			flags = append(flags, a)
 			if !strings.Contains(a, "=") && needsValue(fs, a) && i+1 < len(args) {
 				i++
@@ -198,7 +212,19 @@ func cmdRole(ctx context.Context, args []string, io IO) (int, error) {
 
 func capabilities(role string) []string {
 	if role == "orchestrator" {
-		return []string{"launch", "status", "report", "close"}
+		return []string{"launch", "status", "report", "close", "rework"}
 	}
 	return []string{"status", "report"}
+}
+
+func isNegativeNumber(s string) bool {
+	if len(s) < 2 || s[0] != '-' {
+		return false
+	}
+	for _, r := range s[1:] {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
 }
