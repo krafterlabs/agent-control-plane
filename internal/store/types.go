@@ -1,0 +1,40 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"time"
+)
+
+type NativeEvent struct {
+	Provider, Parent, Subagent, Event, Kind string
+	TS                                      time.Time
+	ACPSession                              string
+}
+
+type QuotaRow struct {
+	Provider, Pool        string
+	Percent               int
+	RecordedAt, ExpiresAt time.Time
+}
+
+type Session struct {
+	ID, Role, Locator, Birth, Attempt string
+}
+
+type Store struct {
+	db *sql.DB
+}
+
+type Tx struct {
+	q   *sql.Tx
+	ctx context.Context
+}
+
+type Event struct {
+	Seq          int64
+	Ticket, Kind string
+	Detail       string
+}
+
+type scanner interface{ Scan(...any) error }

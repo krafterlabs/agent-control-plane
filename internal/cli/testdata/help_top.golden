@@ -1,0 +1,28 @@
+acp - local control plane for coding agents
+
+Usage: acp <command> [options]
+       acp help <command>     show details for one command
+
+Start here:
+  doctor                 Check ruleset, ledger, tmux, provider flags and PATH
+  setup -g               Install agents, skills and hooks for every host (--plan to preview, --rollback to undo)
+  tui                    Open the dashboard
+
+Work on tickets:
+  launch                 Submit a ticket or preview its routing (alias: pick)
+  status [TICKET]        Show one ticket or the queue (alias: queue)
+  report TICKET          Report work done with verification evidence
+  close TICKET           Accept, fail or drop a ticket (orchestrator)
+  rework TICKET          Requeue a closed, failed or stale ticket (orchestrator)
+
+Providers:
+  quota                  Record or show provider quota readings (record | status)
+
+Session and tools:
+  role                   Enroll this process as driver or orchestrator
+  state --json           Print a JSON snapshot of the control plane
+  tick                   Run one scheduler pass (reconcile and admit)
+  version                Print the version
+
+Exit codes: 0 ok, 1 error, 2 usage, 3 ticket queued.
+Run 'acp <command> -h' for the flags of one command.

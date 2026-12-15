@@ -1,0 +1,77 @@
+# Changelog
+
+All notable changes are listed here. Releases are tag-driven: pushing a tag `v*` runs GoReleaser, which builds the archives and writes the GitHub release notes from the commit history. Format: [Keep a Changelog](https://keepachangelog.com/), versions follow [SemVer](https://semver.org/).
+
+## [0.3.0] - 2026-12-15
+
+### Added
+- `uninstall.sh`: removes hooks, agents, skills and the binary (`--yes`, `--dry-run`, `--purge`); also a release asset.
+- Dashboard: provider, model, effort and state word on every Agents row and in the detail pane.
+- `acp setup` installs agents, the driver skill and subagent hooks for Claude, Gemini, Cursor and Codex (Gemini has no hooks); roles are Markdown files, and your own go in `~/.config/acp/roles/`.
+- `install.sh` at the repository root; it installs the latest release by default, downloads the archive and checksums in parallel, shows a progress bar on a terminal, prints each step, and ends with the exact next steps (`acp doctor`, `acp setup -g`).
+
+### Changed
+- CLI help is grouped and consistent: `acp -h`, `acp help COMMAND` and `acp COMMAND -h` print a description, usage, flags with defaults and an example to stdout with exit 0 (`tick -h`, `quota -h` and `launch -h` were broken).
+- Contributing: `make hooks` (pre-commit and pre-push), `make verify` (named stages with timings; `make ci` is an alias), `make ship` and `make cover`. README is a short entry point; the CLI reference moved to `docs/HLD.md`.
+- Repository setup scripts: `scripts/apply-ruleset.sh` (squash only, one bot approval, `ci-ok`) and `scripts/apply-settings.sh`.
+- `acp setup -g` installs for every supported host in one command; `ACP_SETUP_LIVE` is gone and `make setup` just runs it. Without `-g` or `--home`, `--apply` refuses.
+- Releases are tag-driven: pushing a tag `v*` builds with GoReleaser (linux and darwin, amd64 and arm64) and publishes the release with provenance attestations. The `VERSION` file is gone.
+- CI is one Linux job plus a change filter and the `ci-ok` gate (tests and builds skip docs-only changes, and a bot approves after `ci-ok` passes), using community actions pinned to major versions; macOS binaries are cross-compiled.
+- Docs are reduced to `docs/ADR.md`, `docs/HLD.md` and `docs/TODO.md`; operator facts moved into the README, and the config example is `configs/example.yml`.
+
+### Fixed
+- `acp setup -g --rollback` is a no-op at generation 0 and no longer refuses after `install.sh` replaced the binary.
+- The default `review` profile is Claude Opus, medium, read-only, so reviewer and explorer launch on a default machine.
+- Dashboard arrow keys walk the Agents pane and then the Queue pane, including in filter mode.
+
+### Removed
+- act and `make ci-local`, the `VERSION` file and the custom release scripts.
+
+## [0.2.0]
+
+Go only: Python is removed, and the remaining product gaps are closed.
+
+### Added
+- `acp setup` now installs agents for Cursor and Codex as well as Claude and Gemini, subagent hooks for Cursor and Codex (merged without touching other hooks), and one shared `.agents/skills` copy of the driver skill for Gemini, Cursor and Codex.
+- Roles are Markdown files (`assets/roles/`); add your own in `~/.config/acp/roles/` with no rebuild. `acp doctor` checks them.
+- `acp hook` accepts Cursor (`conversation_id`, `subagent_id`) and Codex payloads.
+- Foreign capacity: live provider processes ACP did not launch count against each provider's `max_sessions`.
+- Retention: `retention_days` (default 90, 0 keeps everything); `acp tick` deletes old closed tickets with their events and briefs.
+- `scripts/no-python.sh` fails CI if Python files, shebangs or invocations appear; releases build with GoReleaser (`.goreleaser.yaml`).
+- MIT `LICENSE` and `.github/CODEOWNERS`.
+- CI runs only when code or workflow files change; releases started only when `VERSION`, `CHANGELOG.md` or build tooling changed (replaced in 0.3.0 by tag-driven releases).
+- CI: `make ci` runs the Linux job locally; CI is Linux-only and macOS builds are cross-compiled (`make lint` vets darwin amd64 and arm64, GoReleaser builds the archives, `verify-dist.sh` checks the Mach-O format); `changes` uses plain `git diff` instead of a third-party action; goreleaser is pinned; `actionlint` runs in CI.
+- Release: no second CI run; the plan job fails early on a missing changelog section or a HEAD off master; the release is created as a draft and published after all assets upload; only the highest stable version is marked Latest; notes came from this file (replaced in 0.3.0 by GoReleaser notes); provenance covers `checksums.txt` and `install.sh`; `scripts/smoke-install.sh` is shared by CI and release.
+
+### Changed
+- Installed hooks call `$HOME/.local/bin/acp`, so a minimal hook `PATH` is fine. Upgrading replaces old bare-`acp` hooks with one entry per event.
+- tmux is found in `/opt/homebrew/bin`, `/usr/local/bin` and `/usr/bin` when it is not on `PATH`.
+- CI: two jobs (Linux, macOS) plus a gate, with Go cross-compiling all four targets; release adds one macOS verify job.
+
+### Fixed
+- A worker whose pane died or could not be verified could enroll as orchestrator; enrollment now fails closed.
+- `Rework` required an owner only in some paths; it now matches `Close`.
+- `settings.json` mode is preserved; tmux text starting with `-` is sent literally; a split pane is no longer a second worker.
+
+### Removed
+- Python and Textual, including `--ignore-legacy`, the legacy-install guard, the baseline document and Python-era docs ([ADR 0022](docs/ADR.md#0022-go-only)).
+
+## [0.1.0]
+
+First release of the Go port.
+
+### Added
+- Scheduler: submit, preview, admission, reconcile, close and rework, with write-scope leases, capacity limits, priority inheritance and dependency joins.
+- SQLite ledger (WAL, mode 0600), process-evidence session identity, role enforcement and quota records.
+- Providers: Claude, Gemini and generic adapters with canary checks of required CLI flags.
+- Terminals: tmux (isolated socket) and an in-memory fake. Brief text travels in a private 0600 file, never in argv or the environment.
+- Bubble Tea dashboard (`acp tui`) with agents, queue and health panes, detail tabs, color themes and `NO_COLOR` support.
+- Installer (`acp setup`) with plan, apply and rollback by generation; hooks and skills for Claude and Gemini.
+- Commands: `role`, `launch`, `status`, `report`, `close`, `rework`, `quota`, `tui`, `doctor`, `tick`, `setup`, `state --json`, `version`.
+- `install.sh` moved to the repository root: `curl -fsSL https://raw.githubusercontent.com/0xStackRover/agent-control-plane/master/install.sh | sh` installs the latest release and prints the version (`ACP_VERSION` pins it).
+- Release archives for Linux and macOS on amd64 and arm64, `checksums.txt`, build provenance attestations and `install.sh`.
+
+### Known limits
+- Sessions ACP did not launch are not counted against capacity.
+- Gemini CLI flags are provisional (no Gemini CLI was available to verify them).
+- The macOS amd64 binary is cross-compiled and format-checked only.

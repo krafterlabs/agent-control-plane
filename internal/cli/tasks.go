@@ -1,0 +1,330 @@
+package cli
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"strconv"
+	"strings"
+	"unicode"
+
+	"acp/internal/app"
+	"acp/internal/scheduler"
+	"acp/internal/store"
+	"acp/internal/task"
+)
+
+func (s *scoreFlags) String() string { return strings.Join(*s, ",") }
+
+func (s *scoreFlags) Set(v string) error { *s = append(*s, v); return nil }
+
+func parseScores(in []string) (task.Scores, error) {
+	sc := task.Scores{Reasons: map[string]string{}}
+	for _, e := range in {
+		kv, reason, _ := strings.Cut(e, ":")
+		name, val, ok := strings.Cut(kv, "=")
+		n, err := strconv.Atoi(val)
+		if !ok || err != nil {
+			return sc, usageError{fmt.Sprintf("bad --score %q (want name=N:reason)", e)}
+		}
+		switch name {
+		case "scope":
+			sc.Scope = n
+		case "uncertainty":
+			sc.Uncertainty = n
+		case "impact":
+			sc.Impact = n
+		case "coordination":
+			sc.Coordination = n
+		default:
+			return sc, usageError{fmt.Sprintf("unknown score %q", name)}
+		}
+		sc.Reasons[name] = reason
+	}
+	return sc, nil
+}
+
+func cmdLaunch(ctx context.Context, args []string, io IO) (int, error) {
+	fs := newFlags("launch", io)
+	preview := fs.Bool("preview", false, "show the route; write nothing")
+	brief := fs.String("brief", "", "file holding the brief")
+	text := fs.String("text", "", "brief text")
+	paths := fs.String("paths", "", "comma-separated write scope (omit for unbounded)")
+	readOnly := fs.Bool("read-only", false, "request no writes")
+	after := fs.String("after", "", "comma-separated prerequisite ticket IDs")
+	name := fs.String("name", "", "short task name")
+	cwd := fs.String("cwd", "", "working directory")
+	receipt := fs.String("receipt", "", "reuse a receipt to retry safely")
+	optIn := fs.String("allow", "", "comma-separated providers the caller consents to")
+	asJSON := fs.Bool("json", false, "JSON output")
+	var scores scoreFlags
+	fs.Var(&scores, "score", "name=N:reason (repeatable)")
+	if err := parse(fs, io, args); err != nil {
+		return ExitUsage, err
+	}
+	if fs.NArg() < 1 || fs.NArg() > 2 {
+		return ExitUsage, usageError{"usage: acp launch [--preview] ROLE[/KIND] [PRIORITY] --brief FILE|--text TEXT"}
+	}
+	role, kind, _ := strings.Cut(fs.Arg(0), "/")
+	pri, err := task.ParsePriority(fs.Arg(1))
+	if err != nil {
+		return ExitUsage, usageError{err.Error()}
+	}
+	body := *text
+	if *brief != "" {
+		b, err := os.ReadFile(*brief)
+		if err != nil {
+			return ExitError, err
+		}
+		body = string(b)
+	}
+	sc, err := parseScores(scores)
+	if err != nil {
+		return ExitUsage, err
+	}
+	br := task.Brief{Role: role, Kind: kind, Name: *name, Priority: pri, CWD: *cwd, Text: body, Scores: sc}
+	switch {
+	case *readOnly && *paths != "":
+		return ExitUsage, usageError{"--read-only and --paths are exclusive"}
+	case *readOnly:
+		br.Scope = task.Scope{Paths: []string{}}
+	case *paths != "":
+		br.Scope = task.Scope{Paths: splitList(*paths)}
+	}
+	br.After = splitList(*after)
+	opted := map[string]bool{}
+	for _, p := range splitList(*optIn) {
+		opted[p] = true
+	}
+
+	a, err := app.Open(ctx, io.Getenv, app.Options{NoCreate: *preview})
+	if err != nil {
+		return ExitError, err
+	}
+	defer a.Close()
+
+	if *preview {
+		ex, err := a.Sched.Preview(ctx, br, opted)
+		if err != nil {
+			return ExitError, err
+		}
+		if *asJSON {
+			printJSON(io, ex)
+		} else {
+			fmt.Fprint(io.Out, ex.String())
+		}
+		return ExitOK, nil
+	}
+
+	owner, err := orchestrator(ctx, a, io)
+	if err != nil {
+		return ExitError, err
+	}
+
+	if err := a.Sched.Reconcile(ctx); err != nil {
+		return ExitError, err
+	}
+	tk, created, err := a.Sched.Submit(ctx, scheduler.SubmitRequest{Brief: br, Owner: owner, Receipt: *receipt})
+	if err != nil {
+		return ExitError, err
+	}
+	if _, err := a.Sched.Tick(ctx); err != nil {
+		return ExitError, err
+	}
+	cur, err := getTicket(ctx, a, tk.ID)
+	if err != nil {
+		return ExitError, err
+	}
+	rec := map[string]any{"ticket": cur.ID, "state": cur.State, "reason": cur.Reason, "receipt": cur.Receipt, "created": created, "provider": cur.Provider, "profile": cur.Profile}
+	if *asJSON {
+		printJSON(io, rec)
+	} else {
+		fmt.Fprintf(io.Out, "ticket %s %s receipt %s\n", cur.ID, cur.State, cur.Receipt)
+		if cur.Reason != "" {
+			fmt.Fprintf(io.Out, "reason: %s\n", safe(cur.Reason))
+		}
+	}
+	if cur.State == task.Queued {
+		return ExitQueued, nil
+	}
+	return ExitOK, nil
+}
+
+func splitList(s string) []string {
+	var out []string
+	for _, p := range strings.Split(s, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func getTicket(ctx context.Context, a *app.App, id string) (tk task.Ticket, err error) {
+	err = a.Store.View(ctx, func(tx *store.Tx) (e error) { tk, e = tx.Get(id); return })
+	return
+}
+
+func ticketRow(t task.Ticket) map[string]any {
+	scope := any(t.Brief.Scope.Paths)
+	switch {
+	case t.Brief.Scope.Unbounded():
+		scope = "unbounded"
+	case t.Brief.Scope.ReadOnly():
+		scope = "read-only"
+	}
+	var deps []string
+	for _, d := range t.Deps {
+		deps = append(deps, d.On)
+	}
+	return map[string]any{"id": t.ID, "state": t.State, "reason": t.Reason, "role": t.Brief.Role, "name": t.Brief.Name,
+		"provider": t.Provider, "profile": t.Profile, "owner": t.Owner, "attempt": t.Attempt,
+		"generation": t.Generation, "deps": deps, "scope": scope}
+}
+
+func cmdStatus(ctx context.Context, args []string, io IO) (int, error) {
+	fs := newFlags("status", io)
+	asJSON := fs.Bool("json", false, "JSON output")
+	if err := parse(fs, io, args); err != nil {
+		return ExitUsage, err
+	}
+	a, err := app.Open(ctx, io.Getenv, app.Options{NoCreate: true})
+	if err != nil {
+		return ExitError, err
+	}
+	defer a.Close()
+	var ts []task.Ticket
+	if a.Store != nil {
+		err = a.Store.View(ctx, func(tx *store.Tx) (e error) { ts, e = tx.List(); return })
+		if err != nil {
+			return ExitError, err
+		}
+	}
+	if fs.NArg() == 1 {
+		for _, t := range ts {
+			if t.ID == fs.Arg(0) {
+				if *asJSON {
+					printJSON(io, ticketRow(t))
+				} else {
+					fmt.Fprintf(io.Out, "%s %s %s\n", t.ID, t.State, safe(t.Reason))
+				}
+				if t.State == task.Queued {
+					return ExitQueued, nil
+				}
+				return ExitOK, nil
+			}
+		}
+		return ExitError, fmt.Errorf("no ticket %q", fs.Arg(0))
+	}
+	rows := []map[string]any{}
+	for _, t := range ts {
+		rows = append(rows, ticketRow(t))
+	}
+	if *asJSON {
+		printJSON(io, rows)
+		return ExitOK, nil
+	}
+	if len(ts) == 0 {
+		fmt.Fprintln(io.Out, "no tickets")
+	}
+	th := io.theme()
+	for _, t := range ts {
+		fmt.Fprintf(io.Out, "%-10s %s %-9s %-12s %s\n", t.ID, stateWord(th, string(t.State), 5), t.State, safe(t.Brief.Role), safe(t.Reason))
+	}
+	return ExitOK, nil
+}
+
+func ticketArg(fs interface {
+	Arg(int) string
+	NArg() int
+}, io IO) (string, error) {
+	if fs.NArg() == 1 {
+		return fs.Arg(0), nil
+	}
+	if t := io.Getenv("ACP_TICKET"); t != "" && fs.NArg() == 0 {
+		return t, nil
+	}
+	return "", usageError{"a TICKET argument is required"}
+}
+
+func cmdReport(ctx context.Context, args []string, io IO) (int, error) {
+	fs := newFlags("report", io)
+	ev := fs.String("evidence", "", "what was done and how it was verified")
+	if err := parse(fs, io, args); err != nil {
+		return ExitUsage, err
+	}
+	id, err := ticketArg(fs, io)
+	if err != nil {
+		return ExitUsage, err
+	}
+	if strings.TrimSpace(*ev) == "" {
+		return ExitUsage, usageError{"--evidence is required"}
+	}
+	a, err := app.Open(ctx, io.Getenv, app.Options{})
+	if err != nil {
+		return ExitError, err
+	}
+	defer a.Close()
+	who, err := caller(ctx, a, io)
+	if err != nil {
+		return ExitError, err
+	}
+	if err := a.Sched.Report(ctx, id, who, *ev); err != nil {
+		return ExitError, err
+	}
+	fmt.Fprintf(io.Out, "reported %s\n", id)
+	return ExitOK, nil
+}
+
+func cmdClose(ctx context.Context, args []string, io IO) (int, error) {
+	fs := newFlags("close", io)
+	failed := fs.Bool("failed", false, "close as failed")
+	dropped := fs.Bool("dropped", false, "close as dropped")
+	reason := fs.String("reason", "", "required for failed/dropped")
+	if err := parse(fs, io, args); err != nil {
+		return ExitUsage, err
+	}
+	id, err := ticketArg(fs, io)
+	if err != nil {
+		return ExitUsage, err
+	}
+	d := task.Accepted
+	switch {
+	case *failed && *dropped:
+		return ExitUsage, usageError{"--failed and --dropped are exclusive"}
+	case *failed:
+		d = task.FailedD
+	case *dropped:
+		d = task.DroppedD
+	}
+	a, err := app.Open(ctx, io.Getenv, app.Options{})
+	if err != nil {
+		return ExitError, err
+	}
+	defer a.Close()
+	who, err := orchestrator(ctx, a, io)
+	if err != nil {
+		return ExitError, err
+	}
+	if err := a.Sched.Close(ctx, id, who, d, *reason); err != nil {
+		return ExitError, err
+	}
+
+	if _, err := a.Sched.Tick(ctx); err != nil {
+		return ExitError, err
+	}
+	fmt.Fprintf(io.Out, "closed %s as %s\n", id, d)
+	return ExitOK, nil
+}
+
+func safe(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r == '\n' || r == '\t' {
+			return ' '
+		}
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, s)
+}

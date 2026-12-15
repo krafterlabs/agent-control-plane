@@ -1,0 +1,25 @@
+version: 1
+retention_days: 90
+scoring:
+  dimensions: {scope: 3, uncertainty: 3, impact: 3, coordination: 2}
+  bands:
+    small: [0, 2]
+    normal: [3, 6]
+    complex: [7, 11]
+  complex_at_impact: 3
+providers:
+  claude: {adapter: claude, max_sessions: 3, quota_ceiling_pct: 90}
+  gemini: {adapter: gemini, enabled: false, max_sessions: 1}
+  codex: {adapter: codex, max_sessions: 2, quota_ceiling_pct: 90}
+profiles:
+  fast: {provider: claude, model: haiku, effort: low, access: read_only}
+  balanced: {provider: claude, model: sonnet, effort: medium, access: scoped_write}
+  deep: {provider: claude, model: opus, effort: medium, access: scoped_write}
+  review: {provider: claude, model: opus, effort: medium, access: read_only}
+routes:
+  explorer: {small: [fast], normal: [review], complex: [review]}
+  implementer: {small: [balanced], normal: [balanced], complex: [deep]}
+  reviewer: {small: [review], normal: [review], complex: [review]}
+native:
+  subagents: {mode: read_only}
+  advisor: {enabled: false, max_calls_per_task: 0}

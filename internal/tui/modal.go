@@ -1,0 +1,46 @@
+package tui
+
+func (m *Model) modalBox() []string {
+	md := m.modal
+	lines := []string{
+		m.kv("Target", md.req.ID+" "+md.name),
+		m.kv("Action", md.verb+" (disposition: "+md.req.Disposition+")"),
+		md.reason.View(),
+	}
+	if md.problem != "" {
+		lines = append(lines, m.theme.Paint("FAIL", "! "+md.problem))
+	}
+	lines = append(lines, "", "Enter confirm  Esc cancel")
+	w := 0
+	for _, l := range lines {
+		w = max(w, strWidth(l))
+	}
+	return m.theme.box(min(w+4, max(m.w-2, 10)), len(lines)+2, "Confirm", prefix(lines), true)
+}
+
+func prefix(ls []string) []string {
+	out := make([]string, len(ls))
+	for i, l := range ls {
+		out[i] = " " + l
+	}
+	return out
+}
+
+func (m *Model) helpBox() []string {
+	lines := []string{
+		"Tab / Shift-Tab  next / previous pane",
+		"1 2 3            jump to pane",
+		"Up Down j k      select",
+		"Enter            open detail (narrow screens)",
+		"[ ]              previous / next detail tab",
+		"/                filter   Esc clears",
+		"x f              drop / fail selected (asks first)",
+		"r                refresh now",
+		"?                this help   q quit",
+	}
+	w := 0
+	for _, l := range lines {
+		w = max(w, strWidth(l))
+	}
+	return m.theme.box(min(w+4, max(m.w-2, 10)), len(lines)+2, "Keys", prefix(lines), true)
+}

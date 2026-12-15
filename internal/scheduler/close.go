@@ -1,0 +1,155 @@
+package scheduler
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+
+	"acp/internal/store"
+	"acp/internal/task"
+	"acp/internal/terminal"
+)
+
+func (s *Scheduler) Close(ctx context.Context, id, byOwner string, d task.Disposition, reason string) error {
+	target, err := d.Target()
+	if err != nil {
+		return err
+	}
+	if d != task.Accepted && strings.TrimSpace(reason) == "" {
+		return errors.New("scheduler: a non-accepted disposition needs a reason")
+	}
+	var sess store.Session
+	err = s.Store.Tx(ctx, func(tx *store.Tx) error {
+		t, err := tx.Get(id)
+		if err != nil {
+			return err
+		}
+		if t.Owner == "" || t.Owner != byOwner {
+			return fmt.Errorf("%w: %q", ErrNotOwner, byOwner)
+		}
+		if err := tx.Move(id, t.State, target, reason); err != nil {
+			return err
+		}
+		sess, _ = tx.GetSession(SessionID(id))
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	s.dropBrief(id)
+	return s.killRecorded(ctx, sess)
+}
+
+func (s *Scheduler) Rework(ctx context.Context, id, byOwner string) error {
+	return s.Store.Tx(ctx, func(tx *store.Tx) error {
+		all, err := tx.List()
+		if err != nil {
+			return err
+		}
+		var t task.Ticket
+		g := task.Graph{}
+		byID := map[string]task.Ticket{}
+		for _, x := range all {
+			byID[x.ID] = x
+			if x.ID == id {
+				t = x
+			}
+			for _, d := range x.Deps {
+				g[x.ID] = append(g[x.ID], d.On)
+			}
+		}
+		if t.ID == "" {
+			return store.ErrNotFound
+		}
+		if t.Owner == "" || t.Owner != byOwner {
+			return ErrNotOwner
+		}
+
+		switch t.State {
+		case task.Closed, task.Failed, task.Stale:
+		default:
+			return fmt.Errorf("scheduler: %s is %s; close it as failed or dropped before reworking", id, t.State)
+		}
+		for _, dep := range g.Dependents(id) {
+			if byID[dep].State == task.Reserved {
+				return fmt.Errorf("scheduler: dependent %s is launching; retry in a moment", dep)
+			}
+		}
+		if _, err := tx.BumpGeneration(id); err != nil {
+			return err
+		}
+		if t.State != task.Stale {
+			if err := tx.Move(id, t.State, task.Stale, "rework requested"); err != nil {
+				return err
+			}
+		}
+		if err := tx.Move(id, task.Stale, task.Queued, "rework requeued"); err != nil {
+			return err
+		}
+		why := "upstream " + id + " reworked"
+		for _, dep := range g.Dependents(id) {
+			d := byID[dep]
+			switch d.State {
+			case task.Running, task.Uncertain, task.Reported:
+				if err := tx.Move(dep, d.State, task.Blocked, why+"; the owner must close it"); err != nil {
+					return err
+				}
+			case task.Blocked:
+				if err := tx.SetReason(dep, why+"; the owner must close it"); err != nil {
+					return err
+				}
+			case task.Queued, task.Closed:
+				if err := tx.Move(dep, d.State, task.Stale, why); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+}
+
+func (s *Scheduler) OperatorClose(ctx context.Context, id, attempt string, d task.Disposition, reason string) error {
+	if d == task.Accepted {
+		return errors.New("scheduler: acceptance is owner-only")
+	}
+	target, err := d.Target()
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(reason) == "" {
+		return errors.New("scheduler: a reason is required")
+	}
+	var sess store.Session
+	err = s.Store.Tx(ctx, func(tx *store.Tx) error {
+		t, err := tx.Get(id)
+		if err != nil {
+			return err
+		}
+		if t.Attempt != attempt {
+			return ErrChanged
+		}
+		if err := tx.Move(id, t.State, target, reason); err != nil {
+			return err
+		}
+		tx.Event(id, "operator-close", string(d)+": "+reason)
+		sess, _ = tx.GetSession(SessionID(id))
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	s.dropBrief(id)
+	return s.killRecorded(ctx, sess)
+}
+
+func (s *Scheduler) killRecorded(ctx context.Context, sess store.Session) error {
+	if sess.ID == "" {
+		return nil
+	}
+	h := terminal.Handle{Locator: sess.Locator, Birth: sess.Birth, AttemptID: sess.Attempt}
+	if err := s.Host.Kill(ctx, h); err != nil && !errors.Is(err, terminal.ErrGone) && !errors.Is(err, terminal.ErrIdentity) {
+		return err
+	}
+	return nil
+}

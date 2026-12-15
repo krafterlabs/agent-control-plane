@@ -1,0 +1,28 @@
+┌─ [1] Agents (1) ─────────────────┐┌─ T9b2c46e1ee Update docs ────────────────────────────────────┐
+│> WAIT  Update docs	 custom/any││ [Status] Output Deps Log                                     │
+│                                  ││                                                              │
+│                                  ││ State    WAIT reported                                       │
+│                                  ││ Reason   -                                                   │
+│                                  ││ Role     implementer                                         │
+│                                  ││ Provider custom                                              │
+│                                  ││ Model    any                                                 │
+│                                  ││ Effort   -                                                   │
+│                                  ││ Profile  gen                                                 │
+│                                  ││ Owner    ext-311437-1774602                                  │
+│                                  ││ Scope    x/**                                                │
+└──────────────────────────────────┘│ Attempt  att-a9ab4eaab0 · generation 1                       │
+┌─ [2] Queue (1) ──────────────────┐│                                                              │
+│  WAIT  Package build             ││                                                              │
+│                                  ││                                                              │
+│                                  ││                                                              │
+│                                  ││                                                              │
+│                                  ││                                                              │
+│                                  ││                                                              │
+│                                  ││                                                              │
+└──────────────────────────────────┘│                                                              │
+┌─ [3] Health ─────────────────────┐│                                                              │
+│ tmux · 0s ago                    ││                                                              │
+│ 2 WAIT                           ││                                                              │
+│ quota claude Unknown · codex Unk…││                                                              │
+└──────────────────────────────────┘└──────────────────────────────────────────────────────────────┘
+ Tab pane  ↑↓ select  x drop  f fail  [ ] tab  r refresh  ? help  q quit        ACP · tmux · 0s ago

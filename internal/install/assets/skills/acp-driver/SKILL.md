@@ -1,0 +1,43 @@
+---
+name: acp-driver
+description: Take part in ACP (agent control plane) work. Use when a task mentions an ACP ticket, ACP_TICKET, a brief file, `acp` commands, or when asked to delegate, launch, report, accept, close or rework work between coding agents.
+---
+
+# ACP driver
+
+ACP routes scoped tasks between coding agents. This skill is the one provider-neutral way to take part.
+
+## If you were handed a task (driver)
+
+1. Run `acp role driver`. ACP verifies your live process; a name you choose proves nothing.
+2. Read your brief: the ticket is in `$ACP_TICKET`, the text is in the file `$ACP_BRIEF_FILE`. Stay inside the write scope it names. Format: [references/brief.md](references/brief.md).
+3. Do the work and run the checks the brief asks for.
+4. Finish with `acp report --evidence "<what changed, which checks ran, what remains>"`. Format: [references/report.md](references/report.md).
+
+## If you delegate (orchestrator)
+
+1. Run `acp role orchestrator`. Only an orchestrator launches, closes or reworks.
+2. Preview first: `acp launch --preview ROLE --text "..." --paths "a/**"` is read-only and shows the chosen provider, the score and why other candidates were skipped.
+3. Launch: `acp launch ROLE --text "..." --paths "a/**" --score scope=1:reason`. Use `--receipt ID` so a retry cannot create a second ticket.
+4. Watch: `acp status [TICKET]`. Exit code 3 means the ticket is queued, not failed.
+5. Review the report, then `acp close TICKET` to accept, or `acp close TICKET --failed|--dropped --reason "..."`. Only the ticket's owner closes it, and never accept your own work.
+6. Redo a closed or failed ticket with `acp rework TICKET`. Its running dependents are held, not released.
+
+## Exit codes and what to do
+
+| Code | Meaning | Do |
+|---|---|---|
+| 0 | done | continue |
+| 1 | refused or failed | read the message; do not retry blindly |
+| 2 | bad usage | fix the command line |
+| 3 | queued | wait or check `acp status`; do not launch again |
+
+- `not permitted`: your role does not allow that command. Do not try to change roles to get around it.
+- `ticket changed` or a stale attempt: someone else acted first. Re-read `acp status` before doing anything.
+- A worker whose terminal vanished is Blocked, never relaunched automatically. Its owner decides: close it as failed or dropped, then rework if needed.
+- `acp quota record PROVIDER PERCENT` records a quota reading. `acp tick` notices vanished workers and admits queued work.
+- Run `acp doctor` when something about the environment looks wrong.
+
+## Rules
+
+Never edit outside your scope. Never accept your own work. Say plainly when a capability is unavailable instead of guessing. Do not put secrets in briefs or evidence.

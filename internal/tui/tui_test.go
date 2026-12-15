@@ -1,0 +1,696 @@
+package tui
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"testing"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
+	"go.uber.org/mock/gomock"
+)
+
+var update = flag.Bool("update", false, "rewrite golden frames")
+
+var t0 = time.Unix(1_700_000_000, 0)
+
+type fakeSrc struct {
+	snap   Snapshot
+	err    error
+	detail map[string]Detail
+	derr   error
+}
+
+func (f *fakeSrc) Snapshot(context.Context) (Snapshot, error) { return f.snap, f.err }
+func (f *fakeSrc) Detail(_ context.Context, id string) (Detail, error) {
+	return f.detail[id], f.derr
+}
+
+func sample() Snapshot {
+	return Snapshot{At: t0, Host: "tmux", Advisor: "off", Tickets: []Ticket{
+		{ID: "T1", State: "blocked", Name: "Verify release", Role: "reviewer", Provider: "Codex", Profile: "review", Model: "gpt-5.1-codex-max-extra-long-name", Effort: "high", Owner: "orch", Reason: "permission request · 45s", Scope: "handoffs/**", Attempt: "att-1", Generation: 2},
+		{ID: "T2", State: "running", Name: "Update docs", Role: "writer", Provider: "Claude", Profile: "balanced", Model: "sonnet", Effort: "medium", Attempt: "att-2", Generation: 1},
+		{ID: "T3", State: "closed", Name: "Review config", Role: "reviewer", Provider: "Cursor", Attempt: "att-3", Generation: 1},
+		{ID: "T4", State: "failed", Name: "Lint fixtures", Role: "implementer", Provider: "Gemini", Reason: "launch failed", Attempt: "att-4", Generation: 1},
+		{ID: "T5", State: "queued", Name: "Package build", Role: "implementer", Reason: "waiting for T1", Deps: []string{"T1"}, Generation: 1},
+		{ID: "T6", State: "queued", Name: "Update fixtures", Role: "implementer", Reason: "capacity", Generation: 1},
+	}, Native: []SubSummary{{Parent: "run-T1", Running: 1, Done: 1, Source: "provider hook events"}}}
+}
+
+func newModel(t testing.TB, snap Snapshot, th Theme, w, h int) (*Model, *fakeSrc, *MockActions) {
+	t.Helper()
+	src, act := &fakeSrc{snap: snap, detail: map[string]Detail{}}, NewMockActions(gomock.NewController(t))
+	m := New(src, act, th)
+	m.Interval = 0
+	m.now = func() time.Time { return t0.Add(2 * time.Second) }
+	m.Update(tea.WindowSizeMsg{Width: w, Height: h})
+	m.Update(SnapshotMsg{Snap: snap})
+	return m, src, act
+}
+
+func drive(m *Model, msg tea.Msg) {
+	var run func(tea.Cmd)
+	run = func(c tea.Cmd) {
+		if c == nil {
+			return
+		}
+		switch r := c().(type) {
+		case nil:
+		case tea.BatchMsg:
+			for _, x := range r {
+				run(x)
+			}
+		case tea.QuitMsg:
+		default:
+			_, next := m.Update(r)
+			run(next)
+		}
+	}
+	_, c := m.Update(msg)
+	run(c)
+}
+
+func key(s string) tea.Msg {
+	switch s {
+	case "tab":
+		return tea.KeyPressMsg{Code: tea.KeyTab}
+	case "enter":
+		return tea.KeyPressMsg{Code: tea.KeyEnter}
+	case "esc":
+		return tea.KeyPressMsg{Code: tea.KeyEscape}
+	case "down":
+		return tea.KeyPressMsg{Code: tea.KeyDown}
+	case "up":
+		return tea.KeyPressMsg{Code: tea.KeyUp}
+	}
+	r := []rune(s)
+	return tea.KeyPressMsg{Code: r[0], Text: s}
+}
+
+var themes = map[string]Theme{
+	"dark":    {Dark: true},
+	"light":   {Dark: false},
+	"nocolor": {NoColor: true},
+}
+
+var sizes = [][2]int{{140, 40}, {100, 28}, {70, 20}, {40, 10}}
+
+func TestFrameInvariants(t *testing.T) {
+	for name, th := range themes {
+		for _, sz := range sizes {
+			m, _, _ := newModel(t, sample(), th, sz[0], sz[1])
+			out := m.Render()
+			lines := strings.Split(out, "\n")
+			if len(lines) != sz[1] {
+				t.Errorf("%s %v: %d lines", name, sz, len(lines))
+			}
+			for i, l := range lines {
+				if w := ansi.StringWidth(l); w != sz[0] {
+					t.Errorf("%s %v line %d width %d: %q", name, sz, i, w, ansi.Strip(l))
+				}
+			}
+			if name == "nocolor" && strings.Contains(out, "\x1b") {
+				t.Errorf("NO_COLOR frame has escape codes at %v", sz)
+			}
+			if name != "nocolor" && sz[1] >= 12 && !strings.Contains(out, "\x1b[") {
+				t.Errorf("%s %v: expected color", name, sz)
+			}
+			plain := ansi.Strip(out)
+			if sz[1] >= 12 && (!strings.Contains(plain, "RUN") || !strings.Contains(plain, "HOLD")) || !strings.Contains(plain, "HOLD") {
+				t.Errorf("%s %v: status words missing:\n%s", name, sz, plain)
+			}
+		}
+	}
+}
+
+func TestGoldenFrames(t *testing.T) {
+	for _, sz := range sizes {
+		m, _, _ := newModel(t, sample(), Theme{NoColor: true}, sz[0], sz[1])
+		got := m.Render() + "\n"
+		p := filepath.Join("testdata", fmt.Sprintf("frame_%dx%d.txt", sz[0], sz[1]))
+		if *update {
+			os.WriteFile(p, []byte(got), 0o644)
+		}
+		want, err := os.ReadFile(p)
+		if err != nil || string(want) != got {
+			t.Errorf("%dx%d golden mismatch:\n%s\nwant:\n%s", sz[0], sz[1], got, want)
+		}
+	}
+}
+
+func TestEmptyAndLoadingStates(t *testing.T) {
+	src := &fakeSrc{detail: map[string]Detail{}}
+	m := New(src, NewMockActions(gomock.NewController(t)), Theme{NoColor: true})
+	m.Interval = 0
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 28})
+	if out := m.Render(); !strings.Contains(out, "loading") {
+		t.Errorf("loading state:\n%s", out)
+	}
+	m.Update(SnapshotMsg{Snap: Snapshot{At: t0, Host: "tmux"}})
+	out := m.Render()
+	if !strings.Contains(out, "No tickets yet") || !strings.Contains(out, "none") {
+		t.Errorf("empty state:\n%s", out)
+	}
+	for _, sz := range sizes {
+		m.Update(tea.WindowSizeMsg{Width: sz[0], Height: sz[1]})
+		if n := len(strings.Split(m.Render(), "\n")); n != sz[1] {
+			t.Errorf("empty %v: %d lines", sz, n)
+		}
+	}
+}
+
+func TestStaleKeepsLastSnapshot(t *testing.T) {
+	m, _, _ := newModel(t, sample(), Theme{NoColor: true}, 100, 28)
+	m.Update(SnapshotMsg{Err: errors.New("timeout")})
+	out := m.Render()
+	if !strings.Contains(out, "Update docs") || !strings.Contains(out, "STALE") {
+		t.Errorf("stale marking:\n%s", out)
+	}
+	m.Update(SnapshotMsg{Snap: sample()})
+	if strings.Contains(m.Render(), "refresh failed") {
+		t.Error("stale not cleared after recovery")
+	}
+}
+
+func TestSelectionSurvivesRefreshReorderAndResize(t *testing.T) {
+	m, _, _ := newModel(t, sample(), Theme{NoColor: true}, 100, 28)
+	drive(m, key("down"))
+	if got, _ := m.selected(); got.ID != "T2" {
+		t.Fatalf("selected %s", got.ID)
+	}
+	s := sample()
+	s.Tickets[0], s.Tickets[1] = s.Tickets[1], s.Tickets[0]
+	drive(m, SnapshotMsg{Snap: s})
+	if got, _ := m.selected(); got.ID != "T2" {
+		t.Fatalf("selection moved on reorder: %s", got.ID)
+	}
+	for _, sz := range sizes {
+		m.Update(tea.WindowSizeMsg{Width: sz[0], Height: sz[1]})
+		if got, _ := m.selected(); got.ID != "T2" {
+			t.Fatalf("selection lost at %v: %s", sz, got.ID)
+		}
+	}
+
+	s.Tickets = s.Tickets[:1]
+	drive(m, SnapshotMsg{Snap: s})
+	if _, ok := m.selected(); !ok {
+		t.Error("no selection after removal")
+	}
+}
+
+func TestNavigationFilterAndQuit(t *testing.T) {
+	m, _, _ := newModel(t, sample(), Theme{NoColor: true}, 100, 28)
+	drive(m, key("tab"))
+	if m.focus != paneQueue {
+		t.Fatal("tab")
+	}
+	drive(m, key("3"))
+	if m.focus != paneHealth {
+		t.Fatal("jump")
+	}
+	drive(m, key("1"))
+	drive(m, key("/"))
+	for _, r := range "docs" {
+		drive(m, key(string(r)))
+	}
+	drive(m, key("enter"))
+	if l := m.list(paneAgents); len(l) != 1 || l[0].ID != "T2" {
+		t.Fatalf("filter: %+v", l)
+	}
+	drive(m, key("esc"))
+	if len(m.list(paneAgents)) != 2 {
+		t.Fatal("esc did not clear filter")
+	}
+	_, cmd := m.Update(key("q"))
+	if _, ok := cmd().(tea.QuitMsg); !ok {
+		t.Fatal("q must quit")
+	}
+}
+
+func TestNarrowOneScreenAtATime(t *testing.T) {
+	m, _, _ := newModel(t, sample(), Theme{NoColor: true}, 40, 20)
+	out := m.Render()
+	if strings.Contains(out, "Status") || !strings.Contains(out, "Agents") {
+		t.Errorf("list screen:\n%s", out)
+	}
+	drive(m, key("enter"))
+	out = m.Render()
+	if !strings.Contains(out, "Status") || strings.Contains(out, "[2] Queue") {
+		t.Errorf("detail screen:\n%s", out)
+	}
+	drive(m, key("esc"))
+	if m.detail {
+		t.Error("esc must go back")
+	}
+}
+
+func TestGuardedAction(t *testing.T) {
+	m, _, act := newModel(t, sample(), Theme{NoColor: true}, 100, 28)
+	drive(m, key("x"))
+	out := m.Render()
+	if !strings.Contains(out, "Confirm") || !strings.Contains(out, "T1") || !strings.Contains(out, "Drop") {
+		t.Fatalf("modal missing target/action:\n%s", out)
+	}
+	drive(m, key("enter"))
+	if !strings.Contains(m.Render(), "a reason is required") {
+		t.Fatal("action ran without a reason")
+	}
+	drive(m, key("esc"))
+	drive(m, key("x"))
+	for _, r := range "obsolete" {
+		drive(m, key(string(r)))
+	}
+	act.EXPECT().Close(gomock.Any(), CloseRequest{ID: "T1", Attempt: "att-1", Disposition: "dropped", Reason: "obsolete"}).Return(nil)
+	drive(m, key("enter"))
+
+	act.EXPECT().Close(gomock.Any(), gomock.Any()).Return(errors.New("ticket changed"))
+	drive(m, key("f"))
+	for _, r := range "bad" {
+		drive(m, key(string(r)))
+	}
+	drive(m, key("enter"))
+	if !strings.Contains(m.Render(), "action failed: ticket changed") {
+		t.Errorf("error not shown:\n%s", m.Render())
+	}
+
+	drive(m, key("/"))
+	for _, r := range "config" {
+		drive(m, key(string(r)))
+	}
+	drive(m, key("enter"))
+	drive(m, key("x"))
+	if m.modal != nil {
+		t.Error("modal opened for a closed ticket")
+	}
+}
+
+func TestDetailUnknownWhenUnreadable(t *testing.T) {
+	m, src, _ := newModel(t, sample(), Theme{NoColor: true}, 100, 28)
+	src.detail["T1"] = Detail{OutputErr: "terminal gone"}
+	drive(m, key("]"))
+	if out := m.Render(); !strings.Contains(out, "Unknown: terminal gone") {
+		t.Errorf("unreadable output must show Unknown:\n%s", out)
+	}
+	src.derr = errors.New("timeout")
+	delete(m.loaded, "T1")
+	drive(m, key("["))
+	drive(m, key("]"))
+	if out := m.Render(); !strings.Contains(out, "Unknown: timeout") {
+		t.Errorf("timeout must show Unknown:\n%s", out)
+	}
+}
+
+func TestWideCharactersAndASCII(t *testing.T) {
+	s := sample()
+	s.Tickets[1].Name = "日本語のタスク 🙂 done"
+	for _, sz := range sizes {
+		m, _, _ := newModel(t, s, Theme{Dark: true}, sz[0], sz[1])
+		for i, l := range strings.Split(m.Render(), "\n") {
+			if w := ansi.StringWidth(l); w != sz[0] {
+				t.Errorf("wide %v line %d width %d", sz, i, w)
+			}
+		}
+	}
+	as := sample()
+	as.Tickets[0].Reason = "permission request - 45s"
+	m, _, _ := newModel(t, as, Theme{NoColor: true, ASCII: true}, 100, 28)
+	for _, r := range m.Render() {
+		if r > 127 && r != '\n' {
+			t.Fatalf("non-ASCII rune %q in ASCII mode", r)
+		}
+	}
+}
+
+func TestNativeSubagentsNestedNotCounted(t *testing.T) {
+	m, _, _ := newModel(t, sample(), Theme{NoColor: true}, 100, 28)
+	if out := m.Render(); !strings.Contains(out, "1 running · 1 done") {
+		t.Errorf("native summary missing:\n%s", out)
+	}
+	if n := len(m.list(paneAgents)) + len(m.list(paneQueue)); n != 4 {
+		t.Errorf("native subagents changed row count: %d", n)
+	}
+}
+
+func bigSnapshot(n int) Snapshot {
+	s := Snapshot{At: t0, Host: "tmux"}
+	for i := 0; i < n; i++ {
+		st := []string{"running", "queued", "closed", "blocked"}[i%4]
+		s.Tickets = append(s.Tickets, Ticket{ID: fmt.Sprintf("T%04d", i), State: st, Name: fmt.Sprintf("task number %d", i), Role: "implementer", Provider: "Claude"})
+	}
+	return s
+}
+
+func BenchmarkRender(b *testing.B) {
+	for _, n := range []int{100, 1000} {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			m, _, _ := newModel(b, bigSnapshot(n), Theme{Dark: true}, 140, 40)
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				m.Render()
+			}
+		})
+	}
+}
+
+func TestRenderCostBoundedByVisibleRows(t *testing.T) {
+	cost := func(n int) time.Duration {
+		m, _, _ := newModel(t, bigSnapshot(n), Theme{Dark: true}, 140, 40)
+		start := time.Now()
+		for i := 0; i < 50; i++ {
+			m.Render()
+		}
+		return time.Since(start) / 50
+	}
+	small, big := cost(100), cost(1000)
+	t.Logf("render: 100 rows %v, 1000 rows %v", small, big)
+	if big > 4*small+5*time.Millisecond {
+		t.Errorf("render cost grows with rows: 100 rows %v, 1000 rows %v", small, big)
+	}
+}
+
+func TestDepsShowsBothDirections(t *testing.T) {
+	m, _, _ := newModel(t, sample(), Theme{NoColor: true}, 100, 28)
+	drive(m, key("]"))
+	drive(m, key("]"))
+	if out := m.Render(); !strings.Contains(out, "Blocks:") || !strings.Contains(out, "T5 WAIT queued") {
+		t.Errorf("dependents missing:\n%s", out)
+	}
+	drive(m, key("2"))
+	if out := m.Render(); !strings.Contains(out, "Waits for:") || !strings.Contains(out, "T1 HOLD blocked") {
+		t.Errorf("prerequisites missing:\n%s", out)
+	}
+}
+
+func percentiles(d []time.Duration) (p50, p95 time.Duration) {
+	sort.Slice(d, func(i, j int) bool { return d[i] < d[j] })
+	return d[len(d)/2], d[len(d)*95/100]
+}
+
+func TestLatencyPercentiles(t *testing.T) {
+	var p95s [][2]time.Duration
+	for _, n := range []int{100, 1000} {
+		m, _, _ := newModel(t, bigSnapshot(n), Theme{Dark: true}, 140, 40)
+		snap := bigSnapshot(n)
+		var upd, rnd []time.Duration
+		for i := 0; i < 200; i++ {
+			s := time.Now()
+			m.Update(SnapshotMsg{Snap: snap})
+			upd = append(upd, time.Since(s))
+			s = time.Now()
+			m.Render()
+			rnd = append(rnd, time.Since(s))
+		}
+		u50, u95 := percentiles(upd)
+		r50, r95 := percentiles(rnd)
+		t.Logf("%4d rows: update p50 %v p95 %v | render p50 %v p95 %v", n, u50, u95, r50, r95)
+		p95s = append(p95s, [2]time.Duration{u95, r95})
+	}
+	if len(p95s) == 2 {
+		for i, c := range []struct {
+			name   string
+			factor time.Duration
+		}{{"update", 30}, {"render", 4}} {
+			if p95s[1][i] > c.factor*p95s[0][i]+10*time.Millisecond {
+				t.Errorf("%s p95 grows faster than expected: 100 rows %v, 1000 rows %v", c.name, p95s[0][i], p95s[1][i])
+			}
+		}
+	}
+}
+
+func TestDepsTransitiveChainMissingAndLease(t *testing.T) {
+	snap := Snapshot{At: t0, Host: "tmux", Tickets: []Ticket{
+		{ID: "A", State: "failed", Name: "root"},
+		{ID: "B", State: "stale", Name: "mid", Deps: []string{"A"}},
+		{ID: "C", State: "queued", Name: "leaf", Deps: []string{"B", "GONE"}, Reason: "write scope overlaps T9"},
+	}}
+	m, _, _ := newModel(t, snap, Theme{NoColor: true}, 100, 28)
+	drive(m, key("2"))
+	drive(m, key("down"))
+	drive(m, key("]"))
+	drive(m, key("]"))
+	out := m.Render()
+	for _, want := range []string{"Waits for:", "  B STALE stale", "    A FAIL failed", "  GONE MISSING", "Lease blocker: write scope overlaps T9"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
+
+	cyc := Snapshot{At: t0, Host: "x", Tickets: []Ticket{{ID: "X", State: "queued", Deps: []string{"Y"}}, {ID: "Y", State: "queued", Deps: []string{"X"}}}}
+	m2, _, _ := newModel(t, cyc, Theme{NoColor: true}, 100, 28)
+	drive(m2, key("2"))
+	drive(m2, key("]"))
+	drive(m2, key("]"))
+	_ = m2.Render()
+}
+
+func TestTerminalEscapesInDataAreNeutralized(t *testing.T) {
+	s := sample()
+	s.Tickets[0].Name = "evil\x1b]0;pwned\x07\x1b[31mred\x1b[2J"
+	s.Tickets[0].Reason = "line1\nline2\x08\x7f"
+	m, src, _ := newModel(t, s, Theme{NoColor: true}, 100, 28)
+	src.detail["T1"] = Detail{Output: "ok\x1b[2Jcleared\x1b]52;c;SGVsbG8=\x07 done", Log: []string{"x\x1b[31m"}}
+	drive(m, key("]"))
+	for i := 0; i < 2; i++ {
+		drive(m, tea.WindowSizeMsg{Width: 100, Height: 28})
+	}
+	for _, tab := range []int{0, 1, 3} {
+		m.tab = tab
+		drive(m, SnapshotMsg{Snap: s})
+		if out := m.Render(); strings.ContainsRune(out, '\x1b') || strings.ContainsRune(out, '\x07') || strings.ContainsRune(out, '\x7f') {
+			t.Fatalf("tab %d leaked control characters:\n%q", tab, out)
+		}
+	}
+	m.tab = 1
+	drive(m, tea.KeyPressMsg{Code: 'r', Text: "r"})
+	if out := m.Render(); !strings.Contains(out, "cleared done") {
+		t.Errorf("sanitized text should survive:\n%s", out)
+	}
+}
+
+func TestHealthShowsQuotaAndUnknown(t *testing.T) {
+	s := sample()
+	s.Quota = []QuotaEntry{{Provider: "claude", Percent: 31, Known: true}, {Provider: "codex"}, {Provider: "bad\x1b[2J", Percent: 5, Known: true}}
+	m, _, _ := newModel(t, s, Theme{NoColor: true}, 140, 40)
+	out := m.Render()
+	if !strings.Contains(out, "claude 31%") || !strings.Contains(out, "codex Unknown") || strings.ContainsRune(out, '\x1b') {
+		t.Errorf("quota line:\n%s", out)
+	}
+}
+
+func sgr(out, word string) string {
+	for _, l := range strings.Split(out, "\n") {
+		if i := strings.Index(l, word); i > 0 {
+			j := strings.LastIndex(l[:i], "\x1b[")
+			if j >= 0 {
+				return l[j : strings.Index(l[j:], "m")+j+1]
+			}
+		}
+	}
+	return ""
+}
+
+func TestColorCodingDistinguishesMeaning(t *testing.T) {
+	s := sample()
+	s.Quota = []QuotaEntry{{Provider: "a", Percent: 31, Ceiling: 90, Known: true}, {Provider: "b", Percent: 75, Ceiling: 90, Known: true}, {Provider: "c", Percent: 95, Ceiling: 90, Known: true}}
+	m, _, _ := newModel(t, s, Theme{Dark: true}, 140, 40)
+	out := m.Render()
+	seen := map[string]string{}
+	for _, w := range []string{"RUN", "FAIL", "WAIT", "HOLD", "DONE"} {
+		c := sgr(out, w)
+		if c == "" {
+			t.Fatalf("%s is not colored", w)
+		}
+		if other, dup := seen[c]; dup {
+			t.Errorf("%s and %s share a color", w, other)
+		}
+		seen[c] = w
+	}
+	low, mid, high := sgr(out, "31%"), sgr(out, "75%"), sgr(out, "95%")
+	if low == "" || low == mid || mid == high || low == high {
+		t.Errorf("quota severity colors must differ: %q %q %q", low, mid, high)
+	}
+	if k, d := sgr(out, "Tab"), sgr(out, "pane"); k == "" || k == d {
+		t.Errorf("hint keys must stand out from their descriptions: %q vs %q", k, d)
+	}
+}
+
+func TestNoColorEmitsNoEscapesAnywhere(t *testing.T) {
+	s := sample()
+	s.Quota = []QuotaEntry{{Provider: "a", Percent: 95, Known: true}}
+	m, _, _ := newModel(t, s, Theme{NoColor: true}, 140, 40)
+	if strings.ContainsRune(m.Render(), '\x1b') {
+		t.Error("NO_COLOR frame contains an escape sequence")
+	}
+}
+
+func TestSeverityBands(t *testing.T) {
+	for _, c := range []struct {
+		pct, ceiling int
+		want         string
+	}{{0, 0, "RUN"}, {69, 0, "RUN"}, {70, 0, "WAIT"}, {89, 0, "WAIT"}, {90, 0, "WAIT"}, {100, 0, "WAIT"},
+		{55, 80, "RUN"}, {56, 80, "WAIT"}, {63, 80, "WAIT"}, {80, 80, "FAIL"}, {85, 80, "FAIL"}} {
+		if got := Severity(c.pct, c.ceiling); got != c.want {
+			t.Errorf("%d%% with ceiling %d -> %s, want %s", c.pct, c.ceiling, got, c.want)
+		}
+	}
+}
+
+func TestRowShowsStateProviderModelEffort(t *testing.T) {
+	m, _, _ := newModel(t, sample(), Theme{NoColor: true}, 140, 40)
+	out := m.Render()
+	var row string
+	for _, l := range strings.Split(out, "\n") {
+		if strings.Contains(l, "Update docs") && strings.Contains(l, "RUN") {
+			row = l
+		}
+	}
+	if !strings.Contains(row, "RUN") || !strings.Contains(row, "Claude/sonnet medium") {
+		t.Fatalf("row lacks state word or provider/model effort:\n%s", out)
+	}
+}
+
+func TestDetailShowsProviderModelEffortProfileScope(t *testing.T) {
+	m, _, _ := newModel(t, sample(), Theme{NoColor: true}, 140, 40)
+	drive(m, key("1"))
+	for _, want := range []string{"Provider Codex", "Model    gpt-5.1-codex-max-extra-long-name", "Effort   high", "Profile  review", "Scope    handoffs/**", "State    HOLD"} {
+		if !strings.Contains(m.Render(), want) {
+			t.Fatalf("detail lacks %q:\n%s", want, m.Render())
+		}
+	}
+}
+
+func TestModelTruncatesFirstAndNeverOverflows(t *testing.T) {
+	for _, sz := range sizes {
+		m, _, _ := newModel(t, sample(), Theme{NoColor: true}, sz[0], sz[1])
+		for _, l := range strings.Split(m.Render(), "\n") {
+			if w := strWidth(l); w > sz[0] {
+				t.Fatalf("%dx%d line is %d wide: %q", sz[0], sz[1], w, l)
+			}
+		}
+	}
+	m, _, _ := newModel(t, sample(), Theme{NoColor: true}, 100, 28)
+	out := m.Render()
+	if !strings.Contains(out, "HOLD") || !strings.Contains(out, "Codex/gp") || !strings.Contains(out, "high") {
+		t.Fatalf("narrow row must keep state, provider and effort and cut the model:\n%s", out)
+	}
+	if strings.Contains(strings.Split(out, "\n")[1], "gpt-5.1-codex-max-extra-long-name") {
+		t.Fatalf("model not truncated in row:\n%s", out)
+	}
+}
+
+func TestArrowKeysMoveAcrossPanesAndInFilterMode(t *testing.T) {
+	m, _, _ := newModel(t, sample(), Theme{NoColor: true}, 100, 28)
+	for i := 0; i < 2; i++ {
+		drive(m, key("down"))
+	}
+	if got, _ := m.selected(); got.ID != "T5" || m.focus != paneQueue {
+		t.Fatalf("down past the last agent must enter the queue, got %s focus %d", got.ID, m.focus)
+	}
+	drive(m, key("up"))
+	if got, _ := m.selected(); got.ID != "T2" || m.focus != paneAgents {
+		t.Fatalf("up must return to the agents, got %s focus %d", got.ID, m.focus)
+	}
+	drive(m, key("3"))
+	drive(m, key("down"))
+	if got, _ := m.selected(); got.ID != "T1" || m.focus != paneAgents {
+		t.Fatalf("down on Health must select the first row, got %s focus %d", got.ID, m.focus)
+	}
+	drive(m, key("/"))
+	drive(m, key("down"))
+	if got, _ := m.selected(); got.ID != "T2" {
+		t.Fatalf("down while filtering must move the selection, got %s", got.ID)
+	}
+	if !m.filtering {
+		t.Fatal("arrow must not leave filter mode")
+	}
+}
+
+func TestVersionShownInFooterAndNeverWraps(t *testing.T) {
+	for _, c := range []struct{ ver, want string }{{"0.3.0", "acp v0.3.0"}, {"v0.3.0", "acp v0.3.0"}, {"dev", "acp dev"}, {"", "acp dev"}} {
+		for _, th := range []Theme{{NoColor: true}, {NoColor: true, ASCII: true}} {
+			s := sample()
+			s.Version = c.ver
+			m, _, _ := newModel(t, s, th, 100, 28)
+			lines := strings.Split(m.Render(), "\n")
+			last := lines[len(lines)-1]
+			if !strings.Contains(last, c.want) || strings.ContainsRune(m.Render(), '\x1b') {
+				t.Fatalf("%q: footer lacks %q: %q", c.ver, c.want, last)
+			}
+		}
+	}
+	s := sample()
+	s.Version = "0.3.0"
+	for _, sz := range sizes {
+		m, _, _ := newModel(t, s, Theme{NoColor: true}, sz[0], sz[1])
+		lines := strings.Split(m.Render(), "\n")
+		if len(lines) != sz[1] {
+			t.Fatalf("%v: %d lines", sz, len(lines))
+		}
+		for _, l := range lines {
+			if strWidth(l) > sz[0] {
+				t.Fatalf("%v overflow: %q", sz, l)
+			}
+		}
+		if !strings.Contains(m.Render(), "acp v0.3.0") {
+			t.Fatalf("%v lost the version:\n%s", sz, m.Render())
+		}
+	}
+}
+
+func TestTerminalTicketsLeaveTheAgentsPane(t *testing.T) {
+	s := sample()
+	s.Tickets = append(s.Tickets,
+		Ticket{ID: "T7", State: "dropped", Name: "Dropped one", Role: "implementer"},
+		Ticket{ID: "T8", State: "uncertain", Name: "Lost process", Role: "implementer", Provider: "Claude"})
+	m, _, _ := newModel(t, s, Theme{NoColor: true}, 100, 28)
+	out := m.Render()
+	for _, gone := range []string{"Dropped one", "Review config", "Lint fixtures"} {
+		if strings.Contains(strings.Split(out, "[2] Queue")[0], gone) {
+			t.Fatalf("%q must not show as an agent:\n%s", gone, out)
+		}
+	}
+	if !strings.Contains(out, "HOLD  Lost process") || !strings.Contains(out, "Agents (3)") {
+		t.Fatalf("live tickets must stay:\n%s", out)
+	}
+	drive(m, key("/"))
+	for _, r := range "dropped" {
+		drive(m, key(string(r)))
+	}
+	if l := m.list(paneAgents); len(l) != 1 || l[0].ID != "T7" {
+		t.Fatalf("filter must still reach hidden tickets: %+v", l)
+	}
+}
+
+func TestHealthListsEveryProviderOnItsOwnLine(t *testing.T) {
+	s := sample()
+	s.Quota = []QuotaEntry{{Provider: "agy"}, {Provider: "claude", Percent: 31, Known: true}, {Provider: "codex", Off: true}}
+	m, _, _ := newModel(t, s, Theme{NoColor: true}, 100, 28)
+	out := m.Render()
+	for _, want := range []string{"agy Unknown", "claude 31%", "codex off"} {
+		n := 0
+		for _, l := range strings.Split(out, "\n") {
+			if strings.Contains(l, want) {
+				n++
+				if strings.Contains(l, "claude 31%") && strings.Contains(l, "agy Unknown") {
+					t.Fatalf("providers share a line:\n%s", out)
+				}
+			}
+		}
+		if n != 1 {
+			t.Fatalf("%q appears %d times:\n%s", want, n, out)
+		}
+	}
+	m, _, _ = newModel(t, s, Theme{NoColor: true}, 40, 12)
+	for _, l := range strings.Split(m.Render(), "\n") {
+		if strWidth(l) > 40 {
+			t.Fatalf("overflow: %q", l)
+		}
+	}
+}

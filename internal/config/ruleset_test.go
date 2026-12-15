@@ -1,0 +1,203 @@
+package config
+
+import (
+	"flag"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"acp/internal/task"
+)
+
+var update = flag.Bool("update", false, "rewrite golden files")
+
+func TestDefaultsValid(t *testing.T) {
+	r, err := Defaults()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Generation() != r.Generation() || len(r.Generation()) != 12 {
+		t.Fatal("generation unstable")
+	}
+}
+
+func TestInvalid(t *testing.T) {
+	cases := map[string]struct{ yaml, want string }{
+		"unknown key":       {"version: 1\nbogus: 1\n", "invalid keys: bogus"},
+		"duplicate key":     {"version: 1\nversion: 1\n", "already defined"},
+		"dangling profile":  {"routes:\n  implementer:\n    small: [nope]\n", `unknown profile "nope"`},
+		"dangling provider": {"profiles:\n  x: {provider: ghost, model: m, effort: low, access: read_only}\n", `unknown provider "ghost"`},
+		"bad band":          {"scoring:\n  bands:\n    small: [0, 3]\n", "not contiguous"},
+		"zero cap":          {"providers:\n  claude: {adapter: claude, max_sessions: 0}\n", "max_sessions must be positive"},
+		"bad effort":        {"profiles:\n  fast: {provider: claude, model: haiku, effort: turbo, access: read_only}\n", "unsupported by adapter"},
+		"gemini effort":     {"providers:\n  gemini: {adapter: gemini, enabled: true, max_sessions: 1}\nprofiles:\n  g: {provider: gemini, model: m, effort: high, access: read_only}\n", "unsupported by adapter"},
+		"bad access":        {"profiles:\n  fast: {provider: claude, model: haiku, access: root}\n", "must be read_only"},
+		"bad version":       {"version: 2\n", "unsupported version"},
+		"not yaml":          {"version: [", "ruleset:"},
+		"weak type":         {"providers:\n  claude: {adapter: claude, max_sessions: two}\n", "ruleset:"},
+		"string as list":    {"providers:\n  gen: {adapter: generic, max_sessions: 1, command: echo}\n", "ruleset:"},
+	}
+	for name, c := range cases {
+		_, err := Parse([]byte(c.yaml))
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: err=%v want %q", name, err, c.want)
+		}
+	}
+}
+
+func TestOverlay(t *testing.T) {
+	r, err := Parse([]byte("providers:\n  claude: {adapter: claude, max_sessions: 5}\nroutes:\n  implementer:\n    small: [deep]\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Providers["claude"].MaxSessions != 5 || r.Providers["codex"].MaxSessions != 2 {
+		t.Error("named map overlay")
+	}
+	if got := r.Routes["implementer"]["small"]; len(got) != 1 || got[0] != "deep" {
+		t.Errorf("list not replaced: %v", got)
+	}
+	if got := r.Routes["implementer"]["normal"]; len(got) != 1 || got[0] != "balanced" {
+		t.Errorf("sibling lost: %v", got)
+	}
+}
+
+func TestLoadMissing(t *testing.T) {
+	if _, err := Load(filepath.Join(t.TempDir(), "none.yaml")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func sc(s, u, i, c int) task.Scores {
+	return task.Scores{Scope: s, Uncertainty: u, Impact: i, Coordination: c}
+}
+
+func TestRouteGolden(t *testing.T) {
+	r, _ := Defaults()
+	f := false
+	r2, _ := Parse([]byte("providers:\n  gemini: {adapter: gemini, enabled: false, max_sessions: 1}\n"))
+	_ = f
+	cases := []struct {
+		name string
+		rs   *Ruleset
+		in   RouteInput
+	}{
+		{"small", r, RouteInput{Role: "implementer", Scores: sc(1, 0, 0, 0)}},
+		{"normal", r, RouteInput{Role: "implementer", Scores: sc(2, 1, 1, 1)}},
+		{"complex", r, RouteInput{Role: "implementer", Scores: sc(3, 3, 1, 0)}},
+		{"impact override", r, RouteInput{Role: "implementer", Scores: sc(0, 0, 3, 0)}},
+		{"low quota", r, RouteInput{Role: "implementer", Scores: sc(2, 1, 1, 0), Quota: map[string]int{"claude": 95}}},
+		{"at cap", r, RouteInput{Role: "reviewer", Scores: sc(1, 0, 0, 0), Live: map[string]int{"codex": 2}}},
+		{"known quota", r, RouteInput{Role: "reviewer", Scores: sc(1, 0, 0, 0), Quota: map[string]int{"codex": 48}}},
+		{"disabled provider", r2, RouteInput{Role: "explorer", Scores: sc(0, 0, 0, 0)}},
+	}
+	for _, c := range cases {
+		ex, err := c.rs.Route(c.in)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		golden := filepath.Join("testdata", strings.ReplaceAll(c.name, " ", "_")+".golden")
+		got := ex.String()
+		if *update {
+			os.WriteFile(golden, []byte(got), 0o644)
+		}
+		want, err := os.ReadFile(golden)
+		if err != nil || string(want) != got {
+			t.Errorf("%s golden mismatch:\n%s\nwant:\n%s", c.name, got, want)
+		}
+		if again, _ := c.rs.Route(c.in); again.String() != got {
+			t.Errorf("%s unstable", c.name)
+		}
+	}
+	ex, _ := r.Route(RouteInput{Role: "implementer", Scores: sc(0, 0, 3, 0)})
+	if ex.Band != "complex" || ex.Chosen != "deep" {
+		t.Errorf("impact override: %+v", ex)
+	}
+
+	ex, _ = r.Route(RouteInput{Role: "reviewer", Scores: sc(1, 0, 0, 0), Live: map[string]int{"claude": 9}})
+	if ex.Chosen != "" || !strings.Contains(ex.String(), "queued") {
+		t.Errorf("expected queued: %s", ex)
+	}
+	if _, err := r.Route(RouteInput{Role: "ghost"}); err == nil {
+		t.Error("unknown role")
+	}
+}
+
+func FuzzParse(f *testing.F) {
+	f.Add([]byte("version: 1\n"))
+	f.Add([]byte("providers: {a: {adapter: x, max_sessions: -1}}"))
+	f.Add([]byte("routes: {r: {small: []}}\n"))
+	f.Fuzz(func(t *testing.T, data []byte) {
+		r, err := Parse(data)
+		if err == nil {
+
+			r.Route(RouteInput{Role: "implementer"})
+			if r.Generation() != r.Generation() {
+				t.Fatal("unstable generation")
+			}
+		}
+	})
+}
+
+func TestKeysAreCaseInsensitiveAndDotsSurvive(t *testing.T) {
+	r, err := Parse([]byte("models:\n  gpt-5.1: some-id\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Models["gpt-5.1"] != "some-id" {
+		t.Errorf("a key containing a dot was split: %v", r.Models)
+	}
+	if _, err := Parse([]byte("providers:\n  Claude: {adapter: claude, max_sessions: 1}\n")); err == nil || !strings.Contains(err.Error(), "must be lowercase") {
+		t.Errorf("a mixed-case key must be rejected, not merged into the lowercase entry: %v", err)
+	}
+	if _, err := Parse([]byte("profiles:\n  x: {provider: Claude, model: m, effort: low, access: read_only}\n")); err == nil || !strings.Contains(err.Error(), "lowercase") {
+		t.Errorf("a mixed-case reference must explain that keys are lowercase: %v", err)
+	}
+}
+
+func TestEnvironmentNeverBecomesConfig(t *testing.T) {
+	t.Setenv("ACP_TICKET", "T-1")
+	t.Setenv("ACP_VERSION", "9")
+	t.Setenv("ACP_PROVIDERS_CLAUDE_MAX_SESSIONS", "99")
+	r, err := Parse(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Version != 1 || r.Providers["claude"].MaxSessions == 99 {
+		t.Fatal("worker environment leaked into the ruleset")
+	}
+}
+
+func TestRetentionDays(t *testing.T) {
+	r, err := Defaults()
+	if err != nil || r.RetentionDays != 90 {
+		t.Fatalf("default %d %v", r.RetentionDays, err)
+	}
+	if _, err := Parse([]byte("retention_days: -1\n")); err == nil {
+		t.Fatal("negative retention accepted")
+	}
+	r, err = Parse([]byte("retention_days: 0\n"))
+	if err != nil || r.RetentionDays != 0 {
+		t.Fatalf("zero: %d %v", r.RetentionDays, err)
+	}
+}
+
+func TestDefaultRoutesUseLaunchableProfiles(t *testing.T) {
+	r, err := Defaults()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for role, bands := range r.Routes {
+		for band, list := range bands {
+			for _, name := range list {
+				p := r.Profiles[name]
+				if p.ModelRef != "" || p.Model == "" {
+					t.Errorf("routes.%s.%s profile %q needs an operator model_ref, not launchable by default", role, band, name)
+				}
+				if p.Provider != "claude" {
+					t.Errorf("routes.%s.%s profile %q uses provider %q, want claude", role, band, name, p.Provider)
+				}
+			}
+		}
+	}
+}

@@ -1,0 +1,11 @@
+package session
+
+import "errors"
+
+var ErrNotPermitted = errors.New("session: not permitted")
+
+var ErrUnknownCaller = errors.New("session: caller is not an enrolled session (run `acp role driver|orchestrator`)")
+
+var ErrNotEnrolled = errors.New("session: not enrolled")
+
+var interpreters = map[string]bool{"node": true, "bun": true, "deno": true, "npx": true}

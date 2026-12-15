@@ -1,0 +1,7 @@
+role explorer
+scores scope=0 uncertainty=0 impact=0 coordination=0 total=0
+band small
+rule routes.explorer.small
+generation 1d96a4deb62c
+1. fast eligible (quota Unknown)
+result fast

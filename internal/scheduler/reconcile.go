@@ -1,0 +1,72 @@
+package scheduler
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"acp/internal/store"
+	"acp/internal/task"
+	"acp/internal/terminal"
+)
+
+func (s *Scheduler) Reconcile(ctx context.Context) error {
+	obs, err := s.Host.Inventory(ctx)
+	if err != nil {
+		return err
+	}
+	live := map[string]terminal.Observation{}
+	for _, o := range obs {
+		if o.Alive && o.AttemptID != "" {
+			live[o.AttemptID] = o
+		}
+	}
+	return s.Store.Tx(ctx, func(tx *store.Tx) error {
+		ts, err := tx.List(task.Reserved, task.Uncertain, task.Running)
+		if err != nil {
+			return err
+		}
+		for _, t := range ts {
+			o, ok := live[t.Attempt]
+			switch {
+			case ok && t.State != task.Running:
+				if err := tx.PutSession(store.Session{ID: SessionID(t.ID), Role: t.Brief.Role, Locator: o.Locator, Birth: o.Birth, Attempt: o.AttemptID}); err != nil {
+					return err
+				}
+				if err := tx.Move(t.ID, t.State, task.Running, "adopted after reconcile"); err != nil {
+					return err
+				}
+			case !ok && t.State == task.Running:
+
+				if err := tx.Move(t.ID, task.Running, task.Blocked, "terminal lost: not observed after launch; the owner must close it as failed or dropped, then resubmit"); err != nil {
+					return err
+				}
+			case !ok && t.State != task.Running:
+				age := s.now().Sub(time.UnixMilli(t.ReservedAt))
+				if age < s.grace() {
+					continue
+				}
+				if err := tx.Move(t.ID, t.State, task.Queued, "reservation absent after reconcile"); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+}
+
+func (s *Scheduler) Report(ctx context.Context, id, bySession, evidence string) error {
+	return s.Store.Tx(ctx, func(tx *store.Tx) error {
+		t, err := tx.Get(id)
+		if err != nil {
+			return err
+		}
+		if bySession != SessionID(id) {
+			return fmt.Errorf("%w: %s", ErrNotOwner, bySession)
+		}
+		if err := tx.Move(id, t.State, task.Reported, ""); err != nil {
+			return err
+		}
+		return tx.Event(id, "report", evidence)
+	})
+}

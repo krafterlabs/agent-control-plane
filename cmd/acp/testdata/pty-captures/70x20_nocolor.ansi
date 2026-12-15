@@ -1,0 +1,20 @@
+┌─ [1] Agents (1) ─────────┐┌─ T9b2c46e1ee Update docs ──────────────┐
+│> WAIT  Update docs custom││ [Status] Output Deps Log			│
+│                          ││                                        │
+│                          ││ State    WAIT reported			│
+│                          ││ Reason   -                             │
+│                          ││ Role     implementer			│
+│                          ││ Provider custom                        │
+│                          ││ Model    any                           │
+└──────────────────────────┘│ Effort   -                             │
+┌─ [2] Queue (1) ──────────┐│ Profile  gen                           │
+│  WAIT  Package build     ││ Owner    ext-311437-1774602		│
+│                          ││ Scope    x/**                          │
+│                          ││ Attempt  att-a9ab4eaab0 · generation 1 │
+│                          ││                                        │
+└──────────────────────────┘│                                        │
+┌─ [3] Health ─────────────┐│                                        │
+│ 2 WAIT                   ││                                        │
+│ quota claude Unknown · c…││                                        │
+└──────────────────────────┘└────────────────────────────────────────┘
+ Tab pane  ↑↓ select  x drop  ? help  q quit	  ACP · tmux · 0s ago

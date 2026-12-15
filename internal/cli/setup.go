@@ -1,0 +1,135 @@
+package cli
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+
+	"acp/internal/app"
+	"acp/internal/install"
+)
+
+func cmdSetup(ctx context.Context, args []string, io IO) (int, error) {
+	fs := newFlags("setup", io)
+	plan := fs.Bool("plan", false, "show what would change; write nothing")
+	apply := fs.Bool("apply", false, "apply the plan")
+	rollback := fs.Bool("rollback", false, "restore the previous (or --generation) state")
+	dry := fs.Bool("dry-run", false, "with --rollback: only list what would change")
+	gen := fs.String("generation", "", "with --rollback: restore this generation (0 removes everything managed)")
+	home := fs.String("home", "", "install into this directory instead of $HOME (scratch)")
+	global := fs.Bool("g", false, "install for every supported host in the home directory")
+	fs.BoolVar(global, "global", false, "same as -g")
+	bin := fs.String("binary", "", "executable to install (default: this one)")
+	if err := parse(fs, io, args); err != nil {
+		return ExitUsage, err
+	}
+	if *global && *home != "" {
+		return ExitUsage, usageError{"-g and --home cannot be used together"}
+	}
+	if *global && !*plan && !*apply && !*rollback {
+		*apply = true
+	}
+	modes := 0
+	for _, b := range []bool{*plan, *apply, *rollback} {
+		if b {
+			modes++
+		}
+	}
+	if modes != 1 {
+		return ExitUsage, usageError{"choose exactly one of --plan, --apply, --rollback"}
+	}
+	var l install.Layout
+	if *global && io.Getenv("ACP_INSTALL_HOME") != "" {
+		*home = io.Getenv("ACP_INSTALL_HOME")
+	}
+	if *home != "" {
+		l = install.Layout{Home: *home, StateDir: filepath.Join(*home, ".local", "state", "acp", "install", "go")}
+	} else {
+		h, err := os.UserHomeDir()
+		if err != nil {
+			return ExitError, err
+		}
+		paths, err := app.ResolvePaths(io.Getenv)
+		if err != nil {
+			return ExitError, err
+		}
+		l = install.Layout{Home: h, StateDir: filepath.Join(paths.State, "install", "go")}
+		if !*plan && !*dry && !*global {
+			return ExitError, fmt.Errorf("refusing to modify the live home: use `acp setup -g` to install for every host, or `--home DIR` for a scratch directory")
+		}
+	}
+
+	if *rollback {
+		var target *int
+		if *gen != "" {
+			n, err := strconv.Atoi(*gen)
+			if err != nil || n < 0 {
+				return ExitUsage, usageError{"bad --generation"}
+			}
+			target = &n
+		}
+		did, err := l.Rollback(target, *dry)
+		for _, d := range did {
+			prefix := ""
+			if *dry {
+				prefix = "dry-run "
+			}
+			fmt.Fprintf(io.Out, "%s%s\n", prefix, d)
+		}
+		if err != nil {
+			return ExitError, err
+		}
+		return ExitOK, nil
+	}
+	var exe []byte
+	path := *bin
+	if path == "" {
+		var err error
+		if path, err = os.Executable(); err != nil {
+			return ExitError, err
+		}
+	}
+	exe, err := os.ReadFile(path)
+	if err != nil {
+		return ExitError, err
+	}
+	var extra []install.Role
+	if paths, perr := app.ResolvePaths(io.Getenv); perr == nil {
+		if extra, err = install.LoadRoles(paths.RolesDir()); err != nil {
+			return ExitError, err
+		}
+	}
+	items, err := install.Desired(exe, extra...)
+	if err != nil {
+		return ExitError, err
+	}
+	var acts []install.Action
+	if *plan {
+		acts, err = l.Plan(items)
+	} else {
+		acts, err = l.Apply(items, install.Options{})
+	}
+	for _, a := range acts {
+		if a.Op == "noop" {
+			continue
+		}
+		label := a.Op
+		if *plan {
+			label = "dry-run " + a.Op
+		}
+		if a.Reason != "" {
+			fmt.Fprintf(io.Out, "%s %s (%s)\n", label, a.Rel, a.Reason)
+		} else {
+			fmt.Fprintf(io.Out, "%s %s\n", label, a.Rel)
+		}
+	}
+	if err != nil {
+		return ExitError, err
+	}
+	if *plan && len(install.Conflicts(acts)) > 0 {
+		return ExitError, nil
+	}
+	return ExitOK, nil
+}

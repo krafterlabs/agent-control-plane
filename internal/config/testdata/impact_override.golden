@@ -1,0 +1,7 @@
+role implementer
+scores scope=0 uncertainty=0 impact=3 coordination=0 total=3
+band complex
+rule routes.implementer.complex
+generation 1d96a4deb62c
+1. deep eligible (quota Unknown)
+result deep

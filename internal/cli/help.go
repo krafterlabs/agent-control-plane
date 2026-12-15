@@ -1,0 +1,86 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"io"
+	"strings"
+)
+
+var errHelpShown = fmt.Errorf("help shown")
+
+var helpGroups = []string{"Start here", "Work on tickets", "Providers", "Session and tools"}
+
+var commandTable = []helpEntry{
+	{"doctor", "Start here", "", "Check ruleset, ledger, tmux, provider flags and PATH", "acp doctor [--json]", "acp doctor --json"},
+	{"setup", "Start here", " -g", "Install agents, skills and hooks for every host (--plan to preview, --rollback to undo)", "acp setup -g [--plan|--rollback]  |  acp setup --home DIR --plan|--apply|--rollback", "acp setup -g --plan"},
+	{"tui", "Start here", "", "Open the dashboard", "acp tui [--ascii]", "acp tui"},
+	{"launch", "Work on tickets", "", "Submit a ticket or preview its routing (alias: pick)", "acp launch [--preview] ROLE[/KIND] [PRIORITY] (--brief FILE | --text TEXT) [flags]", "acp launch implementer --name \"Add tests\" --paths 'internal/cli/**' --text \"Add flag tests\""},
+	{"status", "Work on tickets", " [TICKET]", "Show one ticket or the queue (alias: queue)", "acp status [TICKET] [--json]", "acp status --json"},
+	{"report", "Work on tickets", " TICKET", "Report work done with verification evidence", "acp report TICKET --evidence TEXT", "acp report T1234 --evidence \"go test ./... passed\""},
+	{"close", "Work on tickets", " TICKET", "Accept, fail or drop a ticket (orchestrator)", "acp close TICKET [--failed|--dropped --reason TEXT]", "acp close T1234 --failed --reason \"tests failed\""},
+	{"rework", "Work on tickets", " TICKET", "Requeue a closed, failed or stale ticket (orchestrator)", "acp rework TICKET", "acp rework T1234"},
+	{"quota", "Providers", "", "Record or show provider quota readings (record | status)", "acp quota record PROVIDER PERCENT [--pool NAME] [--ttl DURATION | --resets YYYY-MM-DD]  |  acp quota status [--json]", "acp quota record claude 72 --pool weekly"},
+	{"role", "Session and tools", "", "Enroll this process as driver or orchestrator", "acp role [--json] driver|orchestrator", "acp role orchestrator"},
+	{"state", "Session and tools", " --json", "Print a JSON snapshot of the control plane", "acp state --json", "acp state --json"},
+	{"tick", "Session and tools", "", "Run one scheduler pass (reconcile and admit)", "acp tick", "acp tick"},
+	{"version", "Session and tools", "", "Print the version", "acp version", "acp version"},
+	{"hook", "", "", "Ingest a host subagent or advisor hook payload from stdin (called by installed hooks)", "acp hook PROVIDER subagent-start|subagent-stop|advisor", "echo '{\"session_id\":\"s\",\"agent_id\":\"a\"}' | acp hook claude subagent-start"},
+}
+
+func topHelp() string {
+	var b strings.Builder
+	b.WriteString("acp - local control plane for coding agents\n\n")
+	b.WriteString("Usage: acp <command> [options]\n       acp help <command>     show details for one command\n")
+	for _, g := range helpGroups {
+		fmt.Fprintf(&b, "\n%s:\n", g)
+		for _, e := range commandTable {
+			if e.Group == g {
+				fmt.Fprintf(&b, "  %-22s %s\n", e.Name+e.Args, e.Desc)
+			}
+		}
+	}
+	b.WriteString("\nExit codes: 0 ok, 1 error, 2 usage, 3 ticket queued.\nRun 'acp <command> -h' for the flags of one command.\n")
+	return b.String()
+}
+
+func helpEntryFor(name string) (helpEntry, bool) {
+	switch name {
+	case "pick":
+		name = "launch"
+	case "queue":
+		name = "status"
+	case "--version":
+		name = "version"
+	}
+	for _, e := range commandTable {
+		if e.Name == name {
+			return e, true
+		}
+	}
+	return helpEntry{}, false
+}
+
+func printHelp(w io.Writer, name string, fs *flag.FlagSet) {
+	e, ok := helpEntryFor(name)
+	if !ok {
+		return
+	}
+	fmt.Fprintf(w, "%s\n\nUsage:\n  %s\n", e.Desc, e.Usage)
+	if fs != nil {
+		anyFlag := false
+		fs.VisitAll(func(*flag.Flag) { anyFlag = true })
+		if anyFlag {
+			fmt.Fprint(w, "\nFlags:\n")
+			prev := fs.Output()
+			fs.SetOutput(w)
+			fs.PrintDefaults()
+			fs.SetOutput(prev)
+		}
+	}
+	fmt.Fprintf(w, "\nExample:\n  %s\n", e.Example)
+}
+
+func isHelpFlag(a string) bool {
+	return a == "-h" || a == "--help" || a == "-help"
+}

@@ -1,0 +1,100 @@
+package install
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestEmbeddedRolesParse(t *testing.T) {
+	rs, err := Roles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for _, r := range rs {
+		got[r.Name] = r.ReadOnly
+	}
+	for _, want := range []string{"orchestrator", "implementer", "writer", "reviewer", "explorer", "researcher", "designer"} {
+		if _, ok := got[want]; !ok {
+			t.Errorf("role %s missing", want)
+		}
+	}
+	if !got["reviewer"] || !got["explorer"] || got["implementer"] {
+		t.Errorf("access wrong: %v", got)
+	}
+}
+
+func TestParseRoleRejectsBadFiles(t *testing.T) {
+	cases := map[string]string{
+		"no frontmatter":  "just text",
+		"missing desc":    "---\nname: x\naccess: read\n---\nbody",
+		"bad access":      "---\nname: x\ndescription: d\naccess: root\n---\nbody",
+		"name mismatch":   "---\nname: other\ndescription: d\naccess: read\n---\nbody",
+		"empty body":      "---\nname: x\ndescription: d\naccess: read\n---\n",
+		"unknown key":     "---\nname: x\ndescription: d\naccess: read\nmodel: z\n---\nbody",
+		"bad name chars":  "---\nname: X Y\ndescription: d\naccess: read\n---\nbody",
+		"description eol": "---\nname: x\ndescription: \"a\\nb\"\naccess: read\n---\nbody",
+	}
+	for name, src := range cases {
+		file := "x.md"
+		if name == "bad name chars" {
+			file = "X Y.md"
+		}
+		if _, err := ParseRole(file, []byte(src)); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	if _, err := ParseRole("x.md", []byte("---\nname: x\ndescription: d\naccess: read\n---\nbody")); err != nil {
+		t.Errorf("valid role rejected: %v", err)
+	}
+}
+
+func TestEveryRoleIsInstalledForEveryHost(t *testing.T) {
+	rs, _ := Roles()
+	its := items(t, "bin")
+	have := map[string]bool{}
+	for _, it := range its {
+		have[it.Rel] = true
+	}
+	for _, h := range Hosts {
+		for _, r := range rs {
+			if rel := h.AgentRel(r.Name); !have[rel] {
+				t.Errorf("%s not installed", rel)
+			}
+		}
+	}
+}
+
+func TestExtraRoleIsAddedAndOverridesBuiltin(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "security.md"), []byte("---\nname: security\ndescription: Audits for vulnerabilities.\naccess: read\n---\nYou audit."), 0o644)
+	os.WriteFile(filepath.Join(dir, "writer.md"), []byte("---\nname: writer\ndescription: Custom writer.\naccess: write\n---\nCustom body."), 0o644)
+	extra, err := LoadRoles(dir)
+	if err != nil || len(extra) != 2 {
+		t.Fatalf("load: %v %v", extra, err)
+	}
+	its, err := Desired([]byte("bin"), extra...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sec, writer string
+	for _, it := range its {
+		switch it.Rel {
+		case ".claude/agents/acp-security.md":
+			sec = string(it.Content)
+		case ".claude/agents/acp-writer.md":
+			writer = string(it.Content)
+		}
+	}
+	if !strings.Contains(sec, "You audit.") || strings.Contains(sec, "Edit") {
+		t.Errorf("security agent: %q", sec)
+	}
+	if !strings.Contains(writer, "Custom body.") {
+		t.Errorf("override lost: %q", writer)
+	}
+	if missing, err := LoadRoles(filepath.Join(dir, "nope")); err != nil || len(missing) != 0 {
+		t.Errorf("missing dir should be empty: %v %v", missing, err)
+	}
+}

@@ -1,0 +1,264 @@
+# Architecture decision records
+
+Every design decision in one place, compressed. Each entry has a number, title, status, the decision and its consequence. Statuses: Accepted, Proposed (written, awaiting owner approval; "implemented" means the code already follows it), Superseded.
+
+## Contents
+
+| # | Title | Status |
+|---|---|---|
+| [0001](#0001-python-core-behind-a-backend-adapter) | Python core behind a backend adapter | Superseded by 0022 |
+| [0002](#0002-name-the-tool-acp-drop-the-fleet-alias) | Name the tool `acp`; drop `fleet` | Accepted |
+| [0003](#0003-the-tui-is-its-own-package) | The TUI is its own package | Superseded by 0022 |
+| [0004](#0004-native-fast-lazygit-style-tui) | Native lazygit-style TUI | Proposed, settled by 0012 |
+| [0005](#0005-make-setup-is-the-only-live-writer) | `make setup` is the only live writer | Accepted |
+| [0006](#0006-orchestrators-delegate-through-acp-launch) | Orchestrators delegate through `acp launch` | Accepted |
+| [0007](#0007-acp-handoff-replaces-compact) | `acp handoff` replaces `/compact` | Superseded by 0022 |
+| [0008](#0008-one-shared-permission-policy-rendered-per-tool) | One shared permission policy | Superseded by 0022 |
+| [0009](#0009-remove-acp-view-group-help-from-one-schema) | Remove `acp view`; grouped help | Accepted |
+| [0010](#0010-one-user-editable-rules-file) | One user-editable rules file | Proposed, amended by 0020 |
+| [0011](#0011-trust-process-evidence-not-a-reused-address) | Trust process evidence, not addresses | Accepted |
+| [0012](#0012-one-go-binary-with-a-bubble-tea-v2-dashboard) | One Go binary, Bubble Tea v2 dashboard | Accepted |
+| [0013](#0013-one-sqlite-ledger) | One SQLite ledger | Accepted |
+| [0014](#0014-command-driven-scheduling) | Command-driven scheduling | Accepted |
+| [0015](#0015-identity-from-process-evidence-roles) | Process-evidence identity and roles | Accepted |
+| [0016](#0016-provider-adapters-build-argv-safely) | Provider adapters and argv safety | Accepted |
+| [0017](#0017-manifest-driven-installer) | Manifest-driven installer | Accepted |
+| [0018](#0018-untrusted-text-in-the-dashboard) | Untrusted text in the dashboard | Accepted |
+| [0019](#0019-quota-readings-and-rework-safety) | Quota readings and rework safety | Accepted |
+| [0020](#0020-viper-config-wire-mockgen-conventions) | Viper config, wire, mockgen, conventions | Accepted |
+| [0021](#0021-releases-and-install) | Releases and install | Accepted |
+| [0022](#0022-go-only) | Go only; Python removed | Accepted |
+| [0023](#0023-acp-03-scope) | ACP 0.3 scope | Accepted (reduced) |
+| [0024](#0024-go-structure-and-naming) | Go structure and naming | Proposed |
+| [0025](#0025-cli-registry-and-in-process-tests) | CLI registry and in-process tests | Proposed |
+| [0026](#0026-bot-approval-after-ci) | Bot approval after CI | Accepted |
+| [0027](#0027-one-command-setup-with--g) | One-command setup with `-g` | Accepted |
+| [0028](#0028-opt-in-self-update-with-checksum-verification) | Opt-in self-update with checksum verification | Proposed |
+| [0029](#0029-git-hooks-and-the-verify-pipeline) | Git hooks and the verify pipeline | Accepted |
+| [0030](#0030-repository-recreated-with-a-clean-history-and-a-protected-master) | Clean-history repository and protected master | Accepted |
+| [0031](#0031-cli-help-comes-from-one-table) | CLI help comes from one table | Accepted |
+| [0032](#0032-uninstall-script-and-binary-aware-rollback) | Uninstall script and binary-aware rollback | Accepted |
+
+## 0001 Python core behind a backend adapter
+
+Status: Superseded by 0022 (was Accepted 2026-12-13).
+
+Decision: stay on Python for the core (scheduler, quota, hooks, handoff) and reach the terminal multiplexer only through a `BackendAdapter` with herdr, tmux and fake backends. A Go port was deferred, and outside routers were rejected.
+Consequence: the terminal host was replaceable and every backend had to implement the same identity checks. Removed with the Python code.
+
+## 0002 Name the tool `acp`; drop the `fleet` alias
+
+Status: Accepted (2026-12-14).
+
+Decision: the only command is `acp`. The `fleet` script and compatibility module are gone, environment variables are `ACP_*`, and state lives under `~/.config/acp` and `~/.cache/acp`, with old `fleet` folders migrated and never overwritten.
+Consequence: running sessions kept old hooks until restarted. A test asserted that no rendered file mentioned `fleet`.
+
+## 0003 The TUI is its own package
+
+Status: Superseded by 0022 (was Accepted 2026-12-13; its Textual part was already superseded by 0004).
+
+Decision: the dashboard lived in a separate `acp-tui` package so its heavy dependency stayed out of the core, reading the same snapshot as `acp state --json`.
+Consequence: replaced by the Go `internal/tui` package (0012).
+
+## 0004 Native, fast, lazygit-style TUI
+
+Status: Proposed; settled by 0012 (the research it required was never run).
+
+Decision: replace the Textual TUI with a native binary in Rust or Go, keeping `acp state --json` as the data contract so the UI is replaceable without touching the engine.
+Consequence: a second toolchain would enter the repo. 0012 picked Go and made this moot.
+
+## 0005 `make setup` is the only live writer
+
+Status: Accepted (2026-12-14).
+
+Decision: `make setup` is the single sanctioned writer of live files. It backs up first and never deletes, moves unowned files aside, repoints only ACP-owned hook entries so reruns are idempotent, and supports `DRY_RUN=1` and a scratch `ACP_INSTALL_HOME`. The user runs it; agents never do.
+Consequence: sandboxed sessions cannot run it, and text rewrites follow stow symlinks into dotfiles, so the backup may be the only copy. The Python installer is gone but the rule stands (see 0017).
+
+## 0006 Orchestrators delegate through `acp launch`
+
+Status: Accepted (2026-12-13).
+
+Decision: an orchestrator delegates build, fix, docs and research work with `acp launch <role>/<kind> --brief <file>`, and ACP picks the tool and model from the config. A guard hook denied native subagents in orchestrator sessions; direct work is an explicit exception.
+Consequence: write leases release only when the owner accepts the result, so unclosed finished sessions block later tickets on overlapping paths.
+
+## 0007 `acp handoff` replaces `/compact`
+
+Status: Superseded by 0022 (was Accepted 2026-12-13).
+
+Decision: a structured checkpoint (goal, decisions, files, next step) plus a context watcher that ran handoff, clear and resume past a per-tool threshold.
+Consequence: needed per-tool context readers that broke on log format changes. The Python implementation and its page were removed; nothing replaces it yet.
+
+## 0008 One shared permission policy rendered per tool
+
+Status: Superseded by 0022 (was Accepted 2026-12-13).
+
+Decision: one policy file rendered into each tool's format, with an explicit lossy warning where a tool cannot express a rule, and a pre-tool gate evaluating the same policy.
+Consequence: every new tool needed a renderer with golden and negative tests. Removed with the Python code; the Go installer now writes per-host agent and hook files instead (0017).
+
+## 0009 Remove `acp view`; group help from one schema
+
+Status: Accepted (2026-12-14).
+
+Decision: delete `acp view` so `acp tui` is the only dashboard, and build `acp -h` from one schema of command groups with examples in the epilog. Tests pin the schema, not the text.
+Consequence: viewer-only tests were deleted and routing coverage kept. The Go CLI keeps grouped help (0025).
+
+## 0010 One user-editable rules file
+
+Status: Proposed (2026-12-14); amended by 0020, where the file became `config.yml` and was built.
+
+Decision: routing and complexity rules live in one file the user edits.
+Consequence: needed loader and scheduler changes with tests and a migration note. Delivered through 0020.
+
+## 0011 Trust process evidence, not a reused address
+
+Status: Accepted (2026-12-13).
+
+Decision: caller identity is bound to trusted process evidence, not to a claimed name. Each started attempt stores a terminal identity that lifecycle actions verify through the backend before closing or sending, and ACP refuses on mismatch.
+Consequence: sandboxed sessions cannot see other processes, so identity tests pass only on the host. A session may close only its own children. Rebuilt in Go by 0015.
+
+## 0012 One Go binary with a Bubble Tea v2 dashboard
+
+Status: Accepted. Its cutover gate is superseded by 0022.
+
+Decision: one module and one `acp` binary with packages under `internal/`. The dashboard uses Bubble Tea v2, Bubbles v2 and Lip Gloss v2 in a lazygit-style layout (numbered panes, tabbed detail, key bar) with a single root model whose `View` does no I/O. It reads through consumer-declared `Source` and `Actions` interfaces.
+Consequence: frames are plain strings and tests compare them directly. Render cost measured at p95 2.2 ms for 1000 tickets because only visible rows are drawn.
+
+## 0013 One SQLite ledger
+
+Status: Accepted.
+
+Decision: `modernc.org/sqlite` (pure Go), WAL, `busy_timeout` 10 s, all writes in `BEGIN IMMEDIATE` transactions, compare-and-set state moves, and a reservation, attempt ID and lease written in one transaction (never spanning a subprocess). Schema version in `user_version`; a database newer than the binary is refused. The file and its `-wal`/`-shm` are mode 0600.
+Consequence: native subagent events are kept 7 days; tickets and the event journal are the audit trail. Brief text sits in the ledger, so a brief with secrets is stored in plain text. Retention was added later (`retention_days`).
+
+## 0014 Command-driven scheduling
+
+Status: Accepted.
+
+Decision: `launch` and `close` reconcile and then run an admission pass; `acp tick` runs the same pass alone (cron or a loop). Admission order is effective priority (prerequisites inherit the highest consumer priority), arrival, then ticket ID, and an ineligible ticket never blocks runnable ones. Launch is reserve (transaction), spawn (none), record. A launch with unknown outcome is Uncertain and keeps its reservation until absence is proven. A Running ticket whose terminal vanished becomes Blocked, never requeued. Preview and admission share one route calculation.
+Consequence: nothing runs between commands, so a crashed worker is noticed at the next launch, close or tick. Profiles routed to an unconfigured provider stay queued with a reason.
+
+## 0015 Identity from process evidence; roles
+
+Status: Accepted. Builds on 0011.
+
+Decision: a caller is resolved by walking ancestor processes and matching pid plus kernel start time to an enrolled session. Managed workers are identified by pane birth and attempt ID; external sessions bind to the first non-`sh -c` ancestor (a heuristic, documented as one). Launch and close need the orchestrator role, close also needs ownership, and a managed worker cannot enroll as orchestrator. Every terminal action re-verifies pane, birth and attempt.
+Consequence: an external agent that restarts must enroll again, and two agents on one parent share an identity.
+
+## 0016 Provider adapters build argv safely
+
+Status: Accepted.
+
+Decision: argv is an array, never a shell string. The only task text in argv is a fixed pointer after `--`; the brief is written to `<state>/briefs/<ticket>.md` (file 0600, dir 0700) and its path passed as `ACP_BRIEF_FILE`. Claude workers get `--allowedTools "Bash(acp *)"`; `read_only` maps to plan mode and `scoped_write` to acceptEdits. Profiles with an unresolved `model_ref` or no launcher are skipped with a reason in preview and admission alike. `acp doctor` runs a flag canary against each enabled provider CLI.
+Consequence: codex, cursor and agy run through a configured `command` until a verified adapter exists, and Gemini flags are provisional. The brief file is removed at close but may linger after a failed launch.
+
+## 0017 Manifest-driven installer
+
+Status: Accepted. Keeps 0005; its Python coexistence clause is superseded by 0022.
+
+Decision: state lives in `<state>/acp/install/go/` (manifest, generation backups, journal, lock). Plan never writes; apply backs up, journals, writes atomically and updates the manifest; an interrupted apply is recovered from exact backups; a no-op does not bump the generation. Conflicts (unowned file, edited owned file, symlinked root, invalid JSON) stop before any write. Hooks merge into host settings by marker, and rollback re-merges so others' edits survive and refuses on drift. One exclusive lock per state directory. `setup --apply` without `--home` is refused unless `-g` is given (ADR 0027).
+Consequence: installed hooks call `acp hook ...`, so `~/.local/bin` must be on `PATH` (doctor reports it). `flock` ties the installer to Unix; Windows is out of scope.
+
+## 0018 Untrusted text in the dashboard
+
+Status: Accepted.
+
+Decision: every string from a snapshot or detail is stripped of escape sequences and control characters on ingestion, single-line fields lose newlines, and CLI status output drops control characters. Unreadable data shows as Unknown with its source. A failed refresh keeps the last good snapshot marked STALE.
+Consequence: legitimately colored output in the Output tab is shown without color.
+
+## 0019 Quota readings and rework safety
+
+Status: Accepted.
+
+Decision: `acp quota record PROVIDER PERCENT [--pool] [--ttl|--resets]` stores one reading per provider and pool; readings expire (default 24 h) and an expired or missing one is Unknown, never guessed and never blocking. `acp rework` (orchestrator and owner) bumps the ticket generation and requeues only Closed, Failed or Stale tickets; a Reported ticket is still live and must be closed first. Brief text is limited to 32 KB and names to 200 bytes; briefs travel in a private file because tmux rejects commands over about 16 KB.
+Consequence: until readings are recorded every quota ceiling is inert and the dashboard says Unknown.
+
+## 0020 Viper config, wire, mockgen, conventions
+
+Status: Accepted. Amends 0010.
+
+Decision: `config.yml` is read with Viper (`KeyDelimiter("::")` so keys like `gpt-5.1` keep dots), defaults loaded first and the user file merged on top: named maps merge field by field at any depth, lists replace. Decode is strict (`UnmarshalExact`, no weak typing), mixed-case keys are rejected, and `AutomaticEnv` is never used so `ACP_TICKET` and friends cannot become config. The component graph is built by google/wire in `internal/app`; mocks come from `go.uber.org/mock`. Both generators are pinned `go tool` directives, `make generate` runs them and `make check-generated` fails on stale output. Conventions: exported declarations first, types and constants in fixed places, no comments in Go files, interfaces only at existing seams, split by job not line count. Color comes from one state-label table, and `NO_COLOR` removes all of it.
+Consequence: three new direct dependencies (viper, wire, mockgen) work offline once in the module cache. Generated files are committed and must be regenerated after changing a provider or mocked interface.
+
+## 0021 Releases and install
+
+Status: Accepted.
+
+Decision: releases are static pure-Go binaries (`CGO_ENABLED=0`) for linux and darwin on amd64 and arm64, plus `checksums.txt` and `install.sh`, on GitHub Releases. Pushing a tag `v*` runs one GoReleaser job that builds, attests provenance and publishes; there is no `VERSION` file. CI is a single Linux job with community actions at major versions (macOS is cross-compiled), and `master` takes pull requests only with one required check, `ci-ok`. `install.sh` is POSIX sh, downloads over https, verifies the sha256 before extracting, installs atomically to `~/.local/bin` and never runs `acp setup`.
+Consequence: checksums protect against corruption, not a compromised release. Darwin binaries are not run natively in CI. A private repository cannot serve the one-line install, create attestations or enforce rulesets on this plan. A rollback means deleting the release and tag and tagging a higher version.
+
+## 0022 Go only
+
+Status: Accepted (2026-12-15).
+
+Decision: ACP is one Go binary. Python, Textual and every legacy compatibility path are removed, and nothing in the repo or its tests runs Python (`scripts/no-python.sh` guards this). `acp setup` no longer refuses on an old installer's files. Identity tests use a Go helper process.
+Consequence: someone with an old Python install must remove it themselves; ACP neither touches nor detects it. History in earlier ADRs stays as written.
+
+## 0023 ACP 0.3 scope
+
+Status: Accepted in a reduced form (2026-12-15).
+
+Decision: 0.3.0 delivers, in order: A and B (in flight: dashboard provider/model/effort/state word; launchable default `review` profile), H (arrow keys), a shared prep ticket, F (`acp version --json`, host CLI versions, install stamp, optional update note), D (`acp config` and `acp roles`, strict validation before atomic 0600 writes), E (opt-in usage collector for Claude, Gemini unverified), C (`acp graph` and a dashboard Graph view from one pure model), then docs and release. Out of scope: cost in currency, a daemon, default network calls, Windows, graph editing, a write-capable Config view.
+Consequence: config gains `usage` and `update` keys, so `Generation()` changes and route goldens are regenerated once per schema ticket. Gemini usage, stamp acceptance on Gemini and Cursor, and SS3 arrow handling stay unverified until a real CLI or terminal run.
+
+## 0024 Go structure and naming
+
+Status: Accepted in a reduced form (2026-12-15).
+
+Decision: shared constants, types and helpers move into three flat foundation packages (`internal/constants`, `internal/types`, `internal/utils`), one file per domain, importing only downward. Every `const`, lookup table and sentinel error is SCREAMING_SNAKE_CASE and lives in `constants`; env names, config keys and hook events appear as literals only there. Plain-data types and interfaces live in `types`, except service types with unexported state. The default config moves to `configs/default.yml` with `configs/embed.go`. Files are split by job, with soft ceilings (400 lines, 60 lines per function) reported by an advisory test, and every file with functions gets a sibling test. A package opts into the checks with a `.migrated` marker, so the build stays green during a stepwise migration (config first, scaffold, then packages in dependency order, finishing with `buildinfo` and removing aliases and markers).
+Consequence: imports get longer and godoc linters would object to underscores. Cross-cutting refactors become add alias, switch importers, delete alias. Resolved conflicts: methods stay with service types (Go rule), the interface-with-consumer principle survives as "declare only for a current consumer", and name collisions take a domain prefix.
+
+## 0025 CLI registry and in-process tests
+
+Status: Accepted in a reduced form (2026-12-15).
+
+Decision: keep stdlib `flag` (no cobra or kong; 13 flat commands, offline build, no layer without a user). Add a command table in `internal/cli`, one file per command and one line per command, holding name, aliases, group, summary, usage, required role, app mode, flag binder and handler. One boot path opens the app, resolves the caller and enforces the role before the handler runs. Help, `acp help CMD` and `acp completion bash|zsh|fish` are generated from the table. Exit codes (0, 1, 2, 3) become typed errors. End-to-end and PTY tests are replaced by in-process tests with golden files, plus one smoke check of the built binary in CI.
+Consequence: adding a command is one file and one table line. Deleting the e2e and PTY tests drops real-binary, escape-handling and timing coverage at CLI level; real tmux stays covered in `internal/terminal/tmux`, the rest is accepted risk. The owner decision is pending.
+
+## 0026 Bot approval after CI
+
+Status: Accepted (2026-12-15).
+
+Decision: `master` requires one approving review, dismisses it on any new push and requires approval of the last push. The `approve` job in `ci.yml` approves a pull request as the GitHub Actions bot only when `ci-ok` succeeded, the PR is from this repository, not a draft and not from Dependabot. It uses the `gh` CLI with `GITHUB_TOKEN`.
+Consequence: a green CI run is the review gate, and a new commit re-runs CI and the approval. The owner must enable "Allow GitHub Actions to create and approve pull requests" in the repository settings and apply the ruleset with `scripts/apply-ruleset.sh --yes`. The bot is not a human review.
+
+## 0027 One-command setup with `-g`
+
+Status: Accepted (2026-12-15). Amends 0005 and 0017.
+
+Decision: `acp setup -g` (long form `--global`) installs agents, the driver skill and hooks for every supported host into the real home; `--plan` previews and `--rollback` undoes, both with `-g`. The `ACP_SETUP_LIVE` variable is gone. `acp setup --apply` without `-g` or `--home DIR` refuses and names both. `-g` with `--home` is a usage error. `-g` honours `ACP_INSTALL_HOME`, so tests and `make setup DRY_RUN=1` write only to a scratch directory. `make setup` just builds and runs `acp setup -g`.
+Consequence: one command replaces the make-only path. Agents must not run `acp setup -g` against the real home unless the owner asks in the session. Antigravity (`agy`) reads agents from `~/.gemini/agents`, which the Gemini host already writes; its skill and hook locations are unverified (see TODO.md).
+
+## 0028 Opt-in self-update with checksum verification
+
+Status: Accepted in a reduced form (2026-12-15).
+
+Decision: never silently replace the binary in the background. Add `acp update --check` (prints current and latest version with no writes), `acp update` (downloads `acp_<version>_<os>_<arch>.tar.gz` and `checksums.txt` over HTTPS from GitHub Releases matching `.goreleaser.yaml`, verifies SHA-256, backs up the current binary to `acp.prev`, and atomically replaces the executable in its directory), and a non-installing stale-version report in `acp doctor`. Add an opt-in `update.check_interval` config key (disabled by default; at most once per `24h`, caching the last check in state), skip gracefully when offline or on `"dev"` builds, and send only a generic client name and current version with no secrets or personal data.
+Consequence: adding `update` to `config.yml` changes `Ruleset.Generation()` and requires regenerating route goldens once. Replacement must handle non-writable `~/.local/bin` or cross-filesystem errors, warn or block without `--force` when live workers are running (hooks invoke `$HOME/.local/bin/acp`), and leave `gh attestation verify` manual unless provenance verification is added later.
+
+## 0029 Git hooks and the verify pipeline
+
+Status: Accepted (2026-12-15).
+
+Decision: `.githooks/pre-commit` runs gofmt on staged Go files and `scripts/no-python.sh`; `.githooks/pre-push` runs `scripts/verify.sh fast` (fmt, vet, check-generated, build, unit tests). Both skip when only markdown or docs changed, never run `acp setup`, and never write outside the repo. `make hooks` sets `core.hooksPath`. `make verify` runs ordered named stages from one table in `scripts/verify.sh`, stops at the first failure and prints PASS or FAIL with seconds per stage; `make ci` is an alias. CI keeps one `test` job whose steps mirror the stages. `make ship` verifies and pushes the current branch (never master, never dirty, never forced).
+Consequence: local checks match CI, and a push that would fail CI fails earlier. Hooks are opt-in per clone. The race and cmd-race stages stay out of the fast set to keep pushes quick.
+
+## 0030 Repository recreated with a clean history and a protected master
+
+Status: Accepted (2026-12-15).
+
+Decision: the repository is recreated with one clean first commit instead of rewriting history in place. `master` is then protected by a ruleset (`.github/rulesets/master.json`): pull request required, squash merge only, `ci-ok` required, one approval from the CI bot (ADR 0026), stale approvals dismissed on push, last push approved, linear history, no force push or deletion, no bypass. `scripts/apply-settings.sh` sets squash-only merging, branch deletion, Actions permissions and Dependabot security updates. The bootstrap order is in TODO.md.
+Consequence: old commit hashes, pull requests and issues are gone. The first commit is the only direct push to `master`; every later change goes through a pull request.
+
+## 0031 CLI help comes from one table
+
+Status: Accepted (2026-12-15). Partly implements 0025.
+
+Decision: one table in `internal/cli` (name, group, arguments, description, usage, example) renders the grouped top-level help, `acp help COMMAND` and `acp COMMAND -h`. Flags and defaults are read from each command's own flag set, so they cannot drift. Help goes to stdout with exit 0; usage errors stay on stderr with exit 2, and an unknown command points to `acp help`.
+Consequence: a command without a table entry fails a test. The table does not yet drive dispatch or completion (0025 remains open).
+
+## 0032 Uninstall script and binary-aware rollback
+
+Status: Accepted (2026-12-15).
+
+Decision: `uninstall.sh` (POSIX sh, repo root, also a release asset, no network) prints a plan first and asks for confirmation, requires `--yes` when stdin is not a terminal, and makes no change with `--dry-run`. It validates every path against an allow-list (binary, `.acp.*` leftovers, the config and state directories; never `/`, `$HOME`, `..` or symlinks), delegates host cleanup to `acp setup -g --rollback --generation 0`, stops only the `tmux -L acp` server, removes the binary, and keeps config and state unless `--purge` is given. A missing binary exits 1 with "nothing to roll back". Rollback itself treats `.local/bin/acp` specially: it is exempt from drift checks, removed or restored only while its hash still matches what setup recorded, and otherwise left alone and reported, because `install.sh` replaces it. `acp setup -g` also refreshes an updated binary instead of reporting a conflict, and rolling back at generation 0 is a successful no-op.
+Consequence: uninstall and rollback no longer fight over the binary: rollback cleans hosts, the script removes the binary. Hook and config files still keep drift protection.

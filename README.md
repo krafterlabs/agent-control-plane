@@ -1,0 +1,89 @@
+# ACP
+
+A local control plane for coding agents, as one Go binary. It routes scoped tasks to providers (Claude, Gemini, Cursor, Codex, generic commands), tracks ownership and write scopes in a SQLite ledger, runs workers in tmux, and shows a lazygit-style dashboard.
+
+- **Routes** a task by impact, quota and consent and explains the choice (`launch --preview` writes nothing).
+- **Prevents collisions** with write-scope leases, capacity limits and dependencies.
+- **Runs workers in tmux.** Brief text travels in a private 0600 file, never in argv or the environment.
+- **Enforces roles:** only an orchestrator launches, closes or reworks; only the owner reports.
+- **Installs agents, the driver skill and subagent hooks** for every supported host with rollback (`acp setup -g`).
+
+## Install
+
+Needs Linux or macOS (amd64 or arm64), tmux 3.2 or newer (`brew install tmux` or `sudo apt install tmux`) and curl.
+
+```
+curl -fsSL https://raw.githubusercontent.com/0xStackRover/agent-control-plane/master/install.sh | sh
+```
+
+The script downloads the archive and `checksums.txt` in parallel, verifies the checksum, installs `acp` to `~/.local/bin` and never runs `acp setup`. Set `ACP_VERSION=v0.3.0` to pin a version or `ACP_INSTALL_DIR` to install elsewhere. Make sure `~/.local/bin` is on your `PATH`.
+
+## First run
+
+```
+acp doctor            # check tmux, PATH and provider CLIs
+acp setup -g --plan   # preview what setup would write
+acp setup -g          # install agents, skills and hooks for every host
+acp tui               # open the dashboard
+```
+
+`acp setup -g` writes into your real home. Undo it with `acp setup -g --rollback`. Without `-g` or `--home DIR`, `--apply` refuses.
+
+## Commands
+
+`acp help` lists them, `acp help COMMAND` or `acp COMMAND -h` explains one. Exit codes: 0 ok, 1 error, 2 usage, 3 ticket queued.
+
+| Command | What it does |
+|---|---|
+| `acp doctor` | Check ruleset, ledger, tmux, provider flags and PATH |
+| `acp setup -g [--plan\|--rollback]` | Install, preview or roll back agents, skills and hooks |
+| `acp tui` | Open the dashboard |
+| `acp launch ROLE[/KIND] --text TEXT` | Submit a ticket or preview its routing (`--preview`) |
+| `acp status [TICKET]` | Show one ticket or the queue |
+| `acp report TICKET --evidence TEXT` | Report work done and how it was verified |
+| `acp close TICKET` / `acp rework TICKET` | Accept, fail or drop a ticket; requeue one (orchestrator) |
+| `acp quota record PROVIDER PERCENT` | Record provider quota (`quota status` reads it) |
+| `acp role driver\|orchestrator` | Enroll this process as a role |
+| `acp state --json` / `acp tick` / `acp version` | Snapshot, one scheduler pass, version |
+
+The full per-command reference is in [docs/HLD.md](docs/HLD.md#cli-reference).
+
+## Configuration
+
+`config.yml` lives at `${XDG_CONFIG_HOME:-~/.config}/acp/config.yml` (`$ACP_HOME/config/config.yml` when `ACP_HOME` is set). No file means the embedded defaults. Loading is strict: unknown keys, wrong types and duplicate keys are errors, and the environment never becomes configuration. Example: [configs/example.yml](configs/example.yml). Custom roles are Markdown files in `~/.config/acp/roles/` (format in [docs/HLD.md](docs/HLD.md#hosts-and-roles)).
+
+## Update and uninstall
+
+Update by running the install command again. Uninstall everything (hooks, agents, skills, binary):
+
+```
+curl -fsSL https://raw.githubusercontent.com/0xStackRover/agent-control-plane/master/uninstall.sh | sh -s -- --yes
+```
+
+Add `--dry-run` to preview or `--purge` to also delete config and state, which are kept by default. It rolls back host setup with `acp setup -g --rollback --generation 0`, then removes the binary.
+
+## Releases
+
+Pushing a tag `v*` runs the release workflow: GoReleaser builds static archives for linux and darwin (amd64, arm64) with `checksums.txt` and provenance attestations, and publishes the GitHub release. `master` takes pull requests only; the `ci-ok` check must pass and the CI bot approves. See [docs/HLD.md](docs/HLD.md#verify-pipeline-and-merging).
+
+## Contributing
+
+Read [AGENTS.md](AGENTS.md) first, then:
+
+```
+make hooks    # enable the pre-commit and pre-push hooks
+make verify   # every stage CI runs, with timings; scripts/verify.sh fast is the quick subset
+make ship     # verify, then push the current branch (never master)
+make cover    # coverage summary (local only)
+```
+
+## Docs
+
+- [docs/ADR.md](docs/ADR.md): design decisions
+- [docs/HLD.md](docs/HLD.md): high-level design, hosts, security boundaries, CLI reference
+- [docs/TODO.md](docs/TODO.md): status, plan and open items
+- [CHANGELOG.md](CHANGELOG.md): release history
+
+## License
+
+[MIT](LICENSE).

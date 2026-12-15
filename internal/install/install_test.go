@@ -1,0 +1,425 @@
+package install
+
+import (
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+func scratch(t *testing.T) Layout {
+	t.Helper()
+	h := t.TempDir()
+	return Layout{Home: h, StateDir: filepath.Join(h, ".local", "state", "acp", "install")}
+}
+
+func snapshot(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			b, _ := os.ReadFile(p)
+			rel, _ := filepath.Rel(dir, p)
+			out[rel] = string(b)
+		}
+		return nil
+	})
+	return out
+}
+
+func items(t *testing.T, bin string) []Item {
+	t.Helper()
+	it, err := Desired([]byte(bin))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return it
+}
+
+const foreignSettings = `{
+  "model": "sonnet",
+  "hooks": {
+    "PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "rtk hook claude"}]}],
+    "SubagentStart": [{"hooks": [{"type": "command", "command": "echo user-owned"}]}]
+  }
+}`
+
+func TestPlanWritesNothing(t *testing.T) {
+	l := scratch(t)
+	before := snapshot(t, l.Home)
+	acts, err := l.Plan(items(t, "bin"))
+	if err != nil || len(acts) == 0 {
+		t.Fatal(acts, err)
+	}
+	if after := snapshot(t, l.Home); !reflect.DeepEqual(before, after) {
+		t.Fatal("plan wrote files")
+	}
+	if _, err := os.Stat(l.StateDir); !os.IsNotExist(err) {
+		t.Fatal("plan created state dir")
+	}
+}
+
+func TestApplyTwiceIsIdempotent(t *testing.T) {
+	l := scratch(t)
+	for i := 0; i < 2; i++ {
+		if _, err := l.Apply(items(t, "bin"), Options{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m, _ := l.loadManifest()
+	if m.Generation != 1 {
+		t.Fatalf("second identical apply bumped generation to %d", m.Generation)
+	}
+	for _, p := range []string{".claude/skills/acp-driver/SKILL.md", ".agents/skills/acp-driver/SKILL.md", ".claude/agents/acp-reviewer.md", ".gemini/agents/acp-designer.md", ".cursor/agents/acp-reviewer.md", ".codex/agents/acp-implementer.toml", ".cursor/hooks.json", ".codex/hooks.json", ".local/bin/acp"} {
+		if _, err := os.Stat(l.abs(p)); err != nil {
+			t.Errorf("missing %s", p)
+		}
+	}
+	if fi, _ := os.Stat(l.abs(".local/bin/acp")); fi.Mode().Perm() != 0o755 {
+		t.Errorf("binary mode %v", fi.Mode())
+	}
+	b, _ := os.ReadFile(l.abs(".claude/agents/acp-reviewer.md"))
+	if !strings.Contains(string(b), "tools: Read, Grep, Glob") || strings.Contains(string(b), "Edit") {
+		t.Errorf("reviewer must be read-only:\n%s", b)
+	}
+}
+
+func TestHooksMergePreserveForeignAndRollback(t *testing.T) {
+	l := scratch(t)
+	os.MkdirAll(filepath.Dir(l.abs(".claude/settings.json")), 0o755)
+	os.WriteFile(l.abs(".claude/settings.json"), []byte(foreignSettings), 0o644)
+	for i := 0; i < 2; i++ {
+		if _, err := l.Apply(items(t, "bin"), Options{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var got struct {
+		Model string
+		Hooks map[string][]struct {
+			Hooks []struct{ Command string }
+		}
+	}
+	b, _ := os.ReadFile(l.abs(".claude/settings.json"))
+	if err := json.Unmarshal(b, &got); err != nil {
+		t.Fatalf("invalid JSON: %v\n%s", err, b)
+	}
+	if got.Model != "sonnet" || len(got.Hooks["PreToolUse"]) != 1 || got.Hooks["PreToolUse"][0].Hooks[0].Command != "rtk hook claude" {
+		t.Fatalf("foreign settings lost:\n%s", b)
+	}
+	if n := len(got.Hooks["SubagentStart"]); n != 2 {
+		t.Fatalf("want user hook + one acp hook, got %d:\n%s", n, b)
+	}
+	if !strings.Contains(string(b), "hook claude subagent-stop") {
+		t.Fatal("acp hook missing")
+	}
+	if _, err := l.Rollback(nil, false); err != nil {
+		t.Fatal(err)
+	}
+	var orig, back any
+	json.Unmarshal([]byte(foreignSettings), &orig)
+	b, _ = os.ReadFile(l.abs(".claude/settings.json"))
+	json.Unmarshal(b, &back)
+	if !reflect.DeepEqual(orig, back) {
+		t.Fatalf("rollback did not restore foreign settings:\n%s", b)
+	}
+}
+
+func TestConflictsWriteNothing(t *testing.T) {
+	l := scratch(t)
+	os.MkdirAll(filepath.Dir(l.abs(".claude/skills/acp-driver/SKILL.md")), 0o755)
+	os.WriteFile(l.abs(".claude/skills/acp-driver/SKILL.md"), []byte("someone else's"), 0o644)
+	before := snapshot(t, l.Home)
+	_, err := l.Apply(items(t, "bin"), Options{})
+	if !errors.Is(err, ErrConflict) || !strings.Contains(err.Error(), "not owned by acp") {
+		t.Fatalf("got %v", err)
+	}
+	after := snapshot(t, l.Home)
+	delete(after, filepath.Join(".local", "state", "acp", "install", "lock"))
+	if !reflect.DeepEqual(before, after) {
+		t.Fatal("conflict run changed files")
+	}
+}
+
+func TestSymlinkedRootIsConflict(t *testing.T) {
+	l := scratch(t)
+	other := t.TempDir()
+	os.Symlink(other, l.abs(".gemini"))
+	_, err := l.Apply(items(t, "bin"), Options{})
+	if !errors.Is(err, ErrConflict) || !strings.Contains(err.Error(), "symlink") {
+		t.Fatalf("got %v", err)
+	}
+	if len(snapshot(t, other)) != 0 {
+		t.Fatal("wrote through a symlink")
+	}
+	if _, err := os.Stat(l.abs(".claude")); !os.IsNotExist(err) {
+		t.Fatal("partial write before conflict was detected")
+	}
+}
+
+func TestDriftBlocksUpdateAndRollback(t *testing.T) {
+	l := scratch(t)
+	l.Apply(items(t, "v1"), Options{})
+	os.WriteFile(l.abs(".claude/agents/acp-writer.md"), []byte("edited"), 0o644)
+	if _, err := l.Apply(items(t, "v2"), Options{}); !errors.Is(err, ErrConflict) {
+		t.Fatalf("modified owned file overwritten: %v", err)
+	}
+	if _, err := l.Rollback(nil, false); err == nil || !strings.Contains(err.Error(), "drifted") {
+		t.Fatalf("rollback over drift: %v", err)
+	}
+	if b, _ := os.ReadFile(l.abs(".claude/agents/acp-writer.md")); string(b) != "edited" {
+		t.Fatal("user edit lost")
+	}
+}
+
+func TestInterruptedApplyRecovers(t *testing.T) {
+	l := scratch(t)
+	os.MkdirAll(filepath.Dir(l.abs(".claude/settings.json")), 0o755)
+	os.WriteFile(l.abs(".claude/settings.json"), []byte(foreignSettings), 0o644)
+	before := snapshot(t, l.Home)
+	if _, err := l.Apply(items(t, "bin"), Options{FailAfter: 4}); err == nil {
+		t.Fatal("expected injected failure")
+	}
+	if _, err := os.Stat(filepath.Join(l.StateDir, "pending.json")); err != nil {
+		t.Fatal("journal missing after crash")
+	}
+
+	if _, err := l.Rollback(nil, false); err == nil {
+
+	}
+	after := snapshot(t, l.Home)
+	for k := range after {
+		if strings.HasPrefix(k, ".local/state") {
+			delete(after, k)
+		}
+	}
+	delete(before, "")
+	if !reflect.DeepEqual(before, after) {
+		t.Fatalf("recovery left partial writes:\nbefore %v\nafter  %v", keys(before), keys(after))
+	}
+
+	if _, err := l.Apply(items(t, "bin"), Options{}); err != nil {
+		t.Fatal(err)
+	}
+	m, _ := l.loadManifest()
+	if m.Generation != 1 {
+		t.Fatalf("generation %d", m.Generation)
+	}
+	if _, err := os.Stat(filepath.Join(l.StateDir, "pending.json")); !os.IsNotExist(err) {
+		t.Fatal("pending not cleared")
+	}
+}
+
+func keys(m map[string]string) []string {
+	var k []string
+	for x := range m {
+		k = append(k, x)
+	}
+	return k
+}
+
+func TestRollbackExecutableAndGenerationZero(t *testing.T) {
+	l := scratch(t)
+	l.Apply(items(t, "v1"), Options{})
+	l.Apply(items(t, "v2"), Options{})
+	if b, _ := os.ReadFile(l.abs(".local/bin/acp")); string(b) != "v2" {
+		t.Fatal("v2 not installed")
+	}
+	dry, err := l.Rollback(nil, true)
+	if err != nil || len(dry) != 1 {
+		t.Fatal(dry, err)
+	}
+	if b, _ := os.ReadFile(l.abs(".local/bin/acp")); string(b) != "v2" {
+		t.Fatal("dry run changed the executable")
+	}
+	if _, err := l.Rollback(nil, false); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(l.abs(".local/bin/acp")); string(b) != "v1" {
+		t.Fatalf("previous executable not restored: %q", b)
+	}
+	os.WriteFile(l.abs(".claude/mine.txt"), []byte("foreign"), 0o644)
+	zero := 0
+	if _, err := l.Rollback(&zero, false); err != nil {
+		t.Fatal(err)
+	}
+	left := snapshot(t, l.Home)
+	for k := range left {
+		if strings.HasPrefix(k, ".local/state") {
+			delete(left, k)
+		}
+	}
+	if len(left) != 1 || left[".claude/mine.txt"] != "foreign" {
+		t.Fatalf("generation 0 should leave only foreign files: %v", keys(left))
+	}
+	if _, err := os.Stat(l.abs(".gemini")); !os.IsNotExist(err) {
+		t.Error("empty managed directory not pruned")
+	}
+}
+
+func TestInvalidSettingsIsConflict(t *testing.T) {
+	l := scratch(t)
+	os.MkdirAll(filepath.Dir(l.abs(".claude/settings.json")), 0o755)
+	os.WriteFile(l.abs(".claude/settings.json"), []byte("{not json"), 0o644)
+	if _, err := l.Apply(items(t, "bin"), Options{}); !errors.Is(err, ErrConflict) {
+		t.Fatalf("got %v", err)
+	}
+	if b, _ := os.ReadFile(l.abs(".claude/settings.json")); string(b) != "{not json" {
+		t.Fatal("invalid settings was overwritten")
+	}
+}
+
+func TestFullRollbackLeavesNoEmptyManagedDirs(t *testing.T) {
+	l := scratch(t)
+	l.Apply(items(t, "bin"), Options{})
+	zero := 0
+	if _, err := l.Rollback(&zero, false); err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range []string{".claude", ".gemini", ".local/bin"} {
+		if _, err := os.Stat(l.abs(d)); !os.IsNotExist(err) {
+			t.Errorf("%s left behind", d)
+		}
+	}
+}
+
+func TestConcurrentSetupIsRefused(t *testing.T) {
+	l := scratch(t)
+	os.MkdirAll(l.StateDir, 0o700)
+	unlock, err := l.lock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.Apply(items(t, "bin"), Options{}); !errors.Is(err, ErrLocked) {
+		t.Fatalf("second setup ran while the first held the lock: %v", err)
+	}
+	if _, err := l.Rollback(nil, false); !errors.Is(err, ErrLocked) {
+		t.Fatalf("rollback ran under the lock: %v", err)
+	}
+	unlock()
+	if _, err := l.Apply(items(t, "bin"), Options{}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSettingsModeIsPreserved(t *testing.T) {
+	l := scratch(t)
+	p := l.abs(".claude/settings.json")
+	os.MkdirAll(filepath.Dir(p), 0o755)
+	os.WriteFile(p, []byte(foreignSettings), 0o600)
+	if _, err := l.Apply(items(t, "bin"), Options{}); err != nil {
+		t.Fatal(err)
+	}
+	if fi, _ := os.Stat(p); fi.Mode().Perm() != 0o600 {
+		t.Fatalf("after apply: %v", fi.Mode().Perm())
+	}
+	if _, err := l.Rollback(nil, false); err != nil {
+		t.Fatal(err)
+	}
+	if fi, _ := os.Stat(p); fi.Mode().Perm() != 0o600 {
+		t.Fatalf("after rollback: %v", fi.Mode().Perm())
+	}
+}
+
+func TestHooksUpgradeFromBareACPLeavesOneHookPerEvent(t *testing.T) {
+	l := scratch(t)
+	p := l.abs(".claude/settings.json")
+	os.MkdirAll(filepath.Dir(p), 0o755)
+	os.WriteFile(p, []byte(foreignSettings), 0o600)
+	prev := items(t, "bin")
+	for i := range prev {
+		if prev[i].IsHooks {
+			prev[i].Hooks = map[string]string{
+				"SubagentStart": "acp hook claude subagent-start",
+				"SubagentStop":  "acp hook claude subagent-stop",
+			}
+		}
+	}
+	if _, err := l.Apply(prev, Options{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.Apply(items(t, "bin"), Options{}); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(p)
+	if n := strings.Count(string(b), "hook claude subagent-start"); n != 1 {
+		t.Fatalf("want one start hook, got %d:\n%s", n, b)
+	}
+	if strings.Contains(string(b), `"acp hook claude`) {
+		t.Fatalf("bare acp hook survived the upgrade:\n%s", b)
+	}
+	if !strings.Contains(string(b), `$HOME/.local/bin/acp`) {
+		t.Fatalf("hooks do not use the installed binary:\n%s", b)
+	}
+	if !strings.Contains(string(b), "echo user-owned") {
+		t.Fatalf("foreign hook lost:\n%s", b)
+	}
+}
+
+func TestRollbackToGenerationZeroOnACleanHomeIsANoop(t *testing.T) {
+	l := scratch(t)
+	zero := 0
+	did, err := l.Rollback(&zero, false)
+	if err != nil || len(did) != 1 || !strings.Contains(did[0], "nothing to roll back") {
+		t.Fatalf("%v %v", did, err)
+	}
+	if did, err = l.Rollback(nil, false); err != nil || !strings.Contains(did[0], "nothing to roll back") {
+		t.Fatalf("default target: %v %v", did, err)
+	}
+	above := 3
+	if _, err := l.Rollback(&above, false); err == nil {
+		t.Fatal("a target above the current generation must stay an error")
+	}
+	l.Apply(items(t, "v1"), Options{})
+	if _, err := l.Rollback(&zero, false); err != nil {
+		t.Fatal(err)
+	}
+	if did, err = l.Rollback(&zero, false); err != nil || !strings.Contains(did[0], "nothing to roll back") {
+		t.Fatalf("already at generation 0: %v %v", did, err)
+	}
+}
+
+func TestRollbackAfterTheBinaryWasReplaced(t *testing.T) {
+	l := scratch(t)
+	if _, err := l.Apply(items(t, "v1"), Options{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(l.abs(".local/bin/acp"), []byte("updated by install.sh"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	zero := 0
+	did, err := l.Rollback(&zero, false)
+	if err != nil {
+		t.Fatalf("rollback refused after a binary update: %v", err)
+	}
+	if b, _ := os.ReadFile(l.abs(".local/bin/acp")); string(b) != "updated by install.sh" {
+		t.Fatalf("a replaced binary must be left alone: %q", b)
+	}
+	if !strings.Contains(strings.Join(did, "\n"), ".local/bin/acp") {
+		t.Fatalf("rollback did not report the binary it left: %v", did)
+	}
+	left := snapshot(t, l.Home)
+	for k := range left {
+		if strings.HasPrefix(k, ".local/state") || k == ".local/bin/acp" {
+			delete(left, k)
+		}
+	}
+	if len(left) != 0 {
+		t.Fatalf("agents, skills or hooks survived rollback: %v", keys(left))
+	}
+}
+
+func TestApplyAfterTheBinaryWasReplacedUpdatesIt(t *testing.T) {
+	l := scratch(t)
+	l.Apply(items(t, "v1"), Options{})
+	os.WriteFile(l.abs(".local/bin/acp"), []byte("updated by install.sh"), 0o755)
+	if _, err := l.Apply(items(t, "v2"), Options{}); err != nil {
+		t.Fatalf("setup must not treat an updated binary as a conflict: %v", err)
+	}
+	if b, _ := os.ReadFile(l.abs(".local/bin/acp")); string(b) != "v2" {
+		t.Fatalf("binary not refreshed: %q", b)
+	}
+}

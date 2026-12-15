@@ -1,0 +1,40 @@
+┌─ [1] Agents (2) ───────────────────────────────┐┌─ T1 Verify release ────────────────────────────────────────────────────────────────────┐
+│> HOLD  Verify release Codex/gpt-5.1-codex… high││ [Status] Output Deps Log                                                               │
+│  RUN   Update docs         Claude/sonnet medium││                                                                                        │
+│                                                ││ State    HOLD blocked                                                                  │
+│                                                ││ Reason   permission request · 45s                                                      │
+│                                                ││ Role     reviewer                                                                      │
+│                                                ││ Provider Codex                                                                         │
+│                                                ││ Model    gpt-5.1-codex-max-extra-long-name                                             │
+│                                                ││ Effort   high                                                                          │
+│                                                ││ Profile  review                                                                        │
+│                                                ││ Owner    orch                                                                          │
+│                                                ││ Scope    handoffs/**                                                                   │
+│                                                ││ Attempt  att-1 · generation 2                                                          │
+│                                                ││ Native   1 running · 1 done · 0 stale (provider hook events)                           │
+│                                                ││                                                                                        │
+│                                                ││                                                                                        │
+│                                                ││                                                                                        │
+│                                                ││                                                                                        │
+│                                                ││                                                                                        │
+└────────────────────────────────────────────────┘│                                                                                        │
+┌─ [2] Queue (2) ────────────────────────────────┐│                                                                                        │
+│  WAIT  Package build                           ││                                                                                        │
+│  WAIT  Update fixtures                         ││                                                                                        │
+│                                                ││                                                                                        │
+│                                                ││                                                                                        │
+│                                                ││                                                                                        │
+│                                                ││                                                                                        │
+│                                                ││                                                                                        │
+│                                                ││                                                                                        │
+│                                                ││                                                                                        │
+│                                                ││                                                                                        │
+│                                                ││                                                                                        │
+│                                                ││                                                                                        │
+└────────────────────────────────────────────────┘│                                                                                        │
+┌─ [3] Health ───────────────────────────────────┐│                                                                                        │
+│ tmux · 2s ago                                  ││                                                                                        │
+│ 1 RUN · 2 WAIT · 1 HOLD · 1 FAIL · 1 DONE      ││                                                                                        │
+│                                                ││                                                                                        │
+└────────────────────────────────────────────────┘└────────────────────────────────────────────────────────────────────────────────────────┘
+ Tab pane  ↑↓ select  x drop  f fail  [ ] tab  r refresh  / filter  ? help  q quit                                  acp dev · tmux · 2s ago 

@@ -1,0 +1,204 @@
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"os"
+	"strings"
+
+	"acp/internal/app"
+	"acp/internal/session"
+)
+
+func DefaultIO() IO {
+	return IO{Out: os.Stdout, Err: os.Stderr, In: os.Stdin, Getenv: os.Getenv, Pid: os.Getpid(), Proc: session.ProcFS{}}
+}
+
+func Run(args []string, io IO) int {
+	if len(args) == 0 || isHelpFlag(args[0]) {
+		fmt.Fprint(io.Out, topHelp())
+		return ExitOK
+	}
+	if args[0] == "help" {
+		if len(args) == 1 {
+			fmt.Fprint(io.Out, topHelp())
+			return ExitOK
+		}
+		args = []string{args[1], "-h"}
+	}
+	ctx := context.Background()
+	cmd, rest := args[0], args[1:]
+	if len(rest) > 0 && isHelpFlag(rest[0]) && (cmd == "hook" || cmd == "version" || cmd == "--version" || cmd == "quota") {
+		printHelp(io.Out, cmd, nil)
+		return ExitOK
+	}
+
+	switch cmd {
+	case "pick":
+		cmd = "launch"
+	case "queue":
+		cmd = "status"
+	}
+	var code int
+	var err error
+	switch cmd {
+	case "role":
+		code, err = cmdRole(ctx, rest, io)
+	case "launch":
+		code, err = cmdLaunch(ctx, rest, io)
+	case "status":
+		code, err = cmdStatus(ctx, rest, io)
+	case "report":
+		code, err = cmdReport(ctx, rest, io)
+	case "close":
+		code, err = cmdClose(ctx, rest, io)
+	case "state":
+		code, err = cmdState(ctx, rest, io)
+	case "doctor":
+		code, err = cmdDoctor(ctx, rest, io)
+	case "quota":
+		code, err = cmdQuota(ctx, rest, io)
+	case "rework":
+		code, err = cmdRework(ctx, rest, io)
+	case "tick":
+		code, err = cmdTick(ctx, rest, io)
+	case "hook":
+		code, err = cmdHook(ctx, rest, io)
+	case "setup":
+		code, err = cmdSetup(ctx, rest, io)
+	case "tui":
+		code, err = cmdTUI(ctx, rest, io)
+	case "version", "--version":
+		fmt.Fprintf(io.Out, "acp %s\n", Version)
+	default:
+		fmt.Fprintf(io.Err, "acp: unknown command %q; run 'acp help' for the list\n", cmd)
+		return ExitUsage
+	}
+	if errors.Is(err, errHelpShown) {
+		return ExitOK
+	}
+	if err != nil {
+		var ue usageError
+		if errors.As(err, &ue) {
+			fmt.Fprintf(io.Err, "acp %s: %v\n", cmd, err)
+			return ExitUsage
+		}
+		fmt.Fprintf(io.Err, "acp %s: %v\n", cmd, err)
+		if code == ExitOK {
+			code = ExitError
+		}
+	}
+	return code
+}
+
+func (u usageError) Error() string { return u.msg }
+
+func newFlags(name string, io IO) *flag.FlagSet {
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	fs.SetOutput(io.Err)
+	fs.Usage = func() {}
+	return fs
+}
+
+func parse(fs *flag.FlagSet, io IO, args []string) error {
+	for _, a := range args {
+		if a == "--" {
+			break
+		}
+		if isHelpFlag(a) {
+			printHelp(io.Out, fs.Name(), fs)
+			return errHelpShown
+		}
+	}
+
+	var flags, pos []string
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if strings.HasPrefix(a, "-") && a != "-" {
+			flags = append(flags, a)
+			if !strings.Contains(a, "=") && needsValue(fs, a) && i+1 < len(args) {
+				i++
+				flags = append(flags, args[i])
+			}
+		} else {
+			pos = append(pos, a)
+		}
+	}
+	if err := fs.Parse(append(flags, pos...)); err != nil {
+		return usageError{err.Error()}
+	}
+	return nil
+}
+
+func needsValue(fs *flag.FlagSet, a string) bool {
+	f := fs.Lookup(strings.TrimLeft(a, "-"))
+	if f == nil {
+		return false
+	}
+	if b, ok := f.Value.(interface{ IsBoolFlag() bool }); ok && b.IsBoolFlag() {
+		return false
+	}
+	return true
+}
+
+func printJSON(io IO, v any) {
+	enc := json.NewEncoder(io.Out)
+	enc.SetIndent("", "  ")
+	enc.Encode(v)
+}
+
+func caller(ctx context.Context, a *app.App, io IO) (string, error) {
+	s, err := a.Sess.Caller(ctx, io.Proc, io.Pid)
+	if err != nil {
+		return "", err
+	}
+	return s.ID, nil
+}
+
+func orchestrator(ctx context.Context, a *app.App, io IO) (string, error) {
+	s, err := a.Sess.Caller(ctx, io.Proc, io.Pid)
+	if err != nil {
+		return "", err
+	}
+	if s.Role != "orchestrator" {
+		return "", fmt.Errorf("session %s is enrolled as %q; launching and closing need the orchestrator role (acp role orchestrator)", s.ID, s.Role)
+	}
+	return s.ID, nil
+}
+
+func cmdRole(ctx context.Context, args []string, io IO) (int, error) {
+	fs := newFlags("role", io)
+	asJSON := fs.Bool("json", false, "JSON output")
+	if err := parse(fs, io, args); err != nil {
+		return ExitUsage, err
+	}
+	if fs.NArg() != 1 || (fs.Arg(0) != "driver" && fs.Arg(0) != "orchestrator") {
+		return ExitUsage, usageError{"usage: acp role driver|orchestrator"}
+	}
+	a, err := app.Open(ctx, io.Getenv, app.Options{})
+	if err != nil {
+		return ExitError, err
+	}
+	defer a.Close()
+	s, err := a.Sess.EnrollCaller(ctx, io.Proc, io.Pid, fs.Arg(0))
+	if err != nil {
+		return ExitError, err
+	}
+	caps := capabilities(s.Role)
+	if *asJSON {
+		printJSON(io, map[string]any{"session": s.ID, "role": s.Role, "capabilities": caps})
+		return ExitOK, nil
+	}
+	fmt.Fprintf(io.Out, "enrolled %s as %s\ncapabilities: %s\n", s.ID, s.Role, strings.Join(caps, ", "))
+	return ExitOK, nil
+}
+
+func capabilities(role string) []string {
+	if role == "orchestrator" {
+		return []string{"launch", "status", "report", "close"}
+	}
+	return []string{"status", "report"}
+}

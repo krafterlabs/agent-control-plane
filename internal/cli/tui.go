@@ -1,0 +1,149 @@
+package cli
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"strings"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+
+	"acp/internal/app"
+	"acp/internal/monitor"
+	"acp/internal/scheduler"
+	"acp/internal/store"
+	"acp/internal/task"
+	"acp/internal/tui"
+)
+
+func scopeString(s task.Scope) string {
+	switch {
+	case s.Unbounded():
+		return "unbounded"
+	case s.ReadOnly():
+		return "read-only"
+	}
+	return strings.Join(s.Paths, ", ")
+}
+
+func (d dashSource) Snapshot(ctx context.Context) (tui.Snapshot, error) {
+	snap := tui.Snapshot{At: time.Now(), Host: d.a.Host.Name(), Version: Version}
+	var native []store.NativeEvent
+	if d.a.Store != nil {
+		err := d.a.Store.View(ctx, func(tx *store.Tx) error {
+			ts, err := tx.List()
+			if err != nil {
+				return err
+			}
+			for _, t := range ts {
+				var deps []string
+				for _, x := range t.Deps {
+					deps = append(deps, x.On)
+				}
+				prof := d.a.Rules.Profiles[t.Profile]
+				provider := t.Provider
+				if provider == "" {
+					provider = prof.Provider
+				}
+				model := prof.Model
+				if model == "" {
+					model = d.a.Rules.Models[prof.ModelRef]
+				}
+				snap.Tickets = append(snap.Tickets, tui.Ticket{ID: t.ID, State: string(t.State), Role: t.Brief.Role, Name: t.Brief.Name,
+					Provider: provider, Profile: t.Profile, Model: model, Effort: prof.Effort, Owner: t.Owner, Reason: t.Reason, Scope: scopeString(t.Brief.Scope),
+					Attempt: t.Attempt, Generation: t.Generation, Deps: deps})
+			}
+			native, err = tx.NativeEvents()
+			return err
+		})
+		if err != nil {
+			return snap, err
+		}
+	}
+	if _, err := d.a.Host.Inventory(ctx); err != nil {
+		snap.Degraded = "terminal inventory unavailable"
+	}
+	for _, p := range monitor.Summarize(native, time.Now(), 10*time.Minute) {
+		name := p.ACPSession
+		if name == "" {
+			name = p.Parent
+		}
+		snap.Native = append(snap.Native, tui.SubSummary{Parent: name, Running: p.Running, Done: p.Done, Stale: p.Stale, Source: p.Source})
+	}
+	snap.Quota = d.quotaEntries(ctx)
+	snap.Advisor = monitor.Advisor(d.a.Rules.Native.Advisor.Enabled, d.a.Rules.Native.Advisor.MaxCallsPerTask, native).State
+	return snap, nil
+}
+
+func (d dashSource) Detail(ctx context.Context, id string) (tui.Detail, error) {
+	var det tui.Detail
+	if d.a.Store == nil {
+		return det, nil
+	}
+	err := d.a.Store.View(ctx, func(tx *store.Tx) error {
+		evs, err := tx.Events(id)
+		for _, e := range evs {
+			det.Log = append(det.Log, fmt.Sprintf("%d %s %s", e.Seq, e.Kind, e.Detail))
+		}
+		return err
+	})
+	if err != nil {
+		return det, err
+	}
+	out, rerr := d.a.Sess.Read(ctx, scheduler.SessionID(id), 60)
+	if rerr != nil {
+		det.OutputErr = rerr.Error()
+	} else {
+		det.Output = out
+	}
+	return det, nil
+}
+
+func (d dashSource) Close(ctx context.Context, r tui.CloseRequest) error {
+	if err := d.a.Sched.OperatorClose(ctx, r.ID, r.Attempt, task.Disposition(r.Disposition), r.Reason); err != nil {
+		return err
+	}
+
+	_, err := d.a.Sched.Tick(ctx)
+	return err
+}
+
+func cmdTUI(ctx context.Context, args []string, io IO) (int, error) {
+	fs := newFlags("tui", io)
+	ascii := fs.Bool("ascii", false, "ASCII borders and glyphs")
+	if err := parse(fs, io, args); err != nil {
+		return ExitUsage, err
+	}
+	if fi, err := os.Stdin.Stat(); err != nil || fi.Mode()&os.ModeCharDevice == 0 {
+		return ExitError, fmt.Errorf("the dashboard needs an interactive terminal")
+	}
+	a, err := app.Open(ctx, io.Getenv, app.Options{})
+	if err != nil {
+		return ExitError, err
+	}
+	defer a.Close()
+	src := dashSource{a}
+	m := tui.New(src, src, tui.ThemeFromEnv(io.Getenv, *ascii))
+	if _, err := tea.NewProgram(m).Run(); err != nil {
+		return ExitError, err
+	}
+	return ExitOK, nil
+}
+
+func (d dashSource) quotaEntries(ctx context.Context) []tui.QuotaEntry {
+	var cur map[string]int
+	if d.a.Store != nil {
+		d.a.Store.View(ctx, func(tx *store.Tx) error {
+			rows, err := tx.Quotas(time.Now())
+			cur = store.MaxQuota(rows)
+			return err
+		})
+	}
+	var out []tui.QuotaEntry
+	for _, n := range sortedProviders(d.a) {
+		v, ok := cur[n]
+		out = append(out, tui.QuotaEntry{Provider: n, Percent: v, Ceiling: d.a.Rules.Providers[n].QuotaCeilingPct, Known: ok, Off: !d.a.Rules.Providers[n].IsEnabled()})
+	}
+	return out
+}

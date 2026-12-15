@@ -1,0 +1,498 @@
+# High-level design
+
+ACP is one Go binary, `acp`. It routes scoped tasks to providers, records ownership and write scopes in a SQLite ledger, runs workers in tmux, and shows a Bubble Tea dashboard. Decisions behind this design are in [ADR.md](ADR.md); what is open is in [TODO.md](TODO.md).
+
+## Layers
+
+| Layer | Packages | Job |
+|---|---|---|
+| Entry | `cmd/acp` | `main` only; passes arguments and environment to `cli` |
+| Front ends | `internal/cli`, `internal/tui` | Turn input into backend calls and backend data into text or a screen. `cli` is the only package that prints; `tui` never does I/O |
+| Composition | `internal/app` | Builds the backend with google/wire and is the only place that picks concrete adapters (tmux or fake terminal, store or none) |
+| Backend | `task`, `config`, `store`, `scheduler`, `session`, `terminal`, `provider`, `monitor`, `install` | Decide, record, launch, observe. No printing, no keys, no screens |
+| Foundation | constants, types and helpers (`configs/` holds the embedded default config; `internal/constants`, `types`, `utils` are planned by ADR 0024) | Names and facts every package shares; imports nothing above it |
+
+Import directions: the entry imports front ends and `app`; front ends import the backend; backend packages never import `cli`, `tui` or `app`; `tui` reads through `Source` and mutates through `Actions`, which `cli` implements; concrete adapters (`terminal/tmux`, `terminal/fake`) are imported only by `app` and tests. `internal/archtest` checks the conventions.
+
+## Components
+
+```mermaid
+flowchart TD
+    main["cmd/acp"] --> cli
+    cli["internal/cli<br/>commands, output"] --> app
+    cli --> tui["internal/tui<br/>dashboard"]
+    app["internal/app<br/>wire composition"] --> scheduler
+    app --> session
+    app --> install
+    app --> monitor
+    scheduler["scheduler<br/>submit, admit, reconcile, close, rework"] --> task["task<br/>pure rules"]
+    scheduler --> config["config<br/>config.yml, routes"]
+    scheduler --> store[("store<br/>SQLite ledger")]
+    scheduler --> provider["provider<br/>argv, canaries"]
+    scheduler --> terminal["terminal.Host"]
+    session["session<br/>identity, enrollment"] --> store
+    session --> terminal
+    terminal --> tmux["tmux"]
+    terminal --> fake["fake"]
+    monitor["monitor<br/>subagent summaries"] --> store
+    install["install<br/>manifest, generations"] --> host[("host files<br/>agents, skills, hooks")]
+    tui -. "Source / Actions" .-> cli
+    graph["graph (planned 0.3)"] -.-> cli
+    usage["usage (planned 0.3)"] -.-> config
+    buildinfo["buildinfo (planned 0.3)"] -.-> cli
+```
+
+- **cmd/acp** is the entry point. It holds nothing but `main`, so the whole program is testable from `cli`.
+- **cli** parses commands, enrolls the caller, enforces roles, calls the backend and prints. It supplies the `Source` and `Actions` the dashboard uses.
+- **tui** is the Bubble Tea v2 dashboard: panes for agents, queue and health, tabs for status, output, deps and log. `View` does no I/O and all text from tickets is cleaned before display.
+- **app** is the composition root. It wires providers into the backend and decides the runtime choices, so everything else depends on small contracts.
+- **task** holds pure rules for tickets, states, briefs, dependencies and write-scope leases. It has no I/O, so it is the cheapest to test and the safest to change.
+- **config** loads `config.yml` over the embedded defaults with Viper, validates it strictly and computes routes. A schema change changes its `Generation()`.
+- **store** is the SQLite ledger (pure Go, WAL, mode 0600): the one durable record of who owns what.
+- **scheduler** is the single place tickets change state: submit, preview, admission, reconcile, close and rework. Admission reserves in a transaction, spawns outside it and records afterward.
+- **session** resolves who is calling from process evidence and enrolls external agents; it never trusts a claimed name.
+- **terminal** defines the `Host` contract with a tmux backend and an in-memory fake used by end-to-end tests.
+- **provider** turns a ticket into a vendor command line (Claude, Gemini, generic) and runs flag canaries, so brief text never reaches argv and vendor flag drift is detected.
+- **monitor** summarizes native subagents and the advisor from hook events; observation is never counted as managed work.
+- **install** writes agents, the driver skill and subagent hooks for each host with a manifest, generations and rollback.
+
+## A ticket from launch to close
+
+```mermaid
+sequenceDiagram
+    actor O as Orchestrator
+    participant C as acp CLI
+    participant S as Scheduler
+    participant L as Ledger (SQLite)
+    participant P as Provider adapter
+    participant T as tmux
+    participant W as Worker agent
+    O->>C: acp launch ROLE --brief FILE
+    C->>C: resolve caller from process evidence
+    C->>S: submit ticket
+    S->>L: record ticket (Queued)
+    S->>S: admission: priority, scope lease, capacity, quota
+    S->>L: reserve attempt and lease (one transaction)
+    S->>S: write brief to briefs/TICKET.md (0600)
+    S->>P: build argv (fixed pointer, brief path in ACP_BRIEF_FILE)
+    S->>T: spawn worker pane
+    S->>L: record Running
+    T->>W: start agent in pane
+    W->>C: acp report TICKET --evidence ...
+    C->>L: record Reported
+    O->>C: acp close TICKET
+    C->>S: verify owner and attempt
+    S->>L: record Closed, release lease
+    S->>S: remove brief file, run next admission pass
+```
+
+If the spawn outcome is unknown the ticket is Uncertain and keeps its reservation until the terminal host proves absence. If a Running ticket's terminal vanishes it becomes Blocked and is never relaunched on its own.
+
+## Data owned by each package
+
+| Package | Owns |
+|---|---|
+| `task` | Types and rules for tickets, states, briefs, dependencies and leases; stores nothing |
+| `config` | The parsed ruleset, routes and generation (from `config.yml` and the embedded default); reads files, writes none |
+| `store` | The ledger: tickets, attempts, leases, events, enrolled sessions, quota readings, native subagent events |
+| `scheduler` | No data of its own; moves tickets through states by writing the ledger |
+| `session` | Process-evidence identities of enrolled callers (kept in the ledger) |
+| `terminal` | Live panes and their identity (pane, process birth, attempt ID); nothing durable |
+| `provider` | Argv construction rules and canary results; nothing durable |
+| `monitor` | Derived summaries of native subagents and the advisor; reads the ledger |
+| `install` | Manifest, generation backups, journal and lock under `<state>/acp/install/go/`; the files it manages in each host home |
+| `cli` | Briefs written to `<state>/briefs/` through the scheduler; nothing else durable |
+| `tui` | View state only (selection, tab, last good snapshot) |
+
+Operator files: `config.yml` in `${XDG_CONFIG_HOME:-~/.config}/acp/` (or `$ACP_HOME/config/`) and custom roles in `roles/` beside it. State lives under `~/.local/state/acp/` (or `$ACP_HOME`).
+
+## Security boundaries
+
+- Brief text never goes in argv or the environment; it travels in a private file (0600, directory 0700) named by `ACP_BRIEF_FILE`, and argv carries a fixed pointer after `--`.
+- Text from tickets, reports and terminals is untrusted: escape sequences and control characters are stripped on ingestion in `tui` and `cli`.
+- Identity comes from process evidence (pid plus start time, pane birth, attempt ID), never from a claimed name; a reused terminal address is refused.
+- Roles are enforced: only an orchestrator launches, closes or reworks, a managed worker cannot enroll as orchestrator, and acceptance is owner-only.
+- The ledger and its `-wal` and `-shm` files are mode 0600.
+- Configuration is strict (unknown keys, wrong types and duplicates fail) and the environment never becomes configuration; `ACP_TICKET`, `ACP_ROLE`, `ACP_ATTEMPT` and `ACP_BRIEF_FILE` are set for workers only.
+- `acp setup -g` is the only way to write the real home; without `-g` or `--home`, `acp setup --apply` refuses. Writes are journaled and backed up, and rollback refuses on drift.
+- A vanished Running worker is Blocked, never auto-relaunched, and rework never frees the scope of a live (Running, Reported, Uncertain) process.
+
+## Planned after 0.3 (not built)
+
+| Module | Job | Ticket |
+|---|---|---|
+| `buildinfo` | One answer to "what is installed": version facts, host CLI versions, install stamp | T1, T2 |
+| config commands | `acp config path/show/validate/edit/init/set` and `acp roles`, strict validation and atomic 0600 writes | T3, T4 |
+| `usage` | Read-only, opt-in usage collector for Claude (and Gemini, unverified) feeding quota severity | T5 |
+| `graph` | One pure model and renderers (text, Mermaid, DOT, JSON) for `acp graph` and a dashboard Graph view | T6, T7 |
+
+Also planned: `internal/constants`, `types` and `utils` foundation packages and a command registry in `cli` that also drives dispatch (ADR 0024 and 0025; the help table already exists), and hook definitions as embedded assets. All await owner approval. The order and open items are in [TODO.md](TODO.md).
+
+## Hosts and roles
+
+`acp setup` installs the following. Formats follow each vendor's documentation; only `claude` has been tested against a real CLI.
+
+| | Claude Code | Gemini CLI | Cursor | Codex CLI |
+|---|---|---|---|---|
+| Agents | `~/.claude/agents/acp-<role>.md` | `~/.gemini/agents/acp-<role>.md` | `~/.cursor/agents/acp-<role>.md` | `~/.codex/agents/acp-<role>.toml` |
+| Skill `acp-driver` | `~/.claude/skills/` | `~/.agents/skills/` (shared) | `~/.agents/skills/` (shared) | `~/.agents/skills/` (shared) |
+| Hooks file | `~/.claude/settings.json` | none | `~/.cursor/hooks.json` | `~/.codex/hooks.json` |
+| Hook events | `SubagentStart`, `SubagentStop` | none (no documented subagent hook) | `subagentStart`, `subagentStop` | `SubagentStart`, `SubagentStop` |
+
+- Hook entries are merged, never replaced: foreign hooks are kept and rollback restores them. Hook commands call `$HOME/.local/bin/acp`, not `acp` from `PATH`.
+- Codex agent files cannot enforce read-only, so reviewer and explorer carry a read-only instruction there. Cursor enforces `readonly: true`.
+- `acp hook` never stores the `user_email` Cursor sends on stdin.
+- Setup state (manifest, generation backups, journal, lock) lives in `~/.local/state/acp/install/go/`. A second apply with the same bytes changes nothing; a symlink, an unowned file or an edited owned file is a conflict and nothing is written. `acp setup --rollback --generation N` restores a recorded generation, and `0` removes everything ACP manages.
+
+### Custom roles
+
+A role is one Markdown file with a one-line `description`, `access: read|write` and a body:
+
+```
+---
+name: security
+description: Audits a change for vulnerabilities. Read-only.
+access: read
+---
+You are the ACP security reviewer. ...
+```
+
+Built-in roles are orchestrator, implementer, writer, reviewer, explorer, researcher and designer. Put your own in `~/.config/acp/roles/` (or `$ACP_HOME/config/roles/`); `acp setup` installs them as `acp-<name>` for every host above, and a file with a built-in's name replaces it. `acp doctor` reports a malformed file.
+
+## Environment
+
+| Variable | Use |
+|---|---|
+| `ACP_HOME` | Put config and state under this directory instead of the XDG paths |
+| `ACP_BACKEND` | `fake` selects the in-memory terminal (tests); default is tmux |
+| `ACP_TMUX_SOCKET` | tmux socket name for isolated runs |
+| `ACP_INSTALL_HOME` | With `acp setup -g`, install into this scratch directory instead of the real home (used by tests and `make setup DRY_RUN=1`) |
+| `ACP_TICKET`, `ACP_ROLE`, `ACP_ATTEMPT`, `ACP_BRIEF_FILE` | Set for workers by the scheduler; never read as configuration |
+
+`acp setup -g` installs agents, skills and hooks into your real home. Preview first with `acp setup -g --plan` or `make setup DRY_RUN=1`; roll back with `acp setup -g --rollback`. Without `-g` or `--home`, `acp setup --apply` refuses.
+
+## Configuration
+
+The operator file is `config.yml`:
+
+- `${XDG_CONFIG_HOME:-~/.config}/acp/config.yml`, or `$ACP_HOME/config/config.yml` when `ACP_HOME` is set.
+- No file means the embedded defaults.
+- Read with Viper. Named maps (providers, profiles, models, scoring) merge field by field at any depth; lists replace whole. Keys are case-insensitive and stored lowercase. Unknown keys, wrong types and duplicate keys are errors. Environment variables never become configuration.
+
+The default `review` profile (used by the reviewer role, and by explorer in the normal and complex bands) is Claude Opus, medium effort, read-only, so it launches on a default machine. To review with Codex instead, override it in `config.yml`: `profiles: {review: {provider: codex, model: "", model_ref: operator_review_model}}`, and map `operator_review_model` to an approved Codex model; until that reference resolves, preview reports `cannot launch`.
+
+Example: [configs/example.yml](configs/example.yml). Changing the schema changes the config generation, so regenerate the route goldens only after checking the diff is just that line.
+
+## Dashboard
+
+```
+┌─ [1] Agents (1) ─────────────────┐┌─ Tcf85bf825a Update docs ────────────────────────────────────┐
+│> WAIT  Update docs         custom││ [Status] Output Deps Log                                     │
+│                                  ││ State    WAIT reported                                       │
+│                                  ││ Role     implementer · custom/gen                            │
+│                                  ││ Owner    ext-153416-11118084                                 │
+│                                  ││ Scope    x/**                                                │
+├─ [2] Queue (1) ──────────────────┤│ Attempt  att-c294f0386d · generation 1                       │
+│  WAIT  Package build             ││                                                              │
+├─ [3] Health ─────────────────────┤│                                                              │
+│ tmux · 0s ago   2 WAIT           ││                                                              │
+ Tab pane  ↑↓ select  x drop  f fail  [ ] tab  r refresh  ? help  q quit        acp v0.3.0 · tmux · 0s ago
+```
+
+Keys: `Tab` pane, `↑↓` select, `[` `]` tab, `x` drop, `f` fail, `r` refresh, `?` help, `q` quit. The state word always shows, so color is never the only signal; `NO_COLOR` removes all color.
+
+## Verify pipeline and merging
+
+`make verify` runs `scripts/verify.sh`: named stages (fmt, vet for linux and both darwin targets, check-generated, tidy, build, unit, race, cmd-race, scripts, no-python, goreleaser-check, goreleaser-snapshot, setup-dry-run) that stop at the first failure and print PASS or FAIL with seconds per stage. `scripts/verify.sh fast` runs fmt, vet, check-generated, build and unit tests; the pre-push hook uses it and skips docs-only pushes. `make ci` is an alias of `make verify`. CI runs one `test` job whose steps mirror the stages. `make ship` runs `make verify` and then pushes the current branch (never master, never with a dirty tree, never forced).
+
+`master` takes pull requests only. The `ci-ok` check runs on every pull request, but tests and builds run only when code changes. When `ci-ok` passes, the `approve` job in `ci.yml` approves the pull request as the GitHub Actions bot, and one approval is required to merge. Any new commit on the branch discards the approval and the bot approves again after CI passes on the new commit. Pull requests from forks, drafts and Dependabot are not auto-approved.
+
+
+## CLI reference
+
+Run `acp`, `acp help`, `acp -h` or `acp --help` for the grouped top-level summary, `acp help COMMAND` or `acp COMMAND -h` for one command (description, usage, flags with defaults, example; exit 0, on stdout). Aliases: `pick` maps to `launch`, `queue` maps to `status`, and `--version` maps to `version`.
+
+Standard exit codes defined in `internal/cli`:
+
+- `0`: success (also returned by `acp` with no arguments, `acp help`, and `acp hook` on soft-ignored payload/store errors).
+- `1`: runtime, validation, permission, ownership, or operational error.
+- `2`: usage error on stderr (unknown command, missing or invalid positional arguments, invalid or mutually exclusive flags).
+- `3`: ticket is in `queued` state (returned by `launch` when the submitted ticket stays queued after `Tick`, and by `status TICKET` when the requested ticket is queued).
+
+Flags may appear before or after positional arguments on commands that use the flag parser, except `acp quota`, which requires `record` or `status` as the first argument before any flags, and `acp version` / `acp hook`, which do not parse flags.
+
+| Command | Aliases | Purpose | Who may run it |
+|---|---|---|---|
+| `acp role` | | Enroll the caller process as `driver` or `orchestrator` | Driver, orchestrator, worker (`driver` only), operator |
+| `acp launch` | `pick` | Submit a scoped ticket or preview routing | Orchestrator (`--preview`: anyone) |
+| `acp status` | `queue` | Show one ticket or list all tickets | Anyone (operator, orchestrator, driver, worker) |
+| `acp report` | | Report work done and verification evidence for a ticket | Worker (owning `driver` session `run-<TICKET>`) |
+| `acp close` | | Accept, fail, or drop a ticket and run a scheduler pass | Orchestrator (ticket owner) |
+| `acp rework` | | Bump ticket generation, requeue it, and update dependents | Orchestrator (ticket owner) |
+| `acp quota record` | | Store a provider quota usage reading | Anyone (operator, orchestrator, driver) |
+| `acp quota status` | | Display current non-expired provider quota readings | Anyone (operator, orchestrator, driver, worker) |
+| `acp tui` | | Open the interactive dashboard | Operator (interactive terminal) |
+| `acp doctor` | | Check config, ledger, terminal host, providers, roles, tmux, and PATH | Anyone (operator, orchestrator, driver) |
+| `acp tick` | | Run one scheduler pass (reconcile terminals and admit queued tickets) | Anyone (operator, orchestrator, driver) |
+| `acp version` | `--version` | Print the `acp` version | Anyone |
+| `acp setup` | | Preview, install, or roll back agents, skills, and hooks for every host (`-g`) | Operator |
+| `acp state` | | Print a schema v1 JSON snapshot of control-plane state | Anyone (operator, orchestrator, driver) |
+| `acp hook` | | Ingest a host subagent or advisor hook payload from stdin | Host agent hooks (not run manually) |
+| `acp help` | `-h`, `--help` | Print the grouped summary or one command's help | Anyone |
+
+### `acp role`
+
+Enroll the calling process's agent ancestor as `driver` or `orchestrator` and print its session ID and capabilities.
+
+- **Usage**: `acp role [--json] driver|orchestrator`
+- **Flags**:
+  - `--json` (`bool`, default `false`): output JSON (`session`, `role`, `capabilities`).
+- **Required arguments**: `driver|orchestrator` (exactly one positional argument).
+- **Exit codes**: `0` enrolled; `1` no agent ancestor found, terminal host error, or managed worker attempted `orchestrator`; `2` missing, extra, or invalid role argument, or invalid flag.
+- **Who may run it**: operator or external agent (`driver` or `orchestrator`); managed worker (`driver` only).
+- **Example**:
+  ```
+  acp role orchestrator
+  ```
+
+### `acp launch` (alias `acp pick`)
+
+Submit a scoped ticket and run one scheduler pass, or preview routing without creating state (`--preview`).
+
+- **Usage**: `acp launch [--preview] [--brief FILE | --text TEXT] [flags] ROLE[/KIND] [PRIORITY]`
+- **Flags**:
+  - `--preview` (`bool`, default `false`): show routing explanation without writing state or submitting a ticket.
+  - `--brief` (`string`, default `""`): path to a file containing the brief text (overrides `--text` when non-empty).
+  - `--text` (`string`, default `""`): inline brief text.
+  - `--paths` (`string`, default `""`): comma-separated write-scope glob patterns (omit both `--paths` and `--read-only` for unbounded write scope).
+  - `--read-only` (`bool`, default `false`): request a read-only scope (mutually exclusive with `--paths`).
+  - `--after` (`string`, default `""`): comma-separated prerequisite ticket IDs.
+  - `--name` (`string`, default `""`): short task name (max 200 bytes).
+  - `--cwd` (`string`, default `""`): working directory for the worker.
+  - `--receipt` (`string`, default `""`): caller-supplied idempotency key to reuse on retry without creating a duplicate ticket.
+  - `--allow` (`string`, default `""`): comma-separated providers the caller consents to (applied in `--preview` routing; not passed on submit).
+  - `--score` (`[]string`, repeatable, default empty): routing score in `name=N:reason` form (`scope` 0..3, `uncertainty` 0..3, `impact` 0..3, `coordination` 0..2; reason required when `N > 0`).
+  - `--json` (`bool`, default `false`): output JSON (`Explanation` for `--preview`, or ticket/state/receipt summary on submit).
+- **Required arguments**: `ROLE[/KIND]` (`ROLE` required, `/KIND` optional). Optional `PRIORITY` (`low`, `normal`, or `high`; default `normal`). Non-whitespace brief text (max 32768 bytes) via `--brief` or `--text` is required at validation time.
+- **Exit codes**: `0` preview succeeded, or ticket submitted and not `queued`; `1` file read error, brief validation error, caller not enrolled as `orchestrator`, unknown role route, unknown prerequisite or cycle, or scheduler/store error; `2` missing/extra positional args, unknown `PRIORITY`, malformed `--score`, `--read-only` combined with `--paths`, or invalid flag; `3` ticket submitted and remains `queued`.
+- **Who may run it**: anyone when `--preview` is set; enrolled `orchestrator` otherwise.
+- **Example**:
+  ```
+  acp launch implementer normal --name "Add CLI tests" --paths "internal/cli/**" --text "Add unit tests for flag parsing"
+  ```
+
+### `acp status` (alias `acp queue`)
+
+Show one ticket or list all tickets in the ledger.
+
+- **Usage**: `acp status [--json] [TICKET]`
+- **Flags**:
+  - `--json` (`bool`, default `false`): output JSON (single ticket object if `TICKET` is given, or array of ticket objects).
+- **Required arguments**: none (`TICKET` is optional; if more than one positional argument is passed, all tickets are listed).
+- **Exit codes**: `0` queue listed, or `TICKET` found and not `queued`; `1` `TICKET` not found or store/config error; `2` invalid flag; `3` `TICKET` given and its state is `queued`.
+- **Who may run it**: anyone (operator, orchestrator, driver, worker).
+- **Example**:
+  ```
+  acp status --json
+  ```
+
+### `acp report`
+
+Record work completion and verification evidence for a ticket owned by the calling worker session.
+
+- **Usage**: `acp report --evidence TEXT [TICKET]`
+- **Flags**:
+  - `--evidence` (`string`, default `""`, required): non-whitespace summary of what was done and how it was verified.
+- **Required arguments**: `--evidence` is required; `TICKET` is required as a positional argument unless `$ACP_TICKET` is set and no positional argument is passed.
+- **Exit codes**: `0` reported; `1` unknown caller, caller is not the ticket's worker session (`run-<TICKET>`), invalid state transition, or store/config error; `2` missing `TICKET` (and `$ACP_TICKET` unset), >1 positional arg, missing/blank `--evidence`, or invalid flag.
+- **Who may run it**: the worker (`driver`) owning the active session for `TICKET`.
+- **Example**:
+  ```
+  acp report T1234 --evidence "go test -race ./internal/cli/... passed"
+  ```
+
+### `acp close`
+
+Accept, fail, or drop a ticket as its owning orchestrator and run one scheduler pass.
+
+- **Usage**: `acp close [--failed|--dropped --reason TEXT] [TICKET]`
+- **Flags**:
+  - `--failed` (`bool`, default `false`): close the ticket as `failed` (mutually exclusive with `--dropped`).
+  - `--dropped` (`bool`, default `false`): close the ticket as `dropped` (mutually exclusive with `--failed`).
+  - `--reason` (`string`, default `""`): reason text (required non-whitespace when `--failed` or `--dropped` is set).
+- **Required arguments**: `TICKET` is required as a positional argument unless `$ACP_TICKET` is set and no positional argument is passed.
+- **Exit codes**: `0` closed and ticked; `1` caller not `orchestrator`, caller does not own the ticket, missing reason for `--failed`/`--dropped`, invalid state transition, or store/kill/tick error; `2` missing `TICKET`, >1 positional arg, `--failed` and `--dropped` both set, or invalid flag.
+- **Who may run it**: enrolled `orchestrator` that owns the ticket.
+- **Example**:
+  ```
+  acp close T1234 --failed --reason "unit tests failed on race check"
+  ```
+
+### `acp rework`
+
+Bump a ticket's generation, requeue it for another attempt, mark or block dependents, and run one scheduler pass.
+
+- **Usage**: `acp rework [TICKET]`
+- **Flags**: none.
+- **Required arguments**: `TICKET` is required as a positional argument unless `$ACP_TICKET` is set and no positional argument is passed.
+- **Exit codes**: `0` requeued and ticked; `1` caller not `orchestrator`, caller does not own the ticket, ticket not found, ticket not in `closed`, `failed`, or `stale` state, a dependent is `reserved`, or store/tick error; `2` missing `TICKET`, >1 positional arg, or invalid flag.
+- **Who may run it**: enrolled `orchestrator` that owns the ticket.
+- **Example**:
+  ```
+  acp rework T1234
+  ```
+
+### `acp quota record`
+
+Store a quota usage percentage reading for a configured provider and pool.
+
+- **Usage**: `acp quota record PROVIDER PERCENT [--pool NAME] [--ttl DURATION | --resets YYYY-MM-DD]`
+- **Flags**:
+  - `--pool` (`string`, default `"default"`): quota pool name (for example `weekly`, `monthly`).
+  - `--ttl` (`duration`, default `24h`): how long the reading is trusted (must be positive; mutually exclusive with `--resets`).
+  - `--resets` (`string`, default `""`): local reset date (`YYYY-MM-DD`); reading expires at the end of that day (mutually exclusive with explicit `--ttl`).
+  - `--json` (`bool`, default `false`): accepted by the shared flag set, has no output effect on `record`.
+- **Required arguments**: `record` as the first argument, followed by `PROVIDER` (must exist in configured ruleset providers) and `PERCENT` (whole number `0`..`100`).
+- **Exit codes**: `0` reading stored; `1` unknown `PROVIDER` or store/config error; `2` wrong argument count, invalid `PERCENT`, `--ttl <= 0`, both `--ttl` and `--resets` set, invalid or past `--resets` date, or invalid flag.
+- **Who may run it**: anyone (operator, orchestrator, driver).
+- **Example**:
+  ```
+  acp quota record claude 72 --pool weekly --resets 2026-12-20
+  ```
+
+### `acp quota status`
+
+Display current non-expired provider quota readings.
+
+- **Usage**: `acp quota status [--json]`
+- **Flags**:
+  - `--json` (`bool`, default `false`): output JSON array of `provider`, `pool`, `percent`, `recorded_at`, `expires_at`.
+  - `--pool` (`string`, default `"default"`), `--ttl` (`duration`, default `24h`), `--resets` (`string`, default `""`): accepted by the shared flag set, ignored by `status`.
+- **Required arguments**: `status` as the first argument.
+- **Exit codes**: `0` displayed (including when no current readings exist); `1` store/config error; `2` invalid flag.
+- **Who may run it**: anyone (operator, orchestrator, driver, worker).
+- **Example**:
+  ```
+  acp quota status --json
+  ```
+
+### `acp tui`
+
+Open the interactive Bubble Tea dashboard for inspecting agents, queue, health, ticket output/logs, and operator closes.
+
+- **Usage**: `acp tui [--ascii]`
+- **Flags**:
+  - `--ascii` (`bool`, default `false`): render borders and glyphs in ASCII instead of Unicode.
+- **Required arguments**: none.
+- **Exit codes**: `0` exited cleanly; `1` stdin is not an interactive terminal, store/config error, or TUI error; `2` invalid flag.
+- **Who may run it**: operator (requires an interactive terminal on stdin).
+- **Example**:
+  ```
+  acp tui --ascii
+  ```
+
+### `acp doctor`
+
+Check ruleset validity, SQLite ledger status, terminal host reachability, enabled provider CLI flag canaries, custom role files, `tmux` (>= 3.2), `acp` on `PATH`, and `rtk`.
+
+- **Usage**: `acp doctor [--json]`
+- **Flags**:
+  - `--json` (`bool`, default `false`): output JSON `{"ok": bool, "checks": [{"name", "ok", "detail"}, ...]}`.
+- **Required arguments**: none.
+- **Exit codes**: `0` all required checks passed (`acp on PATH` and `rtk (standard setup)` are advisory and do not fail exit status); `1` one or more required checks failed or path resolution error; `2` invalid flag.
+- **Who may run it**: anyone (operator, orchestrator, driver).
+- **Example**:
+  ```
+  acp doctor --json
+  ```
+
+### `acp tick`
+
+Run one scheduler pass: reconcile live terminals with active tickets, then admit and launch eligible queued tickets.
+
+- **Usage**: `acp tick`
+- **Flags**: none.
+- **Required arguments**: none.
+- **Exit codes**: `0` pass completed (or no ledger exists yet); `1` config/store open, reconcile, or tick error; `2` invalid flag.
+- **Who may run it**: anyone (operator, orchestrator, driver).
+- **Example**:
+  ```
+  acp tick
+  ```
+
+### `acp version` (alias `acp --version`)
+
+Print the `acp` binary version string.
+
+- **Usage**: `acp version`
+- **Flags**: none (arguments after `version` are ignored).
+- **Required arguments**: none.
+- **Exit codes**: `0` always.
+- **Who may run it**: anyone.
+- **Example**:
+  ```
+  acp version
+  ```
+
+### `acp setup`
+
+Preview, install, or roll back the `acp` binary, built-in and custom roles, the `acp-driver` skill, and host subagent hooks, for every supported host.
+
+- **Usage**: `acp setup -g|--global [--plan|--rollback]` or `acp setup --home DIR --plan|--apply|--rollback`
+- **Flags**:
+  - `-g`, `--global` (`bool`, default `false`): use the real home (or `ACP_INSTALL_HOME` when set); with no mode it applies. Cannot be combined with `--home`.
+  - `--plan` (`bool`, default `false`): show planned creates, updates, and conflicts without writing files.
+  - `--apply` (`bool`, default `false`): apply the install plan and record a generation.
+  - `--rollback` (`bool`, default `false`): restore the previous generation (or `--generation`).
+  - `--dry-run` (`bool`, default `false`): with `--rollback`, list actions without modifying disk.
+  - `--generation` (`string`, default `""`): with `--rollback`, non-negative integer generation to restore (`0` removes everything ACP manages).
+  - `--home` (`string`, default `""`): scratch home directory instead of the real home.
+  - `--binary` (`string`, default `""`): executable path to install as `.local/bin/acp` (default: current `acp` executable).
+- **Required arguments**: none positional; `-g` or `--home` is required for `--apply` and non-dry `--rollback`.
+- **Exit codes**: `0` completed without `--plan` conflicts; `1` apply or rollback without `-g` or `--home`, `--plan` detected conflicts, invalid custom role file, or I/O/install error; `2` more than one mode, `-g` with `--home`, non-integer or negative `--generation`, or invalid flag.
+- **Who may run it**: operator. Agents never run `-g` against the real home unless the owner asks.
+- **Example**:
+  ```
+  acp setup -g --plan
+  ```
+
+### `acp state`
+
+Print a machine-readable JSON snapshot (schema version 1) of tickets, terminal inventory, counts, quotas, native subagent summaries, and advisor state.
+
+- **Usage**: `acp state --json`
+- **Flags**:
+  - `--json` (`bool`, default `false`, required): emit the JSON snapshot.
+- **Required arguments**: none positional (`--json` is required).
+- **Exit codes**: `0` JSON printed (including when no ledger exists yet or terminal inventory degraded); `1` config or store error; `2` `--json` omitted or invalid flag.
+- **Who may run it**: anyone (operator, orchestrator, driver, external tools).
+- **Example**:
+  ```
+  acp state --json
+  ```
+
+### `acp hook`
+
+Ingest a host subagent or advisor hook JSON payload from stdin.
+
+- **Usage**: `acp hook PROVIDER subagent-start|subagent-stop|advisor`
+- **Flags**: none.
+- **Required arguments**: `PROVIDER` (for example `claude`, `cursor`, `codex`) and event (`subagent-start`, `subagent-stop`, or `advisor`), plus optional JSON on stdin (up to 1 MiB) with `session_id` (or `conversation_id`), `agent_id` (or `subagent_id`, required except for `advisor`), and optional `event_id` (or `tool_use_id`).
+- **Exit codes**: `0` recorded, no ledger exists yet, or soft-ignored payload/store error (prints warning to stderr so host agents are not disrupted); `2` wrong argument count or unknown event name.
+- **Who may run it**: host agent hooks installed by `acp setup` (not run manually).
+- **Example**:
+  ```
+  echo '{"session_id":"s1","agent_id":"a1"}' | acp hook claude subagent-start
+  ```
+
+### `acp help`
+
+Print the grouped top-level summary, or the help block of one command.
+
+- **Usage**: `acp help [COMMAND]`
+- **Flags**: none.
+- **Exit codes**: `0` printed; `2` unknown `COMMAND` (stderr points to `acp help`).
+- **Example**:
+  ```
+  acp help launch
+  ```

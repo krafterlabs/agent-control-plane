@@ -1,0 +1,122 @@
+name: ci
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - '.claude/**'
+      - 'LICENSE'
+      - '.github/CODEOWNERS'
+      - '.github/dependabot.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+      release: ${{ steps.filter.outputs.release }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: |
+            code:
+              - '**'
+              - '!**/*.md'
+              - '!docs/**'
+              - '!.claude/**'
+              - '!LICENSE'
+              - '!.github/CODEOWNERS'
+              - '!.github/dependabot.yml'
+            release:
+              - '.goreleaser.yaml'
+              - 'install.sh'
+              - 'scripts/**'
+              - 'Makefile'
+              - 'go.mod'
+              - 'go.sum'
+              - '.github/workflows/**'
+
+  test:
+    needs: changes
+    if: needs.changes.outputs.code == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+          cache-dependency-path: go.sum
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq tmux
+      - name: fmt
+        run: sh scripts/verify.sh fmt
+      - name: vet
+        run: sh scripts/verify.sh vet
+      - name: check-generated
+        run: sh scripts/verify.sh check-generated
+      - name: tidy
+        run: sh scripts/verify.sh tidy
+      - name: build
+        run: sh scripts/verify.sh build
+      - name: race
+        run: sh scripts/verify.sh race
+      - name: scripts
+        run: sh scripts/verify.sh scripts
+      - if: needs.changes.outputs.release == 'true' || github.event_name == 'workflow_dispatch'
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          version: "~> v2"
+          install-only: true
+      - name: goreleaser-check
+        if: needs.changes.outputs.release == 'true' || github.event_name == 'workflow_dispatch'
+        run: sh scripts/verify.sh goreleaser-check
+      - name: goreleaser-snapshot
+        if: needs.changes.outputs.release == 'true' || github.event_name == 'workflow_dispatch'
+        run: sh scripts/verify.sh goreleaser-snapshot
+      - if: needs.changes.outputs.release == 'true' || github.event_name == 'workflow_dispatch'
+        uses: raven-actions/actionlint@v2
+
+  ci-ok:
+    if: always()
+    needs: [changes, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+
+  approve:
+    needs: [ci-ok]
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !github.event.pull_request.draft &&
+      github.actor != 'dependabot[bot]' &&
+      needs.ci-ok.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      pull-requests: write
+      contents: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_REPO: ${{ github.repository }}
+        run: gh pr review "$PR_NUMBER" --approve --body "ci-ok passed"
