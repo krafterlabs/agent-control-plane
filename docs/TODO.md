@@ -40,7 +40,7 @@ Gotchas:
 
 Scope decision: [ADR 0023](ADR.md#0023-acp-03-scope) (accepted in a reduced form). Sizes S, M, L.
 
-- [ ] TUI color coding, stage meter and elapsed time: one meaning per color across panes (state table and severity bands), a `[##---] running` meter with the state word kept, an Agents summary line, elapsed time per ticket and started and updated times in the detail pane, a color legend in the `?` help. The view must not read the clock.
+- [x] TUI color coding, stage meter and elapsed time: one meaning per color across panes (state table and severity bands), a `[##---] running` meter with the state word kept, an Agents summary line, elapsed time per ticket and started and updated times in the detail pane, a color legend in the `?` help. The view must not read the clock.
 - [ ] Verify `uninstall.sh` against a real install on a scratch home, not only the fake `acp` used in its tests.
 
 - [ ] Graph, config commands, usage and versions (items C, D, E, F, G below).
@@ -151,8 +151,8 @@ The new repository is bootstrapped once, in this order. None of these scripts ha
 Done in 0.3.0: grouped top-level help with descriptions and aliases, per-command help blocks for every command (`-h` and `help X`, exit 0), unknown commands point to `acp help`, and `hook` is documented. Still open, from reviewing `internal/cli` against [ADR 0025](ADR.md#0025-cli-registry-and-in-process-tests):
 
 - [ ] `parse()` does not stop reordering at `--`, and negative numeric positionals look like flags.
-- [ ] `quota` shares one flag set across `record` and `status`, so `status` silently accepts `--pool`, `--ttl` and `--resets`, and `record` accepts `--json`.
-- [ ] `tui`, `doctor`, `tick`, `state`, `setup`, `version` and `quota status` ignore extra positional arguments instead of returning exit 2.
+- [x] `quota` defaults to `status`, lists flags on `acp quota -h`, uses separate flag sets for `record` and `status`, and rejects extra positional args on `status`.
+- [ ] `tui`, `doctor`, `tick`, `state`, `setup` and `version` ignore extra positional arguments instead of returning exit 2.
 - [ ] `role` prints orchestrator capabilities without `rework`; `state` without `--json` is a usage error (no human mode yet).
 - [ ] `report`, `close` and `rework` default `TICKET` to `$ACP_TICKET`; their help does not say so.
 

@@ -16,7 +16,7 @@ Work on tickets:
   rework TICKET          Requeue a closed, failed or stale ticket (orchestrator)
 
 Providers:
-  quota                  Record or show provider quota readings (record | status)
+  quota                  Show or record provider quota readings
 
 Session and tools:
   role                   Enroll this process as driver or orchestrator

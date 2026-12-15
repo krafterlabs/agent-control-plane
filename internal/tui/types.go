@@ -69,6 +69,7 @@ type Ticket struct {
 	Owner, Reason, Scope  string
 	Attempt               string
 	Generation            int
+	StartedAt, UpdatedAt  time.Time
 	Deps                  []string
 }
 

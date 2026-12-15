@@ -20,7 +20,7 @@ var commandTable = []helpEntry{
 	{"report", "Work on tickets", " TICKET", "Report work done with verification evidence", "acp report TICKET --evidence TEXT", "acp report T1234 --evidence \"go test ./... passed\""},
 	{"close", "Work on tickets", " TICKET", "Accept, fail or drop a ticket (orchestrator)", "acp close TICKET [--failed|--dropped --reason TEXT]", "acp close T1234 --failed --reason \"tests failed\""},
 	{"rework", "Work on tickets", " TICKET", "Requeue a closed, failed or stale ticket (orchestrator)", "acp rework TICKET", "acp rework T1234"},
-	{"quota", "Providers", "", "Record or show provider quota readings (record | status)", "acp quota record PROVIDER PERCENT [--pool NAME] [--ttl DURATION | --resets YYYY-MM-DD]  |  acp quota status [--json]", "acp quota record claude 72 --pool weekly"},
+	{"quota", "Providers", "", "Show or record provider quota readings", "acp quota [status] [--json]  |  acp quota record PROVIDER PERCENT [--pool NAME] [--ttl DURATION | --resets YYYY-MM-DD]", "acp quota record claude 72 --pool weekly"},
 	{"role", "Session and tools", "", "Enroll this process as driver or orchestrator", "acp role [--json] driver|orchestrator", "acp role orchestrator"},
 	{"state", "Session and tools", " --json", "Print a JSON snapshot of the control plane", "acp state --json", "acp state --json"},
 	{"tick", "Session and tools", "", "Run one scheduler pass (reconcile and admit)", "acp tick", "acp tick"},

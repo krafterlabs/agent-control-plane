@@ -37,6 +37,11 @@ func (m *Model) helpBox() []string {
 		"x f              drop / fail selected (asks first)",
 		"r                refresh now",
 		"?                this help   q quit",
+		"",
+		"Colors:",
+		"  " + m.theme.Paint("RUN", "RUN") + " running / ok    " + m.theme.Paint("WAIT", "WAIT") + " queued / warn",
+		"  " + m.theme.Paint("HOLD", "HOLD") + " blocked / hold  " + m.theme.Paint("FAIL", "FAIL") + " failed / alarm",
+		"  " + m.theme.Paint("DONE", "DONE") + " closed / done   " + m.theme.Paint("STALE", "STALE") + " stale / muted",
 	}
 	w := 0
 	for _, l := range lines {

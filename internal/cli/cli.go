@@ -31,7 +31,7 @@ func Run(args []string, io IO) int {
 	}
 	ctx := context.Background()
 	cmd, rest := args[0], args[1:]
-	if len(rest) > 0 && isHelpFlag(rest[0]) && (cmd == "hook" || cmd == "version" || cmd == "--version" || cmd == "quota") {
+	if len(rest) > 0 && isHelpFlag(rest[0]) && (cmd == "hook" || cmd == "version" || cmd == "--version") {
 		printHelp(io.Out, cmd, nil)
 		return ExitOK
 	}

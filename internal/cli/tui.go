@@ -36,6 +36,10 @@ func (d dashSource) Snapshot(ctx context.Context) (tui.Snapshot, error) {
 			if err != nil {
 				return err
 			}
+			updated, err := tx.TicketUpdated()
+			if err != nil {
+				return err
+			}
 			for _, t := range ts {
 				var deps []string
 				for _, x := range t.Deps {
@@ -50,9 +54,17 @@ func (d dashSource) Snapshot(ctx context.Context) (tui.Snapshot, error) {
 				if model == "" {
 					model = d.a.Rules.Models[prof.ModelRef]
 				}
+				var started time.Time
+				if t.ReservedAt > 0 {
+					started = time.UnixMilli(t.ReservedAt)
+				}
+				upd := updated[t.ID]
+				if upd.IsZero() {
+					upd = started
+				}
 				snap.Tickets = append(snap.Tickets, tui.Ticket{ID: t.ID, State: string(t.State), Role: t.Brief.Role, Name: t.Brief.Name,
 					Provider: provider, Profile: t.Profile, Model: model, Effort: prof.Effort, Owner: t.Owner, Reason: t.Reason, Scope: scopeString(t.Brief.Scope),
-					Attempt: t.Attempt, Generation: t.Generation, Deps: deps})
+					Attempt: t.Attempt, Generation: t.Generation, StartedAt: started, UpdatedAt: upd, Deps: deps})
 			}
 			native, err = tx.NativeEvents()
 			return err

@@ -35,11 +35,11 @@ func (f *fakeSrc) Detail(_ context.Context, id string) (Detail, error) {
 
 func sample() Snapshot {
 	return Snapshot{At: t0, Host: "tmux", Advisor: "off", Tickets: []Ticket{
-		{ID: "T1", State: "blocked", Name: "Verify release", Role: "reviewer", Provider: "Codex", Profile: "review", Model: "gpt-5.1-codex-max-extra-long-name", Effort: "high", Owner: "orch", Reason: "permission request · 45s", Scope: "handoffs/**", Attempt: "att-1", Generation: 2},
-		{ID: "T2", State: "running", Name: "Update docs", Role: "writer", Provider: "Claude", Profile: "balanced", Model: "sonnet", Effort: "medium", Attempt: "att-2", Generation: 1},
+		{ID: "T1", State: "blocked", Name: "Verify release", Role: "reviewer", Provider: "Codex", Profile: "review", Model: "gpt-5.1-codex-max-extra-long-name", Effort: "high", Owner: "orch", Reason: "permission request · 45s", Scope: "handoffs/**", Attempt: "att-1", Generation: 2, StartedAt: t0.Add(-45 * time.Second), UpdatedAt: t0.Add(-10 * time.Second)},
+		{ID: "T2", State: "running", Name: "Update docs", Role: "writer", Provider: "Claude", Profile: "balanced", Model: "sonnet", Effort: "medium", Attempt: "att-2", Generation: 1, StartedAt: t0.Add(-12 * time.Second), UpdatedAt: t0.Add(-12 * time.Second)},
 		{ID: "T3", State: "closed", Name: "Review config", Role: "reviewer", Provider: "Cursor", Attempt: "att-3", Generation: 1},
 		{ID: "T4", State: "failed", Name: "Lint fixtures", Role: "implementer", Provider: "Gemini", Reason: "launch failed", Attempt: "att-4", Generation: 1},
-		{ID: "T5", State: "queued", Name: "Package build", Role: "implementer", Reason: "waiting for T1", Deps: []string{"T1"}, Generation: 1},
+		{ID: "T5", State: "queued", Name: "Package build", Role: "implementer", Reason: "waiting for T1", Deps: []string{"T1"}, Generation: 1, UpdatedAt: t0.Add(-3 * time.Minute)},
 		{ID: "T6", State: "queued", Name: "Update fixtures", Role: "implementer", Reason: "capacity", Generation: 1},
 	}, Native: []SubSummary{{Parent: "run-T1", Running: 1, Done: 1, Source: "provider hook events"}}}
 }
@@ -170,7 +170,7 @@ func TestStaleKeepsLastSnapshot(t *testing.T) {
 	m, _, _ := newModel(t, sample(), Theme{NoColor: true}, 100, 28)
 	m.Update(SnapshotMsg{Err: errors.New("timeout")})
 	out := m.Render()
-	if !strings.Contains(out, "Update docs") || !strings.Contains(out, "STALE") {
+	if !strings.Contains(out, "Package build") || !strings.Contains(out, "STALE") {
 		t.Errorf("stale marking:\n%s", out)
 	}
 	m.Update(SnapshotMsg{Snap: sample()})
@@ -580,7 +580,7 @@ func TestModelTruncatesFirstAndNeverOverflows(t *testing.T) {
 	if !strings.Contains(out, "HOLD") || !strings.Contains(out, "Codex/gp") || !strings.Contains(out, "high") {
 		t.Fatalf("narrow row must keep state, provider and effort and cut the model:\n%s", out)
 	}
-	if strings.Contains(strings.Split(out, "\n")[1], "gpt-5.1-codex-max-extra-long-name") {
+	if strings.Contains(strings.Split(out, "\n")[2], "gpt-5.1-codex-max-extra-long-name") {
 		t.Fatalf("model not truncated in row:\n%s", out)
 	}
 }
@@ -691,6 +691,44 @@ func TestHealthListsEveryProviderOnItsOwnLine(t *testing.T) {
 	for _, l := range strings.Split(m.Render(), "\n") {
 		if strWidth(l) > 40 {
 			t.Fatalf("overflow: %q", l)
+		}
+	}
+}
+
+func TestStageMeterAgentsSummaryElapsedAndHelpLegend(t *testing.T) {
+	for _, c := range []struct{ state, want string }{
+		{"queued", "[-----]"},
+		{"reserved", "[#----]"},
+		{"running", "[##---]"},
+		{"blocked", "[##---]"},
+		{"reported", "[####-]"},
+		{"closed", "[#####]"},
+	} {
+		if got := stageMeter(c.state); got != c.want {
+			t.Errorf("stageMeter(%q) = %q, want %q", c.state, got, c.want)
+		}
+	}
+	m, _, _ := newModel(t, sample(), Theme{NoColor: true}, 140, 40)
+	out := m.Render()
+	for _, want := range []string{"1 RUN · 1 HOLD", "HOLD [##---] blocked", "Started  45s ago", "Updated  10s ago", "3m"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %q:\n%s", want, out)
+		}
+	}
+	drive(m, key("down"))
+	out = m.Render()
+	if !strings.Contains(out, "RUN [##---] running") {
+		t.Fatalf("expected running meter with state word:\n%s", out)
+	}
+	m.now = func() time.Time { return t0.Add(99 * time.Hour) }
+	if again := m.Render(); !strings.Contains(again, "Started  12s ago") {
+		t.Fatalf("ticket times must come from snapshot, not live clock:\n%s", again)
+	}
+	drive(m, key("?"))
+	help := m.Render()
+	for _, want := range []string{"Colors:", "RUN running", "WAIT queued", "HOLD blocked", "FAIL failed", "DONE closed", "STALE stale"} {
+		if !strings.Contains(help, want) {
+			t.Fatalf("help missing legend %q:\n%s", want, help)
 		}
 	}
 }

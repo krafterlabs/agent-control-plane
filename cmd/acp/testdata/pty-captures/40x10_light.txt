@@ -1,5 +1,5 @@
- ACP
- > WAIT T9b2c46e1ee Update docs
+ acp dev
+ > WAIT T285b0d01a6 Update docs
 
 
 
@@ -7,4 +7,4 @@
 
 
 
- ? help  q quit     ACP · tmux · 0s ago
+ ? help  q quit acp dev · tmux · 0s ago
