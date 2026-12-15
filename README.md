@@ -7,16 +7,17 @@ A local control plane for coding agents, as one Go binary. It routes scoped task
 - **Runs workers in tmux.** Brief text travels in a private 0600 file, never in argv or the environment.
 - **Enforces roles:** only an orchestrator launches, closes or reworks; only the owner reports.
 - **Installs agents, the driver skill and subagent hooks** for every supported host with rollback (`acp setup -g`).
+- **Shows the plan:** a dependency graph (`acp graph`, or `g` in the dashboard), a read-only config view (`c`) and opt-in local token usage.
 
 ## Install
 
 Needs Linux or macOS (amd64 or arm64), tmux 3.2 or newer (`brew install tmux` or `sudo apt install tmux`) and curl.
 
 ```
-curl -fsSL https://raw.githubusercontent.com/0xStackRover/agent-control-plane/master/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/krafterlabs/agent-control-plane/master/install.sh | sh
 ```
 
-The script downloads the archive and `checksums.txt` in parallel, verifies the checksum, installs `acp` to `~/.local/bin` and never runs `acp setup`. Set `ACP_VERSION=v0.3.0` to pin a version or `ACP_INSTALL_DIR` to install elsewhere. Make sure `~/.local/bin` is on your `PATH`.
+The script downloads the archive and `checksums.txt` in parallel, verifies the checksum, installs `acp` to `~/.local/bin` and never runs `acp setup`. Set `ACP_VERSION=v0.4.0` to pin a version or `ACP_INSTALL_DIR` to install elsewhere. Make sure `~/.local/bin` is on your `PATH`.
 
 ## First run
 
@@ -43,21 +44,42 @@ acp tui               # open the dashboard
 | `acp report TICKET --evidence TEXT` | Report work done and how it was verified |
 | `acp close TICKET` / `acp rework TICKET` | Accept, fail or drop a ticket; requeue one (orchestrator) |
 | `acp quota record PROVIDER PERCENT` | Record provider quota (`quota status` reads it) |
+| `acp graph [--layers\|--mermaid\|--dot\|--json]` | Show ticket dependencies |
+| `acp config [show\|path\|validate\|init\|set\|edit]` | Read and change `config.yml` (`show --effective` merges the defaults) |
+| `acp roles [list\|path\|add\|edit]` | Manage built-in and custom agent roles |
 | `acp role driver\|orchestrator` | Enroll this process as a role |
-| `acp state --json` / `acp tick` / `acp version` | Snapshot, one scheduler pass, version |
+| `acp state [--json]` / `acp tick` | Snapshot (human or JSON), one scheduler pass |
+| `acp version [--json]` | Version and build info |
+| `acp update [--check]` | Check for or install a newer release |
+| `acp completion bash\|zsh\|fish` | Print shell completions |
 
 The full per-command reference is in [docs/HLD.md](docs/HLD.md#cli-reference).
 
+## Dashboard keys
+
+`Tab` switches pane, arrows select, `g` opens the dependency graph, `c` the config view (routes, installed hosts, usage, providers), `Esc` goes back, `?` shows help and the color legend, `q` quits. State is always a word as well as a color; `NO_COLOR` turns color off.
+
 ## Configuration
 
-`config.yml` lives at `${XDG_CONFIG_HOME:-~/.config}/acp/config.yml` (`$ACP_HOME/config/config.yml` when `ACP_HOME` is set). No file means the embedded defaults. Loading is strict: unknown keys, wrong types and duplicate keys are errors, and the environment never becomes configuration. Example: [configs/example.yml](configs/example.yml). Custom roles are Markdown files in `~/.config/acp/roles/` (format in [docs/HLD.md](docs/HLD.md#hosts-and-roles)).
+`config.yml` lives at `${XDG_CONFIG_HOME:-~/.config}/acp/config.yml` (`$ACP_HOME/config/config.yml` when `ACP_HOME` is set). No file means the embedded defaults (`configs/default.yml`). Loading is strict: unknown keys, wrong types and duplicate keys are errors, and the environment never becomes configuration. Example: [configs/example.yml](configs/example.yml).
+
+```
+acp config init                              # write the defaults to config.yml
+acp config set retention_days 30             # validated, then written atomically (0600)
+acp config set 'models::gpt-5.1' my-model    # use :: when a name contains a dot
+acp config edit                              # open $VISUAL or $EDITOR; invalid files are rejected
+```
+
+`config set` rewrites the file, so YAML comments are lost; use `config edit` to keep them. Custom roles are Markdown files in `~/.config/acp/roles/` (`acp roles add`, format in [docs/HLD.md](docs/HLD.md#hosts-and-roles)).
+
+Usage is off by default. With `usage.enabled: true`, ACP reads local Claude and Gemini transcripts for the last 24 hours and shows token counts in the Config view; set `usage.providers.<name>.window_tokens` to see a percent. Nothing leaves the machine.
 
 ## Update and uninstall
 
-Update by running the install command again. Uninstall everything (hooks, agents, skills, binary):
+`acp update --check` reports a newer release; `acp update` downloads it, verifies the SHA-256 against `checksums.txt`, keeps the old binary as `.acp.prev` and refuses while workers are running unless `--force`. Running the install command again also works. Uninstall everything (hooks, agents, skills, binary):
 
 ```
-curl -fsSL https://raw.githubusercontent.com/0xStackRover/agent-control-plane/master/uninstall.sh | sh -s -- --yes
+curl -fsSL https://raw.githubusercontent.com/krafterlabs/agent-control-plane/master/uninstall.sh | sh -s -- --yes
 ```
 
 Add `--dry-run` to preview or `--purge` to also delete config and state, which are kept by default. It rolls back host setup with `acp setup -g --rollback --generation 0`, then removes the binary.
@@ -76,6 +98,8 @@ make verify   # every stage CI runs, with timings; scripts/verify.sh fast is the
 make ship     # verify, then push the current branch (never master)
 make cover    # coverage summary (local only)
 ```
+
+Enable shell completion with `source <(acp completion bash)` (or `zsh`, `fish`).
 
 ## Docs
 

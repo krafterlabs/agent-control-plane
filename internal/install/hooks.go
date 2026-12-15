@@ -13,6 +13,26 @@ func HookSet(provider, start, stop string) map[string]string {
 	}
 }
 
+func AssetHookSet(provider string) map[string]string {
+	b, err := assetFS.ReadFile("assets/hooks.json")
+	if err != nil {
+		panic("install: embedded hooks.json missing: " + err.Error())
+	}
+	var all map[string]map[string]string
+	if err := json.Unmarshal(b, &all); err != nil {
+		panic("install: embedded hooks.json invalid: " + err.Error())
+	}
+	events := all[provider]
+	if len(events) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(events))
+	for ev, kind := range events {
+		out[ev] = installedHookPrefix + provider + " " + kind
+	}
+	return out
+}
+
 func mergeHooks(rel string, existing []byte, want map[string]string) ([]byte, error) {
 	flat := isFlatHooks(rel)
 	root := map[string]any{}

@@ -1,28 +1,25 @@
-┌─ [1] Agents (1) ───────────────────────────────┐┌─ T9b2c46e1ee Update docs ──────────────────────────────────────────────────────────────┐
-│> WAIT  Update docs                   custom/any││ [Status] Output Deps Log                                                               │
-│                                                ││                                                                                        │
-│                                                ││ State    WAIT reported                                                                 │
+┌─ [1] Agents (1) ───────────────────────────────┐┌─ T285b0d01a6 Update docs ──────────────────────────────────────────────────────────────┐
+│ 1 WAIT                                         ││ [Status] Output Deps Log                                                               │
+│> WAIT  Update docs                custom/any 0s││                                                                                        │
+│                                                ││ State    WAIT [####-] reported                                                         │
 │                                                ││ Reason   -                                                                             │
 │                                                ││ Role     implementer                                                                   │
 │                                                ││ Provider custom                                                                        │
 │                                                ││ Model    any                                                                           │
 │                                                ││ Effort   -                                                                             │
 │                                                ││ Profile  gen                                                                           │
-│                                                ││ Owner    ext-311437-1774602                                                            │
+│                                                ││ Owner    ext-490993-3064305                                                            │
 │                                                ││ Scope    x/**                                                                          │
-│                                                ││ Attempt  att-a9ab4eaab0 · generation 1                                                 │
-│                                                ││                                                                                        │
-│                                                ││                                                                                        │
+│                                                ││ Attempt  att-3b3b477643 · generation 1                                                 │
+│                                                ││ Started  0s ago                                                                        │
+│                                                ││ Updated  0s ago                                                                        │
 │                                                ││                                                                                        │
 │                                                ││                                                                                        │
 │                                                ││                                                                                        │
 │                                                ││                                                                                        │
 └────────────────────────────────────────────────┘│                                                                                        │
 ┌─ [2] Queue (1) ────────────────────────────────┐│                                                                                        │
-│  WAIT  Package build                           ││                                                                                        │
-│                                                ││                                                                                        │
-│                                                ││                                                                                        │
-│                                                ││                                                                                        │
+│  WAIT  Package build                         0s││                                                                                        │
 │                                                ││                                                                                        │
 │                                                ││                                                                                        │
 │                                                ││                                                                                        │
@@ -35,6 +32,9 @@
 ┌─ [3] Health ───────────────────────────────────┐│                                                                                        │
 │ tmux · 0s ago                                  ││                                                                                        │
 │ 2 WAIT                                         ││                                                                                        │
-│ quota claude Unknown · codex Unknown · custom …││                                                                                        │
+│ claude Unknown                                 ││                                                                                        │
+│ codex Unknown                                  ││                                                                                        │
+│ custom Unknown                                 ││                                                                                        │
+│ gemini off                                     ││                                                                                        │
 └────────────────────────────────────────────────┘└────────────────────────────────────────────────────────────────────────────────────────┘
- Tab pane  ↑↓ select  x drop  f fail  [ ] tab  r refresh  / filter  ? help  q quit                                      ACP · tmux · 0s ago
+ Tab pane  ↑↓ select  x drop  f fail  [ ] tab  r refresh  / filter  ? help  q quit                                  acp dev · tmux · 0s ago

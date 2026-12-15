@@ -23,3 +23,8 @@ routes:
 native:
   subagents: {mode: read_only}
   advisor: {enabled: false, max_calls_per_task: 0}
+usage:
+  enabled: false
+  providers:
+    claude: {window_tokens: 0}
+    gemini: {window_tokens: 0}

@@ -83,9 +83,11 @@ func ParseRole(file string, src []byte) (Role, error) {
 		return Role{}, fmt.Errorf("role %s: missing --- frontmatter", file)
 	}
 	var meta struct {
-		Name        string `yaml:"name"`
-		Description string `yaml:"description"`
-		Access      string `yaml:"access"`
+		Name        string   `yaml:"name"`
+		Description string   `yaml:"description"`
+		Access      string   `yaml:"access"`
+		Version     string   `yaml:"version"`
+		Tags        []string `yaml:"tags"`
 	}
 	dec := yaml.NewDecoder(bytes.NewReader(fm))
 	dec.KnownFields(true)
@@ -104,8 +106,27 @@ func ParseRole(file string, src []byte) (Role, error) {
 	case strings.TrimSpace(body) == "":
 		return Role{}, fmt.Errorf("role %s: body is empty", file)
 	}
-	return Role{Name: meta.Name, Description: strings.TrimSpace(meta.Description), ReadOnly: meta.Access == "read", Body: strings.TrimSpace(body)}, nil
+	return Role{Name: meta.Name, Description: strings.TrimSpace(meta.Description), ReadOnly: meta.Access == "read", Version: strings.TrimSpace(meta.Version), Tags: meta.Tags, Body: strings.TrimSpace(body)}, nil
 }
+
+func FormatRole(name, description, access, body string) ([]byte, error) {
+	meta := struct {
+		Name        string `yaml:"name"`
+		Description string `yaml:"description"`
+		Access      string `yaml:"access"`
+	}{Name: name, Description: strings.TrimSpace(description), Access: access}
+	hdr, err := yaml.Marshal(meta)
+	if err != nil {
+		return nil, err
+	}
+	b := []byte("---\n" + string(hdr) + "---\n\n" + strings.TrimSpace(body) + "\n")
+	if _, err := ParseRole(name+".md", b); err != nil {
+		return nil, err
+	}
+	return b, nil
+}
+
+func ValidRoleName(name string) bool { return roleName.MatchString(name) }
 
 func splitFrontmatter(src []byte) ([]byte, string, bool) {
 	s := strings.ReplaceAll(string(src), "\r\n", "\n")

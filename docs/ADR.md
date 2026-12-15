@@ -232,8 +232,8 @@ Consequence: one command replaces the make-only path. Agents must not run `acp s
 
 Status: Accepted in a reduced form (2026-12-15).
 
-Decision: never silently replace the binary in the background. Add `acp update --check` (prints current and latest version with no writes), `acp update` (downloads `acp_<version>_<os>_<arch>.tar.gz` and `checksums.txt` over HTTPS from GitHub Releases matching `.goreleaser.yaml`, verifies SHA-256, backs up the current binary to `acp.prev`, and atomically replaces the executable in its directory), and a non-installing stale-version report in `acp doctor`. Add an opt-in `update.check_interval` config key (disabled by default; at most once per `24h`, caching the last check in state), skip gracefully when offline or on `"dev"` builds, and send only a generic client name and current version with no secrets or personal data.
-Consequence: adding `update` to `config.yml` changes `Ruleset.Generation()` and requires regenerating route goldens once. Replacement must handle non-writable `~/.local/bin` or cross-filesystem errors, warn or block without `--force` when live workers are running (hooks invoke `$HOME/.local/bin/acp`), and leave `gh attestation verify` manual unless provenance verification is added later.
+Decision: never silently replace the binary in the background. Add `acp update --check` (prints current and latest version with no writes), `acp update` (downloads `acp_<version>_<os>_<arch>.tar.gz` and `checksums.txt` over HTTPS from GitHub Releases matching `.goreleaser.yaml`, verifies SHA-256, backs up the current binary to `.acp.prev` beside it, and atomically replaces the executable in its directory), and a non-installing stale-version report in `acp doctor`. `acp update --check` caches the last result in the state directory for `acp doctor`; there is no background check and no config key (a `update.check_interval` key was added first and removed in the 0.4.0 review because nothing read it). Skip gracefully when offline or on `"dev"` builds, and send only a generic client name and current version with no secrets or personal data.
+Consequence: replacement must handle non-writable `~/.local/bin` or cross-filesystem errors, warn or block without `--force` when live workers are running (hooks invoke `$HOME/.local/bin/acp`), and leave `gh attestation verify` manual unless provenance verification is added later.
 
 ## 0029 Git hooks and the verify pipeline
 
@@ -254,7 +254,7 @@ Consequence: old commit hashes, pull requests and issues are gone. The first com
 Status: Accepted (2026-12-15). Partly implements 0025.
 
 Decision: one table in `internal/cli` (name, group, arguments, description, usage, example) renders the grouped top-level help, `acp help COMMAND` and `acp COMMAND -h`. Flags and defaults are read from each command's own flag set, so they cannot drift. Help goes to stdout with exit 0; usage errors stay on stderr with exit 2, and an unknown command points to `acp help`.
-Consequence: a command without a table entry fails a test. The table does not yet drive dispatch or completion (0025 remains open).
+Consequence: a command without a table entry fails a test. The table also lists commands for `acp completion` (top-level names only, no flags). It does not yet drive dispatch (0025 remains open).
 
 ## 0032 Uninstall script and binary-aware rollback
 
@@ -262,3 +262,19 @@ Status: Accepted (2026-12-15).
 
 Decision: `uninstall.sh` (POSIX sh, repo root, also a release asset, no network) prints a plan first and asks for confirmation, requires `--yes` when stdin is not a terminal, and makes no change with `--dry-run`. It validates every path against an allow-list (binary, `.acp.*` leftovers, the config and state directories; never `/`, `$HOME`, `..` or symlinks), delegates host cleanup to `acp setup -g --rollback --generation 0`, stops only the `tmux -L acp` server, removes the binary, and keeps config and state unless `--purge` is given. A missing binary exits 1 with "nothing to roll back". Rollback itself treats `.local/bin/acp` specially: it is exempt from drift checks, removed or restored only while its hash still matches what setup recorded, and otherwise left alone and reported, because `install.sh` replaces it. `acp setup -g` also refreshes an updated binary instead of reporting a conflict, and rolling back at generation 0 is a successful no-op.
 Consequence: uninstall and rollback no longer fight over the binary: rollback cleans hosts, the script removes the binary. Hook and config files still keep drift protection.
+
+Accepted limits (0.4.0 review): the checksum file comes from the same release as the archive, so it proves integrity, not authenticity; `gh attestation verify` stays manual. `ACP_UPDATE_LATEST_URL`, `ACP_UPDATE_BASE_URL` and `ACP_UPDATE_BIN` redirect the download and the target for tests and mirrors; they are operator environment, never worker input, and must be https (http only to localhost). Pre-release tags order before their release (`v0.4.0-rc1` < `v0.4.0`).
+
+## 0033 Config editing, effective view and usage collector
+
+Status: Accepted (2026-12-16), from the 0.4.0 review.
+
+Decision: `acp config set KEY VALUE` rewrites `config.yml` from the parsed map, so YAML comments are not kept and keys are sorted; the result is validated before an atomic 0600 write. A key path splits on `.`, or on `::` when it contains one, so `models::gpt-5.1` reaches a name with a dot (the same delimiter the loader uses). `acp config show --effective` prints the merged ruleset with the real config key names (`Ruleset.EffectiveYAML`) and round-trips through `Parse`. The usage collector (`usage.enabled`, default off) reads local Claude and Gemini transcripts only, counts lines inside the last 24 hours (by line timestamp when present, else by file time), counts a Claude message id once, and reports tokens only unless the operator sets `window_tokens`, then a percent. The dashboard recomputes it at most once a minute (`USAGE_REFRESH`), not on every 2 second snapshot. Usage is shown in the Config view; it does not feed quota severity.
+Consequence: operators who keep comments should edit the file with `acp config edit`. Percent is as good as the operator's `window_tokens`; vendor plan limits are not read. Transcript formats are unverified against real Gemini files.
+
+## 0034 Dependency graph has one layering function
+
+Status: Accepted (2026-12-16), from the 0.4.0 review.
+
+Decision: `graph.Build` is the only place that computes dependency layers. The dashboard receives `Ticket.Layer` in its snapshot instead of repeating the algorithm, because `tui` imports foundation only. `Build` strips control characters from names, roles and providers with `utils.Safe`, so text, layers, Mermaid, DOT and JSON never carry terminal escapes from ticket text. DOT output escapes backslash and quote once.
+Consequence: a new snapshot field must also be copied in `tui` sanitizing (a test covers `Layer`).

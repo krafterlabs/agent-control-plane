@@ -11,18 +11,23 @@ Start here:
 Work on tickets:
   launch                 Submit a ticket or preview its routing (alias: pick)
   status [TICKET]        Show one ticket or the queue (alias: queue)
-  report TICKET          Report work done with verification evidence
-  close TICKET           Accept, fail or drop a ticket (orchestrator)
-  rework TICKET          Requeue a closed, failed or stale ticket (orchestrator)
+  graph                  Show the ticket dependency graph
+  report [TICKET]        Report work done with verification evidence (TICKET defaults to $ACP_TICKET)
+  close [TICKET]         Accept, fail or drop a ticket (orchestrator; TICKET defaults to $ACP_TICKET)
+  rework [TICKET]        Requeue a closed, failed or stale ticket (orchestrator; TICKET defaults to $ACP_TICKET)
 
 Providers:
-  quota                  Record or show provider quota readings (record | status)
+  quota                  Show or record provider quota readings
 
 Session and tools:
   role                   Enroll this process as driver or orchestrator
-  state --json           Print a JSON snapshot of the control plane
+  state                  Show control-plane state (human or --json)
   tick                   Run one scheduler pass (reconcile and admit)
   version                Print the version
+  completion SHELL       Print shell completions (bash, zsh or fish)
+  update                 Check for or install a newer acp release
+  config                 Show, validate, edit or update config.yml
+  roles                  List, add or edit agent roles
 
 Exit codes: 0 ok, 1 error, 2 usage, 3 ticket queued.
 Run 'acp <command> -h' for the flags of one command.

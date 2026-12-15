@@ -7,25 +7,27 @@ import (
 	"os/exec"
 	"sort"
 	"strings"
-
 	"time"
 
 	"acp/internal/app"
+	"acp/internal/buildinfo"
 	"acp/internal/install"
 	"acp/internal/monitor"
 	"acp/internal/provider"
 	"acp/internal/store"
 	"acp/internal/task"
+	upd "acp/internal/update"
+	"acp/internal/utils"
 )
 
 func cmdState(ctx context.Context, args []string, io IO) (int, error) {
 	fs := newFlags("state", io)
-	asJSON := fs.Bool("json", false, "JSON output (required)")
+	asJSON := fs.Bool("json", false, "JSON output")
 	if err := parse(fs, io, args); err != nil {
 		return ExitUsage, err
 	}
-	if !*asJSON {
-		return ExitUsage, usageError{"only --json is supported"}
+	if fs.NArg() > 0 {
+		return ExitUsage, usageError{"usage: acp state [--json]"}
 	}
 	a, err := app.Open(ctx, io.Getenv, app.Options{NoCreate: true})
 	if err != nil {
@@ -62,13 +64,46 @@ func cmdState(ctx context.Context, args []string, io IO) (int, error) {
 	for _, t := range tickets {
 		counts[t["state"].(task.State)]++
 	}
-	printJSON(io, map[string]any{
-		"schema": stateSchema, "ruleset_generation": a.Rules.Generation(), "host": a.Host.Name(),
-		"degraded": degraded, "tickets": tickets, "terminals": sessions, "counts": counts,
-		"quota":   quotaJSON(ctx, a),
-		"native":  monitor.Summarize(native, time.Now(), 10*time.Minute),
-		"advisor": monitor.Advisor(a.Rules.Native.Advisor.Enabled, a.Rules.Native.Advisor.MaxCallsPerTask, native),
-	})
+	adv := monitor.Advisor(a.Rules.Native.Advisor.Enabled, a.Rules.Native.Advisor.MaxCallsPerTask, native)
+	if *asJSON {
+		printJSON(io, map[string]any{
+			"schema": stateSchema, "ruleset_generation": a.Rules.Generation(), "host": a.Host.Name(),
+			"degraded": degraded, "tickets": tickets, "terminals": sessions, "counts": counts,
+			"quota":   quotaJSON(ctx, a),
+			"native":  monitor.Summarize(native, time.Now(), 10*time.Minute),
+			"advisor": adv,
+		})
+		return ExitOK, nil
+	}
+	fmt.Fprintf(io.Out, "host: %s  ruleset: %s\n", a.Host.Name(), a.Rules.Generation())
+	if degraded != "" {
+		fmt.Fprintf(io.Out, "degraded: %s\n", utils.Safe(degraded))
+	}
+	var cparts []string
+	for _, st := range sortedStateCounts(counts) {
+		cparts = append(cparts, st)
+	}
+	if len(cparts) == 0 {
+		cparts = []string{"none"}
+	}
+	alive := 0
+	for _, o := range obs {
+		if o.Alive {
+			alive++
+		}
+	}
+	fmt.Fprintf(io.Out, "tickets: %d (%s)\n", len(tickets), strings.Join(cparts, ", "))
+	fmt.Fprintf(io.Out, "terminals: %d/%d alive\n", alive, len(obs))
+	if q := quotaJSON(ctx, a); len(q) == 0 {
+		fmt.Fprintln(io.Out, "quota: Unknown")
+	} else {
+		var qparts []string
+		for _, r := range q {
+			qparts = append(qparts, fmt.Sprintf("%s/%s %d%%", r["provider"], r["pool"], r["percent"]))
+		}
+		fmt.Fprintf(io.Out, "quota: %s\n", strings.Join(qparts, ", "))
+	}
+	fmt.Fprintf(io.Out, "advisor: %s\n", adv.State)
 	return ExitOK, nil
 }
 
@@ -77,6 +112,9 @@ func cmdDoctor(ctx context.Context, args []string, io IO) (int, error) {
 	asJSON := fs.Bool("json", false, "JSON output")
 	if err := parse(fs, io, args); err != nil {
 		return ExitUsage, err
+	}
+	if fs.NArg() > 0 {
+		return ExitUsage, usageError{"usage: acp doctor [--json]"}
 	}
 	var checks []check
 	add := func(n string, ok bool, d string) { checks = append(checks, check{n, ok, d}) }
@@ -106,6 +144,10 @@ func cmdDoctor(ctx context.Context, args []string, io IO) (int, error) {
 		}
 	}
 	if a != nil {
+		verByName := map[string]provider.CLIVersion{}
+		for _, cv := range provider.HostVersions(ctx, a.Rules, provider.ExecRunner) {
+			verByName[cv.Name] = cv
+		}
 		for _, n := range sortedProviders(a) {
 			p := a.Rules.Providers[n]
 			if !p.IsEnabled() {
@@ -120,10 +162,28 @@ func cmdDoctor(ctx context.Context, args []string, io IO) (int, error) {
 				default:
 					add("provider "+n, false, fmt.Sprintf("%s %s lacks %v", p.Adapter, res.Version, res.Missing))
 				}
+				continue
+			}
+			if cv, ok := verByName[n]; ok {
+				if !cv.Installed {
+					add("provider "+n, true, p.Adapter+" CLI not installed (optional)")
+				} else if cv.Version != "" {
+					add("provider "+n, true, p.Adapter+" "+cv.Version)
+				} else {
+					add("provider "+n, true, p.Adapter+" CLI found")
+				}
 			}
 		}
 	}
+	bi := buildinfo.Current(Version)
+	add("acp version", true, fmt.Sprintf("%s (%s/%s)", bi.Version, bi.OS, bi.Arch))
 	if paths, perr := app.ResolvePaths(io.Getenv); perr == nil {
+		if c, ok, cerr := upd.ReadCache(paths.State); cerr == nil && ok && upd.Newer(Version, c.Latest) {
+			add("acp update", true, fmt.Sprintf("newer release %s available (run `acp update`)", c.Latest))
+		}
+		if l, lerr := resolveLayout(io.Getenv, paths.State); lerr == nil {
+			addInstallCheck(add, l)
+		}
 		n, rerr := install.LoadRoles(paths.RolesDir())
 		if rerr != nil {
 			add("custom roles", false, rerr.Error())
@@ -132,7 +192,11 @@ func cmdDoctor(ctx context.Context, args []string, io IO) (int, error) {
 		}
 	}
 	_, e := exec.LookPath("tmux")
-	add("tmux binary", e == nil, map[bool]string{true: "found", false: "not on PATH"}[e == nil])
+	tmuxHint := "not on PATH (install tmux 3.2+: brew install tmux or sudo apt install tmux)"
+	if e == nil {
+		tmuxHint = "found"
+	}
+	add("tmux binary", e == nil, tmuxHint)
 	if e == nil {
 		out, _ := exec.CommandContext(ctx, "tmux", "-V").Output()
 		major, minor, ok := tmuxVersion(string(out))
@@ -180,6 +244,35 @@ func tmuxVersion(s string) (major, minor int, ok bool) {
 	s = strings.TrimPrefix(strings.TrimSpace(s), "next-")
 	n, _ := fmt.Sscanf(s, "%d.%d", &major, &minor)
 	return major, minor, n == 2
+}
+
+func sortedStateCounts(counts map[task.State]int) []string {
+	var keys []string
+	for k, n := range counts {
+		if n > 0 {
+			keys = append(keys, string(k))
+		}
+	}
+	sort.Strings(keys)
+	out := make([]string, 0, len(keys))
+	for _, k := range keys {
+		out = append(out, fmt.Sprintf("%s=%d", k, counts[task.State(k)]))
+	}
+	return out
+}
+
+func addInstallCheck(add func(string, bool, string), l install.Layout) {
+	st, err := l.Status(Version)
+	switch {
+	case err != nil:
+		add("host setup", false, err.Error())
+	case st.Generation == 0:
+		add("host setup", true, "not installed (run `acp setup -g`)")
+	case st.Stale:
+		add("host setup", true, fmt.Sprintf("installed %s != %s (run `acp setup -g`)", st.Version, Version))
+	default:
+		add("host setup", true, fmt.Sprintf("generation %d (%s, %d files)", st.Generation, st.Version, st.Files))
+	}
 }
 
 func quotaJSON(ctx context.Context, a *app.App) []map[string]any {

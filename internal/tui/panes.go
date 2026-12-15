@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/x/ansi"
 )
@@ -37,14 +38,19 @@ func (m *Model) rows(p pane, w, inner int) []string {
 		}
 		return []string{m.theme.Muted(" none")}
 	}
+	var out []string
+	rowCap := inner
+	if p == paneAgents && inner > 1 {
+		out = append(out, m.agentsSummary(l, w))
+		rowCap--
+	}
 	idx := m.index(p)
 	off := 0
-	if len(l) > inner {
-		off = min(max(idx-inner/2, 0), len(l)-inner)
+	if len(l) > rowCap {
+		off = min(max(idx-rowCap/2, 0), len(l)-rowCap)
 	}
 	g := m.theme.glyphs()
-	var out []string
-	for i := off; i < len(l) && i < off+inner; i++ {
+	for i := off; i < len(l) && i < off+rowCap; i++ {
 		t := l[i]
 		word, tok := Label(t.State)
 		mark := " "
@@ -56,8 +62,8 @@ func (m *Model) rows(p pane, w, inner int) []string {
 			name = t.ID
 		}
 		row := mark + " " + m.theme.Paint(tok, pad(word, 5)) + " " + name
-		if spec := rowSpecFor(t, name, w, g.ell); spec != "" {
-			row = fit(row, w-1-strWidth(spec), g.ell) + " " + m.theme.Muted(spec)
+		if meta := rowMeta(t, name, w, g.ell, m.snap.At); meta != "" {
+			row = fit(row, w-1-strWidth(meta), g.ell) + " " + m.theme.Muted(meta)
 		}
 		if i == idx && m.focus == p {
 			out = append(out, m.theme.Paint("FOCUS", mark)+row[len(mark):])
@@ -66,6 +72,21 @@ func (m *Model) rows(p pane, w, inner int) []string {
 		}
 	}
 	return out
+}
+
+func (m *Model) agentsSummary(ts []Ticket, w int) string {
+	counts := map[string]int{}
+	for _, t := range ts {
+		word, _ := Label(t.State)
+		counts[word]++
+	}
+	var parts []string
+	for _, k := range []string{"RUN", "WAIT", "HOLD", "FAIL", "DONE", "STALE"} {
+		if counts[k] > 0 {
+			parts = append(parts, m.theme.Paint(k, fmt.Sprintf("%d %s", counts[k], k)))
+		}
+	}
+	return fit(" "+strings.Join(parts, " "+m.dot()+" "), w, m.theme.glyphs().ell)
 }
 
 func (m *Model) healthLines(w, inner int) []string {
@@ -119,10 +140,32 @@ func (m *Model) healthLines(w, inner int) []string {
 			lines = append(lines, " quota "+strings.Join(q, " "+m.dot()+" "))
 		}
 	}
+	if u := m.usageParts(); len(u) > 0 {
+		lines = append(lines, " usage "+strings.Join(u, " "+m.dot()+" "))
+	}
 	if m.snap.Advisor != "" && m.snap.Advisor != "off" {
 		lines = append(lines, " advisor "+m.snap.Advisor)
 	}
 	return lines
+}
+
+func (m *Model) usageParts() []string {
+	var out []string
+	ceil := map[string]int{}
+	for _, q := range m.snap.Quota {
+		ceil[q.Provider] = q.Ceiling
+	}
+	for _, u := range m.snap.Usage {
+		if u.Off || u.Tokens == 0 && !u.Known {
+			continue
+		}
+		if u.Known {
+			out = append(out, u.Provider+" "+m.theme.Paint(Severity(u.Percent, ceil[u.Provider]), fmt.Sprintf("%d%%", u.Percent)))
+			continue
+		}
+		out = append(out, u.Provider+" "+m.theme.Muted(fmt.Sprintf("%dtok", u.Tokens)))
+	}
+	return out
 }
 
 func (m *Model) quotaParts() []string {
@@ -173,4 +216,51 @@ func rowSpecFor(t Ticket, name string, w int, ell string) string {
 		return spec
 	}
 	return rowSpec(t, w-1-8-min(strWidth(name), 10), ell)
+}
+
+func rowMeta(t Ticket, name string, w int, ell string, ref time.Time) string {
+	elapsed := ticketElapsed(t, ref)
+	reserve := 0
+	if elapsed != "" {
+		reserve = strWidth(elapsed) + 1
+	}
+	spec := rowSpecFor(t, name, w-reserve, ell)
+	switch {
+	case spec != "" && elapsed != "":
+		return spec + " " + elapsed
+	case spec != "":
+		return spec
+	case elapsed != "" && w-1-strWidth(elapsed) >= 12:
+		return elapsed
+	default:
+		return ""
+	}
+}
+
+func ticketElapsed(t Ticket, ref time.Time) string {
+	if ref.IsZero() {
+		return ""
+	}
+	base := t.StartedAt
+	if base.IsZero() {
+		base = t.UpdatedAt
+	}
+	if base.IsZero() {
+		return ""
+	}
+	return shortDur(max(ref.Sub(base), 0))
+}
+
+func shortDur(d time.Duration) string {
+	d = d.Round(time.Second)
+	switch {
+	case d < time.Minute:
+		return fmt.Sprintf("%ds", int(d.Seconds()))
+	case d < time.Hour:
+		return fmt.Sprintf("%dm", int(d.Minutes()))
+	case d < 24*time.Hour:
+		return fmt.Sprintf("%dh", int(d.Hours()))
+	default:
+		return fmt.Sprintf("%dd", int(d.Hours())/24)
+	}
 }

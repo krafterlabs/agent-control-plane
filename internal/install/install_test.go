@@ -423,3 +423,32 @@ func TestApplyAfterTheBinaryWasReplacedUpdatesIt(t *testing.T) {
 		t.Fatalf("binary not refreshed: %q", b)
 	}
 }
+
+func TestInstallStampAndStatus(t *testing.T) {
+	l := scratch(t)
+	st, err := l.Status("v0.4.0")
+	if err != nil || st.Generation != 0 || st.Stale {
+		t.Fatalf("empty status: %+v %v", st, err)
+	}
+	its, err := DesiredWithVersion([]byte("bin"), "v0.4.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.Apply(its, Options{Version: "v0.4.0"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{".claude/agents/acp-reviewer.md", ".claude/skills/acp-driver/SKILL.md", ".codex/agents/acp-reviewer.toml"} {
+		b, err := os.ReadFile(l.abs(p))
+		if err != nil || !strings.Contains(string(b), "acp_version: v0.4.0") {
+			t.Fatalf("%s missing stamp: %v\n%s", p, err, b)
+		}
+	}
+	st, err = l.Status("v0.4.0")
+	if err != nil || st.Generation != 1 || st.Version != "v0.4.0" || st.Stale || st.Files == 0 {
+		t.Fatalf("fresh status: %+v %v", st, err)
+	}
+	st, err = l.Status("v0.5.0")
+	if err != nil || !st.Stale {
+		t.Fatalf("expected stale when binary is v0.5.0: %+v %v", st, err)
+	}
+}

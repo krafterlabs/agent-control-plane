@@ -66,6 +66,7 @@ func (l Layout) Apply(items []Item, opt Options) ([]Action, error) {
 	}
 	next := newManifest()
 	next.Generation = g
+	next.ACPVersion = opt.Version
 	for k, v := range m.Files {
 		next.Files[k] = v
 	}

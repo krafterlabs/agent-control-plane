@@ -1,20 +1,20 @@
-┌─ [1] Agents (1) ─────────┐┌─ T9b2c46e1ee Update docs ──────────────┐
-│> WAIT  Update docs custom││ [Status] Output Deps Log			│
-│                          ││                                        │
-│                          ││ State    WAIT reported			│
+┌─ [1] Agents (1) ─────────┐┌─ T285b0d01a6 Update docs ──────────────┐
+│ 1 WAIT                   ││ [Status] Output Deps Log			│
+│> WAIT  Update docs	 6s││                                        │
+│                          ││ State    WAIT [####-] reported		│
 │                          ││ Reason   -                             │
 │                          ││ Role     implementer			│
-│                          ││ Provider custom                        │
-│                          ││ Model    any                           │
-└──────────────────────────┘│ Effort   -                             │
-┌─ [2] Queue (1) ──────────┐│ Profile  gen                           │
-│  WAIT  Package build     ││ Owner    ext-311437-1774602		│
-│                          ││ Scope    x/**                          │
-│                          ││ Attempt  att-a9ab4eaab0 · generation 1 │
-│                          ││                                        │
-└──────────────────────────┘│                                        │
-┌─ [3] Health ─────────────┐│                                        │
-│ 2 WAIT                   ││                                        │
-│ quota claude Unknown · c…││                                        │
+└──────────────────────────┘│ Provider custom                        │
+┌─ [2] Queue (1) ──────────┐│ Model    any                           │
+│  WAIT  Package build   6s││ Effort   -                             │
+│                          ││ Profile  gen                           │
+└──────────────────────────┘│ Owner    ext-490993-3064305		│
+┌─ [3] Health ─────────────┐│ Scope    x/**                          │
+│ tmux · 0s ago            ││ Attempt  att-3b3b477643 · generation 1 │
+│ 2 WAIT                   ││ Started  6s ago                        │
+│ claude Unknown           ││ Updated  6s ago                        │
+│ codex Unknown            ││                                        │
+│ custom Unknown           ││                                        │
+│ gemini off               ││                                        │
 └──────────────────────────┘└────────────────────────────────────────┘
- Tab pane  ↑↓ select  x drop  ? help  q quit	  ACP · tmux · 0s ago
+ Tab pane  ↑↓ select  x drop  ? help  q quit  acp dev · tmux · 0s ago

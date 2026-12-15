@@ -1,7 +1,7 @@
 ┌─ [1] Agents (2) ───────────────────────────────┐┌─ T1 Verify release ────────────────────────────────────────────────────────────────────┐
-│> HOLD  Verify release Codex/gpt-5.1-codex… high││ [Status] Output Deps Log                                                               │
-│  RUN   Update docs         Claude/sonnet medium││                                                                                        │
-│                                                ││ State    HOLD blocked                                                                  │
+│ 1 RUN · 1 HOLD                                 ││ [Status] Output Deps Log                                                               │
+│> HOLD  Verify release Codex/gpt-5.1-c… high 45s││                                                                                        │
+│  RUN   Update docs     Claude/sonnet medium 12s││ State    HOLD [##---] blocked                                                          │
 │                                                ││ Reason   permission request · 45s                                                      │
 │                                                ││ Role     reviewer                                                                      │
 │                                                ││ Provider Codex                                                                         │
@@ -11,15 +11,15 @@
 │                                                ││ Owner    orch                                                                          │
 │                                                ││ Scope    handoffs/**                                                                   │
 │                                                ││ Attempt  att-1 · generation 2                                                          │
+│                                                ││ Started  45s ago                                                                       │
+│                                                ││ Updated  10s ago                                                                       │
 │                                                ││ Native   1 running · 1 done · 0 stale (provider hook events)                           │
-│                                                ││                                                                                        │
-│                                                ││                                                                                        │
 │                                                ││                                                                                        │
 │                                                ││                                                                                        │
 │                                                ││                                                                                        │
 └────────────────────────────────────────────────┘│                                                                                        │
 ┌─ [2] Queue (2) ────────────────────────────────┐│                                                                                        │
-│  WAIT  Package build                           ││                                                                                        │
+│  WAIT  Package build                         3m││                                                                                        │
 │  WAIT  Update fixtures                         ││                                                                                        │
 │                                                ││                                                                                        │
 │                                                ││                                                                                        │

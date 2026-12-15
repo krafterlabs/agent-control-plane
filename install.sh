@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-REPO="0xStackRover/agent-control-plane"
+REPO="krafterlabs/agent-control-plane"
 
 usage() {
 	cat <<EOF

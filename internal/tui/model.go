@@ -226,17 +226,34 @@ func (m *Model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		switch {
 		case m.help:
 			m.help = false
+		case m.view != "":
+			m.view = ""
 		case m.detail:
 			m.detail = false
 		case m.filter.Value() != "":
 			m.filter.SetValue("")
 			m.normalizeSelection()
 		}
+	case "g":
+		if m.view == "graph" {
+			m.view = ""
+		} else {
+			m.view = "graph"
+		}
+	case "c":
+		if m.view == "config" {
+			m.view = ""
+		} else {
+			m.view = "config"
+		}
 	case "tab":
+		m.view = ""
 		m.focus = (m.focus + 1) % 3
 	case "shift+tab":
+		m.view = ""
 		m.focus = (m.focus + 2) % 3
 	case "1", "2", "3":
+		m.view = ""
 		m.focus = pane(k[0] - '1')
 	case "up", "k":
 		m.move(-1)

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 )
 
 func (m *Model) detailTitle() string {
@@ -49,7 +50,7 @@ func (m *Model) tabText(t Ticket) string {
 			reason = "-"
 		}
 		ls := []string{
-			m.kv("State", m.theme.Paint(tok, word)+" "+t.State),
+			m.kv("State", m.theme.Paint(tok, word)+" "+m.theme.Paint(tok, stageMeter(t.State))+" "+t.State),
 			m.kv("Reason", reason),
 			m.kv("Role", orDash(t.Role)),
 			m.kv("Provider", orDash(t.Provider)),
@@ -59,10 +60,16 @@ func (m *Model) tabText(t Ticket) string {
 			m.kv("Owner", orDash(t.Owner)),
 			m.kv("Scope", orDash(t.Scope)),
 			m.kv("Attempt", orDash(t.Attempt)+fmt.Sprintf(" %s generation %d", m.dot(), t.Generation)),
+			m.kv("Started", relOrDash(t.StartedAt, m.snap.At)),
+			m.kv("Updated", relOrDash(t.UpdatedAt, m.snap.At)),
 		}
 		for _, n := range m.snap.Native {
 			if n.Parent == "run-"+t.ID {
-				ls = append(ls, m.kv("Native", fmt.Sprintf("%d running %s %d done %s %d stale (%s)", n.Running, m.dot(), n.Done, m.dot(), n.Stale, n.Source)))
+				nativeLine := fmt.Sprintf("%s %s %s %s %s (%s)",
+					m.theme.Paint("RUN", fmt.Sprintf("%d running", n.Running)), m.dot(),
+					m.theme.Paint("DONE", fmt.Sprintf("%d done", n.Done)), m.dot(),
+					m.theme.Paint("STALE", fmt.Sprintf("%d stale", n.Stale)), n.Source)
+				ls = append(ls, m.kv("Native", nativeLine))
 			}
 		}
 		return strings.Join(ls, "\n")
@@ -154,4 +161,14 @@ func orDash(s string) string {
 		return "-"
 	}
 	return s
+}
+
+func relOrDash(ts, ref time.Time) string {
+	if ts.IsZero() {
+		return "-"
+	}
+	if ref.IsZero() {
+		return ts.UTC().Format("15:04:05 UTC")
+	}
+	return fmt.Sprintf("%s ago", max(ref.Sub(ts), 0).Round(time.Second))
 }

@@ -4,12 +4,14 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"sort"
 	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
 
 	"acp/internal/app"
+	"acp/internal/graph"
 	"acp/internal/monitor"
 	"acp/internal/scheduler"
 	"acp/internal/store"
@@ -36,6 +38,14 @@ func (d dashSource) Snapshot(ctx context.Context) (tui.Snapshot, error) {
 			if err != nil {
 				return err
 			}
+			updated, err := tx.TicketUpdated()
+			if err != nil {
+				return err
+			}
+			layers := map[string]int{}
+			for _, n := range graph.Build(ts, time.Time{}).Nodes {
+				layers[n.ID] = n.Layer
+			}
 			for _, t := range ts {
 				var deps []string
 				for _, x := range t.Deps {
@@ -50,9 +60,17 @@ func (d dashSource) Snapshot(ctx context.Context) (tui.Snapshot, error) {
 				if model == "" {
 					model = d.a.Rules.Models[prof.ModelRef]
 				}
+				var started time.Time
+				if t.ReservedAt > 0 {
+					started = time.UnixMilli(t.ReservedAt)
+				}
+				upd := updated[t.ID]
+				if upd.IsZero() {
+					upd = started
+				}
 				snap.Tickets = append(snap.Tickets, tui.Ticket{ID: t.ID, State: string(t.State), Role: t.Brief.Role, Name: t.Brief.Name,
 					Provider: provider, Profile: t.Profile, Model: model, Effort: prof.Effort, Owner: t.Owner, Reason: t.Reason, Scope: scopeString(t.Brief.Scope),
-					Attempt: t.Attempt, Generation: t.Generation, Deps: deps})
+					Attempt: t.Attempt, Generation: t.Generation, StartedAt: started, UpdatedAt: upd, Deps: deps, Layer: layers[t.ID]})
 			}
 			native, err = tx.NativeEvents()
 			return err
@@ -72,6 +90,13 @@ func (d dashSource) Snapshot(ctx context.Context) (tui.Snapshot, error) {
 		snap.Native = append(snap.Native, tui.SubSummary{Parent: name, Running: p.Running, Done: p.Done, Stale: p.Stale, Source: p.Source})
 	}
 	snap.Quota = d.quotaEntries(ctx)
+	snap.Routes = d.routeEntries()
+	snap.Installed = d.installedEntries()
+	for _, u := range d.usage.get(d.a.Rules.Usage, snap.At) {
+		snap.Usage = append(snap.Usage, tui.UsageEntry{
+			Provider: u.Provider, Source: u.Source, Tokens: u.Tokens, Percent: u.Percent, Known: u.Known, Off: u.Off,
+		})
+	}
 	snap.Advisor = monitor.Advisor(d.a.Rules.Native.Advisor.Enabled, d.a.Rules.Native.Advisor.MaxCallsPerTask, native).State
 	return snap, nil
 }
@@ -115,6 +140,9 @@ func cmdTUI(ctx context.Context, args []string, io IO) (int, error) {
 	if err := parse(fs, io, args); err != nil {
 		return ExitUsage, err
 	}
+	if fs.NArg() > 0 {
+		return ExitUsage, usageError{"usage: acp tui [--ascii]"}
+	}
 	if fi, err := os.Stdin.Stat(); err != nil || fi.Mode()&os.ModeCharDevice == 0 {
 		return ExitError, fmt.Errorf("the dashboard needs an interactive terminal")
 	}
@@ -123,7 +151,7 @@ func cmdTUI(ctx context.Context, args []string, io IO) (int, error) {
 		return ExitError, err
 	}
 	defer a.Close()
-	src := dashSource{a}
+	src := dashSource{a: a, usage: &usageCache{}, getenv: io.Getenv}
 	m := tui.New(src, src, tui.ThemeFromEnv(io.Getenv, *ascii))
 	if _, err := tea.NewProgram(m).Run(); err != nil {
 		return ExitError, err
@@ -146,4 +174,41 @@ func (d dashSource) quotaEntries(ctx context.Context) []tui.QuotaEntry {
 		out = append(out, tui.QuotaEntry{Provider: n, Percent: v, Ceiling: d.a.Rules.Providers[n].QuotaCeilingPct, Known: ok, Off: !d.a.Rules.Providers[n].IsEnabled()})
 	}
 	return out
+}
+
+func (d dashSource) routeEntries() []tui.RouteEntry {
+	roles := make([]string, 0, len(d.a.Rules.Routes))
+	for r := range d.a.Rules.Routes {
+		roles = append(roles, r)
+	}
+	sort.Strings(roles)
+	var out []tui.RouteEntry
+	for _, role := range roles {
+		bands := d.a.Rules.Routes[role]
+		for _, band := range []string{"small", "normal", "complex"} {
+			if profs := bands[band]; len(profs) > 0 {
+				out = append(out, tui.RouteEntry{Role: role, Band: band, Profiles: strings.Join(profs, ", ")})
+			}
+		}
+	}
+	return out
+}
+
+func (d dashSource) installedEntries() []tui.InstalledEntry {
+	l, err := resolveLayout(d.getenv, d.a.Paths.State)
+	if err != nil {
+		return nil
+	}
+	st, err := l.Status(Version)
+	if err != nil {
+		return []tui.InstalledEntry{{Host: "all", Status: "error"}}
+	}
+	if st.Generation == 0 {
+		return []tui.InstalledEntry{{Host: "all", Status: "not installed"}}
+	}
+	status := fmt.Sprintf("gen %d", st.Generation)
+	if st.Stale {
+		status += " (stale)"
+	}
+	return []tui.InstalledEntry{{Host: "all", Version: st.Version, Status: status}}
 }

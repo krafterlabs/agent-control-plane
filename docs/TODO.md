@@ -1,6 +1,6 @@
 # TODO
 
-What is left, by who can unblock it. Updated 2026-12-15. Finished work is in [CHANGELOG.md](../CHANGELOG.md); decisions are in [ADR.md](ADR.md); structure is in [HLD.md](HLD.md). 0.3.0 is the first release of the clean history; this file lists what is done in it and what remains.
+What is left, by who can unblock it. Updated 2026-12-16. Finished work is in [CHANGELOG.md](../CHANGELOG.md); decisions are in [ADR.md](ADR.md); structure is in [HLD.md](HLD.md). 0.3.0 is the first release of the clean history; this file lists what is done in it and what remains.
 
 ## Done in 0.3.0
 
@@ -19,14 +19,12 @@ What is left, by who can unblock it. Updated 2026-12-15. Finished work is in [CH
 
 For the next agent or person (Gemini, Claude or a human). Read [AGENTS.md](../AGENTS.md) first; it is the source of truth for rules.
 
-State: the tree is complete and verified but not yet published. The previous repository still has the old history, which contains a personal email address and AI trailers; it is replaced by one clean commit. The bootstrap order is in "Waiting on the owner" below. Do not push to the old repository.
+State: the repository `krafterlabs/agent-control-plane` exists and `master` is protected by an active ruleset (pull request, `ci-ok`, bot approval, squash only). 0.3.0 is on `master`; 0.4.0 work goes through a pull request from a branch whose name is not a version tag. Merge with `gh pr merge N --squash --delete-branch --author-email <noreply address>` so no personal address enters the history; never use `--admin`.
 
-Do next, in this order:
+Do next:
 
-1. Owner turns on GitHub "Keep my email addresses private" and "Block command line pushes that expose my email", then deletes the old repository (agents cannot: the token has no delete scope).
-2. Create the empty public repository, push the single clean commit with the noreply identity (`42277796+0xStackRover@users.noreply.github.com`) and no `Co-Authored-By` trailer, run `scripts/apply-settings.sh --yes`, then `scripts/apply-ruleset.sh --yes`. Merge with `gh pr merge N --squash --delete-branch --author-email <noreply address>` so no personal address enters the history.
-3. Confirm the first CI run is green, tag `v0.3.0`, watch the first tag-driven release (GoReleaser, attestation, `install.sh` and `uninstall.sh` assets), then run the install command and `acp version`.
-4. Open pull requests for the items under Remaining, one concern per PR.
+1. Merge the 0.4.0 pull request, tag `v0.4.0`, watch the first tag-driven release (GoReleaser, attestation, `install.sh` and `uninstall.sh` assets), then run `acp update --check` and `acp version` from the installed binary.
+2. Open pull requests for the items under Remaining and the owner decisions in "0.4.0 review", one concern per PR.
 
 Gotchas:
 
@@ -36,20 +34,55 @@ Gotchas:
 - `acp setup -g` and `uninstall.sh` write to the real home; run them only on the owner's request, and use `--home DIR` or `ACP_INSTALL_HOME` for tests.
 - Briefs for the unbuilt work sit in the previous session's scratchpad and are not kept; the Remaining list below is the durable scope.
 
+## 0.4.0 review
+
+Reviewed by Claude against AGENTS.md (the whole 0.4.0 diff, with probes on a scratch copy). Decisions are in [ADR 0033](ADR.md#0033-config-editing-effective-view-and-usage-collector) and [ADR 0034](ADR.md#0034-dependency-graph-has-one-layering-function).
+
+Fixed, each with a test that failed first:
+
+- [x] `acp graph` printed escape sequences from ticket names (text, layers, DOT). Names, roles and providers are cleaned in `graph.Build` with the new `utils.Safe` (moved from `cli`).
+- [x] DOT labels were escaped twice, so Graphviz showed a literal `\n`. One escaper now.
+- [x] `acp config set models.gpt-5.1 ...` failed because the key split on every dot. `::` is accepted as the separator.
+- [x] `acp config show --effective` printed Go field names (`Providers`), not config keys, so the output was not valid config. `Ruleset.EffectiveYAML` writes the `mapstructure` names and round-trips through `Parse`.
+- [x] The dashboard rescanned `~/.claude/projects` and `~/.gemini/tmp` on every 2 second snapshot. Cached for a minute.
+- [x] The usage collector counted whole files touched in the window, and counted repeated Claude messages again. It now counts lines in the window, once per message id.
+- [x] `update.Newer("v0.4.0-rc1", "v0.4.0")` was false. Pre-releases order before their release.
+- [x] `update.check_interval` was validated but read by nothing. Removed (route goldens: generation line only).
+- [x] The dashboard graph repeated `graph.Build`'s layering. It now uses `Ticket.Layer`; the sanitizer had to copy the new field.
+- [x] `acp roles edit ../x` opened the editor before rejecting the name; it now fails first. Duplicate access and source mapping in `roles list` merged.
+- [x] `ACP_UPDATE_*` environment names are constants; a dead error branch in `cmdUpdate` removed; CHANGELOG no longer claims usage feeds severity.
+
+Also fixed in the second pass (tests first):
+
+- [x] `config edit` and `roles edit` lost the operator's edit when validation failed; the temp file is kept and its path is in the error.
+- [x] A Claude transcript line over 4 MiB stopped that file's scan; long lines are skipped. Gemini files over 8 MiB are skipped.
+- [x] `ACP_UPDATE_*_URL` accepted plain http; now https or loopback only.
+- [x] `AssetHookSet` returned nil on a bad embed (no hooks installed); it panics at start-up instead.
+- [x] `doctor`, the dashboard and `setup` built the install layout three ways (only doctor honoured `ACP_INSTALL_HOME`); one helper (`resolveLayout`).
+
+Open, recorded decisions for the owner (not defects):
+
+- [ ] `config set` drops YAML comments (ADR 0033). A node-level edit would keep them; say if it is worth the code.
+- [ ] Usage readings do not feed quota severity (ADR 0033). Say if they should.
+- [ ] Pre-release ordering compares identifiers as text, so `rc10` sorts before `rc9`; use `rc.10` style tags.
+- [ ] The new 0.4 packages (`buildinfo`, `usage`, `graph`, `update`) have no `.migrated` file yet; adding it needs their `types.go` and `consts.go` split into `internal/types` and `internal/constants`. See "Rules rollout".
+
 ## Remaining
 
 Scope decision: [ADR 0023](ADR.md#0023-acp-03-scope) (accepted in a reduced form). Sizes S, M, L.
 
-- [ ] TUI color coding, stage meter and elapsed time: one meaning per color across panes (state table and severity bands), a `[##---] running` meter with the state word kept, an Agents summary line, elapsed time per ticket and started and updated times in the detail pane, a color legend in the `?` help. The view must not read the clock.
-- [ ] Verify `uninstall.sh` against a real install on a scratch home, not only the fake `acp` used in its tests.
+- [x] TUI color coding, stage meter and elapsed time: one meaning per color across panes (state table and severity bands), a `[##---] running` meter with the state word kept, an Agents summary line, elapsed time per ticket and started and updated times in the detail pane, a color legend in the `?` help. The view must not read the clock.
+- [x] Verify `uninstall.sh` against a real install on a scratch home, not only the fake `acp` used in its tests.
 
-- [ ] Graph, config commands, usage and versions (items C, D, E, F, G below).
-- [ ] Rules rollout ([ADR 0024](ADR.md#0024-go-structure-and-naming)): `internal/constants`, `types`, `utils`, `.migrated` markers, stepwise per package (L in total).
+- [x] Graph, config commands, usage and versions (items C, D, E, F, G below).
+- [~] Rules rollout ([ADR 0024](ADR.md#0024-go-structure-and-naming)): `configs/default.yml` + `configs/embed.go` and `internal/constants`, `types`, `utils` scaffold plus new 0.4 packages (`buildinfo`, `usage`, `graph`, `update`) added; stepwise migration of remaining legacy packages still pending.
 - [ ] CLI registry and test strategy ([ADR 0025](ADR.md#0025-cli-registry-and-in-process-tests)): the help table exists; the registry that also drives dispatch, role and app mode, and completion does not. Owner decision pending on replacing e2e and PTY tests.
-- [ ] Hooks as assets: hook definitions (events, commands, per-host schema) should live as embedded asset files like roles, not in Go code, so they can be reused and extended without a rebuild.
-- [ ] Skills and agents metadata: version, tags, crisp description and a version stamp in every installed skill and agent file (needs the `acp_version` stamp, item F).
-- [ ] TUI graph view: dependency graph of agents, blocked agents, time taken and context tokens per ticket, with a layout change (items C and E).
+- [x] Hooks as assets: hook definitions live in embedded `internal/install/assets/hooks.json` loaded via `AssetHookSet`.
+- [x] Skills and agents metadata: `acp_version` stamp in installed skill/agent files and `manifest.json`, plus optional `version` and `tags` in role frontmatter.
+- [x] TUI graph view: dependency graph (`g`) and read-only config (`c`) views in the dashboard.
 - [ ] Unattended agy through `acp launch` (five attempts failed). Findings: under `acp launch` agy was denied ReadFile even with read_file rules (the worker needed `printenv` to see `ACP_BRIEF_FILE`); a failed launch still shows the ticket as Running; the generic adapter has no per-provider environment; `acp launch -h` was broken (fixed in 0.3.0). Needs a verified agy adapter before it can run unattended.
+
+All rows below are done in 0.4.0 (kept as the record of the plan).
 
 | Item | Ticket | What | Size | After |
 |---|---|---|---|---|
@@ -62,56 +95,26 @@ Scope decision: [ADR 0023](ADR.md#0023-acp-03-scope) (accepted in a reduced form
 
 Milestones: rc1 prep, T1, T3, T4; rc2 T2 and T5 (Gemini collector present but unverified, needs a real Claude fixture); final T6, T7 (gate: `/ponytail-review` clean in Must and Should, PTY captures reviewed). Later: `tick --watch`, ticket history command, cost estimates, update-check polish. Config schema changes (`usage`, `update`) change `Generation()`: regenerate goldens once per ticket after confirming the diff is only the generation line, in the order T3 then T5.
 
-Open questions for the owner:
+Open questions, as answered by the shipped code (override any by saying so):
 
-1. Usage percent needs a limit the vendor files do not give: accept an operator-set `window_tokens` (tokens only otherwise), or is there a plan-limit source?
-2. Is the Claude statusline hook an acceptable extra usage source (one line added to the user's Claude settings by setup), or transcripts only?
-3. Should usage default to off (proposed) or on for Claude, since it only reads local files?
-4. `config set` and comments: preserve YAML comments with a node-level edit (more code) or document that `set` rewrites the file?
-5. The stamp key in agent front matter for Gemini and Cursor is unverified: block on a real CLI test, or ship hash-based detection first?
-6. Is an update check wanted at all, given "no network"? If yes, which URL (GitHub releases API)?
-7. Cost in currency needs a price table that goes stale: include it, or tokens and percent only?
+1. Usage percent: tokens only, plus an operator-set `window_tokens` for a percent ([ADR 0033](ADR.md#0033-config-editing-effective-view-and-usage-collector)).
+2. Claude statusline hook as a usage source: not used; transcripts only.
+3. Usage default: off.
+4. `config set` and comments: `set` rewrites the file; `config edit` keeps comments ([ADR 0033](ADR.md#0033-config-editing-effective-view-and-usage-collector)).
+5. Stamp key in Gemini and Cursor agent front matter: shipped as `acp_version`; unverified against real CLIs (see Verification gaps).
+6. Update check: shipped as an explicit `acp update --check`, no background check, no config key ([ADR 0028](ADR.md#0028-opt-in-self-update-with-checksum-verification)).
+7. Cost in currency: not included; tokens and percent only.
 
 ## Auto update
 
-Status: proposed, not implemented ([ADR 0028](ADR.md#0028-opt-in-self-update-with-checksum-verification)).
-
-Today `acp` has no update check or self-update command (`acp version` prints build-time `cli.Version`, default `"dev"`). Users update by re-running `install.sh`, which resolves the latest release over HTTPS, checks SHA-256 against `checksums.txt`, and atomically replaces `~/.local/bin/acp`; `gh attestation verify` is manual and `install.sh` never runs `acp setup`.
-
-Proposed design:
-
-- `acp update --check`: prints current version, latest release, and whether newer; makes no changes.
-- `acp update`: downloads the `linux`/`darwin` `amd64`/`arm64` archive and `checksums.txt` from GitHub Releases, verifies SHA-256, keeps `acp.prev` for rollback, and replaces the binary atomically; never runs silently in the background; respects offline use; sends only a generic client name and current version with no secrets or personal data.
-- `acp doctor`: reports a stale binary version without auto-installing (only when opted in or a cached check exists, never blocking offline).
-- Config key: `update.check_interval` (default off; minimum `24h` when enabled; changes `Ruleset.Generation()`).
-
-Files to touch (when implemented):
-
-- `internal/update/` (`update.go`, `types.go`, `consts.go`, `update_test.go`)
-- `internal/cli/` (`update.go`, `update_test.go`, `cli.go`, `consts.go`, `state.go`)
-- `internal/config/` (`default.yaml`, `types.go`, `ruleset.go`, `ruleset_test.go`, `testdata/*.golden`)
-
-Tests to write first:
-
-- `internal/update/update_test.go`: mock HTTPS release server for `checksums.txt` match/mismatch/missing, `acp.prev` backup and atomic replace, tar entry validation, offline/timeout errors, generic `User-Agent` header, 24h throttle, and version comparison.
-- `internal/config/ruleset_test.go`: `update.check_interval` default off, valid `24h`, reject invalid or sub-daily intervals.
-- `internal/cli/update_test.go`: `acp update --check` writes nothing; `acp doctor` reports stale version without auto-installing and passes offline.
-
-Risks:
-
-- Directory or file permissions on `~/.local/bin` (read-only/root-owned dirs or cross-filesystem temp files).
-- Running workers during replacement (installed hooks invoke `$HOME/.local/bin/acp hook ...`; SQLite `user_version` or CLI flag changes mid-ticket).
-- Release asset names in `.goreleaser.yaml`: `acp_{{ .Version }}_{{ .Os }}_{{ .Arch }}.tar.gz` omits the leading `v` present in the release tag; `darwin` binaries are cross-compiled on Linux and not run natively in CI.
+Done ([ADR 0028](ADR.md#0028-opt-in-self-update-with-checksum-verification)): `acp update [--check] [--force] [--json]` verifies SHA-256 against `checksums.txt`, keeps `.acp.prev`, refuses while workers are live without `--force`, and `acp doctor` reports a newer cached release. Open: a real release has never been installed through it (needs the first tag), and `update` writes the check cache under `--check` by design.
 
 ## Waiting on the owner
 
-The new repository is bootstrapped once, in this order. None of these scripts has been run.
+The repository exists and a ruleset is active (checked 2026-12-16). Confirm `scripts/apply-settings.sh` was run too; the first tag-driven release has not run.
 
-1. Create the empty repository on GitHub (public, so standard runners and attestations are free) and push the first commit to `master`. Pushing the very first commit is the only direct push to `master`.
-2. Run `scripts/apply-settings.sh --yes`: squash merge only, delete branch on merge, Actions allowed, read-only workflow token, Actions may approve pull requests, Dependabot security updates.
-3. Run `scripts/apply-ruleset.sh --yes`: pull request required, `ci-ok` required, one approval from the bot, stale approvals dismissed on push, last push approved, linear history, no force push or deletion, no bypass.
-4. Open pull requests from branches from then on; `make ship` verifies and pushes the branch. A new commit discards the approval and the bot approves again once `ci-ok` passes.
-5. Tag `v0.3.0` to cut the first release.
+1. Open pull requests from branches; `make ship` verifies and pushes the branch. A new commit discards the approval and the bot approves again once `ci-ok` passes.
+2. Tag `v0.4.0` after the pull request merges to cut the release.
 
 - [ ] **Run `acp setup -g` on your own machine.** It is the owner's step; agents never run it against the real home.
 
@@ -150,11 +153,11 @@ The new repository is bootstrapped once, in this order. None of these scripts ha
 
 Done in 0.3.0: grouped top-level help with descriptions and aliases, per-command help blocks for every command (`-h` and `help X`, exit 0), unknown commands point to `acp help`, and `hook` is documented. Still open, from reviewing `internal/cli` against [ADR 0025](ADR.md#0025-cli-registry-and-in-process-tests):
 
-- [ ] `parse()` does not stop reordering at `--`, and negative numeric positionals look like flags.
-- [ ] `quota` shares one flag set across `record` and `status`, so `status` silently accepts `--pool`, `--ttl` and `--resets`, and `record` accepts `--json`.
-- [ ] `tui`, `doctor`, `tick`, `state`, `setup`, `version` and `quota status` ignore extra positional arguments instead of returning exit 2.
-- [ ] `role` prints orchestrator capabilities without `rework`; `state` without `--json` is a usage error (no human mode yet).
-- [ ] `report`, `close` and `rework` default `TICKET` to `$ACP_TICKET`; their help does not say so.
+- [x] `parse()` stops reordering at `--` and treats negative numeric positionals as values when no matching flag exists.
+- [x] `quota` defaults to `status`, lists flags on `acp quota -h`, uses separate flag sets for `record` and `status`, and rejects extra positional args on `status`.
+- [x] `tui`, `doctor`, `tick`, `state`, `setup`, `version`, `graph`, `completion`, and `update` reject extra positional arguments with exit 2.
+- [x] `role` prints `rework` in orchestrator capabilities; `state` supports human output without `--json`.
+- [x] `report`, `close` and `rework` document `$ACP_TICKET` default in `help.go`.
 
 ## Done in 0.2.0
 
