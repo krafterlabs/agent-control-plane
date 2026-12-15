@@ -141,3 +141,19 @@ func TestTurnHooksIgnoreAStaleAttempt(t *testing.T) {
 		t.Fatalf("an old attempt's hook was recorded: %+v", got)
 	}
 }
+
+func TestALateHookWithAnEarlierStampDoesNotWin(t *testing.T) {
+	h := newHarness(t)
+	st := seedWorker(t, h, "T1", "a1", "200:5000")
+	s := store.Session{ID: "run-T1", Attempt: "a1"}
+	t0 := time.Now()
+	if err := recordActivity(context.Background(), st, s, "turn-end", t0.Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if err := recordActivity(context.Background(), st, s, "turn-start", t0); err != nil {
+		t.Fatal(err)
+	}
+	if r := activities(t, st)["T1"]; r.State != "idle" {
+		t.Fatalf("the hook that fired first but committed last won: %+v", r)
+	}
+}

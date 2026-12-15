@@ -88,7 +88,7 @@ func (d dashSource) Snapshot(ctx context.Context) (tui.Snapshot, error) {
 		snap.Tickets[i].Activity = act[snap.Tickets[i].ID]
 	}
 	if _, err := d.a.Host.Inventory(ctx); err != nil {
-		snap.Degraded = "terminal inventory unavailable"
+		snap.Degraded = strings.TrimPrefix(snap.Degraded+"; terminal inventory unavailable", "; ")
 	}
 	for _, p := range monitor.Summarize(native, time.Now(), 10*time.Minute) {
 		name := p.ACPSession

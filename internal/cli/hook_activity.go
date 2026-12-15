@@ -14,6 +14,7 @@ import (
 )
 
 func activityHook(ctx context.Context, event string, io_ IO) (int, error) {
+	now := time.Now()
 	if io_.In != nil {
 		io.Copy(io.Discard, io.LimitReader(io_.In, 1<<20))
 	}
@@ -35,19 +36,25 @@ func activityHook(ctx context.Context, event string, io_ IO) (int, error) {
 		return ExitOK, nil
 	}
 	s, err := a.Sess.Caller(ctx, io_.Proc, io_.Pid)
-	id, ok := strings.CutPrefix(s.ID, scheduler.SessionID(""))
-	if err != nil || s.Attempt == "" || !ok {
+	if err != nil {
 		return ExitOK, nil
 	}
-	err = a.Store.Tx(ctx, func(tx *store.Tx) error {
+	if err := recordActivity(ctx, a.Store, s, event, now); err != nil {
+		return soft(err)
+	}
+	return ExitOK, nil
+}
+
+func recordActivity(ctx context.Context, st *store.Store, s store.Session, event string, now time.Time) error {
+	id, ok := strings.CutPrefix(s.ID, scheduler.SessionID(""))
+	if s.Attempt == "" || !ok {
+		return nil
+	}
+	return st.Tx(ctx, func(tx *store.Tx) error {
 		t, err := tx.Get(id)
 		if err != nil || t.Attempt != s.Attempt {
 			return nil
 		}
-		return tx.PutActivity(store.ActivityRow{Ticket: id, Attempt: s.Attempt, State: constants.HOOK_ACTIVITY[event], Event: event, TS: time.Now()})
+		return tx.PutActivity(store.ActivityRow{Ticket: id, Attempt: s.Attempt, State: constants.HOOK_ACTIVITY[event], Event: event, TS: now})
 	})
-	if err != nil {
-		return soft(err)
-	}
-	return ExitOK, nil
 }

@@ -2,10 +2,10 @@ package install
 
 import (
 	"encoding/json"
-
-	"acp/internal/constants"
 	"fmt"
 	"strings"
+
+	"acp/internal/constants"
 )
 
 func HookSet(provider, start, stop string) map[string]string {

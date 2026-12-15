@@ -63,7 +63,7 @@ func cmdState(ctx context.Context, args []string, io IO) (int, error) {
 	}
 	obs, err := a.Host.Inventory(ctx)
 	if err != nil {
-		degraded = "terminal inventory unavailable: " + err.Error()
+		degraded = strings.TrimPrefix(degraded+"; terminal inventory unavailable: "+err.Error(), "; ")
 	}
 	for _, o := range obs {
 		sessions = append(sessions, map[string]any{"locator": o.Locator, "attempt": o.AttemptID, "alive": o.Alive})

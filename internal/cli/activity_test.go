@@ -1,11 +1,13 @@
 package cli
 
 import (
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
 
+	"acp/internal/app"
 	"acp/internal/constants"
 	"acp/internal/task"
 )
@@ -77,5 +79,23 @@ func TestPaneReadsSkipUnverifiedAdaptersAndRespectTheCap(t *testing.T) {
 		if strings.HasPrefix(id, "G") {
 			t.Fatalf("read a gemini pane %s that can never give a hint", id)
 		}
+	}
+}
+
+func TestStateReportsAnUnreadableActivityTableAsDegraded(t *testing.T) {
+	h := newHarness(t)
+	seedWorker(t, h, "T1", "a1", "200:5000")
+	p, _ := app.ResolvePaths(func(k string) string { return h.env[k] })
+	db, err := sql.Open("sqlite", p.DBPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`DROP TABLE activity`); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	code, out, errs := h.run("state")
+	if code != ExitOK || !strings.Contains(out, "degraded: activity unavailable") {
+		t.Fatalf("%d %q %q", code, out, errs)
 	}
 }
