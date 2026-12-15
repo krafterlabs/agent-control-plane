@@ -66,6 +66,13 @@ func TestLoadMissing(t *testing.T) {
 	if _, err := Load(filepath.Join(t.TempDir(), "none.yaml")); err != nil {
 		t.Fatal(err)
 	}
+	b, err := os.ReadFile(filepath.Join("..", "..", "configs", "example.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Parse(b); err != nil {
+		t.Fatalf("configs/example.yml invalid: %v", err)
+	}
 }
 
 func sc(s, u, i, c int) task.Scores {

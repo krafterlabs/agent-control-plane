@@ -7,12 +7,12 @@ import (
 
 var Hosts = []Host{
 	{Name: "claude", Dir: ".claude", Ext: ".md", SkillsDir: ".claude/skills", HooksFile: ".claude/settings.json",
-		Hooks: HookSet("claude", "SubagentStart", "SubagentStop"), Render: renderClaude},
+		Hooks: AssetHookSet("claude"), Render: renderClaude},
 	{Name: "gemini", Dir: ".gemini", Ext: ".md", SkillsDir: ".agents/skills", Render: renderGemini},
 	{Name: "cursor", Dir: ".cursor", Ext: ".md", SkillsDir: ".agents/skills", HooksFile: ".cursor/hooks.json",
-		Hooks: HookSet("cursor", "subagentStart", "subagentStop"), Render: renderCursor},
+		Hooks: AssetHookSet("cursor"), Render: renderCursor},
 	{Name: "codex", Dir: ".codex", Ext: ".toml", SkillsDir: ".agents/skills", HooksFile: ".codex/hooks.json",
-		Hooks: HookSet("codex", "SubagentStart", "SubagentStop"), Render: renderCodex},
+		Hooks: AssetHookSet("codex"), Render: renderCodex},
 }
 
 func (h Host) AgentRel(role string) string { return h.Dir + "/agents/acp-" + role + h.Ext }

@@ -47,6 +47,7 @@ type Model struct {
 	tab       int
 	detail    bool
 	help      bool
+	view      string
 	notice    string
 	filter    textinput.Model
 	filtering bool
@@ -69,7 +70,9 @@ type Ticket struct {
 	Owner, Reason, Scope  string
 	Attempt               string
 	Generation            int
+	StartedAt, UpdatedAt  time.Time
 	Deps                  []string
+	Layer                 int
 }
 
 type SubSummary struct {
@@ -79,14 +82,38 @@ type SubSummary struct {
 }
 
 type Snapshot struct {
-	At       time.Time
-	Host     string
-	Version  string
-	Degraded string
-	Tickets  []Ticket
-	Native   []SubSummary
-	Advisor  string
-	Quota    []QuotaEntry
+	At        time.Time
+	Host      string
+	Version   string
+	Degraded  string
+	Tickets   []Ticket
+	Native    []SubSummary
+	Advisor   string
+	Quota     []QuotaEntry
+	Routes    []RouteEntry
+	Installed []InstalledEntry
+	Usage     []UsageEntry
+	Versions  []VersionEntry
+}
+
+type RouteEntry struct {
+	Role, Band, Profiles, Chosen, Why string
+}
+
+type InstalledEntry struct {
+	Host, Path, Version, Status string
+}
+
+type UsageEntry struct {
+	Provider, Source string
+	Tokens           int64
+	Percent          int
+	Known, Off       bool
+}
+
+type VersionEntry struct {
+	Name, Version string
+	Installed     bool
 }
 
 type Detail struct {

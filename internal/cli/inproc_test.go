@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"acp/internal/utils"
 )
 
 const testRules = `version: 1
@@ -93,7 +95,7 @@ func TestRunDispatch(t *testing.T) {
 		{"unknown command", []string{"bogus"}, ExitUsage, "", "unknown command"},
 		{"role needs value", []string{"role"}, ExitUsage, "", "usage: acp role"},
 		{"role rejects other", []string{"role", "root"}, ExitUsage, "", "usage: acp role"},
-		{"state needs json", []string{"state"}, ExitUsage, "", "only --json"},
+		{"state human ok", []string{"state"}, ExitOK, "host:", ""},
 		{"bad flag", []string{"status", "--nope"}, ExitUsage, "", "flag provided but not defined"},
 		{"launch needs role", []string{"launch", "--preview"}, ExitUsage, "", "usage: acp launch"},
 		{"launch bad priority", []string{"launch", "--preview", "implementer", "zzz", "--text", "x"}, ExitUsage, "", ""},
@@ -134,6 +136,9 @@ func TestPreviewWritesNothingInProcess(t *testing.T) {
 
 func TestStateWithoutLedger(t *testing.T) {
 	h := newHarness(t)
+	if code, out, errs := h.run("state"); code != ExitOK || !strings.Contains(out, "tickets: 0") {
+		t.Fatalf("human state %d %q %q", code, out, errs)
+	}
 	code, out, errs := h.run("state", "--json")
 	if code != ExitOK {
 		t.Fatalf("%d %q", code, errs)
@@ -278,9 +283,9 @@ func TestSafeStripsControlCharacters(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got := safe(tc.in)
+			got := utils.Safe(tc.in)
 			if got != tc.want || strings.ContainsRune(got, 0x1b) {
-				t.Fatalf("safe(%q) = %q want %q", tc.in, got, tc.want)
+				t.Fatalf("utils.Safe(%q) = %q want %q", tc.in, got, tc.want)
 			}
 		})
 	}

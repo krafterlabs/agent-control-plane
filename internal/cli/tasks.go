@@ -6,12 +6,12 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"unicode"
 
 	"acp/internal/app"
 	"acp/internal/scheduler"
 	"acp/internal/store"
 	"acp/internal/task"
+	"acp/internal/utils"
 )
 
 func (s *scoreFlags) String() string { return strings.Join(*s, ",") }
@@ -141,7 +141,7 @@ func cmdLaunch(ctx context.Context, args []string, io IO) (int, error) {
 	} else {
 		fmt.Fprintf(io.Out, "ticket %s %s receipt %s\n", cur.ID, cur.State, cur.Receipt)
 		if cur.Reason != "" {
-			fmt.Fprintf(io.Out, "reason: %s\n", safe(cur.Reason))
+			fmt.Fprintf(io.Out, "reason: %s\n", utils.Safe(cur.Reason))
 		}
 	}
 	if cur.State == task.Queued {
@@ -206,7 +206,7 @@ func cmdStatus(ctx context.Context, args []string, io IO) (int, error) {
 				if *asJSON {
 					printJSON(io, ticketRow(t))
 				} else {
-					fmt.Fprintf(io.Out, "%s %s %s\n", t.ID, t.State, safe(t.Reason))
+					fmt.Fprintf(io.Out, "%s %s %s\n", t.ID, t.State, utils.Safe(t.Reason))
 				}
 				if t.State == task.Queued {
 					return ExitQueued, nil
@@ -229,7 +229,7 @@ func cmdStatus(ctx context.Context, args []string, io IO) (int, error) {
 	}
 	th := io.theme()
 	for _, t := range ts {
-		fmt.Fprintf(io.Out, "%-10s %s %-9s %-12s %s\n", t.ID, stateWord(th, string(t.State), 5), t.State, safe(t.Brief.Role), safe(t.Reason))
+		fmt.Fprintf(io.Out, "%-10s %s %-9s %-12s %s\n", t.ID, stateWord(th, string(t.State), 5), t.State, utils.Safe(t.Brief.Role), utils.Safe(t.Reason))
 	}
 	return ExitOK, nil
 }
@@ -315,16 +315,4 @@ func cmdClose(ctx context.Context, args []string, io IO) (int, error) {
 	}
 	fmt.Fprintf(io.Out, "closed %s as %s\n", id, d)
 	return ExitOK, nil
-}
-
-func safe(s string) string {
-	return strings.Map(func(r rune) rune {
-		if r == '\n' || r == '\t' {
-			return ' '
-		}
-		if unicode.IsControl(r) {
-			return -1
-		}
-		return r
-	}, s)
 }

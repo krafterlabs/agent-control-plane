@@ -6,6 +6,8 @@ type Role struct {
 	Name        string
 	Description string
 	ReadOnly    bool
+	Version     string
+	Tags        []string
 	Body        string
 }
 
@@ -21,6 +23,7 @@ type Host struct {
 
 type Options struct {
 	FailAfter int
+	Version   string
 }
 
 type Layout struct {
@@ -38,9 +41,17 @@ type Item struct {
 
 type Manifest struct {
 	Version    int                          `json:"version"`
+	ACPVersion string                       `json:"acp_version,omitempty"`
 	Generation int                          `json:"generation"`
 	Files      map[string]fileEntry         `json:"files"`
 	Hooks      map[string]map[string]string `json:"hooks"`
+}
+
+type InstalledInfo struct {
+	Generation int
+	Version    string
+	Files      int
+	Stale      bool
 }
 
 type Action struct {

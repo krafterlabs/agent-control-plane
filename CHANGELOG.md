@@ -2,6 +2,32 @@
 
 All notable changes are listed here. Releases are tag-driven: pushing a tag `v*` runs GoReleaser, which builds the archives and writes the GitHub release notes from the commit history. Format: [Keep a Changelog](https://keepachangelog.com/), versions follow [SemVer](https://semver.org/).
 
+## [0.4.0] - 2026-12-16
+
+### Added
+- `acp config` (`show`, `path`, `validate`, `init`, `set`, `edit`) and `acp roles` (`list`, `path`, `add`, `edit`) with strict validation before atomic `0600` writes.
+- `acp graph` (`text`, `--layers`, `--mermaid`, `--dot`, `--json`) and TUI Graph (`g`) and Config (`c`) views.
+- `acp version --json` backed by `internal/buildinfo`, host CLI version probes in `provider` / `acp doctor`, and `acp_version` stamps in installed host files and `manifest.json`.
+- Opt-in local usage collector (`internal/usage`, `usage.enabled`) for Claude and Gemini transcripts shown in the dashboard Config view (it does not feed quota severity).
+- `acp update` (`--check`, `--force`, `--json`) with SHA-256 verification and `.acp.prev` backup (the last `--check` is cached for `acp doctor`).
+- Human output mode for `acp state` and shell completions (`acp completion bash|zsh|fish`).
+- TUI Agents summary line, `[##---]` stage meter with state word kept, snapshot-based ticket elapsed/started/updated times, and `?` help color legend.
+- Embedded `internal/install/assets/hooks.json` for host hook definitions and optional `version`/`tags` metadata on role frontmatter.
+- Real-binary scratch-home install/rollback/uninstall verification in `scripts/test-uninstall.sh`.
+
+### Changed
+- Repository and installer URLs moved to `krafterlabs/agent-control-plane`.
+- `acp quota` defaults to `status` (including `--json`), displays all flags on `acp quota -h`, and separates `record` and `status` flag sets.
+- `configs/default.yml` + `configs/embed.go` (`package configs`) replace `internal/config/default.yaml`, with `internal/constants`, `internal/types`, and `internal/utils` foundation packages added.
+- `parse()` stops flag reordering at `--` and accepts negative numeric positionals; `tui`, `doctor`, `tick`, `state`, `setup`, `version`, `graph`, `completion`, and `update` reject extra positional arguments; `acp role orchestrator` reports `rework`.
+
+### Fixed
+- `acp graph` strips terminal escapes from ticket text; DOT labels are escaped once.
+- `acp config set` reaches keys with dots through `::` (`models::gpt-5.1`); `acp config show --effective` prints real config keys.
+- The dashboard recomputes usage at most once a minute; the collector counts lines inside the 24 hour window and each Claude message once.
+- Pre-release versions order before their release in `acp update`; `acp roles edit` rejects a bad name before opening the editor.
+- `uninstall.sh` falls back to `ACP_SETUP_LIVE=1` (or `--home "$ACP_INSTALL_HOME"`) when rolling back older `< 0.3.0` binaries that do not support `setup -g`.
+
 ## [0.3.0] - 2026-12-15
 
 ### Added

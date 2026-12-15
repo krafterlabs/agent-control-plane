@@ -39,6 +39,16 @@ type Ruleset struct {
 
 	Models map[string]string `mapstructure:"models"`
 	Native Native            `mapstructure:"native"`
+	Usage  UsageConfig       `mapstructure:"usage"`
+}
+
+type UsageConfig struct {
+	Enabled   bool                     `mapstructure:"enabled"`
+	Providers map[string]UsageProvider `mapstructure:"providers"`
+}
+
+type UsageProvider struct {
+	WindowTokens int64 `mapstructure:"window_tokens"`
 }
 
 type Scoring struct {

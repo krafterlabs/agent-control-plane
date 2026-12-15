@@ -15,6 +15,10 @@ import (
 )
 
 func Desired(binary []byte, extra ...Role) ([]Item, error) {
+	return DesiredWithVersion(binary, "", extra...)
+}
+
+func DesiredWithVersion(binary []byte, version string, extra ...Role) ([]Item, error) {
 	var items []Item
 	if len(binary) > 0 {
 		items = append(items, Item{Rel: binaryRel, Content: binary, Mode: 0o755})
@@ -32,11 +36,23 @@ func Desired(binary []byte, extra ...Role) ([]Item, error) {
 		if !done[h.SkillsDir] {
 			done[h.SkillsDir] = true
 			for _, p := range sortedKeys(skills) {
-				items = append(items, Item{Rel: h.SkillsDir + "/" + p, Content: skills[p], Mode: 0o644})
+				content := skills[p]
+				if version != "" && strings.HasSuffix(p, ".md") {
+					content = stampFrontmatter(content, version)
+				}
+				items = append(items, Item{Rel: h.SkillsDir + "/" + p, Content: content, Mode: 0o644})
 			}
 		}
 		for _, r := range rs {
-			items = append(items, Item{Rel: h.AgentRel(r.Name), Content: h.Render(r), Mode: 0o644})
+			content := h.Render(r)
+			if version != "" {
+				if h.Ext == ".toml" {
+					content = append([]byte("# acp_version: "+version+"\n"), content...)
+				} else {
+					content = stampFrontmatter(content, version)
+				}
+			}
+			items = append(items, Item{Rel: h.AgentRel(r.Name), Content: content, Mode: 0o644})
 		}
 	}
 	for _, h := range Hosts {
@@ -121,6 +137,33 @@ func Conflicts(acts []Action) []Action {
 		}
 	}
 	return out
+}
+
+func (l Layout) Status(currentVersion string) (InstalledInfo, error) {
+	m, err := l.loadManifest()
+	if err != nil {
+		return InstalledInfo{}, err
+	}
+	stale := m.Generation > 0 && currentVersion != "" && m.ACPVersion != "" && m.ACPVersion != currentVersion
+	return InstalledInfo{
+		Generation: m.Generation,
+		Version:    m.ACPVersion,
+		Files:      len(m.Files),
+		Stale:      stale,
+	}, nil
+}
+
+func stampFrontmatter(b []byte, version string) []byte {
+	s := string(b)
+	rest, ok := strings.CutPrefix(s, "---\n")
+	if !ok {
+		return b
+	}
+	fm, tail, ok := strings.Cut(rest, "\n---\n")
+	if !ok {
+		return b
+	}
+	return []byte("---\n" + fm + "\nacp_version: " + version + "\n---\n" + tail)
 }
 
 func newManifest() *Manifest {

@@ -103,3 +103,18 @@ func pad(s string, w int) string {
 	}
 	return s
 }
+
+func stageMeter(state string) string {
+	n := 0
+	switch state {
+	case "reserved":
+		n = 1
+	case "running", "blocked", "uncertain":
+		n = 2
+	case "reported":
+		n = 4
+	case "closed", "failed", "dropped":
+		n = 5
+	}
+	return "[" + strings.Repeat("#", n) + strings.Repeat("-", 5-n) + "]"
+}

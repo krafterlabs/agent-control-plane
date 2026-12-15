@@ -16,10 +16,12 @@ func (m *Model) Render() string {
 	w, h := max(m.w, 1), max(m.h, 1)
 	f := Layout(w, h, m.detail)
 	var body []string
-	switch f.Mode {
-	case ModeTiny:
+	switch {
+	case f.Mode == ModeTiny:
 		body = m.tinyBody(w, f.BodyH)
-	case ModeNarrow:
+	case m.view != "":
+		body = m.altView(w, f.BodyH)
+	case f.Mode == ModeNarrow:
 		if m.detail {
 			body = m.theme.box(w, f.BodyH, m.detailTitle(), m.detailLines(w-2, f.BodyH-2), true)
 		} else {

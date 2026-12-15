@@ -193,9 +193,32 @@ add_failure() {
 	fi
 }
 
+run_rollback() {
+	rb_rc=0
+	rb_err=$({ "$bin_path" setup --rollback -g --generation 0 2>&1 1>&3; } 3>&1) || rb_rc=$?
+	if [ "$rb_rc" -eq 0 ]; then
+		[ -z "$rb_err" ] || printf '%s\n' "$rb_err" >&2
+		return 0
+	fi
+	case "$rb_err" in
+	*"flag provided but not defined: -g"*)
+		printf 'uninstall: binary does not support -g; retrying rollback without -g\n'
+		if [ -n "${ACP_INSTALL_HOME:-}" ]; then
+			"$bin_path" setup --rollback --home "$ACP_INSTALL_HOME" --generation 0
+		else
+			ACP_SETUP_LIVE=1 "$bin_path" setup --rollback --generation 0
+		fi
+		;;
+	*)
+		[ -z "$rb_err" ] || printf '%s\n' "$rb_err" >&2
+		return "$rb_rc"
+		;;
+	esac
+}
+
 if [ -x "$bin_path" ]; then
 	printf 'uninstall: rolling back host setup (%s setup --rollback -g --generation 0)\n' "$bin_path"
-	if "$bin_path" setup --rollback -g --generation 0; then
+	if run_rollback; then
 		printf 'uninstall: host setup rolled back\n'
 	else
 		rc=$?

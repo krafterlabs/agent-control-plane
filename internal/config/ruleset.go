@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 
+	"acp/configs"
 	"github.com/go-viper/mapstructure/v2"
 	"github.com/spf13/viper"
 	"gopkg.in/yaml.v3"
@@ -28,7 +29,7 @@ func Defaults() (*Ruleset, error) {
 func Parse(data []byte) (*Ruleset, error) {
 	v := viper.NewWithOptions(viper.KeyDelimiter("::"))
 	v.SetConfigType("yaml")
-	if err := v.ReadConfig(bytes.NewReader(defaultYAML)); err != nil {
+	if err := v.ReadConfig(bytes.NewReader(configs.DefaultYAML)); err != nil {
 		return nil, fmt.Errorf("embedded defaults: %w", err)
 	}
 	if err := rejectMixedCaseKeys(data); err != nil {
@@ -97,6 +98,11 @@ func (r *Ruleset) Validate() error {
 	if r.Scoring.ComplexAtImpact < 0 || r.Scoring.ComplexAtImpact > r.Scoring.Dimensions["impact"] {
 		add("scoring.complex_at_impact %d outside impact range", r.Scoring.ComplexAtImpact)
 	}
+	for _, n := range sortedKeys(r.Usage.Providers) {
+		if r.Usage.Providers[n].WindowTokens < 0 {
+			add("usage.providers.%s.window_tokens must be non-negative", n)
+		}
+	}
 	for _, n := range sortedKeys(r.Providers) {
 		p := r.Providers[n]
 		if p.Adapter == "" {
@@ -153,9 +159,6 @@ func (r *Ruleset) Generation() string {
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:])[:12]
 }
-
-//go:embed default.yaml
-var defaultYAML []byte
 
 var bandOrder = []string{"small", "normal", "complex"}
 

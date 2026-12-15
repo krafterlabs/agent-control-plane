@@ -12,6 +12,9 @@ func cmdTick(ctx context.Context, args []string, io IO) (int, error) {
 	if err := parse(fs, io, args); err != nil {
 		return ExitUsage, err
 	}
+	if fs.NArg() > 0 {
+		return ExitUsage, usageError{"usage: acp tick"}
+	}
 	a, err := app.Open(ctx, io.Getenv, app.Options{NoCreate: true})
 	if err != nil {
 		return ExitError, err

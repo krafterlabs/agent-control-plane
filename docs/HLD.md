@@ -123,7 +123,7 @@ Operator files: `config.yml` in `${XDG_CONFIG_HOME:-~/.config}/acp/` (or `$ACP_H
 |---|---|---|
 | `buildinfo` | One answer to "what is installed": version facts, host CLI versions, install stamp | T1, T2 |
 | config commands | `acp config path/show/validate/edit/init/set` and `acp roles`, strict validation and atomic 0600 writes | T3, T4 |
-| `usage` | Read-only, opt-in usage collector for Claude (and Gemini, unverified) feeding quota severity | T5 |
+| `usage` | Read-only, opt-in usage collector for Claude (and Gemini, unverified); cached for a minute, shown in the Config view, not fed to quota severity (ADR 0033) | T5 |
 | `graph` | One pure model and renderers (text, Mermaid, DOT, JSON) for `acp graph` and a dashboard Graph view | T6, T7 |
 
 Also planned: `internal/constants`, `types` and `utils` foundation packages and a command registry in `cli` that also drives dispatch (ADR 0024 and 0025; the help table already exists), and hook definitions as embedded assets. All await owner approval. The order and open items are in [TODO.md](TODO.md).
@@ -219,7 +219,7 @@ Standard exit codes defined in `internal/cli`:
 - `2`: usage error on stderr (unknown command, missing or invalid positional arguments, invalid or mutually exclusive flags).
 - `3`: ticket is in `queued` state (returned by `launch` when the submitted ticket stays queued after `Tick`, and by `status TICKET` when the requested ticket is queued).
 
-Flags may appear before or after positional arguments on commands that use the flag parser, except `acp quota`, which requires `record` or `status` as the first argument before any flags, and `acp version` / `acp hook`, which do not parse flags.
+Flags may appear before or after positional arguments on commands that use the flag parser (`--` stops reordering), except `acp quota record`, which requires `record` as the first argument before any flags, and `acp hook`, which does not parse flags.
 
 | Command | Aliases | Purpose | Who may run it |
 |---|---|---|---|
@@ -230,13 +230,18 @@ Flags may appear before or after positional arguments on commands that use the f
 | `acp close` | | Accept, fail, or drop a ticket and run a scheduler pass | Orchestrator (ticket owner) |
 | `acp rework` | | Bump ticket generation, requeue it, and update dependents | Orchestrator (ticket owner) |
 | `acp quota record` | | Store a provider quota usage reading | Anyone (operator, orchestrator, driver) |
-| `acp quota status` | | Display current non-expired provider quota readings | Anyone (operator, orchestrator, driver, worker) |
+| `acp quota` | `acp quota status` | Display current non-expired provider quota readings | Anyone (operator, orchestrator, driver, worker) |
 | `acp tui` | | Open the interactive dashboard | Operator (interactive terminal) |
 | `acp doctor` | | Check config, ledger, terminal host, providers, roles, tmux, and PATH | Anyone (operator, orchestrator, driver) |
 | `acp tick` | | Run one scheduler pass (reconcile terminals and admit queued tickets) | Anyone (operator, orchestrator, driver) |
-| `acp version` | `--version` | Print the `acp` version | Anyone |
+| `acp version` | `--version` | Print the `acp` version (`--json` for build metadata) | Anyone |
+| `acp config` | | Show, validate, initialize, set, or edit `config.yml` | Operator |
+| `acp roles` | | List, add, or edit agent roles | Operator |
+| `acp graph` | | Print ticket dependency graph (`text`, `--layers`, `--mermaid`, `--dot`, `--json`) | Anyone |
+| `acp completion` | | Print shell completions (`bash`, `zsh`, `fish`) | Anyone |
+| `acp update` | | Check for or install a newer `acp` release | Operator |
 | `acp setup` | | Preview, install, or roll back agents, skills, and hooks for every host (`-g`) | Operator |
-| `acp state` | | Print a schema v1 JSON snapshot of control-plane state | Anyone (operator, orchestrator, driver) |
+| `acp state` | | Print a human summary or schema v1 JSON snapshot of control-plane state | Anyone (operator, orchestrator, driver) |
 | `acp hook` | | Ingest a host subagent or advisor hook payload from stdin | Host agent hooks (not run manually) |
 | `acp help` | `-h`, `--help` | Print the grouped summary or one command's help | Anyone |
 
@@ -351,7 +356,6 @@ Store a quota usage percentage reading for a configured provider and pool.
   - `--pool` (`string`, default `"default"`): quota pool name (for example `weekly`, `monthly`).
   - `--ttl` (`duration`, default `24h`): how long the reading is trusted (must be positive; mutually exclusive with `--resets`).
   - `--resets` (`string`, default `""`): local reset date (`YYYY-MM-DD`); reading expires at the end of that day (mutually exclusive with explicit `--ttl`).
-  - `--json` (`bool`, default `false`): accepted by the shared flag set, has no output effect on `record`.
 - **Required arguments**: `record` as the first argument, followed by `PROVIDER` (must exist in configured ruleset providers) and `PERCENT` (whole number `0`..`100`).
 - **Exit codes**: `0` reading stored; `1` unknown `PROVIDER` or store/config error; `2` wrong argument count, invalid `PERCENT`, `--ttl <= 0`, both `--ttl` and `--resets` set, invalid or past `--resets` date, or invalid flag.
 - **Who may run it**: anyone (operator, orchestrator, driver).
@@ -360,20 +364,19 @@ Store a quota usage percentage reading for a configured provider and pool.
   acp quota record claude 72 --pool weekly --resets 2026-12-20
   ```
 
-### `acp quota status`
+### `acp quota` (alias `acp quota status`)
 
 Display current non-expired provider quota readings.
 
-- **Usage**: `acp quota status [--json]`
+- **Usage**: `acp quota [status] [--json]`
 - **Flags**:
   - `--json` (`bool`, default `false`): output JSON array of `provider`, `pool`, `percent`, `recorded_at`, `expires_at`.
-  - `--pool` (`string`, default `"default"`), `--ttl` (`duration`, default `24h`), `--resets` (`string`, default `""`): accepted by the shared flag set, ignored by `status`.
-- **Required arguments**: `status` as the first argument.
-- **Exit codes**: `0` displayed (including when no current readings exist); `1` store/config error; `2` invalid flag.
+- **Required arguments**: none (`status` is optional; extra positional arguments exit `2`).
+- **Exit codes**: `0` displayed (including when no current readings exist); `1` store/config error; `2` extra positional argument or invalid flag.
 - **Who may run it**: anyone (operator, orchestrator, driver, worker).
 - **Example**:
   ```
-  acp quota status --json
+  acp quota --json
   ```
 
 ### `acp tui`
@@ -458,18 +461,26 @@ Preview, install, or roll back the `acp` binary, built-in and custom roles, the 
 
 ### `acp state`
 
-Print a machine-readable JSON snapshot (schema version 1) of tickets, terminal inventory, counts, quotas, native subagent summaries, and advisor state.
+Print a human-readable control-plane summary, or a machine-readable JSON snapshot (`--json`, schema version 1).
 
-- **Usage**: `acp state --json`
+- **Usage**: `acp state [--json]`
 - **Flags**:
-  - `--json` (`bool`, default `false`, required): emit the JSON snapshot.
-- **Required arguments**: none positional (`--json` is required).
-- **Exit codes**: `0` JSON printed (including when no ledger exists yet or terminal inventory degraded); `1` config or store error; `2` `--json` omitted or invalid flag.
+  - `--json` (`bool`, default `false`): emit the schema v1 JSON snapshot.
+- **Required arguments**: none positional.
+- **Exit codes**: `0` state printed (including when no ledger exists yet or terminal inventory degraded); `1` config or store error; `2` extra positional argument or invalid flag.
 - **Who may run it**: anyone (operator, orchestrator, driver, external tools).
 - **Example**:
   ```
   acp state --json
   ```
+
+### `acp config` / `acp roles` / `acp graph` / `acp completion` / `acp update`
+
+- `acp config [show|path|validate|init|set KEY VALUE|edit]`: manage `config.yml` with strict validation before atomic `0600` writes. `show --effective` prints the merged ruleset with real key names. `set` splits KEY on `.`, or on `::` when present (`models::gpt-5.1`), and rewrites the file without comments. `edit` keeps a rejected edit and prints its path.
+- `acp roles [list|path|add NAME|edit NAME]`: manage built-in and custom Markdown roles (`~/.config/acp/roles/`).
+- `acp graph [--mermaid | --dot | --json | --layers]`: render ticket dependency layers and edges; ticket text is stripped of control characters (ADR 0034).
+- `acp completion bash|zsh|fish`: print shell completion scripts.
+- `acp update [--check] [--force] [--json]`: verify SHA-256 and atomically replace `acp` from GitHub Releases (backing up to `.acp.prev`). `ACP_UPDATE_LATEST_URL` and `ACP_UPDATE_BASE_URL` must be https or loopback http.
 
 ### `acp hook`
 
