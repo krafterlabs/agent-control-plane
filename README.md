@@ -13,7 +13,7 @@ A local control plane for coding agents, as one Go binary. It routes scoped task
 Needs Linux or macOS (amd64 or arm64), tmux 3.2 or newer (`brew install tmux` or `sudo apt install tmux`) and curl.
 
 ```
-curl -fsSL https://raw.githubusercontent.com/0xStackRover/agent-control-plane/master/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/krafterlabs/agent-control-plane/master/install.sh | sh
 ```
 
 The script downloads the archive and `checksums.txt` in parallel, verifies the checksum, installs `acp` to `~/.local/bin` and never runs `acp setup`. Set `ACP_VERSION=v0.3.0` to pin a version or `ACP_INSTALL_DIR` to install elsewhere. Make sure `~/.local/bin` is on your `PATH`.
@@ -57,7 +57,7 @@ The full per-command reference is in [docs/HLD.md](docs/HLD.md#cli-reference).
 Update by running the install command again. Uninstall everything (hooks, agents, skills, binary):
 
 ```
-curl -fsSL https://raw.githubusercontent.com/0xStackRover/agent-control-plane/master/uninstall.sh | sh -s -- --yes
+curl -fsSL https://raw.githubusercontent.com/krafterlabs/agent-control-plane/master/uninstall.sh | sh -s -- --yes
 ```
 
 Add `--dry-run` to preview or `--purge` to also delete config and state, which are kept by default. It rolls back host setup with `acp setup -g --rollback --generation 0`, then removes the binary.
