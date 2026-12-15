@@ -66,3 +66,22 @@ func TestConfigCommands(t *testing.T) {
 		t.Fatalf("unknown subcommand: %d", code)
 	}
 }
+
+func TestEditInEditorKeepsRejectedEdit(t *testing.T) {
+	h := newHarness(t)
+	script := filepath.Join(t.TempDir(), "ed.sh")
+	os.WriteFile(script, []byte("#!/bin/sh\nprintf 'not: [valid' > \"$1\"\n"), 0o700)
+	h.env["EDITOR"] = script
+	code, _, errs := h.run("config", "edit")
+	if code != ExitError || !strings.Contains(errs, "kept in") {
+		t.Fatalf("code=%d errs=%q", code, errs)
+	}
+	i := strings.Index(errs, "kept in ")
+	kept := strings.TrimSpace(strings.SplitN(errs[i+len("kept in "):], "\n", 2)[0])
+	kept = strings.Trim(kept, ")")
+	b, err := os.ReadFile(kept)
+	if err != nil || !strings.Contains(string(b), "not: [valid") {
+		t.Fatalf("rejected edit not preserved at %q: %v %q", kept, err, b)
+	}
+	os.Remove(kept)
+}

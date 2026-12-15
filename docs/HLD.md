@@ -123,7 +123,7 @@ Operator files: `config.yml` in `${XDG_CONFIG_HOME:-~/.config}/acp/` (or `$ACP_H
 |---|---|---|
 | `buildinfo` | One answer to "what is installed": version facts, host CLI versions, install stamp | T1, T2 |
 | config commands | `acp config path/show/validate/edit/init/set` and `acp roles`, strict validation and atomic 0600 writes | T3, T4 |
-| `usage` | Read-only, opt-in usage collector for Claude (and Gemini, unverified) feeding quota severity | T5 |
+| `usage` | Read-only, opt-in usage collector for Claude (and Gemini, unverified); cached for a minute, shown in the Config view, not fed to quota severity (ADR 0033) | T5 |
 | `graph` | One pure model and renderers (text, Mermaid, DOT, JSON) for `acp graph` and a dashboard Graph view | T6, T7 |
 
 Also planned: `internal/constants`, `types` and `utils` foundation packages and a command registry in `cli` that also drives dispatch (ADR 0024 and 0025; the help table already exists), and hook definitions as embedded assets. All await owner approval. The order and open items are in [TODO.md](TODO.md).
@@ -476,11 +476,11 @@ Print a human-readable control-plane summary, or a machine-readable JSON snapsho
 
 ### `acp config` / `acp roles` / `acp graph` / `acp completion` / `acp update`
 
-- `acp config [show|path|validate|init|set KEY VALUE|edit]`: manage `config.yml` with strict validation before atomic `0600` writes.
+- `acp config [show|path|validate|init|set KEY VALUE|edit]`: manage `config.yml` with strict validation before atomic `0600` writes. `show --effective` prints the merged ruleset with real key names. `set` splits KEY on `.`, or on `::` when present (`models::gpt-5.1`), and rewrites the file without comments. `edit` keeps a rejected edit and prints its path.
 - `acp roles [list|path|add NAME|edit NAME]`: manage built-in and custom Markdown roles (`~/.config/acp/roles/`).
-- `acp graph [--mermaid | --dot | --json | --layers]`: render ticket dependency layers and edges.
+- `acp graph [--mermaid | --dot | --json | --layers]`: render ticket dependency layers and edges; ticket text is stripped of control characters (ADR 0034).
 - `acp completion bash|zsh|fish`: print shell completion scripts.
-- `acp update [--check] [--force] [--json]`: verify SHA-256 and atomically replace `acp` from GitHub Releases (backing up to `.acp.prev`).
+- `acp update [--check] [--force] [--json]`: verify SHA-256 and atomically replace `acp` from GitHub Releases (backing up to `.acp.prev`). `ACP_UPDATE_LATEST_URL` and `ACP_UPDATE_BASE_URL` must be https or loopback http.
 
 ### `acp hook`
 

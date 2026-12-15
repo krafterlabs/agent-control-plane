@@ -64,3 +64,30 @@ func TestClaudeCountsOnlyRecentLinesOnceByMessageID(t *testing.T) {
 		t.Fatalf("tokens = %d, want 150 (old line skipped, duplicate counted once)", got[0].Tokens)
 	}
 }
+
+func TestLongLinesAreSkippedNotFatal(t *testing.T) {
+	home := t.TempDir()
+	dir := filepath.Join(home, ".claude", "projects", "p")
+	os.MkdirAll(dir, 0o755)
+	long := `{"usage":{"input_tokens":1},"pad":"` + string(make([]byte, 5<<20)) + `"}` + "\n"
+	body := `{"usage":{"input_tokens":7}}` + "\n" + long + `{"usage":{"input_tokens":5}}` + "\n"
+	os.WriteFile(filepath.Join(dir, "s.jsonl"), []byte(body), 0o600)
+	got := Collect(home, config.UsageConfig{Enabled: true}, time.Now())
+	if got[0].Tokens != 12 {
+		t.Fatalf("tokens = %d, want 12 (long line skipped, later lines kept)", got[0].Tokens)
+	}
+}
+
+func TestOversizedGeminiFilesAreSkipped(t *testing.T) {
+	home := t.TempDir()
+	dir := filepath.Join(home, ".gemini", "tmp", "chats")
+	os.MkdirAll(dir, 0o755)
+	big := make([]byte, geminiMaxFile+1)
+	copy(big, `{"messages":[{"tokens":5}]}`)
+	os.WriteFile(filepath.Join(dir, "big.json"), big, 0o600)
+	os.WriteFile(filepath.Join(dir, "ok.json"), []byte(`{"messages":[{"tokens":3}]}`), 0o600)
+	got := Collect(home, config.UsageConfig{Enabled: true}, time.Now())
+	if got[1].Tokens != 3 {
+		t.Fatalf("gemini tokens = %d, want 3", got[1].Tokens)
+	}
+}

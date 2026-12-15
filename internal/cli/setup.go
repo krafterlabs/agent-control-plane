@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	"acp/internal/app"
+	"acp/internal/constants"
 	"acp/internal/install"
 )
 
@@ -44,11 +45,11 @@ func cmdSetup(ctx context.Context, args []string, io IO) (int, error) {
 		return ExitUsage, usageError{"choose exactly one of --plan, --apply, --rollback"}
 	}
 	var l install.Layout
-	if *global && io.Getenv("ACP_INSTALL_HOME") != "" {
-		*home = io.Getenv("ACP_INSTALL_HOME")
+	if *global && io.Getenv(constants.ENV_ACP_INSTALL_HOME) != "" {
+		*home = io.Getenv(constants.ENV_ACP_INSTALL_HOME)
 	}
 	if *home != "" {
-		l = install.Layout{Home: *home, StateDir: filepath.Join(*home, ".local", "state", "acp", "install", "go")}
+		l = scratchLayout(*home)
 	} else {
 		h, err := os.UserHomeDir()
 		if err != nil {

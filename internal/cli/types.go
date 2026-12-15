@@ -28,8 +28,9 @@ type check struct {
 type scoreFlags []string
 
 type dashSource struct {
-	a     *app.App
-	usage *usageCache
+	a      *app.App
+	usage  *usageCache
+	getenv func(string) string
 }
 
 type usageCache struct {

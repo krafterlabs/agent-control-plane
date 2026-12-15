@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -13,7 +12,6 @@ import (
 
 	"acp/internal/app"
 	"acp/internal/graph"
-	"acp/internal/install"
 	"acp/internal/monitor"
 	"acp/internal/scheduler"
 	"acp/internal/store"
@@ -153,7 +151,7 @@ func cmdTUI(ctx context.Context, args []string, io IO) (int, error) {
 		return ExitError, err
 	}
 	defer a.Close()
-	src := dashSource{a: a, usage: &usageCache{}}
+	src := dashSource{a: a, usage: &usageCache{}, getenv: io.Getenv}
 	m := tui.New(src, src, tui.ThemeFromEnv(io.Getenv, *ascii))
 	if _, err := tea.NewProgram(m).Run(); err != nil {
 		return ExitError, err
@@ -197,11 +195,11 @@ func (d dashSource) routeEntries() []tui.RouteEntry {
 }
 
 func (d dashSource) installedEntries() []tui.InstalledEntry {
-	home, err := os.UserHomeDir()
+	l, err := resolveLayout(d.getenv, d.a.Paths.State)
 	if err != nil {
 		return nil
 	}
-	st, err := (install.Layout{Home: home, StateDir: filepath.Join(d.a.Paths.State, "install", "go")}).Status(Version)
+	st, err := l.Status(Version)
 	if err != nil {
 		return []tui.InstalledEntry{{Host: "all", Status: "error"}}
 	}

@@ -16,11 +16,11 @@ func HookSet(provider, start, stop string) map[string]string {
 func AssetHookSet(provider string) map[string]string {
 	b, err := assetFS.ReadFile("assets/hooks.json")
 	if err != nil {
-		return nil
+		panic("install: embedded hooks.json missing: " + err.Error())
 	}
 	var all map[string]map[string]string
-	if json.Unmarshal(b, &all) != nil {
-		return nil
+	if err := json.Unmarshal(b, &all); err != nil {
+		panic("install: embedded hooks.json invalid: " + err.Error())
 	}
 	events := all[provider]
 	if len(events) == 0 {

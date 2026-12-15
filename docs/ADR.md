@@ -254,7 +254,7 @@ Consequence: old commit hashes, pull requests and issues are gone. The first com
 Status: Accepted (2026-12-15). Partly implements 0025.
 
 Decision: one table in `internal/cli` (name, group, arguments, description, usage, example) renders the grouped top-level help, `acp help COMMAND` and `acp COMMAND -h`. Flags and defaults are read from each command's own flag set, so they cannot drift. Help goes to stdout with exit 0; usage errors stay on stderr with exit 2, and an unknown command points to `acp help`.
-Consequence: a command without a table entry fails a test. The table does not yet drive dispatch or completion (0025 remains open).
+Consequence: a command without a table entry fails a test. The table also lists commands for `acp completion` (top-level names only, no flags). It does not yet drive dispatch (0025 remains open).
 
 ## 0032 Uninstall script and binary-aware rollback
 
@@ -263,7 +263,7 @@ Status: Accepted (2026-12-15).
 Decision: `uninstall.sh` (POSIX sh, repo root, also a release asset, no network) prints a plan first and asks for confirmation, requires `--yes` when stdin is not a terminal, and makes no change with `--dry-run`. It validates every path against an allow-list (binary, `.acp.*` leftovers, the config and state directories; never `/`, `$HOME`, `..` or symlinks), delegates host cleanup to `acp setup -g --rollback --generation 0`, stops only the `tmux -L acp` server, removes the binary, and keeps config and state unless `--purge` is given. A missing binary exits 1 with "nothing to roll back". Rollback itself treats `.local/bin/acp` specially: it is exempt from drift checks, removed or restored only while its hash still matches what setup recorded, and otherwise left alone and reported, because `install.sh` replaces it. `acp setup -g` also refreshes an updated binary instead of reporting a conflict, and rolling back at generation 0 is a successful no-op.
 Consequence: uninstall and rollback no longer fight over the binary: rollback cleans hosts, the script removes the binary. Hook and config files still keep drift protection.
 
-Accepted limits (0.4.0 review): the checksum file comes from the same release as the archive, so it proves integrity, not authenticity; `gh attestation verify` stays manual. `ACP_UPDATE_LATEST_URL`, `ACP_UPDATE_BASE_URL` and `ACP_UPDATE_BIN` redirect the download and the target for tests and mirrors; they are operator environment, never worker input. Pre-release tags order before their release (`v0.4.0-rc1` < `v0.4.0`).
+Accepted limits (0.4.0 review): the checksum file comes from the same release as the archive, so it proves integrity, not authenticity; `gh attestation verify` stays manual. `ACP_UPDATE_LATEST_URL`, `ACP_UPDATE_BASE_URL` and `ACP_UPDATE_BIN` redirect the download and the target for tests and mirrors; they are operator environment, never worker input, and must be https (http only to localhost). Pre-release tags order before their release (`v0.4.0-rc1` < `v0.4.0`).
 
 ## 0033 Config editing, effective view and usage collector
 

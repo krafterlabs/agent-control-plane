@@ -232,7 +232,12 @@ func editInEditor(ctx context.Context, io IO, ext string, seed []byte, validate 
 		return nil, err
 	}
 	name := tmp.Name()
-	defer os.Remove(name)
+	keep := false
+	defer func() {
+		if !keep {
+			os.Remove(name)
+		}
+	}()
 	if _, err := tmp.Write(seed); err != nil {
 		tmp.Close()
 		return nil, err
@@ -254,7 +259,8 @@ func editInEditor(ctx context.Context, io IO, ext string, seed []byte, validate 
 		return nil, err
 	}
 	if err := validate(edited); err != nil {
-		return nil, err
+		keep = true
+		return nil, fmt.Errorf("%w (your edit is kept in %s)", err, name)
 	}
 	return edited, nil
 }

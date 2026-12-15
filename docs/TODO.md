@@ -19,14 +19,12 @@ What is left, by who can unblock it. Updated 2026-12-16. Finished work is in [CH
 
 For the next agent or person (Gemini, Claude or a human). Read [AGENTS.md](../AGENTS.md) first; it is the source of truth for rules.
 
-State: the tree is complete and verified but not yet published. The previous repository still has the old history, which contains a personal email address and AI trailers; it is replaced by one clean commit. The bootstrap order is in "Waiting on the owner" below. Do not push to the old repository.
+State: the repository `krafterlabs/agent-control-plane` exists and `master` is protected by an active ruleset (pull request, `ci-ok`, bot approval, squash only). 0.3.0 is on `master`; 0.4.0 work goes through a pull request from a branch whose name is not a version tag. Merge with `gh pr merge N --squash --delete-branch --author-email <noreply address>` so no personal address enters the history; never use `--admin`.
 
-Do next, in this order:
+Do next:
 
-1. Owner turns on GitHub "Keep my email addresses private" and "Block command line pushes that expose my email", then deletes the old repository (agents cannot: the token has no delete scope).
-2. Create the empty public repository, push the single clean commit with the noreply identity (`42277796+0xStackRover@users.noreply.github.com`) and no `Co-Authored-By` trailer, run `scripts/apply-settings.sh --yes`, then `scripts/apply-ruleset.sh --yes`. Merge with `gh pr merge N --squash --delete-branch --author-email <noreply address>` so no personal address enters the history.
-3. Confirm the first CI run is green, tag `v0.3.0`, watch the first tag-driven release (GoReleaser, attestation, `install.sh` and `uninstall.sh` assets), then run the install command and `acp version`.
-4. Open pull requests for the items under Remaining, one concern per PR.
+1. Merge the 0.4.0 pull request, tag `v0.4.0`, watch the first tag-driven release (GoReleaser, attestation, `install.sh` and `uninstall.sh` assets), then run `acp update --check` and `acp version` from the installed binary.
+2. Open pull requests for the items under Remaining and the owner decisions in "0.4.0 review", one concern per PR.
 
 Gotchas:
 
@@ -54,15 +52,20 @@ Fixed, each with a test that failed first:
 - [x] `acp roles edit ../x` opened the editor before rejecting the name; it now fails first. Duplicate access and source mapping in `roles list` merged.
 - [x] `ACP_UPDATE_*` environment names are constants; a dead error branch in `cmdUpdate` removed; CHANGELOG no longer claims usage feeds severity.
 
-Open, found in the review and not fixed here (each small):
+Also fixed in the second pass (tests first):
 
-- [ ] `config set` drops YAML comments (ADR 0033 records it). A node-level edit would keep them.
-- [ ] `config edit` and `roles edit` discard the operator's edit when validation fails; reopen the editor with the error instead.
-- [ ] `update` accepts any `ACP_UPDATE_*_URL`, including plain http. Require https except for loopback.
-- [ ] Gemini usage reads whole files with no size cap, and a Claude line over 4 MiB stops that file's scan silently.
-- [ ] `doctor` and the dashboard build the install `Layout` in two places; one helper.
-- [ ] `AssetHookSet` returns nil on a bad embed, which would install no hooks; the test guards it today, an init-time failure would be safer.
-- [ ] Usage readings do not feed quota severity. Decide whether they should.
+- [x] `config edit` and `roles edit` lost the operator's edit when validation failed; the temp file is kept and its path is in the error.
+- [x] A Claude transcript line over 4 MiB stopped that file's scan; long lines are skipped. Gemini files over 8 MiB are skipped.
+- [x] `ACP_UPDATE_*_URL` accepted plain http; now https or loopback only.
+- [x] `AssetHookSet` returned nil on a bad embed (no hooks installed); it panics at start-up instead.
+- [x] `doctor`, the dashboard and `setup` built the install layout three ways (only doctor honoured `ACP_INSTALL_HOME`); one helper (`resolveLayout`).
+
+Open, recorded decisions for the owner (not defects):
+
+- [ ] `config set` drops YAML comments (ADR 0033). A node-level edit would keep them; say if it is worth the code.
+- [ ] Usage readings do not feed quota severity (ADR 0033). Say if they should.
+- [ ] Pre-release ordering compares identifiers as text, so `rc10` sorts before `rc9`; use `rc.10` style tags.
+- [ ] The new 0.4 packages (`buildinfo`, `usage`, `graph`, `update`) have no `.migrated` file yet; adding it needs their `types.go` and `consts.go` split into `internal/types` and `internal/constants`. See "Rules rollout".
 
 ## Remaining
 
@@ -79,6 +82,8 @@ Scope decision: [ADR 0023](ADR.md#0023-acp-03-scope) (accepted in a reduced form
 - [x] TUI graph view: dependency graph (`g`) and read-only config (`c`) views in the dashboard.
 - [ ] Unattended agy through `acp launch` (five attempts failed). Findings: under `acp launch` agy was denied ReadFile even with read_file rules (the worker needed `printenv` to see `ACP_BRIEF_FILE`); a failed launch still shows the ticket as Running; the generic adapter has no per-provider environment; `acp launch -h` was broken (fixed in 0.3.0). Needs a verified agy adapter before it can run unattended.
 
+All rows below are done in 0.4.0 (kept as the record of the plan).
+
 | Item | Ticket | What | Size | After |
 |---|---|---|---|---|
 | prep | T0 | Dispatch stubs for `graph`, `config`, `roles`; empty snapshot fields `Routes`, `Installed`, `Usage`, `Versions` | S | none |
@@ -90,15 +95,15 @@ Scope decision: [ADR 0023](ADR.md#0023-acp-03-scope) (accepted in a reduced form
 
 Milestones: rc1 prep, T1, T3, T4; rc2 T2 and T5 (Gemini collector present but unverified, needs a real Claude fixture); final T6, T7 (gate: `/ponytail-review` clean in Must and Should, PTY captures reviewed). Later: `tick --watch`, ticket history command, cost estimates, update-check polish. Config schema changes (`usage`, `update`) change `Generation()`: regenerate goldens once per ticket after confirming the diff is only the generation line, in the order T3 then T5.
 
-Open questions for the owner:
+Open questions, as answered by the shipped code (override any by saying so):
 
-1. Usage percent needs a limit the vendor files do not give: accept an operator-set `window_tokens` (tokens only otherwise), or is there a plan-limit source?
-2. Is the Claude statusline hook an acceptable extra usage source (one line added to the user's Claude settings by setup), or transcripts only?
-3. Should usage default to off (proposed) or on for Claude, since it only reads local files?
-4. `config set` and comments: preserve YAML comments with a node-level edit (more code) or document that `set` rewrites the file?
-5. The stamp key in agent front matter for Gemini and Cursor is unverified: block on a real CLI test, or ship hash-based detection first?
-6. Is an update check wanted at all, given "no network"? If yes, which URL (GitHub releases API)?
-7. Cost in currency needs a price table that goes stale: include it, or tokens and percent only?
+1. Usage percent: tokens only, plus an operator-set `window_tokens` for a percent ([ADR 0033](ADR.md#0033-config-editing-effective-view-and-usage-collector)).
+2. Claude statusline hook as a usage source: not used; transcripts only.
+3. Usage default: off.
+4. `config set` and comments: `set` rewrites the file; `config edit` keeps comments ([ADR 0033](ADR.md#0033-config-editing-effective-view-and-usage-collector)).
+5. Stamp key in Gemini and Cursor agent front matter: shipped as `acp_version`; unverified against real CLIs (see Verification gaps).
+6. Update check: shipped as an explicit `acp update --check`, no background check, no config key ([ADR 0028](ADR.md#0028-opt-in-self-update-with-checksum-verification)).
+7. Cost in currency: not included; tokens and percent only.
 
 ## Auto update
 
@@ -106,13 +111,10 @@ Done ([ADR 0028](ADR.md#0028-opt-in-self-update-with-checksum-verification)): `a
 
 ## Waiting on the owner
 
-The new repository is bootstrapped once, in this order. None of these scripts has been run.
+The repository exists and a ruleset is active (checked 2026-12-16). Confirm `scripts/apply-settings.sh` was run too; the first tag-driven release has not run.
 
-1. Create the empty repository on GitHub (public, so standard runners and attestations are free) and push the first commit to `master`. Pushing the very first commit is the only direct push to `master`.
-2. Run `scripts/apply-settings.sh --yes`: squash merge only, delete branch on merge, Actions allowed, read-only workflow token, Actions may approve pull requests, Dependabot security updates.
-3. Run `scripts/apply-ruleset.sh --yes`: pull request required, `ci-ok` required, one approval from the bot, stale approvals dismissed on push, last push approved, linear history, no force push or deletion, no bypass.
-4. Open pull requests from branches from then on; `make ship` verifies and pushes the branch. A new commit discards the approval and the bot approves again once `ci-ok` passes.
-5. Tag `v0.3.0` to cut the first release.
+1. Open pull requests from branches; `make ship` verifies and pushes the branch. A new commit discards the approval and the bot approves again once `ci-ok` passes.
+2. Tag `v0.4.0` after the pull request merges to cut the release.
 
 - [ ] **Run `acp setup -g` on your own machine.** It is the owner's step; agents never run it against the real home.
 

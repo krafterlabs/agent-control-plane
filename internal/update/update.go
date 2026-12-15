@@ -14,6 +14,7 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -31,6 +32,9 @@ func Check(ctx context.Context, current string, opt Options) (CheckResult, error
 	latestURL := opt.LatestURL
 	if latestURL == "" {
 		latestURL = UPDATE_LATEST_URL
+	}
+	if err := checkURL(latestURL); err != nil {
+		return res, err
 	}
 	cl := client(opt)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, latestURL, nil)
@@ -81,6 +85,9 @@ func Apply(ctx context.Context, current, exePath string, opt Options) (ApplyResu
 		base = UPDATE_DOWNLOAD_BASE + chk.Latest
 	}
 	base = strings.TrimRight(base, "/")
+	if err := checkURL(base); err != nil {
+		return out, err
+	}
 	cl := client(opt)
 	sumsBytes, err := fetchBytes(ctx, cl, base+"/checksums.txt")
 	if err != nil {
@@ -311,4 +318,21 @@ func parseSemver(v string) ([3]int, string, bool) {
 		out[i] = n
 	}
 	return out, pre, true
+}
+
+func checkURL(raw string) error {
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return fmt.Errorf("update: invalid URL %q", raw)
+	}
+	switch u.Scheme {
+	case "https":
+		return nil
+	case "http":
+		switch u.Hostname() {
+		case "localhost", "127.0.0.1", "::1":
+			return nil
+		}
+	}
+	return fmt.Errorf("update: %q must be https (or http to localhost)", raw)
 }

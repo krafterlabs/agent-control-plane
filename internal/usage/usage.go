@@ -62,10 +62,25 @@ func collectClaude(dir string, cutoff time.Time) (int64, bool) {
 		}
 		defer f.Close()
 		found = true
-		sc := bufio.NewScanner(f)
-		sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
-		for sc.Scan() {
-			total += parseClaudeLine(sc.Bytes(), cutoff, seen)
+		r := bufio.NewReaderSize(f, 64*1024)
+		var line []byte
+		skip := false
+		for {
+			part, more, err := r.ReadLine()
+			if err != nil {
+				break
+			}
+			if skip || len(line)+len(part) > claudeMaxLine {
+				skip = more
+				line = line[:0]
+				continue
+			}
+			line = append(line, part...)
+			if more {
+				continue
+			}
+			total += parseClaudeLine(line, cutoff, seen)
+			line = line[:0]
 		}
 		return nil
 	})
@@ -122,6 +137,9 @@ func collectGemini(dir string, cutoff time.Time) (int64, bool) {
 		}
 		fi, err := d.Info()
 		if err != nil || fi.ModTime().Before(cutoff) {
+			return nil
+		}
+		if fi.Size() > geminiMaxFile {
 			return nil
 		}
 		b, err := os.ReadFile(p)

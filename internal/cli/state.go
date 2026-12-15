@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -182,11 +181,7 @@ func cmdDoctor(ctx context.Context, args []string, io IO) (int, error) {
 		if c, ok, cerr := upd.ReadCache(paths.State); cerr == nil && ok && upd.Newer(Version, c.Latest) {
 			add("acp update", true, fmt.Sprintf("newer release %s available (run `acp update`)", c.Latest))
 		}
-		if h := io.Getenv("ACP_INSTALL_HOME"); h != "" {
-			l := install.Layout{Home: h, StateDir: filepath.Join(h, ".local", "state", "acp", "install", "go")}
-			addInstallCheck(add, l)
-		} else if h, herr := os.UserHomeDir(); herr == nil {
-			l := install.Layout{Home: h, StateDir: filepath.Join(paths.State, "install", "go")}
+		if l, lerr := resolveLayout(io.Getenv, paths.State); lerr == nil {
 			addInstallCheck(add, l)
 		}
 		n, rerr := install.LoadRoles(paths.RolesDir())

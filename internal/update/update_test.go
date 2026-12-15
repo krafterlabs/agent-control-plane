@@ -119,3 +119,21 @@ func TestNewerOrdersPrereleaseBeforeRelease(t *testing.T) {
 		}
 	}
 }
+
+func TestOverrideURLsMustBeHTTPSOrLoopback(t *testing.T) {
+	ok := []string{"https://example.com/x", "http://127.0.0.1:8080/x", "http://localhost/x", "http://[::1]/x"}
+	bad := []string{"http://example.com/x", "ftp://example.com/x", "file:///etc/passwd", "://x", "example.com"}
+	for _, u := range ok {
+		if err := checkURL(u); err != nil {
+			t.Errorf("%s rejected: %v", u, err)
+		}
+	}
+	for _, u := range bad {
+		if err := checkURL(u); err == nil {
+			t.Errorf("%s accepted", u)
+		}
+	}
+	if _, err := Check(context.Background(), "v0.1.0", Options{LatestURL: "http://example.com/releases/latest"}); err == nil {
+		t.Fatal("Check must refuse plain http to a remote host")
+	}
+}
