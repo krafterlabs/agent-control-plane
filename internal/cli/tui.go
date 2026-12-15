@@ -80,7 +80,10 @@ func (d dashSource) Snapshot(ctx context.Context) (tui.Snapshot, error) {
 			return snap, err
 		}
 	}
-	act := collectActivity(ctx, d.a, ts)
+	act, aerr := collectActivity(ctx, d.a, ts)
+	if aerr != nil {
+		snap.Degraded = "activity unavailable"
+	}
 	for i := range snap.Tickets {
 		snap.Tickets[i].Activity = act[snap.Tickets[i].ID]
 	}

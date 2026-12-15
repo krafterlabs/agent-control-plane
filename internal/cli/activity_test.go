@@ -2,8 +2,12 @@ package cli
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
+
+	"acp/internal/constants"
+	"acp/internal/task"
 )
 
 func TestStateJSONShowsActivityForLiveTickets(t *testing.T) {
@@ -51,5 +55,27 @@ func TestStateHumanOutputCountsActivity(t *testing.T) {
 	_, out, _ := h.run("state")
 	if !strings.Contains(out, "activity: working=1") {
 		t.Fatalf("human state lacks activity:\n%s", out)
+	}
+}
+
+func TestPaneReadsSkipUnverifiedAdaptersAndRespectTheCap(t *testing.T) {
+	var ts []task.Ticket
+	adapters := map[string]string{}
+	for i := 0; i < constants.ACTIVITY_PANE_MAX_READS+3; i++ {
+		id := fmt.Sprintf("G%02d", i)
+		ts = append(ts, task.Ticket{ID: id, State: task.Running, Attempt: "a", Provider: "gem"})
+	}
+	for i := 0; i < constants.ACTIVITY_PANE_MAX_READS+3; i++ {
+		ts = append(ts, task.Ticket{ID: fmt.Sprintf("C%02d", i), State: task.Running, Attempt: "a", Provider: "cl"})
+	}
+	adapters["gem"], adapters["cl"] = "gemini", "claude"
+	got := paneTargets(ts, nil, func(p string) string { return adapters[p] })
+	if len(got) != constants.ACTIVITY_PANE_MAX_READS {
+		t.Fatalf("read %d panes, cap is %d", len(got), constants.ACTIVITY_PANE_MAX_READS)
+	}
+	for id := range got {
+		if strings.HasPrefix(id, "G") {
+			t.Fatalf("read a gemini pane %s that can never give a hint", id)
+		}
 	}
 }

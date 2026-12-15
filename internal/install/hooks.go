@@ -2,6 +2,8 @@ package install
 
 import (
 	"encoding/json"
+
+	"acp/internal/constants"
 	"fmt"
 	"strings"
 )
@@ -29,6 +31,9 @@ func AssetHookSet(provider string) map[string]string {
 	out := make(map[string]string, len(events))
 	for ev, kind := range events {
 		out[ev] = installedHookPrefix + provider + " " + kind
+		if _, turn := constants.HOOK_ACTIVITY[kind]; turn {
+			out[ev] += hookNeverBlocks
+		}
 	}
 	return out
 }

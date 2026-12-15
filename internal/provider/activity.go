@@ -17,6 +17,8 @@ func PaneHint(adapter, text string) string {
 	return ""
 }
 
+func HasPaneHint(adapter string) bool { return adapter == "claude" }
+
 func cleanPane(s string) string {
 	s = ansiSeq.ReplaceAllString(s, "")
 	s = strings.Map(func(r rune) rune {

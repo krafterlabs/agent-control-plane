@@ -16,29 +16,32 @@ import (
 	"acp/internal/constants"
 )
 
-func collectActivity(ctx context.Context, a *app.App, ts []task.Ticket) map[string]types.Activity {
+func collectActivity(ctx context.Context, a *app.App, ts []task.Ticket) (map[string]types.Activity, error) {
 	out := map[string]types.Activity{}
 	if a.Store == nil {
-		return out
+		return out, nil
 	}
 	var rows map[string]store.ActivityRow
 	if err := a.Store.View(ctx, func(tx *store.Tx) (err error) { rows, err = tx.Activities(); return }); err != nil {
-		rows = nil
+		return out, err
 	}
-	reads := 0
+	adapter := func(p string) string { return a.Rules.Providers[p].Adapter }
+	hints := map[string]string{}
+	for id := range paneTargets(ts, rows, adapter) {
+		if text, err := a.Sess.Read(ctx, scheduler.SessionID(id), constants.ACTIVITY_PANE_LINES); err == nil {
+			hints[id] = text
+		}
+	}
 	for _, t := range ts {
 		hint := ""
-		if monitor.NeedsPaneHint(t, rows) && reads < constants.ACTIVITY_PANE_MAX_READS {
-			reads++
-			if text, err := a.Sess.Read(ctx, scheduler.SessionID(t.ID), constants.ACTIVITY_PANE_LINES); err == nil {
-				hint = provider.PaneHint(a.Rules.Providers[t.Provider].Adapter, text)
-			}
+		if text, ok := hints[t.ID]; ok {
+			hint = provider.PaneHint(adapter(t.Provider), text)
 		}
 		if act := monitor.Activity(t, rows, hint); act.State != "" {
 			out[t.ID] = act
 		}
 	}
-	return out
+	return out, nil
 }
 
 func activitySummary(act map[string]types.Activity) string {
@@ -60,4 +63,17 @@ func activitySummary(act map[string]types.Activity) string {
 		parts = append(parts, fmt.Sprintf("(%d from pane text, heuristic)", heur))
 	}
 	return strings.Join(parts, " ")
+}
+
+func paneTargets(ts []task.Ticket, rows map[string]store.ActivityRow, adapter func(string) string) map[string]bool {
+	out := map[string]bool{}
+	for _, t := range ts {
+		if len(out) == constants.ACTIVITY_PANE_MAX_READS {
+			break
+		}
+		if monitor.NeedsPaneHint(t, rows) && provider.HasPaneHint(adapter(t.Provider)) {
+			out[t.ID] = true
+		}
+	}
+	return out
 }

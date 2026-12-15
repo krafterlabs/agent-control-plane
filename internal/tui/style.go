@@ -4,9 +4,6 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
-
-	"acp/internal/constants"
-	"acp/internal/types"
 )
 
 func ThemeFromEnv(getenv func(string) string, ascii bool) Theme {
@@ -35,20 +32,6 @@ func Label(state string) (word, token string) {
 		return l.word, l.token
 	}
 	return "STALE", "STALE"
-}
-
-func ActivityLabel(a types.Activity) (word, token string) {
-	if a.State == "" {
-		return "", ""
-	}
-	l, ok := activityLabels[a.State]
-	if !ok {
-		l = activityLabels[constants.ACTIVITY_UNKNOWN]
-	}
-	if a.Heuristic {
-		return "~" + l.word, l.token
-	}
-	return l.word, l.token
 }
 
 func Severity(percent, ceiling int) string {
@@ -83,13 +66,6 @@ var stateLabels = map[string]struct{ word, token string }{
 	"blocked":   {"HOLD", "HOLD"},
 	"uncertain": {"HOLD", "HOLD"},
 	"failed":    {"FAIL", "FAIL"},
-}
-
-var activityLabels = map[string]struct{ word, token string }{
-	constants.ACTIVITY_WORKING:       {"busy", "RUN"},
-	constants.ACTIVITY_IDLE:          {"idle", "WAIT"},
-	constants.ACTIVITY_WAITING_INPUT: {"input", "HOLD"},
-	constants.ACTIVITY_UNKNOWN:       {"unknown", "STALE"},
 }
 
 var palette = map[string]pair{

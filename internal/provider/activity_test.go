@@ -37,3 +37,11 @@ func TestCleanPaneStripsControlsAndCapsSize(t *testing.T) {
 		t.Fatalf("tail %q", got[len(got)-8:])
 	}
 }
+
+func TestOnlyVerifiedAdaptersAskForAPaneRead(t *testing.T) {
+	for adapter, want := range map[string]bool{"claude": true, "gemini": false, "generic": false, "codex": false, "": false} {
+		if got := HasPaneHint(adapter); got != want {
+			t.Errorf("HasPaneHint(%q) = %v", adapter, got)
+		}
+	}
+}

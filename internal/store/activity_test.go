@@ -106,3 +106,20 @@ func TestPruneDropsActivityOfPrunedTickets(t *testing.T) {
 		t.Fatalf("activity of a pruned ticket survived: %+v", got)
 	}
 }
+
+func TestActivityIgnoresAReadingOlderThanTheStoredOne(t *testing.T) {
+	s, _ := open(t)
+	ctx := context.Background()
+	t0 := time.UnixMilli(1_700_000_000_000)
+	for _, r := range []ActivityRow{
+		{Ticket: "T1", Attempt: "a", State: "idle", Event: "turn-end", TS: t0.Add(time.Second)},
+		{Ticket: "T1", Attempt: "a", State: "working", Event: "turn-start", TS: t0},
+	} {
+		s.Tx(ctx, func(tx *Tx) error { return tx.PutActivity(r) })
+	}
+	var got map[string]ActivityRow
+	s.View(ctx, func(tx *Tx) (err error) { got, err = tx.Activities(); return })
+	if got["T1"].State != "idle" {
+		t.Fatalf("a late, older reading replaced a newer one: %+v", got["T1"])
+	}
+}

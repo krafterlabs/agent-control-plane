@@ -113,7 +113,7 @@ Operator files: `config.yml` in `${XDG_CONFIG_HOME:-~/.config}/acp/` (or `$ACP_H
 ## Security boundaries
 
 - Brief text never goes in argv or the environment; it travels in a private file (0600, directory 0700) named by `ACP_BRIEF_FILE`, and argv carries a fixed pointer after `--`.
-- Text from tickets, reports and terminals is untrusted: escape sequences and control characters are stripped on ingestion in `tui` and `cli`. Pane text read for an activity hint is cleaned and capped at 8 KB, reduced to one state word, and never stored, shown or logged.
+- Text from tickets, reports and terminals is untrusted: escape sequences and control characters are stripped on ingestion in `tui` and `cli`. Pane text read for an activity hint (the visible screen plus 40 lines of scrollback, only for adapters that have a hint) is cleaned and capped at 8 KB, reduced to one state word, and never stored, shown or logged.
 - Activity is observation only: a reading never moves a ticket or kills a pane, and a turn hook is attributed by process evidence and attempt, never by `ACP_TICKET`.
 - Identity comes from process evidence (pid plus start time, pane birth, attempt ID), never from a claimed name; a reused terminal address is refused.
 - Roles are enforced: only an orchestrator launches, closes or reworks, a managed worker cannot enroll as orchestrator, and acceptance is owner-only.
@@ -499,8 +499,8 @@ Ingest a host subagent or advisor hook JSON payload from stdin, or a managed wor
 - **Usage**: `acp hook PROVIDER subagent-start|subagent-stop|advisor|turn-start|turn-end|needs-input`
 - **Turn events**: `turn-start` (working), `turn-end` (idle) and `needs-input` (waiting_input) ignore stdin, exit at once when `ACP_TICKET` is unset, and record only when the caller resolves by process evidence to the ticket's own worker session and current attempt.
 - **Flags**: none.
-- **Required arguments**: `PROVIDER` (for example `claude`, `cursor`, `codex`) and event (`subagent-start`, `subagent-stop`, or `advisor`), plus optional JSON on stdin (up to 1 MiB) with `session_id` (or `conversation_id`), `agent_id` (or `subagent_id`, required except for `advisor`), and optional `event_id` (or `tool_use_id`).
-- **Exit codes**: `0` recorded, no ledger exists yet, or soft-ignored payload/store error (prints warning to stderr so host agents are not disrupted); `2` wrong argument count or unknown event name.
+- **Required arguments**: `PROVIDER` (for example `claude`, `cursor`, `codex`; turn events record whatever provider is named) and event (`subagent-start`, `subagent-stop`, `advisor`, `turn-start`, `turn-end` or `needs-input`), plus, for the subagent and advisor events, optional JSON on stdin (up to 1 MiB) with `session_id` (or `conversation_id`), `agent_id` (or `subagent_id`, required except for `advisor`), and optional `event_id` (or `tool_use_id`).
+- **Exit codes**: `0` recorded, no ledger exists yet, or soft-ignored payload/store error (prints warning to stderr so host agents are not disrupted); `2` wrong argument count or unknown event name. Exit 2 blocks the action in Claude, so the installed turn hooks end in `|| true`: an older `acp` that does not know `turn-start` cannot block a prompt.
 - **Who may run it**: host agent hooks installed by `acp setup` (not run manually).
 - **Example**:
   ```

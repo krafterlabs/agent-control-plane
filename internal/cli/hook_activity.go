@@ -24,6 +24,8 @@ func activityHook(ctx context.Context, event string, io_ IO) (int, error) {
 		fmt.Fprintf(io_.Err, "acp hook: %v\n", err)
 		return ExitOK, nil
 	}
+	ctx, cancel := context.WithTimeout(ctx, constants.HOOK_ACTIVITY_TIMEOUT)
+	defer cancel()
 	a, err := app.Open(ctx, io_.Getenv, app.Options{NoCreate: true})
 	if err != nil {
 		return soft(err)
@@ -33,11 +35,8 @@ func activityHook(ctx context.Context, event string, io_ IO) (int, error) {
 		return ExitOK, nil
 	}
 	s, err := a.Sess.Caller(ctx, io_.Proc, io_.Pid)
-	if err != nil || s.Attempt == "" || !strings.HasPrefix(s.ID, "run-") {
-		return ExitOK, nil
-	}
-	id := strings.TrimPrefix(s.ID, "run-")
-	if scheduler.SessionID(id) != s.ID {
+	id, ok := strings.CutPrefix(s.ID, scheduler.SessionID(""))
+	if err != nil || s.Attempt == "" || !ok {
 		return ExitOK, nil
 	}
 	err = a.Store.Tx(ctx, func(tx *store.Tx) error {

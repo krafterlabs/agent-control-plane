@@ -35,9 +35,13 @@ func launchWait(ctx context.Context, a *app.App, io IO, start task.Ticket, timeo
 		}
 		cur = next
 	}
-	evidence, err := lastReport(ctx, a, cur.ID)
-	if err != nil {
-		return ExitError, err
+	evidence := ""
+	if cur.State == task.Reported || cur.State == task.Closed {
+		ev, err := lastReport(ctx, a, cur.ID)
+		if err != nil {
+			return ExitError, err
+		}
+		evidence = ev
 	}
 	timedOut := !waitOver(cur.State)
 	if asJSON {

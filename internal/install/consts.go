@@ -11,3 +11,5 @@ const acpHookPrefix = "acp hook "
 const installedHookPrefix = `"$HOME/.local/bin/acp" hook `
 
 const binaryRel = ".local/bin/acp"
+
+const hookNeverBlocks = " || true"

@@ -50,6 +50,8 @@ var HOOK_ACTIVITY = map[string]string{
 	HOOK_NEEDS_INPUT: ACTIVITY_WAITING_INPUT,
 }
 
+const HOOK_ACTIVITY_TIMEOUT = 2 * time.Second
+
 const (
 	LAUNCH_WAIT_POLL    = time.Second
 	LAUNCH_WAIT_DEFAULT = 30 * time.Minute

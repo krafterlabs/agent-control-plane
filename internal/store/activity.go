@@ -14,7 +14,8 @@ func (t *Tx) PutActivity(r ActivityRow) error {
 		return fmt.Errorf("store: unknown activity state %q", r.State)
 	}
 	_, err := t.q.ExecContext(t.ctx, `INSERT INTO activity(ticket,attempt,state,event,ts) VALUES(?,?,?,?,?)
-		ON CONFLICT(ticket) DO UPDATE SET attempt=excluded.attempt, state=excluded.state, event=excluded.event, ts=excluded.ts`,
+		ON CONFLICT(ticket) DO UPDATE SET attempt=excluded.attempt, state=excluded.state, event=excluded.event, ts=excluded.ts
+		WHERE excluded.ts >= activity.ts OR excluded.attempt != activity.attempt`,
 		r.Ticket, r.Attempt, r.State, r.Event, r.TS.UnixMilli())
 	return err
 }

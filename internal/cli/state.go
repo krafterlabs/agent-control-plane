@@ -50,7 +50,10 @@ func cmdState(ctx context.Context, args []string, io IO) (int, error) {
 			return ExitError, err
 		}
 	}
-	act := collectActivity(ctx, a, ts)
+	act, aerr := collectActivity(ctx, a, ts)
+	if aerr != nil {
+		degraded = "activity unavailable: " + aerr.Error()
+	}
 	for _, t := range ts {
 		row := ticketRow(t)
 		if v, ok := act[t.ID]; ok {

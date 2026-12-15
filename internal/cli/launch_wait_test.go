@@ -153,3 +153,20 @@ func TestLaunchWaitFlagErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestLaunchWaitHidesAnOldReportWhenTheTicketEndsBadly(t *testing.T) {
+	fastWait(t)
+	h := newHarness(t)
+	h.run("role", "orchestrator")
+	done := launchWaiting(h, "--wait", "implementer", "--paths", "a", "--text", "do it")
+	whenRunning(t, ledger(t, h), func(tx *store.Tx, tk task.Ticket) error {
+		if err := tx.Event(tk.ID, "report", "evidence from an earlier attempt"); err != nil {
+			return err
+		}
+		return tx.Move(tk.ID, task.Running, task.Blocked, "terminal lost")
+	})
+	r := <-done
+	if r.code != ExitError || strings.Contains(r.out, "earlier attempt") {
+		t.Fatalf("%d %q %q", r.code, r.out, r.errs)
+	}
+}
