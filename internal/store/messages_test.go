@@ -103,3 +103,34 @@ func TestPruneDropsMessagesOfPrunedTickets(t *testing.T) {
 		t.Fatalf("messages of a pruned ticket survived: %+v", ms)
 	}
 }
+
+func TestPendingMessagesSkipFinishedHistory(t *testing.T) {
+	s, _ := open(t)
+	ctx := context.Background()
+	now := time.UnixMilli(1_700_000_000_000)
+	var done int64
+	s.Tx(ctx, func(tx *Tx) (err error) {
+		if done, err = tx.AddMessage(MessageRow{Ticket: "T1", Attempt: "a", Text: "old", Created: now}); err != nil {
+			return err
+		}
+		if err = tx.ClaimMessage(done, now); err != nil {
+			return err
+		}
+		if err = tx.FinishMessage(done, constants.MESSAGE_DELIVERED, "", now); err != nil {
+			return err
+		}
+		for _, tk := range []string{"T2", "T1"} {
+			if _, err = tx.AddMessage(MessageRow{Ticket: tk, Attempt: "a", Text: tk, Created: now}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	var ms []MessageRow
+	if err := s.View(ctx, func(tx *Tx) (err error) { ms, err = tx.PendingMessages(); return }); err != nil {
+		t.Fatal(err)
+	}
+	if len(ms) != 2 || ms[0].Ticket != "T2" || ms[1].Ticket != "T1" || ms[0].State != constants.MESSAGE_PENDING {
+		t.Fatalf("%+v", ms)
+	}
+}

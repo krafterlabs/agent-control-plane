@@ -39,4 +39,5 @@ type SubmitRequest struct {
 type claim struct {
 	msg  store.MessageRow
 	sess store.Session
+	at   time.Time
 }

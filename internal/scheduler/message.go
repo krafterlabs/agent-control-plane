@@ -47,16 +47,22 @@ func (s *Scheduler) Deliver(ctx context.Context) (int, error) {
 	}
 	delivered := 0
 	for _, c := range claims {
-		state, reason := constants.MESSAGE_DELIVERED, ""
+		state, reason, idle := constants.MESSAGE_DELIVERED, "", false
 		h := terminal.Handle{Locator: c.sess.Locator, Birth: c.sess.Birth, AttemptID: c.sess.Attempt}
 		if err := s.Host.Send(ctx, h, constants.MESSAGE_PREFIX+c.msg.Text); err != nil {
 			state, reason = constants.MESSAGE_FAILED, sendFailure(err)
+			idle = !errors.Is(err, terminal.ErrUncertain)
 		} else {
 			delivered++
 		}
 		err := s.Store.Tx(ctx, func(tx *store.Tx) error {
 			if err := tx.FinishMessage(c.msg.ID, state, reason, s.now()); err != nil {
 				return err
+			}
+			if idle {
+				if err := tx.PutActivity(store.ActivityRow{Ticket: c.msg.Ticket, Attempt: c.msg.Attempt, State: constants.ACTIVITY_IDLE, Event: constants.MESSAGE_EVENT, TS: c.at}); err != nil {
+					return err
+				}
 			}
 			return tx.Event(c.msg.Ticket, "message-"+state, fmt.Sprintf("message %d %s", c.msg.ID, reason))
 		})
@@ -68,7 +74,7 @@ func (s *Scheduler) Deliver(ctx context.Context) (int, error) {
 }
 
 func (s *Scheduler) claimDeliverable(tx *store.Tx) ([]claim, error) {
-	all, err := tx.Messages("")
+	all, err := tx.PendingMessages()
 	if err != nil || len(all) == 0 {
 		return nil, err
 	}
@@ -80,7 +86,7 @@ func (s *Scheduler) claimDeliverable(tx *store.Tx) ([]claim, error) {
 	seen := map[string]bool{}
 	var out []claim
 	for _, m := range all {
-		if m.State != constants.MESSAGE_PENDING || seen[m.Ticket] {
+		if seen[m.Ticket] {
 			continue
 		}
 		seen[m.Ticket] = true
@@ -113,7 +119,7 @@ func (s *Scheduler) claimDeliverable(tx *store.Tx) ([]claim, error) {
 		if err := tx.PutActivity(store.ActivityRow{Ticket: t.ID, Attempt: t.Attempt, State: constants.ACTIVITY_WORKING, Event: constants.MESSAGE_EVENT, TS: now}); err != nil {
 			return nil, err
 		}
-		out = append(out, claim{msg: m, sess: sess})
+		out = append(out, claim{msg: m, sess: sess, at: now})
 	}
 	return out, nil
 }

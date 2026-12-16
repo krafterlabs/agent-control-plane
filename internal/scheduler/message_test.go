@@ -116,6 +116,27 @@ func TestUncertainSendIsFailedNeverRetried(t *testing.T) {
 	}
 }
 
+func TestFailedSendLeavesTheWorkerIdleForTheNextMessage(t *testing.T) {
+	e := newEnv(t)
+	tk := running(t, e, "o")
+	e.s.Message(ctx, tk.ID, "o", "lost")
+	e.s.Message(ctx, tk.ID, "o", "next")
+	setActivity(t, e, tk, constants.ACTIVITY_IDLE)
+	e.s.Host = sendErrHost{Host: e.host, err: errors.New("load-buffer failed")}
+	if n, err := e.s.Deliver(ctx); err != nil || n != 0 {
+		t.Fatalf("%d %v", n, err)
+	}
+	var rows map[string]store.ActivityRow
+	e.s.Store.View(ctx, func(tx *store.Tx) (err error) { rows, err = tx.Activities(); return })
+	if r := rows[tk.ID]; r.State != constants.ACTIVITY_IDLE {
+		t.Fatalf("a send that never reached the pane left the worker marked busy: %+v", r)
+	}
+	e.s.Host = e.host
+	if n, err := e.s.Deliver(ctx); err != nil || n != 1 || !strings.HasSuffix(pane(t, e, tk), "next") {
+		t.Fatalf("the next message never went out: %d %v", n, err)
+	}
+}
+
 type sendErrHost struct {
 	terminal.Host
 	err error
