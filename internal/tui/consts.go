@@ -14,3 +14,5 @@ const (
 )
 
 const activityMinWidth = 44
+
+const treeMaxRails = 4

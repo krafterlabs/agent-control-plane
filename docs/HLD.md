@@ -46,7 +46,7 @@ flowchart TD
 
 - **cmd/acp** is the entry point. It holds nothing but `main`, so the whole program is testable from `cli`.
 - **cli** parses commands, enrolls the caller, enforces roles, calls the backend and prints. It supplies the `Source` and `Actions` the dashboard uses.
-- **tui** is the Bubble Tea v2 dashboard: panes for agents, queue and health, tabs for status, output, deps and log. `View` does no I/O and all text from tickets is cleaned before display.
+- **tui** is the Bubble Tea v2 dashboard: panes for agents, queue and health, tabs for status, output, deps and log. The agents pane is a tree of enrolled sessions and the tickets they own, built by a pure function (`tree.go`) from the snapshot; `cli` links each session to its ticket and asks `session.Liveness` whether it is live. `View` does no I/O and all text from tickets and sessions is cleaned before display.
 - **app** is the composition root. It wires providers into the backend and decides the runtime choices, so everything else depends on small contracts.
 - **task** holds pure rules for tickets, states, briefs, dependencies and write-scope leases. It has no I/O, so it is the cheapest to test and the safest to change.
 - **config** loads `config.yml` over the embedded defaults with Viper, validates it strictly and computes routes. A schema change changes its `Generation()`.
@@ -200,8 +200,8 @@ Example: [configs/example.yml](configs/example.yml). Changing the schema changes
 
 ```
 ┌─ [1] Agents (1) ─────────────────┐┌─ Tcf85bf825a Update docs ────────────────────────────────────┐
-│> WAIT  Update docs         custom││ [Status] Output Deps Log                                     │
-│                                  ││ State    WAIT reported                                       │
+│  orchestrator  ext-153416… live  ││ [Status] Output Deps Log                                     │
+│>   └─ WAIT  Update docs          ││ State    WAIT reported                                       │
 │                                  ││ Role     implementer · custom/gen                            │
 │                                  ││ Owner    ext-153416-11118084                                 │
 │                                  ││ Scope    x/**                                                │
@@ -211,6 +211,8 @@ Example: [configs/example.yml](configs/example.yml). Changing the schema changes
 │ tmux · 0s ago   2 WAIT           ││                                                              │
  Tab pane  ↑↓ select  x drop  f fail  [ ] tab  r refresh  ? help  q quit        acp v0.3.0 · tmux · 0s ago
 ```
+
+The Agents pane is a tree. Every enrolled session shows with its role and the word `live` or `ended` (`unknown` when it is a managed session and the terminal inventory cannot be read), and the tickets it owns nest under it. A worker's own session is part of its ticket's row, so tickets the worker owns nest under that ticket. Finished tickets stay in the tree, live branches sort first, and a ticket whose owner has no session row is at top level. Queued and stale tickets are in the Queue pane, and appear in the tree only as the parent of a shown ticket. Session rows cannot be selected.
 
 Agents rows at least 44 columns wide show the worker's activity after the state word (`busy`, `idle`, `input`, `unknown`, with `~` for a pane-text guess); the Status tab shows it with its source.
 

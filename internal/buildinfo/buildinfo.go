@@ -21,7 +21,11 @@ func Current(version string) types.BuildInfo {
 	if !ok {
 		return info
 	}
-	for _, s := range bi.Settings {
+	return withSettings(info, bi.Settings)
+}
+
+func withSettings(info types.BuildInfo, settings []debug.BuildSetting) types.BuildInfo {
+	for _, s := range settings {
 		switch s.Key {
 		case "vcs.revision":
 			info.Commit = s.Value

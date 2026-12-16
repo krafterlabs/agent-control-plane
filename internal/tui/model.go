@@ -39,7 +39,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.refreshErr = nil
-		m.snap, m.have = cleanSnapshot(msg.Snap), true
+		m.snap, m.have, m.agentsOK = cleanSnapshot(msg.Snap), true, false
 		m.normalizeSelection()
 		if t, ok := m.selected(); ok && m.tab > 0 {
 			return m, m.loadDetail(t.ID)
@@ -99,68 +99,78 @@ func (m *Model) loadDetail(id string) tea.Cmd {
 	}
 }
 
-func (m *Model) list(p pane) []Ticket {
-	var out []Ticket
+func (m *Model) list(p pane) []row {
 	q := strings.ToLower(strings.TrimSpace(m.filter.Value()))
+	if p == paneAgents {
+		if !m.agentsOK || m.agentsFor != q {
+			m.agents = agentRows(m.snap.Tickets, m.snap.Sessions, q, m.theme.glyphs())
+			m.agentsFor, m.agentsOK = q, true
+		}
+		return m.agents
+	}
+	var out []row
 	for _, t := range m.snap.Tickets {
-		isQ := t.State == "queued" || t.State == "stale"
-		if (p == paneQueue) != isQ {
-			continue
+		if queuedState(t.State) && matches(t, q) {
+			out = append(out, row{Ticket: t, match: true})
 		}
-		if q == "" && p == paneAgents && (t.State == "closed" || t.State == "failed" || t.State == "dropped") {
-			continue
-		}
-		if q != "" && !strings.Contains(strings.ToLower(t.ID+" "+t.Name+" "+t.Role+" "+t.Provider+" "+t.State), q) {
-			continue
-		}
-		out = append(out, t)
 	}
 	return out
 }
 
 func (m *Model) index(p pane) int {
-	l := m.list(p)
-	for i, t := range l {
-		if t.ID == m.sel[p] {
+	first, firstMatch := -1, -1
+	for i, r := range m.list(p) {
+		if r.session {
+			continue
+		}
+		if r.ID == m.sel[p] {
 			return i
 		}
+		if first < 0 {
+			first = i
+		}
+		if firstMatch < 0 && r.match {
+			firstMatch = i
+		}
 	}
-	return 0
+	if firstMatch >= 0 {
+		return firstMatch
+	}
+	return first
 }
 
 func (m *Model) selected() (Ticket, bool) {
+	panes := []pane{m.focus}
 	if m.focus == paneHealth {
-		for _, p := range []pane{paneAgents, paneQueue} {
-			if l := m.list(p); len(l) > 0 {
-				return l[m.index(p)], true
-			}
+		panes = []pane{paneAgents, paneQueue}
+	}
+	for _, p := range panes {
+		if i := m.index(p); i >= 0 {
+			return m.list(p)[i].Ticket, true
 		}
-		return Ticket{}, false
 	}
-	l := m.list(m.focus)
-	if len(l) == 0 {
-		return Ticket{}, false
-	}
-	return l[m.index(m.focus)], true
+	return Ticket{}, false
 }
 
 func (m *Model) normalizeSelection() {
 	for _, p := range []pane{paneAgents, paneQueue} {
-		l := m.list(p)
-		if len(l) == 0 {
-			m.sel[p] = ""
-			continue
+		id := ""
+		if i := m.index(p); i >= 0 {
+			id = m.list(p)[i].ID
 		}
-		m.sel[p] = l[m.index(p)].ID
+		m.sel[p] = id
 	}
 }
 
 func (m *Model) move(delta int) {
-	var seq []Ticket
+	var seq []row
 	var owner []pane
 	for _, p := range []pane{paneAgents, paneQueue} {
-		for _, t := range m.list(p) {
-			seq = append(seq, t)
+		for _, r := range m.list(p) {
+			if r.session {
+				continue
+			}
+			seq = append(seq, r)
 			owner = append(owner, p)
 		}
 	}
@@ -169,8 +179,8 @@ func (m *Model) move(delta int) {
 	}
 	cur := -1
 	if m.focus != paneHealth {
-		if l := m.list(m.focus); len(l) > 0 {
-			id := l[m.index(m.focus)].ID
+		if at := m.index(m.focus); at >= 0 {
+			id := m.list(m.focus)[at].ID
 			for i := range seq {
 				if seq[i].ID == id && owner[i] == m.focus {
 					cur = i

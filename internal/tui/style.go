@@ -68,6 +68,11 @@ var stateLabels = map[string]struct{ word, token string }{
 	"blocked":   {"HOLD", "HOLD"},
 	"uncertain": {"HOLD", "HOLD"},
 	"failed":    {"FAIL", "FAIL"},
+	"dropped":   {"DROP", "DROP"},
+	"stale":     {"STALE", "STALE"},
+	"live":      {"live", "RUN"},
+	"ended":     {"ended", "STALE"},
+	"unknown":   {"unknown", "HOLD"},
 }
 
 var palette = map[string]pair{
@@ -76,6 +81,7 @@ var palette = map[string]pair{
 	"WAIT":  {"#FDE68A", "#854D0E"},
 	"HOLD":  {"#FDBA74", "#9A3412"},
 	"FAIL":  {"#FDA4AF", "#9F1239"},
+	"DROP":  {"#C4B5FD", "#5B21B6"},
 	"STALE": {"#CBD5E1", "#475569"},
 	"FOCUS": {"#93C5FD", "#1D4ED8"},
 }
@@ -94,9 +100,9 @@ func (t Theme) style(token string) lipgloss.Style {
 
 func (t Theme) glyphs() glyphs {
 	if t.ASCII {
-		return glyphs{"-", "|", "+", "+", "+", "+", ">", "..."}
+		return glyphs{"-", "|", "+", "+", "+", "+", ">", "...", "|-", "`-"}
 	}
-	return glyphs{"─", "│", "┌", "┐", "└", "┘", ">", "…"}
+	return glyphs{"─", "│", "┌", "┐", "└", "┘", ">", "…", "├─", "└─"}
 }
 
 func pad(s string, w int) string {

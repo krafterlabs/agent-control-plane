@@ -33,7 +33,8 @@ func Argv(rules *config.Ruleset, briefDir string) func(task.Ticket) []string {
 		if len(r.prov.Command) > 0 {
 			return gen(t)
 		}
-		args, err := build(r, BriefPrompt(task.BriefFile(briefDir, t.ID)), Primer(t))
+		brief := task.BriefFile(briefDir, t.ID)
+		args, err := build(r, brief, BriefPrompt(brief), Primer(t))
 		if err != nil {
 			return nil
 		}
@@ -82,7 +83,7 @@ func Launchable(rules *config.Ruleset) func(profile string) string {
 		if len(r.prov.Command) > 0 {
 			return ""
 		}
-		if _, err := build(r, "x", "x"); err != nil {
+		if _, err := build(r, "", "x", "x"); err != nil {
 			return err.Error()
 		}
 		return ""
@@ -118,14 +119,14 @@ func resolve(rules *config.Ruleset, profile string) (resolved, string) {
 	return r, ""
 }
 
-func build(r resolved, prompt, primer string) ([]string, error) {
+func build(r resolved, briefFile, prompt, primer string) ([]string, error) {
 	if r.modelErr != "" {
 		return nil, errors.New(r.modelErr)
 	}
 	sp := Spec{Model: r.model, Effort: r.prof.Effort, Access: r.prof.Access, Prompt: prompt, Primer: primer}
 	switch r.prov.Adapter {
 	case "claude":
-		return claude.Argv(sp)
+		return claude.Argv(sp, briefFile)
 	case "gemini":
 		return gemini.Argv(sp)
 	}

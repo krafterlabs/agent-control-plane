@@ -1,19 +1,19 @@
-┌─ [1] Agents (1) ─────────┐┌─ T285b0d01a6 Update docs ──────────────┐
+┌─ [1] Agents (1) ─────────┐┌─ T5eae31129a Update docs ──────────────┐
 │ 1 WAIT                   ││ [Status] Output Deps Log			│
-│> WAIT  Update docs	 6s││                                        │
-│                          ││ State    WAIT [####-] reported		│
+│  orchestrator  ex… ended ││                                        │
+│>   └─ WAIT  Update do… 6s││ State    WAIT [####-] reported		│
 │                          ││ Reason   -                             │
-│                          ││ Role     implementer			│
-└──────────────────────────┘│ Provider custom                        │
-┌─ [2] Queue (1) ──────────┐│ Model    any                           │
-│  WAIT  Package build   6s││ Effort   -                             │
-│                          ││ Profile  gen                           │
-└──────────────────────────┘│ Owner    ext-490993-3064305		│
-┌─ [3] Health ─────────────┐│ Scope    x/**                          │
-│ tmux · 0s ago            ││ Attempt  att-3b3b477643 · generation 1 │
-│ 2 WAIT                   ││ Started  6s ago                        │
-│ claude Unknown           ││ Updated  6s ago                        │
-│ codex Unknown            ││                                        │
+│                          ││ Activity unknown (no signal yet)		│
+└──────────────────────────┘│ Role     implementer			│
+┌─ [2] Queue (1) ──────────┐│ Provider custom                        │
+│  WAIT  Package build   6s││ Model    any                           │
+│                          ││ Effort   -                             │
+└──────────────────────────┘│ Profile  gen                           │
+┌─ [3] Health ─────────────┐│ Owner    ext-629970-7123916		│
+│ tmux · 0s ago            ││ Scope    x/**                          │
+│ 2 WAIT                   ││ Attempt  att-6a3632fcaf · generation 1 │
+│ claude Unknown           ││ Started  6s ago                        │
+│ codex Unknown            ││ Updated  6s ago                        │
 │ custom Unknown           ││                                        │
 │ gemini off               ││                                        │
 └──────────────────────────┘└────────────────────────────────────────┘

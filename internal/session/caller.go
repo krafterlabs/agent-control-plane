@@ -82,7 +82,7 @@ func (m *Manager) EnrollCaller(ctx context.Context, p Proc, pid int, role string
 	if err != nil {
 		return store.Session{}, err
 	}
-	s := store.Session{ID: "ext-" + strings.ReplaceAll(b, ":", "-"), Role: role, Locator: "pid:" + strconv.Itoa(agent), Birth: b}
+	s := store.Session{ID: "ext-" + strings.ReplaceAll(b, ":", "-"), Role: role, Locator: PID_LOCATOR_PREFIX + strconv.Itoa(agent), Birth: b}
 	return s, m.Store.Tx(ctx, func(tx *store.Tx) error { return tx.PutSession(s) })
 }
 
