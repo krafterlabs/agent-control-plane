@@ -47,7 +47,7 @@ acp tui               # open the dashboard
 | `acp report TICKET --evidence TEXT` | Report work done and how it was verified |
 | `acp close TICKET` / `acp rework TICKET` | Accept, fail or drop a ticket; requeue one (orchestrator) |
 | `acp send TICKET MESSAGE` | Send one line to a running worker at its next idle turn (orchestrator) |
-| `acp quota record PROVIDER PERCENT` | Record provider quota (`quota status` reads it) |
+| `acp quota` | Show how much of each provider's quota is used (read automatically from Claude Code, Codex and Antigravity) |
 | `acp graph [--layers\|--mermaid\|--dot\|--json]` | Show ticket dependencies |
 | `acp config [show\|path\|validate\|init\|set\|edit]` | Read and change `config.yml` (`show --effective` merges the defaults) |
 | `acp roles [list\|path\|add\|edit]` | Manage built-in and custom agent roles |

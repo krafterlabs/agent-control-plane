@@ -10,62 +10,18 @@ import (
 
 func TestQuotaCommands(t *testing.T) {
 	h := newHarness(t)
-	tests := []struct {
-		name string
-		args []string
-		code int
-		err  string
-	}{
-		{"unknown subcommand", []string{"quota", "bogus"}, ExitUsage, "usage: acp quota"},
-		{"extra status arg", []string{"quota", "status", "extra"}, ExitUsage, "usage: acp quota"},
-		{"status rejects pool", []string{"quota", "status", "--pool", "weekly"}, ExitUsage, "not defined"},
-		{"bare rejects pool", []string{"quota", "--pool", "weekly"}, ExitUsage, "not defined"},
-		{"record rejects json", []string{"quota", "record", "custom", "10", "--json"}, ExitUsage, "not defined"},
-		{"unknown provider", []string{"quota", "record", "nope", "10"}, ExitError, "unknown provider"},
-		{"bad percent", []string{"quota", "record", "custom", "101"}, ExitUsage, "PERCENT"},
-		{"missing args", []string{"quota", "record", "custom"}, ExitUsage, "usage"},
-		{"ttl and resets", []string{"quota", "record", "custom", "5", "--ttl", "1h", "--resets", "2999-01-01"}, ExitUsage, "not both"},
-		{"bad resets", []string{"quota", "record", "custom", "5", "--resets", "soon"}, ExitUsage, "--resets"},
-		{"past resets", []string{"quota", "record", "custom", "5", "--resets", "2000-01-01"}, ExitUsage, "past"},
-		{"ttl not positive", []string{"quota", "record", "custom", "5", "--ttl", "0s"}, ExitUsage, "positive"},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			code, _, errs := h.run(tc.args...)
-			if code != tc.code || !strings.Contains(errs, tc.err) {
-				t.Fatalf("%d %q", code, errs)
-			}
-		})
-	}
-	code, out, _ := h.run("quota")
-	if code != ExitOK || !strings.Contains(out, "Unknown") {
-		t.Fatalf("empty bare quota %d %q", code, out)
-	}
-	code, out, _ = h.run("quota", "--json")
-	if code != ExitOK || strings.TrimSpace(out) != "[]" {
-		t.Fatalf("empty bare quota json %d %q", code, out)
-	}
-	code, out, _ = h.run("quota", "status")
-	if code != ExitOK || !strings.Contains(out, "Unknown") {
-		t.Fatalf("empty status %d %q", code, out)
-	}
-	if code, out, errs := h.run("quota", "record", "custom", "42", "--pool", "weekly"); code != ExitOK || !strings.Contains(out, "recorded custom weekly 42%") {
-		t.Fatalf("record %d %q %q", code, out, errs)
-	}
-	code, out, _ = h.run("quota")
-	if code != ExitOK || !strings.Contains(out, "42%") || strings.Contains(out, "\x1b") {
-		t.Fatalf("bare quota %d %q", code, out)
-	}
-	code, out, _ = h.run("quota", "status")
-	if code != ExitOK || !strings.Contains(out, "42%") || strings.Contains(out, "\x1b") {
-		t.Fatalf("status %d %q", code, out)
-	}
-	for _, args := range [][]string{{"quota", "--json"}, {"quota", "status", "--json"}} {
-		_, out, _ = h.run(args...)
-		var rows []map[string]any
-		if err := json.Unmarshal([]byte(out), &rows); err != nil || len(rows) != 1 || rows[0]["percent"].(float64) != 42 {
-			t.Fatalf("%v json %q %v", args, out, err)
+	for _, args := range [][]string{{"quota", "bogus"}, {"quota", "status", "extra"}, {"quota", "--pool", "weekly"}, {"quota", "record", "custom", "10"}} {
+		if code, _, errs := h.run(args...); code != ExitUsage {
+			t.Errorf("%v: %d %q", args, code, errs)
 		}
+	}
+	for _, args := range [][]string{{"quota"}, {"quota", "status"}} {
+		if code, out, _ := h.run(args...); code != ExitOK || !strings.Contains(out, "no readings yet") {
+			t.Fatalf("%v: %d %q", args, code, out)
+		}
+	}
+	if code, out, _ := h.run("quota", "--json"); code != ExitOK || strings.TrimSpace(out) != "[]" {
+		t.Fatalf("empty bare quota json %d %q", code, out)
 	}
 }
 

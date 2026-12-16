@@ -18,7 +18,7 @@ Work on tickets:
   send TICKET MESSAGE    Send one line to a running worker at its next idle turn (orchestrator, ticket owner)
 
 Providers:
-  quota                  Show or record provider quota readings
+  quota                  Show how much of each provider's quota is used (read automatically)
 
 Session and tools:
   role                   Enroll this process as driver or orchestrator

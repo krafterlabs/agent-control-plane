@@ -33,6 +33,13 @@ type dashSource struct {
 	usage  *usageCache
 	getenv func(string) string
 	scan   session.Scanner
+	quota  *quotaTimer
+}
+
+type quotaTimer struct {
+	mu      sync.Mutex
+	at      time.Time
+	running bool
 }
 
 type usageCache struct {

@@ -135,6 +135,7 @@ func cmdLaunch(ctx context.Context, args []string, io IO) (int, error) {
 		return ExitError, err
 	}
 
+	refreshQuota(ctx, a, io.Getenv)
 	if err := a.Sched.Reconcile(ctx); err != nil {
 		return ExitError, err
 	}

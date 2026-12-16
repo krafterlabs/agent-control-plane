@@ -4,6 +4,15 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-17
+
+### Added
+- ACP reads your 5 hour and weekly usage by itself and shows both in the dashboard and in `acp quota`, with reset times. Claude Code's comes from `~/.claude.json` (refreshed with `claude -p /usage` when it is old), Codex's from its session logs, and Antigravity's from `agy -p /quota` when the gemini provider is enabled. Nothing to set up.
+- A provider's `quota_ceiling_pct` applies to whichever of the two windows is higher: a full 5 hour window holds new workers until it resets.
+
+### Removed
+- `acp quota record`. There is no manual quota input. Numbers recorded with it are ignored.
+
 ## [0.6.2] - 2026-12-16
 
 ### Changed

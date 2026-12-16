@@ -159,6 +159,14 @@ type QuotaEntry struct {
 	Ceiling  int
 	Known    bool
 	Off      bool
+	Windows  []QuotaWindow
+
+	RecordedAt time.Time
+}
+
+type QuotaWindow struct {
+	Label   string
+	Percent int
 }
 
 //go:generate go tool mockgen -source=types.go -destination=mock_source_test.go -package=tui

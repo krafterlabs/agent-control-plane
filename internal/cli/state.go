@@ -108,7 +108,7 @@ func cmdState(ctx context.Context, args []string, io IO) (int, error) {
 	} else {
 		var qparts []string
 		for _, r := range q {
-			qparts = append(qparts, fmt.Sprintf("%s/%s %d%%", r["provider"], r["pool"], r["percent"]))
+			qparts = append(qparts, fmt.Sprintf("%s %s %d%%", r["provider"], constants.QUOTA_POOL_LABELS[fmt.Sprint(r["pool"])], r["percent"]))
 		}
 		fmt.Fprintf(io.Out, "quota: %s\n", strings.Join(qparts, ", "))
 	}

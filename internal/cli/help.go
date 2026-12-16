@@ -22,7 +22,7 @@ var commandTable = []helpEntry{
 	{"close", "Work on tickets", " [TICKET]", "Accept, fail or drop a ticket (orchestrator; TICKET defaults to $ACP_TICKET)", "acp close [TICKET] [--failed|--dropped --reason TEXT]", "acp close T1234 --failed --reason \"tests failed\""},
 	{"rework", "Work on tickets", " [TICKET]", "Requeue a closed, failed or stale ticket (orchestrator; TICKET defaults to $ACP_TICKET)", "acp rework [TICKET]", "acp rework T1234"},
 	{"send", "Work on tickets", " TICKET MESSAGE", "Send one line to a running worker at its next idle turn (orchestrator, ticket owner)", "acp send [--json] TICKET MESSAGE", "acp send T1234 use the v2 client, not v1"},
-	{"quota", "Providers", "", "Show or record provider quota readings", "acp quota [status] [--json]  |  acp quota record PROVIDER PERCENT [--pool NAME] [--ttl DURATION | --resets YYYY-MM-DD]", "acp quota record claude 72 --pool weekly"},
+	{"quota", "Providers", "", "Show how much of each provider's quota is used (read automatically)", "acp quota [status] [--json]", "acp quota"},
 	{"role", "Session and tools", "", "Enroll this process as driver or orchestrator", "acp role [--json] driver|orchestrator", "acp role orchestrator"},
 	{"state", "Session and tools", "", "Show control-plane state and agent activity (human or --json)", "acp state [--json]", "acp state --json"},
 	{"tick", "Session and tools", "", "Run one scheduler pass (reconcile, admit, deliver messages)", "acp tick", "acp tick"},

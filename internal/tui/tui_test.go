@@ -501,10 +501,10 @@ func TestTerminalEscapesInDataAreNeutralized(t *testing.T) {
 
 func TestStatusLineShowsRecordedQuotaOnly(t *testing.T) {
 	s := sample()
-	s.Quota = []QuotaEntry{{Provider: "claude", Percent: 31, Known: true}, {Provider: "codex"}, {Provider: "bad\x1b[2J", Percent: 5, Known: true}}
+	s.Quota = []QuotaEntry{{Provider: "claude", Percent: 54, Known: true, Windows: []QuotaWindow{{Label: "5h", Percent: 41}, {Label: "week", Percent: 54}}}, {Provider: "codex"}, {Provider: "bad\x1b[2J", Percent: 5, Known: true, Windows: []QuotaWindow{{Label: "5h\x1b[2J", Percent: 5}}}}
 	m, _, _ := newModel(t, s, Theme{NoColor: true}, 140, 40)
 	out := m.Render()
-	if !strings.Contains(out, "claude 31%") || strings.Contains(out, "codex Unknown") || strings.ContainsRune(out, '\x1b') {
+	if !strings.Contains(out, "claude 5h 41% week 54%") || strings.Contains(out, "codex Unknown") || strings.ContainsRune(out, '\x1b') {
 		t.Errorf("quota line:\n%s", out)
 	}
 }
@@ -727,14 +727,17 @@ func TestFinishedTicketsComeAfterLiveOnes(t *testing.T) {
 
 func TestConfigListsEveryProvidersQuota(t *testing.T) {
 	s := sample()
-	s.Quota = []QuotaEntry{{Provider: "agy"}, {Provider: "claude", Percent: 31, Known: true}, {Provider: "codex", Off: true}}
+	s.Quota = []QuotaEntry{{Provider: "agy"}, {Provider: "claude", Percent: 54, Known: true, Windows: []QuotaWindow{{Label: "5h", Percent: 41}, {Label: "week", Percent: 54}}}, {Provider: "codex", Off: true}}
 	m, _, _ := newModel(t, s, Theme{NoColor: true}, 100, 28)
 	drive(m, key("4"))
 	out := m.Render()
-	for _, want := range []string{"agy        not recorded", "claude     31%", "codex      off"} {
+	for _, want := range []string{"agy        no reading", "claude     5h 41%  week 54%", "codex      off"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("%q missing:\n%s", want, out)
 		}
+	}
+	if strings.Contains(out, "quota record") {
+		t.Fatalf("the config screen still asks for a manual reading:\n%s", out)
 	}
 }
 
@@ -816,3 +819,22 @@ func TestActionErrorNoticeIsCleaned(t *testing.T) {
 
 const TESTDATA = "../../testdata/internal/tui"
 const DRIVE_TIMER_CUTOFF = 50 * time.Millisecond
+
+func TestAnOldQuotaReadingSaysHowOldItIs(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		age  time.Duration
+		want bool
+	}{{"fresh", 2 * time.Minute, false}, {"old", 3 * time.Hour, true}} {
+		s := sample()
+		s.At = t0
+		s.Quota = []QuotaEntry{{Provider: "claude", Percent: 54, Known: true, RecordedAt: t0.Add(-tc.age), Windows: []QuotaWindow{{Label: "week", Percent: 54}}}}
+		m, _, _ := newModel(t, s, Theme{NoColor: true}, 180, 40)
+		for _, screen := range []string{"1", "4"} {
+			drive(m, key(screen))
+			if got := strings.Contains(m.Render(), "54% (3h ago)"); got != tc.want {
+				t.Errorf("%s reading, screen %s: age shown = %v\n%s", tc.name, screen, got, m.Render())
+			}
+		}
+	}
+}
