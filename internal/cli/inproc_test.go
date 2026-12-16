@@ -59,10 +59,7 @@ type harness struct {
 func newHarness(t testing.TB) *harness {
 	t.Helper()
 	home := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(home, "config"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(home, "config", "config.yml"), []byte(testRules), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(home, "config.yml"), []byte(testRules), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	return &harness{t: t, home: home, pid: 300,
@@ -125,7 +122,7 @@ func TestPreviewWritesNothingInProcess(t *testing.T) {
 	if code != ExitOK || !strings.Contains(out, "result gen") {
 		t.Fatalf("%d %q %q", code, out, errs)
 	}
-	if _, err := os.Stat(filepath.Join(h.home, "state")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(h.home, "acp.db")); !os.IsNotExist(err) {
 		t.Fatal("preview created state")
 	}
 	code, out, _ = h.run("launch", "--preview", "--json", "implementer", "--text", "hi")
@@ -335,7 +332,7 @@ func TestParseScoresTable(t *testing.T) {
 
 func writeConfig(t *testing.T, home, body string) {
 	t.Helper()
-	if err := os.WriteFile(filepath.Join(home, "config", "config.yml"), []byte(body), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(home, "config.yml"), []byte(body), 0o644); err != nil {
 		t.Fatal(err)
 	}
 }

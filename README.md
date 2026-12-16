@@ -65,7 +65,7 @@ The full per-command reference is in [docs/HLD.md](docs/HLD.md#cli-reference).
 
 ## Configuration
 
-`config.yml` lives at `${XDG_CONFIG_HOME:-~/.config}/acp/config.yml` (`$ACP_HOME/config/config.yml` when `ACP_HOME` is set). No file means the embedded defaults (`configs/default.yml`). Loading is strict: unknown keys, wrong types and duplicate keys are errors, and the environment never becomes configuration. Example: [configs/example.yml](configs/example.yml).
+Everything ACP owns lives in `~/.acp/` (`$ACP_HOME` when set): `config.yml`, `roles/`, the ledger `acp.db`, `briefs/` and setup state in `install/`. Only the `acp` binary and the files `acp setup` writes into other tools' folders (`~/.claude`, `~/.codex`, ...) live elsewhere. An older install in `~/.config/acp` and `~/.local/state/acp` is copied into `~/.acp` by the first `acp` command that changes data (`tick`, `launch`, `role`, `tui`, ...; never by hooks or read-only commands such as `status`). The old folders are left as they were; delete them when you are happy. While any ticket is still open (reserved, running, reported, uncertain or blocked) the copy waits and `acp` keeps using the old folders. `config.yml` is at `~/.acp/config.yml`. No file means the embedded defaults (`configs/default.yml`). Loading is strict: unknown keys, wrong types and duplicate keys are errors, and the environment never becomes configuration. Example: [configs/example.yml](configs/example.yml).
 
 ```
 acp config init                              # write the defaults to config.yml
@@ -74,7 +74,7 @@ acp config set 'models::gpt-5.1' my-model    # use :: when a name contains a dot
 acp config edit                              # open $VISUAL or $EDITOR; invalid files are rejected
 ```
 
-`config set` rewrites the file, so YAML comments are lost; use `config edit` to keep them. Custom roles are Markdown files in `~/.config/acp/roles/` (`acp roles add`, format in [docs/HLD.md](docs/HLD.md#hosts-and-roles)).
+`config set` rewrites the file, so YAML comments are lost; use `config edit` to keep them. Custom roles are Markdown files in `~/.acp/roles/` (`acp roles add`, format in [docs/HLD.md](docs/HLD.md#hosts-and-roles)).
 
 Usage is off by default. With `usage.enabled: true`, ACP reads local Claude and Gemini transcripts for the last 24 hours and shows token counts in the Config view; set `usage.providers.<name>.window_tokens` to see a percent. Nothing leaves the machine.
 

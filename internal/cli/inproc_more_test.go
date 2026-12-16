@@ -195,7 +195,7 @@ func TestSetupModes(t *testing.T) {
 
 func TestSetupPlanInstallsOperatorRoles(t *testing.T) {
 	h := newHarness(t)
-	rolesDir := filepath.Join(h.home, "config", "roles")
+	rolesDir := filepath.Join(h.home, "roles")
 	os.MkdirAll(rolesDir, 0o755)
 	os.WriteFile(filepath.Join(rolesDir, "security.md"), []byte("---\nname: security\ndescription: Audits for vulnerabilities.\naccess: read\n---\nYou audit."), 0o644)
 	scratch := t.TempDir()

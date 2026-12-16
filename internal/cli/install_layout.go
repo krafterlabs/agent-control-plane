@@ -20,5 +20,12 @@ func resolveLayout(getenv func(string) string, stateDir string) (install.Layout,
 }
 
 func scratchLayout(home string) install.Layout {
-	return install.Layout{Home: home, StateDir: filepath.Join(home, ".local", "state", "acp", "install", "go")}
+	dir := filepath.Join(home, constants.HOME_DIR, "install", "go")
+	old := filepath.Join(home, filepath.FromSlash(constants.HOME_LEGACY_STATE), constants.HOME_LEGACY_NAME, "install", "go")
+	if _, err := os.Lstat(dir); os.IsNotExist(err) {
+		if _, err := os.Lstat(old); err == nil {
+			dir = old
+		}
+	}
+	return install.Layout{Home: home, StateDir: dir}
 }

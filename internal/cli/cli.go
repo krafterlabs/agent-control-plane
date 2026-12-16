@@ -42,6 +42,13 @@ func Run(args []string, io IO) int {
 	case "queue":
 		cmd = "status"
 	}
+	if migrates(cmd, rest) {
+		if note, err := app.Migrate(ctx, io.Getenv); err != nil {
+			fmt.Fprintf(io.Err, "acp: %v\n", err)
+		} else if note != "" {
+			fmt.Fprintf(io.Err, "acp: %s\n", note)
+		}
+	}
 	var code int
 	var err error
 	switch cmd {
@@ -217,6 +224,46 @@ func capabilities(role string) []string {
 		return []string{"launch", "status", "report", "close", "rework", "send"}
 	}
 	return []string{"status", "report"}
+}
+
+func migrates(cmd string, rest []string) bool {
+	sub := ""
+	for _, a := range rest {
+		if !strings.HasPrefix(a, "-") {
+			sub = a
+			break
+		}
+	}
+	switch cmd {
+	case "role", "report", "close", "send", "rework", "tick", "tui":
+		return true
+	case "launch":
+		return !hasFlag(rest, "preview")
+	case "config":
+		return sub == "init" || sub == "set" || sub == "edit"
+	case "roles":
+		return sub == "add" || sub == "edit"
+	case "quota":
+		return sub == "record"
+	case "setup":
+		return !hasFlag(rest, "home", "plan", "dry-run")
+	}
+	return false
+}
+
+func hasFlag(args []string, names ...string) bool {
+	for _, a := range args {
+		if a == "--" {
+			return false
+		}
+		name, _, _ := strings.Cut(strings.TrimLeft(a, "-"), "=")
+		for _, n := range names {
+			if strings.HasPrefix(a, "-") && name == n {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func isNegativeNumber(s string) bool {

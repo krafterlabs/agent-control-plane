@@ -17,9 +17,9 @@ Flags:
 
 Environment:
   ACP_INSTALL_DIR   binary directory (default: \$HOME/.local/bin)
-  ACP_HOME          base directory for config and state (overrides XDG paths)
-  XDG_CONFIG_HOME   config base directory (default: \$HOME/.config)
-  XDG_STATE_HOME    state base directory (default: \$HOME/.local/state)
+  ACP_HOME          directory holding all ACP data (default: \$HOME/.acp)
+  XDG_CONFIG_HOME   only used to find a pre-~/.acp install (\$XDG_CONFIG_HOME/acp)
+  XDG_STATE_HOME    only used to find a pre-~/.acp install (\$XDG_STATE_HOME/acp)
   ACP_INSTALL_HOME  target home passed through to 'acp setup --rollback -g'
 EOF
 }
@@ -115,33 +115,35 @@ check_safe_path "ACP_INSTALL_DIR" "$bin_dir"
 bin_path="$bin_dir/acp"
 check_safe_path "binary" "$bin_path"
 
+xdg_base() {
+	case "$1" in
+	/*) norm_path "$1" ;;
+	*) printf '%s\n' "$2" ;;
+	esac
+}
+
 if [ "${ACP_HOME+set}" = "set" ]; then
 	[ -n "$ACP_HOME" ] || die "unsafe ACP_HOME: empty"
 	acp_home=$(norm_path "$ACP_HOME")
 	check_safe_path "ACP_HOME" "$acp_home"
-	config_dir="$acp_home/config"
-	state_dir="$acp_home/state"
+	root_dir=$acp_home
+	xdg_config=""
+	xdg_state=""
+	old_config=""
+	old_state=""
 else
 	acp_home=""
-	if [ "${XDG_CONFIG_HOME+set}" = "set" ]; then
-		[ -n "$XDG_CONFIG_HOME" ] || die "unsafe XDG_CONFIG_HOME: empty"
-		xdg_config=$(norm_path "$XDG_CONFIG_HOME")
-		check_safe_path "XDG_CONFIG_HOME" "$xdg_config"
-	else
-		xdg_config="$home_dir/.config"
-	fi
-	if [ "${XDG_STATE_HOME+set}" = "set" ]; then
-		[ -n "$XDG_STATE_HOME" ] || die "unsafe XDG_STATE_HOME: empty"
-		xdg_state=$(norm_path "$XDG_STATE_HOME")
-		check_safe_path "XDG_STATE_HOME" "$xdg_state"
-	else
-		xdg_state="$home_dir/.local/state"
-	fi
-	config_dir="$xdg_config/acp"
-	state_dir="$xdg_state/acp"
+	root_dir="$home_dir/.acp"
+	xdg_config=$(xdg_base "${XDG_CONFIG_HOME:-}" "$home_dir/.config")
+	xdg_state=$(xdg_base "${XDG_STATE_HOME:-}" "$home_dir/.local/state")
+	check_safe_path "XDG_CONFIG_HOME" "$xdg_config"
+	check_safe_path "XDG_STATE_HOME" "$xdg_state"
+	old_config="$xdg_config/acp"
+	old_state="$xdg_state/acp"
+	check_safe_path "old config" "$old_config"
+	check_safe_path "old state" "$old_state"
 fi
-check_safe_path "config" "$config_dir"
-check_safe_path "state" "$state_dir"
+check_safe_path "ACP data" "$root_dir"
 
 printf 'Uninstall plan:\n'
 if [ -x "$bin_path" ]; then
@@ -152,12 +154,14 @@ fi
 printf '  tmux:     tmux -L acp kill-server (if running)\n'
 printf '  remove:   %s\n' "$bin_path"
 printf '  remove:   %s/.acp.prev and %s/.acp.* (if present)\n' "$bin_dir" "$bin_dir"
-if [ "$purge" -eq 1 ]; then
-	printf '  remove:   %s (config)\n' "$config_dir"
-	printf '  remove:   %s (state)\n' "$state_dir"
-else
-	printf '  keep:     %s (config)\n' "$config_dir"
-	printf '  keep:     %s (state)\n' "$state_dir"
+plan_word=keep
+[ "$purge" -eq 0 ] || plan_word=remove
+printf '  %-10s%s (ACP data)\n' "$plan_word:" "$root_dir"
+if [ -n "$old_config" ] && { [ -e "$old_config" ] || [ -L "$old_config" ]; }; then
+	printf '  %-10s%s (old config)\n' "$plan_word:" "$old_config"
+fi
+if [ -n "$old_state" ] && { [ -e "$old_state" ] || [ -L "$old_state" ]; }; then
+	printf '  %-10s%s (old state)\n' "$plan_word:" "$old_state"
 fi
 
 if [ "$dry_run" -eq 1 ]; then
@@ -285,48 +289,40 @@ safe_rm_rf() {
 	target=$1
 	label=$2
 	check_safe_path "$label" "$target"
-	case "$target" in
-	"$config_dir" | "$state_dir") ;;
+	case "$label:$target" in
+	"ACP data:$root_dir") ;;
+	"old config:$old_config" | "old state:$old_state")
+		[ -n "$target" ] || return 0
+		;;
 	*)
 		printf 'uninstall: refusing non-allowlisted path: %s\n' "$target" >&2
 		add_failure "unsafe $label path ($target)"
 		return 1
 		;;
 	esac
-	if [ -n "$acp_home" ]; then
-		if [ -L "$acp_home" ]; then
-			printf 'uninstall: refusing to follow symlinked ACP_HOME: %s\n' "$acp_home" >&2
-			add_failure "symlinked ACP_HOME ($acp_home)"
-			return 1
-		fi
-		case "$target" in
-		"$acp_home/config" | "$acp_home/state") ;;
-		*)
-			printf 'uninstall: refusing unexpected path: %s\n' "$target" >&2
-			add_failure "unexpected $label path ($target)"
-			return 1
-			;;
-		esac
-	else
-		if [ "$label" = "config" ] && [ -L "$xdg_config" ]; then
-			printf 'uninstall: refusing to follow symlinked config parent: %s\n' "$xdg_config" >&2
-			add_failure "symlinked config parent ($xdg_config)"
-			return 1
-		fi
-		if [ "$label" = "state" ] && [ -L "$xdg_state" ]; then
-			printf 'uninstall: refusing to follow symlinked state parent: %s\n' "$xdg_state" >&2
-			add_failure "symlinked state parent ($xdg_state)"
-			return 1
-		fi
-		case "$target" in
-		*/acp) ;;
-		*)
-			printf 'uninstall: refusing unexpected path: %s\n' "$target" >&2
-			add_failure "unexpected $label path ($target)"
-			return 1
-			;;
-		esac
+	if [ "$label" = "ACP data" ] && [ -z "$acp_home" ] && [ "$target" != "$home_dir/.acp" ]; then
+		printf 'uninstall: refusing unexpected path: %s\n' "$target" >&2
+		add_failure "unexpected $label path ($target)"
+		return 1
 	fi
+	if [ "$label" = "old config" ] && [ -L "$xdg_config" ]; then
+		printf 'uninstall: refusing to follow symlinked config parent: %s\n' "$xdg_config" >&2
+		add_failure "symlinked config parent ($xdg_config)"
+		return 1
+	fi
+	if [ "$label" = "old state" ] && [ -L "$xdg_state" ]; then
+		printf 'uninstall: refusing to follow symlinked state parent: %s\n' "$xdg_state" >&2
+		add_failure "symlinked state parent ($xdg_state)"
+		return 1
+	fi
+	case "$label:$target" in
+	old*:*/acp | "ACP data:"*) ;;
+	*)
+		printf 'uninstall: refusing unexpected path: %s\n' "$target" >&2
+		add_failure "unexpected $label path ($target)"
+		return 1
+		;;
+	esac
 	if [ -L "$target" ]; then
 		printf 'uninstall: refusing to follow symlink: %s\n' "$target" >&2
 		add_failure "symlinked $label ($target)"
@@ -336,16 +332,43 @@ safe_rm_rf() {
 		printf 'uninstall: %s not present: %s\n' "$label" "$target"
 		return 0
 	fi
+	if [ "$label" = "ACP data" ] && [ -n "$acp_home" ]; then
+		if [ ! -f "$target/acp.db" ] && [ ! -f "$target/config.yml" ] && [ ! -f "$target/state/acp.db" ] && [ ! -f "$target/config/config.yml" ]; then
+			printf 'uninstall: refusing to purge ACP_HOME without acp.db or config.yml (not an ACP directory?): %s\n' "$target" >&2
+			add_failure "ACP_HOME does not look like ACP data ($target)"
+			return 1
+		fi
+		for name in config.yml roles acp.db acp.db-wal acp.db-shm briefs install update-check.json config state; do
+			if [ -e "$target/$name" ] || [ -L "$target/$name" ]; then
+				rm -rf -- "${target:?}/$name"
+			fi
+		done
+		if rmdir -- "$target" 2>/dev/null; then
+			printf 'uninstall: removed %s: %s\n' "$label" "$target"
+		else
+			printf 'uninstall: removed ACP files from %s; kept the directory because it holds other files\n' "$target"
+		fi
+		return 0
+	fi
 	rm -rf -- "$target"
 	printf 'uninstall: removed %s: %s\n' "$label" "$target"
 }
 
 if [ "$purge" -eq 1 ]; then
-	safe_rm_rf "$config_dir" "config" || true
-	safe_rm_rf "$state_dir" "state" || true
+	safe_rm_rf "$root_dir" "ACP data" || true
+	if [ -n "$old_config" ]; then
+		safe_rm_rf "$old_config" "old config" || true
+	fi
+	if [ -n "$old_state" ]; then
+		safe_rm_rf "$old_state" "old state" || true
+	fi
 else
-	printf 'uninstall: kept config: %s\n' "$config_dir"
-	printf 'uninstall: kept state: %s\n' "$state_dir"
+	printf 'uninstall: kept ACP data: %s\n' "$root_dir"
+	for d in "$old_config" "$old_state"; do
+		if [ -n "$d" ] && { [ -e "$d" ] || [ -L "$d" ]; }; then
+			printf 'uninstall: kept old data: %s\n' "$d"
+		fi
+	done
 fi
 
 if [ -n "$failures" ]; then
