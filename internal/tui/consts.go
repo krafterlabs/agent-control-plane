@@ -1,5 +1,7 @@
 package tui
 
+import "time"
+
 const (
 	ModeWide Mode = iota
 	ModeMedium
@@ -30,6 +32,7 @@ const (
 	GRAPH_BOX_MIN          = 24
 	GRAPH_BOX_MAX          = 42
 	GRAPH_PAN              = 12
+	QUOTA_OLD_AFTER        = 15 * time.Minute
 )
 
 var (

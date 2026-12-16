@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -362,30 +363,19 @@ func TestTickFindsLostTerminalsAndDoctorChecks(t *testing.T) {
 	}
 }
 
-func TestQuotaRecordStatusAndCeiling(t *testing.T) {
+func TestQuotaReadFromClaudeAppliesTheCeiling(t *testing.T) {
 	r := newRig(t)
 	rs := strings.Replace(ruleset, "max_sessions: 2", "max_sessions: 2\n    quota_ceiling_pct: 50", 1)
+	rs = strings.Replace(rs, "adapter: generic", "adapter: claude", 1)
+	rs = regexp.MustCompile(`(?m)^    command:.*\n`).ReplaceAllString(rs, "")
 	os.WriteFile(filepath.Join(r.home, "config.yml"), []byte(rs), 0o644)
-	if out, code := r.sh(`"$ACP_BIN" quota record custom 101`); code == 0 {
-		t.Fatalf("bad percent accepted: %s", out)
-	}
-	if out, code := r.sh(`"$ACP_BIN" quota record nosuch 10`); code == 0 {
-		t.Fatalf("unknown provider accepted: %s", out)
-	}
-	if out, code := r.sh(`"$ACP_BIN" quota record custom 80 --ttl 24h --resets 2099-12-31`); code != 2 || !strings.Contains(out, "not both") {
-		t.Fatalf("--ttl with --resets must be a usage error even at the default value: %d %s", code, out)
-	}
-	if out, code := r.sh(`"$ACP_BIN" quota record custom 80 --pool weekly --ttl 1h`); code != 0 {
-		t.Fatalf("%s", out)
-	}
-	if out, code := r.sh(`"$ACP_BIN" quota record custom 10 --resets 2001-01-01`); code != 2 || !strings.Contains(out, "past") {
-		t.Fatalf("a reset date in the past must be refused: %d %s", code, out)
-	}
-	if out, code := r.sh(`"$ACP_BIN" quota record custom 80 --pool weekly --resets 2099-12-31`); code != 0 || !strings.Contains(out, "2100-01-01") {
-		t.Fatalf("--resets: %d %s", code, out)
-	}
-	out, _ := r.sh(`"$ACP_BIN" quota status`)
-	if !strings.Contains(out, "custom") || !strings.Contains(out, "80%") || !strings.Contains(out, "weekly") {
+	r.agent(`"$ACP_BIN" role orchestrator`)
+	realhome := filepath.Join(filepath.Dir(r.home), "realhome")
+	os.MkdirAll(realhome, 0o755)
+	cache := fmt.Sprintf(`{"cachedUsageUtilization":{"fetchedAtMs":%d,"utilization":{"seven_day":{"utilization":80,"resets_at":%q}}}}`, time.Now().UnixMilli(), time.Now().Add(time.Hour).Format(time.RFC3339))
+	os.WriteFile(filepath.Join(realhome, ".claude.json"), []byte(cache), 0o600)
+	out, _ := r.sh(`"$ACP_BIN" quota`)
+	if !strings.Contains(out, "custom") || !strings.Contains(out, "80%") || !strings.Contains(out, "week") {
 		t.Fatalf("%s", out)
 	}
 	res := r.agent(`"$ACP_BIN" role orchestrator`, `"$ACP_BIN" launch implementer --text x --json`)

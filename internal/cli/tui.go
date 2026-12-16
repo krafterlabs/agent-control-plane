@@ -11,6 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"acp/internal/app"
+	"acp/internal/constants"
 	"acp/internal/graph"
 	"acp/internal/monitor"
 	"acp/internal/proc"
@@ -32,6 +33,9 @@ func scopeString(s task.Scope) string {
 
 func (d dashSource) Snapshot(ctx context.Context) (tui.Snapshot, error) {
 	snap := tui.Snapshot{At: time.Now(), Host: d.a.Host.Name(), Version: Version}
+	if d.quota != nil {
+		d.quota.start(func() { refreshQuota(context.Background(), d.a, d.getenv) })
+	}
 	var native []store.NativeEvent
 	var ts []task.Ticket
 	var sessions []store.Session
@@ -170,7 +174,7 @@ func cmdTUI(ctx context.Context, args []string, io IO) (int, error) {
 		return ExitError, err
 	}
 	defer a.Close()
-	src := dashSource{a: a, usage: &usageCache{}, getenv: io.Getenv, scan: agentScanner(io.Getenv)}
+	src := dashSource{a: a, usage: &usageCache{}, getenv: io.Getenv, scan: agentScanner(io.Getenv), quota: &quotaTimer{}}
 	m := tui.New(src, src, tui.ThemeFromEnv(io.Getenv, *ascii))
 	if _, err := tea.NewProgram(m).Run(); err != nil {
 		return ExitError, err
@@ -180,17 +184,25 @@ func cmdTUI(ctx context.Context, args []string, io IO) (int, error) {
 
 func (d dashSource) quotaEntries(ctx context.Context) []tui.QuotaEntry {
 	var cur map[string]int
+	windows := map[string][]tui.QuotaWindow{}
+	oldest := map[string]time.Time{}
 	if d.a.Store != nil {
 		d.a.Store.View(ctx, func(tx *store.Tx) error {
 			rows, err := tx.Quotas(time.Now())
 			cur = store.MaxQuota(rows)
+			for _, r := range rows {
+				if t, ok := oldest[r.Provider]; !ok || r.RecordedAt.Before(t) {
+					oldest[r.Provider] = r.RecordedAt
+				}
+				windows[r.Provider] = append(windows[r.Provider], tui.QuotaWindow{Label: constants.QUOTA_POOL_LABELS[r.Pool], Percent: r.Percent})
+			}
 			return err
 		})
 	}
 	var out []tui.QuotaEntry
 	for _, n := range sortedProviders(d.a) {
 		v, ok := cur[n]
-		out = append(out, tui.QuotaEntry{Provider: n, Percent: v, Ceiling: d.a.Rules.Providers[n].QuotaCeilingPct, Known: ok, Off: !d.a.Rules.Providers[n].IsEnabled()})
+		out = append(out, tui.QuotaEntry{Provider: n, Percent: v, Ceiling: d.a.Rules.Providers[n].QuotaCeilingPct, Known: ok, Off: !d.a.Rules.Providers[n].IsEnabled(), Windows: windows[n], RecordedAt: oldest[n]})
 	}
 	return out
 }

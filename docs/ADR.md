@@ -182,8 +182,8 @@ Consequence: legitimately colored output in the Output tab is shown without colo
 
 Status: Accepted.
 
-Decision: `acp quota record PROVIDER PERCENT [--pool] [--ttl|--resets]` stores one reading per provider and pool; readings expire (default 24 h) and an expired or missing one is Unknown, never guessed and never blocking. `acp rework` (orchestrator and owner) bumps the ticket generation and requeues only Closed, Failed or Stale tickets; a Reported ticket is still live and must be closed first. Brief text is limited to 32 KB and names to 200 bytes; briefs travel in a private file because tmux rejects commands over about 16 KB.
-Consequence: until readings are recorded every quota ceiling is inert and the dashboard says Unknown.
+Decision: one quota reading is stored per provider and pool (the source is ADR 0047); readings expire and an expired or missing one is Unknown, never guessed and never blocking. `acp rework` (orchestrator and owner) bumps the ticket generation and requeues only Closed, Failed or Stale tickets; a Reported ticket is still live and must be closed first. Brief text is limited to 32 KB and names to 200 bytes; briefs travel in a private file because tmux rejects commands over about 16 KB.
+Consequence: until a reading exists every quota ceiling is inert.
 
 ## 0020 Viper config, wire, mockgen, conventions
 
@@ -418,3 +418,18 @@ Using the dashboard showed the three-pane layout did not answer the questions it
 - Setup reads the installed files per host (`install.Layout.Apps`) and only reports. It never writes; it names the command to run.
 - Accepted limits: the process scan runs on each snapshot (`ACP_AGENT_SCAN=off` disables it, which the PTY tests use); the working folder of a process is read on Linux only; a sub-agent is shown as running only if its start hook fired.
 - The Graph screen draws boxes left to right: owning agent, then tickets, then their dependents. A ticket with several prerequisites is drawn after each of them, expanded once and marked `(also above)` afterwards, so no edge is dropped and no subtree is duplicated. Layers still come from `graph.Build` (ADR 0034).
+
+## 0047 Quota is read from each agent tool
+
+Status: Accepted. Supersedes manual recording from 0019.
+
+Decision: there is no manual quota input. ACP reads what each tool already knows about itself, into the same `five_hour` and `seven_day` pools:
+
+- Claude Code: `cachedUsageUtilization` in `~/.claude.json` (or `$CLAUDE_CONFIG_DIR`). Claude refreshes it rarely, so a reading older than 10 minutes is refreshed by running `claude -p /usage --output-format json --no-session-persistence`, which makes no model call.
+- Codex: `rate_limits` on the newest `token_count` event in `$CODEX_HOME/sessions/**/rollout-*.jsonl`. File read only.
+- Antigravity (provider adapter `gemini`, off by default): nothing is on disk, so `agy -p /quota --output-format json`.
+- Cursor: no local data or usage command is known, so there is no reading.
+
+`acp quota`, `acp tick`, `acp launch` and the dashboard (in the background) refresh. Each command runs at most once per 10 minutes across processes (a stamp file in `~/.acp/quota`), from that directory, with a 20 second timeout; a failure keeps the previous reading. A reading is stamped with the tool's own time and expires at the window's reset time. A provider's ceiling compares against the higher of its two windows.
+
+Consequence: this narrows the "no default network calls" rule from 0023: ACP makes no request itself and reads no credentials, but it starts the two tools above, which do. None of these formats is a documented interface; a change shows up as a missing or ageing reading, never as an error. The Codex reader is tested against fixtures only. Rows written by the old `acp quota record` are not read.

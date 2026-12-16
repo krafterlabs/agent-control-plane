@@ -239,9 +239,25 @@ func (m *Model) quotaParts() []string {
 		if q.Off || !q.Known {
 			continue
 		}
-		out = append(out, q.Provider+" "+m.theme.Paint(Severity(q.Percent, q.Ceiling), fmt.Sprintf("%d%%", q.Percent)))
+		out = append(out, q.Provider+" "+m.quotaWindows(q, " "))
 	}
 	return out
+}
+
+func (m *Model) quotaWindows(q QuotaEntry, sep string) string {
+	pct := func(p int) string { return m.theme.Paint(Severity(p, q.Ceiling), fmt.Sprintf("%d%%", p)) }
+	if len(q.Windows) == 0 {
+		return pct(q.Percent)
+	}
+	var out []string
+	for _, w := range q.Windows {
+		out = append(out, w.Label+" "+pct(w.Percent))
+	}
+	line := strings.Join(out, sep)
+	if !q.RecordedAt.IsZero() && m.snap.At.Sub(q.RecordedAt) > QUOTA_OLD_AFTER {
+		line += m.theme.Muted(" (" + relOrDash(q.RecordedAt, m.snap.At) + ")")
+	}
+	return line
 }
 
 func ticketElapsed(t Ticket, ref time.Time) string {

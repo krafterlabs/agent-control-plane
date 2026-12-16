@@ -35,7 +35,7 @@ ACP routes scoped tasks between coding agents. This skill is the one provider-ne
 - `not permitted`: your role does not allow that command. Do not try to change roles to get around it.
 - `ticket changed` or a stale attempt: someone else acted first. Re-read `acp status` before doing anything.
 - A worker whose terminal vanished is Blocked, never relaunched automatically. Its owner decides: close it as failed or dropped, then rework if needed.
-- `acp quota record PROVIDER PERCENT` records a quota reading. `acp tick` notices vanished workers and admits queued work.
+- `acp quota` shows how much of the provider's quota is used; ACP reads it by itself, there is nothing to record. `acp tick` notices vanished workers and admits queued work.
 - Run `acp doctor` when something about the environment looks wrong.
 
 ## Rules

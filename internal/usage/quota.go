@@ -1,0 +1,164 @@
+package usage
+
+import (
+	"bufio"
+	"encoding/json"
+	"io/fs"
+	"math"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	"acp/internal/constants"
+	"acp/internal/types"
+)
+
+func ClaudeQuota(file []byte) []types.UsageQuota {
+	type window struct {
+		Used   *float64  `json:"utilization"`
+		Resets time.Time `json:"resets_at"`
+	}
+	var doc struct {
+		Cache struct {
+			FetchedMs   int64 `json:"fetchedAtMs"`
+			Utilization struct {
+				FiveHour *window `json:"five_hour"`
+				SevenDay *window `json:"seven_day"`
+			} `json:"utilization"`
+		} `json:"cachedUsageUtilization"`
+	}
+	if json.Unmarshal(file, &doc) != nil || doc.Cache.FetchedMs <= 0 {
+		return nil
+	}
+	at := time.UnixMilli(doc.Cache.FetchedMs).UTC()
+	var out []types.UsageQuota
+	add := func(pool string, w *window) {
+		if w != nil && w.Used != nil && !w.Resets.IsZero() {
+			out = append(out, types.UsageQuota{Pool: pool, Percent: usedPercent(*w.Used), At: at, Resets: w.Resets.UTC().Truncate(time.Second)})
+		}
+	}
+	add(constants.QUOTA_POOL_FIVE_HOUR, doc.Cache.Utilization.FiveHour)
+	add(constants.QUOTA_POOL_SEVEN_DAY, doc.Cache.Utilization.SevenDay)
+	return out
+}
+
+func AgyQuota(output []byte, now time.Time) []types.UsageQuota {
+	var doc struct {
+		Status  string `json:"status"`
+		Command struct {
+			Data struct {
+				Groups []struct {
+					Name    string `json:"name"`
+					Buckets []struct {
+						Window    string    `json:"window"`
+						Remaining *float64  `json:"remaining_fraction"`
+						Reset     time.Time `json:"reset_time"`
+					} `json:"buckets"`
+				} `json:"groups"`
+			} `json:"data"`
+		} `json:"command"`
+	}
+	if json.Unmarshal(output, &doc) != nil || doc.Status != "SUCCESS" {
+		return nil
+	}
+	pools := map[string]string{"5h": constants.QUOTA_POOL_FIVE_HOUR, "weekly": constants.QUOTA_POOL_SEVEN_DAY}
+	var out []types.UsageQuota
+	for _, g := range doc.Command.Data.Groups {
+		if !strings.Contains(strings.ToLower(g.Name), constants.QUOTA_ADAPTER_GEMINI) {
+			continue
+		}
+		for _, b := range g.Buckets {
+			if pool := pools[b.Window]; pool != "" && b.Remaining != nil && !b.Reset.IsZero() {
+				out = append(out, types.UsageQuota{Pool: pool, Percent: usedPercent((1 - *b.Remaining) * 100), At: now.UTC(), Resets: b.Reset.UTC()})
+			}
+		}
+	}
+	return out
+}
+
+func CodexQuota(codexHome string) []types.UsageQuota {
+	type file struct {
+		path string
+		mod  time.Time
+	}
+	var files []file
+	_ = filepath.WalkDir(filepath.Join(codexHome, "sessions"), func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasPrefix(d.Name(), "rollout-") || filepath.Ext(p) != ".jsonl" {
+			return nil
+		}
+		if fi, err := d.Info(); err == nil {
+			files = append(files, file{p, fi.ModTime()})
+		}
+		return nil
+	})
+	sort.Slice(files, func(i, j int) bool { return files[i].mod.After(files[j].mod) })
+	for _, f := range files[:min(len(files), constants.QUOTA_CODEX_FILES)] {
+		if got := codexFileQuota(f.path); got != nil {
+			return got
+		}
+	}
+	return nil
+}
+
+func usedPercent(v float64) int {
+	return int(math.Ceil(min(max(v, 0), 100) - 1e-9))
+}
+
+func codexFileQuota(path string) []types.UsageQuota {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	var last []types.UsageQuota
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 64*1024), constants.USAGE_CLAUDE_MAX_LINE)
+	for sc.Scan() {
+		if got := codexLineQuota(sc.Bytes()); got != nil {
+			last = got
+		}
+	}
+	return last
+}
+
+func codexLineQuota(line []byte) []types.UsageQuota {
+	type window struct {
+		Used     *float64 `json:"used_percent"`
+		Minutes  int      `json:"window_minutes"`
+		ResetsAt int64    `json:"resets_at"`
+		ResetsIn int64    `json:"resets_in_seconds"`
+	}
+	var ev struct {
+		At      time.Time `json:"timestamp"`
+		Payload struct {
+			Type   string `json:"type"`
+			Limits struct {
+				Primary   *window `json:"primary"`
+				Secondary *window `json:"secondary"`
+			} `json:"rate_limits"`
+		} `json:"payload"`
+	}
+	if json.Unmarshal(line, &ev) != nil || ev.Payload.Type != "token_count" || ev.At.IsZero() {
+		return nil
+	}
+	pools := map[int]string{300: constants.QUOTA_POOL_FIVE_HOUR, 10080: constants.QUOTA_POOL_SEVEN_DAY}
+	var out []types.UsageQuota
+	for _, w := range []*window{ev.Payload.Limits.Primary, ev.Payload.Limits.Secondary} {
+		if w == nil || w.Used == nil || pools[w.Minutes] == "" {
+			continue
+		}
+		var resets time.Time
+		switch {
+		case w.ResetsAt > 0:
+			resets = time.Unix(w.ResetsAt, 0)
+		case w.ResetsIn > 0:
+			resets = ev.At.Add(time.Duration(w.ResetsIn) * time.Second)
+		default:
+			continue
+		}
+		out = append(out, types.UsageQuota{Pool: pools[w.Minutes], Percent: usedPercent(*w.Used), At: ev.At.UTC(), Resets: resets.UTC()})
+	}
+	return out
+}

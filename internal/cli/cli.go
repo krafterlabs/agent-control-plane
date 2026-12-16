@@ -243,8 +243,6 @@ func migrates(cmd string, rest []string) bool {
 		return sub == "init" || sub == "set" || sub == "edit"
 	case "roles":
 		return sub == "add" || sub == "edit"
-	case "quota":
-		return sub == "record"
 	case "setup":
 		return !hasFlag(rest, "home", "plan", "dry-run")
 	}

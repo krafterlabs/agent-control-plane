@@ -232,13 +232,16 @@ func TestQuotaRoundTripAndExpiry(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now()
 	s.Tx(ctx, func(tx *Tx) error {
-		if err := tx.PutQuota("claude", "weekly", 40, now, now.Add(time.Hour)); err != nil {
+		if err := tx.PutQuota("claude", "seven_day", 40, now, now.Add(time.Hour)); err != nil {
 			return err
 		}
-		if err := tx.PutQuota("claude", "monthly", 70, now, now.Add(time.Hour)); err != nil {
+		if err := tx.PutQuota("claude", "five_hour", 70, now, now.Add(time.Hour)); err != nil {
 			return err
 		}
-		return tx.PutQuota("codex", "weekly", 10, now.Add(-2*time.Hour), now.Add(-time.Hour))
+		if err := tx.PutQuota("claude", "weekly", 99, now, now.Add(time.Hour)); err != nil {
+			return err
+		}
+		return tx.PutQuota("codex", "seven_day", 10, now.Add(-2*time.Hour), now.Add(-time.Hour))
 	})
 	s.View(ctx, func(tx *Tx) error {
 		q, err := tx.Quotas(now)

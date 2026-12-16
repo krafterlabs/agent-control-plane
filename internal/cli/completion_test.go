@@ -25,8 +25,7 @@ func TestCompletionAndExtraPositionalRejection(t *testing.T) {
 		{"state", "extra"},
 		{"tui", "extra"},
 		{"setup", "extra"},
-		{"quota", "record", "custom", "-1"},
-		{"quota", "record", "custom", "10", "--", "--bogus"},
+		{"quota", "record", "custom", "10"},
 	} {
 		code, _, _ := h.run(args...)
 		if code != ExitUsage {

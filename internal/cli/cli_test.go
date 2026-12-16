@@ -84,7 +84,6 @@ func TestScratchAndPlanSetupNeverMigrate(t *testing.T) {
 		{"config", []string{"init"}, true},
 		{"config", []string{"--force", "init"}, true},
 		{"roles", []string{"add", "x"}, true},
-		{"quota", []string{"record", "claude", "5"}, true},
 		{"tui", nil, true},
 		{"hook", []string{"claude", "stop"}, false},
 		{"status", nil, false},

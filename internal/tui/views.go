@@ -85,16 +85,15 @@ func (m *Model) configLines() []string {
 	if len(m.snap.Quota) > 0 {
 		out = append(out, "", m.theme.Paint("FOCUS", " Quota"))
 		for _, q := range m.snap.Quota {
-			v := m.theme.Muted("not recorded")
+			v := m.theme.Muted("no reading")
 			switch {
 			case q.Off:
 				v = m.theme.Muted("off")
 			case q.Known:
-				v = m.theme.Paint(Severity(q.Percent, q.Ceiling), fmt.Sprintf("%d%%", q.Percent))
+				v = m.quotaWindows(q, "  ")
 			}
 			out = append(out, "   "+pad(q.Provider, 10)+" "+v)
 		}
-		out = append(out, m.theme.Muted("   Record one with: acp quota record claude 47"))
 	}
 	return out
 }

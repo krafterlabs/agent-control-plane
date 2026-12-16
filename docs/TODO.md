@@ -48,7 +48,9 @@ Done: one-list layout, named screens, status filters, app and role columns, unas
 
 Open:
 
-- [ ] Quota is shown only after `acp quota record`. Read it from the provider instead (Claude Code already knows its 5 hour and 7 day usage) so the status line fills itself in.
+- [x] Quota is read automatically from Claude Code, Codex and Antigravity (ADR 0047); manual recording is removed.
+- [ ] Verify the Codex quota reader against a real Codex session (fixtures only so far).
+- [ ] Cursor has no known quota source and shows no reading.
 - [ ] A running agent's folder is read from `/proc`, so on macOS its row shows the process id instead of the folder name.
 - [ ] Gemini CLI and Antigravity have no hooks ACP can use, so their sub-agents and busy/idle state are not tracked.
 

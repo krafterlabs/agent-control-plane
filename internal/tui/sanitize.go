@@ -31,6 +31,11 @@ func cleanSnapshot(s Snapshot) Snapshot {
 	out.Quota = nil
 	for _, q := range s.Quota {
 		q.Provider = clean(q.Provider, false)
+		windows := make([]QuotaWindow, len(q.Windows))
+		for i, w := range q.Windows {
+			windows[i] = QuotaWindow{Label: clean(w.Label, false), Percent: w.Percent}
+		}
+		q.Windows = windows
 		out.Quota = append(out.Quota, q)
 	}
 	out.Tickets = make([]Ticket, len(s.Tickets))

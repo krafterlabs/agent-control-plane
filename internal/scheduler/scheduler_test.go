@@ -359,7 +359,7 @@ func TestReportRequiresOwnSession(t *testing.T) {
 func TestNoEligibleCandidateStaysQueuedWithReason(t *testing.T) {
 	e := newEnv(t)
 	e.s.Store.Tx(ctx, func(tx *store.Tx) error {
-		return tx.PutQuota("claude", "weekly", 99, e.clk.Add(-time.Minute), e.clk.Add(time.Hour))
+		return tx.PutQuota("claude", "seven_day", 99, e.clk.Add(-time.Minute), e.clk.Add(time.Hour))
 	})
 	tk := submit(t, e, brief("implementer", task.PriorityNormal, "a/**"), "o")
 	got, _ := e.s.Tick(ctx)
@@ -456,7 +456,7 @@ func TestRulesetNeverReservesAnUnlaunchableProfile(t *testing.T) {
 func TestRecordedQuotaIsEnforced(t *testing.T) {
 	e := newEnv(t)
 	e.s.Store.Tx(ctx, func(tx *store.Tx) error {
-		return tx.PutQuota("claude", "weekly", 95, e.clk.Add(-time.Minute), e.clk.Add(time.Hour))
+		return tx.PutQuota("claude", "seven_day", 95, e.clk.Add(-time.Minute), e.clk.Add(time.Hour))
 	})
 	b := brief("implementer", task.PriorityNormal, "a/**")
 	ex, _ := e.s.Preview(ctx, b, nil)

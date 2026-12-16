@@ -1,6 +1,7 @@
 package store
 
 import (
+	"acp/internal/constants"
 	"fmt"
 	"time"
 )
@@ -16,7 +17,7 @@ func (t *Tx) PutQuota(provider, pool string, percent int, recorded, expires time
 }
 
 func (t *Tx) Quotas(now time.Time) ([]QuotaRow, error) {
-	rows, err := t.q.QueryContext(t.ctx, `SELECT provider,pool,percent,recorded_at,expires_at FROM quota WHERE expires_at > ? ORDER BY provider,pool`, now.UnixMilli())
+	rows, err := t.q.QueryContext(t.ctx, `SELECT provider,pool,percent,recorded_at,expires_at FROM quota WHERE expires_at > ? AND pool IN (?,?) ORDER BY provider,pool`, now.UnixMilli(), constants.QUOTA_POOL_FIVE_HOUR, constants.QUOTA_POOL_SEVEN_DAY)
 	if err != nil {
 		return nil, err
 	}

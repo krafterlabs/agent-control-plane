@@ -1,5 +1,7 @@
 package types
 
+import "time"
+
 type UsageReading struct {
 	Provider string `json:"provider"`
 	Source   string `json:"source"`
@@ -20,4 +22,11 @@ type UsageGeminiMeta struct {
 	Prompt     int64 `json:"promptTokenCount"`
 	Candidates int64 `json:"candidatesTokenCount"`
 	Total      int64 `json:"totalTokenCount"`
+}
+
+type UsageQuota struct {
+	Pool    string
+	Percent int
+	At      time.Time
+	Resets  time.Time
 }
