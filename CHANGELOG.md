@@ -4,6 +4,11 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-16
+
+### Fixed
+- The dashboard filter did not match the state word on screen: filtering for `DONE`, `WAIT` or `HOLD` hid every ticket, because only the stored state name (`closed`, `queued`, `blocked`, ...) was searched. Both match now.
+
 ## [0.5.1] - 2026-12-16
 
 Everything merged since 0.5.0 (#6, #7): the agents tree and Claude worker fixes, one `~/.acp` folder, completion install, and review fixes to `acp send` and the release workflow.
