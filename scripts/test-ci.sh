@@ -24,9 +24,13 @@ for s in fmt vet check-generated tidy build race; do
 	[ -z "$(step_if "$s")" ] || fail "stage $s must run on every pull request"
 done
 grep -q 'macos' "$ci" && fail "ci.yml must not use macOS runners"
-grep -q "runs-on: ubuntu-latest" "$ci" && fail "ci.yml jobs must use the 1-core ubuntu-slim runner"
-[ "$(grep -c "runs-on: ubuntu-slim" "$ci")" -eq 4 ] || fail "all four ci.yml jobs must run on ubuntu-slim"
-awk '/^  test:/{t=1} t && /timeout-minutes:/{sub(/.*: */,""); print; exit}' "$ci" | { read -r m; [ "$m" -le 15 ]; } || fail "the test job timeout must fit the 15-minute ubuntu-slim limit"
+job_runner() {
+	awk -v job="$1" '$0 ~ "^  " job ":$" {j=1; next} j && /^  [a-z-]+:$/ {exit} j && /^    runs-on:/ {sub(/^    runs-on: */, ""); print; exit}' "$ci"
+}
+for j in changes ci-ok approve; do
+	[ "$(job_runner "$j")" = ubuntu-slim ] || fail "job $j only does bookkeeping and must run on the 1-core ubuntu-slim runner"
+done
+[ "$(job_runner test)" = ubuntu-latest ] || fail "the test job must run on 2-core ubuntu-latest; on ubuntu-slim it hit the 15-minute limit"
 grep -q 'cancel-in-progress' "$ci" || fail "superseded runs must be cancelled"
 awk '/^  ci-ok:/{c=1} c && /^    if: always\(\)/{ok=1} END{exit !ok}' "$ci" || fail "ci-ok must always report, the ruleset requires it"
 
