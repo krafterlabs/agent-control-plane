@@ -8,11 +8,36 @@ const (
 )
 
 const (
-	paneAgents pane = iota
-	paneQueue
-	paneHealth
+	BUCKET_ACTIVE  = "active"
+	BUCKET_DONE    = "done"
+	BUCKET_DROPPED = "dropped"
+	BUCKET_FAILED  = "failed"
+	BUCKET_ALL     = "all"
 )
 
-const activityMinWidth = 44
+const (
+	VIEW_AGENTS = ""
+	VIEW_GRAPH  = "graph"
+	VIEW_SETUP  = "setup"
+	VIEW_CONFIG = "config"
+)
 
-const treeMaxRails = 4
+const (
+	DETAIL_SPLIT_MIN_WIDTH = 150
+	TREE_MAX_RAILS         = 4
+	SUB_ID_WIDTH           = 8
+)
+
+var (
+	BUCKETS = []struct{ key, title, state string }{
+		{BUCKET_ACTIVE, "Active", ""},
+		{BUCKET_DONE, "Done", "closed"},
+		{BUCKET_DROPPED, "Dropped", "dropped"},
+		{BUCKET_FAILED, "Failed", "failed"},
+		{BUCKET_ALL, "All", ""},
+	}
+	VIEWS     = []struct{ key, title string }{{VIEW_AGENTS, "Agents"}, {VIEW_GRAPH, "Graph"}, {VIEW_SETUP, "Setup"}, {VIEW_CONFIG, "Config"}}
+	APP_NAMES = map[string]string{
+		"claude": "Claude Code", "codex": "Codex", "gemini": "Gemini", "agy": "Antigravity", "cursor": "Cursor",
+	}
+)

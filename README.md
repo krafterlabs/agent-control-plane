@@ -2,7 +2,7 @@
 
 [![ci](https://github.com/krafterlabs/agent-control-plane/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/krafterlabs/agent-control-plane/actions/workflows/ci.yml) [![coverage](https://codecov.io/gh/krafterlabs/agent-control-plane/graph/badge.svg)](https://codecov.io/gh/krafterlabs/agent-control-plane)
 
-A local control plane for coding agents, as one Go binary. It routes scoped tasks to providers (Claude, Gemini, Cursor, Codex, generic commands), tracks ownership and write scopes in a SQLite ledger, runs workers in tmux, and shows a lazygit-style dashboard.
+A local control plane for coding agents, as one Go binary. It routes scoped tasks to providers (Claude, Gemini, Cursor, Codex, generic commands), tracks ownership and write scopes in a SQLite ledger, runs workers in tmux, and shows a dashboard of every agent.
 
 - **Routes** a task by impact, quota and consent and explains the choice (`launch --preview` writes nothing).
 - **Prevents collisions** with write-scope leases, capacity limits and dependencies.
@@ -10,7 +10,7 @@ A local control plane for coding agents, as one Go binary. It routes scoped task
 - **Enforces roles:** only an orchestrator launches, closes, reworks or messages a worker; only the worker running a ticket reports it; only the ticket's owner accepts it.
 - **Installs agents, the driver skill and subagent hooks** for every supported host with rollback (`acp setup -g`).
 - **Shows what each worker is doing:** `working`, `idle`, `waiting_input` or `unknown`, from provider hooks, with a labelled guess from the pane when no hook has fired (`acp state`, dashboard).
-- **Shows the plan:** a dependency graph (`acp graph`, or `g` in the dashboard), a read-only config view (`c`) and opt-in local token usage.
+- **Shows the plan:** a dependency graph (`acp graph`, or `2` in the dashboard), a read-only config view (`4`) and opt-in local token usage.
 
 ## Install
 
@@ -61,7 +61,19 @@ The full per-command reference is in [docs/HLD.md](docs/HLD.md#cli-reference).
 
 ## Dashboard keys
 
-`Tab` switches pane, arrows select, `Enter` opens the detail, `[` `]` switch its tab, `/` filters, `x` and `f` drop or fail a ticket with a reason, `g` opens the dependency graph, `c` the config view (routes, installed hosts, usage, providers), `Esc` goes back, `?` shows help and the color legend, `q` quits. State is always a word as well as a color; `NO_COLOR` turns color off. Wide Agents rows also show the worker's activity (`busy`, `idle`, `input`, `unknown`); `~` marks a guess from pane text, and the detail pane names the source.
+Four screens, named on the first line: **Agents** (who is running, under whom, with which app and role), **Graph** (which ticket waits for which), **Setup** (is ACP installed into each app) and **Config**.
+
+| Key | Does |
+|---|---|
+| `1` `2` `3` `4`, Tab | Switch screen |
+| ↑ ↓ | Select an agent or ticket |
+| ← → | Active, Done, Dropped, Failed, All |
+| Enter, Esc | Open and close details |
+| `[` `]` | Status, Output, Deps, Log in the details |
+| `/` | Filter by name, app, role, folder or state |
+| `R` | Give the selected agent a role (orchestrator, driver) or remove it |
+| `x` `f` | Drop or fail the selected ticket (asks first) |
+| `?`, `q` | Help, quit |
 
 ## Configuration
 

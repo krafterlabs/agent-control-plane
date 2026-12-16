@@ -7,16 +7,14 @@ import (
 	"time"
 
 	"charm.land/bubbles/v2/textinput"
-	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 )
 
 func New(src Source, act Actions, theme Theme) *Model {
 	f := textinput.New()
 	f.Prompt = "/ "
-	return &Model{src: src, act: act, theme: theme, now: time.Now, w: 100, h: 30, filter: f,
-		loaded: map[string]Detail{}, loadErr: map[string]string{}, Interval: 2 * time.Second,
-		vp: viewport.New(viewport.WithWidth(40), viewport.WithHeight(10))}
+	return &Model{src: src, act: act, theme: theme, now: time.Now, w: 100, h: 30, filter: f, bucket: BUCKET_ACTIVE,
+		loaded: map[string]Detail{}, loadErr: map[string]string{}, Interval: 2 * time.Second}
 }
 
 func (m *Model) Init() tea.Cmd {
@@ -27,7 +25,6 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.w, m.h = msg.Width, msg.Height
-		m.syncViewport()
 		return m, nil
 	case tickMsg:
 		m.clock = time.Time(msg)
@@ -39,12 +36,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.refreshErr = nil
-		m.snap, m.have, m.agentsOK = cleanSnapshot(msg.Snap), true, false
+		m.snap, m.have, m.rowsOK = cleanSnapshot(msg.Snap), true, false
 		m.normalizeSelection()
-		if t, ok := m.selected(); ok && m.tab > 0 {
-			return m, m.loadDetail(t.ID)
-		}
-		return m, nil
+		return m, m.loadSelected()
 	case DetailMsg:
 		if msg.Err != nil {
 			m.loadErr[msg.ID] = clean(msg.Err.Error(), false)
@@ -52,7 +46,6 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			delete(m.loadErr, msg.ID)
 			m.loaded[msg.ID] = cleanDetail(msg.D)
 		}
-		m.syncViewport()
 		return m, nil
 	case ActionMsg:
 		if msg.Err != nil {
@@ -99,31 +92,22 @@ func (m *Model) loadDetail(id string) tea.Cmd {
 	}
 }
 
-func (m *Model) list(p pane) []row {
+func (m *Model) list() []row {
 	q := strings.ToLower(strings.TrimSpace(m.filter.Value()))
-	if p == paneAgents {
-		if !m.agentsOK || m.agentsFor != q {
-			m.agents = agentRows(m.snap.Tickets, m.snap.Sessions, q, m.theme.glyphs(), m.showAll || q != "")
-			m.agentsFor, m.agentsOK = q, true
-		}
-		return m.agents
+	if !m.rowsOK || m.rowsFor != q {
+		m.rows = agentRows(m.snap, q, m.theme.glyphs(), m.bucket)
+		m.rowsFor, m.rowsOK = q, true
 	}
-	var out []row
-	for _, t := range m.snap.Tickets {
-		if queuedState(t.State) && matches(t, q) {
-			out = append(out, row{Ticket: t, match: true})
-		}
-	}
-	return out
+	return m.rows
 }
 
-func (m *Model) index(p pane) int {
-	first, firstMatch := -1, -1
-	for i, r := range m.list(p) {
-		if r.session {
+func (m *Model) index() int {
+	first, firstMatch, firstTicket := -1, -1, -1
+	for i, r := range m.list() {
+		if r.note != "" {
 			continue
 		}
-		if r.ID == m.sel[p] {
+		if r.key == m.sel {
 			return i
 		}
 		if first < 0 {
@@ -132,75 +116,71 @@ func (m *Model) index(p pane) int {
 		if firstMatch < 0 && r.match {
 			firstMatch = i
 		}
+		if firstTicket < 0 && r.match && !r.session {
+			firstTicket = i
+		}
 	}
-	if firstMatch >= 0 {
+	switch {
+	case firstTicket >= 0:
+		return firstTicket
+	case firstMatch >= 0:
 		return firstMatch
 	}
 	return first
 }
 
-func (m *Model) selected() (Ticket, bool) {
-	panes := []pane{m.focus}
-	if m.focus == paneHealth {
-		panes = []pane{paneAgents, paneQueue}
+func (m *Model) selected() (row, bool) {
+	if i := m.index(); i >= 0 {
+		return m.list()[i], true
 	}
-	for _, p := range panes {
-		if i := m.index(p); i >= 0 {
-			return m.list(p)[i].Ticket, true
-		}
-	}
-	return Ticket{}, false
+	return row{}, false
 }
 
 func (m *Model) normalizeSelection() {
-	for _, p := range []pane{paneAgents, paneQueue} {
-		id := ""
-		if i := m.index(p); i >= 0 {
-			id = m.list(p)[i].ID
-		}
-		m.sel[p] = id
+	if r, ok := m.selected(); ok {
+		m.sel = r.key
+	} else {
+		m.sel = ""
 	}
 }
 
 func (m *Model) move(delta int) {
-	var seq []row
-	var owner []pane
-	for _, p := range []pane{paneAgents, paneQueue} {
-		for _, r := range m.list(p) {
-			if r.session {
-				continue
-			}
-			seq = append(seq, r)
-			owner = append(owner, p)
-		}
-	}
-	if len(seq) == 0 {
+	l := m.list()
+	i := m.index()
+	if i < 0 {
 		return
 	}
-	cur := -1
-	if m.focus != paneHealth {
-		if at := m.index(m.focus); at >= 0 {
-			id := m.list(m.focus)[at].ID
-			for i := range seq {
-				if seq[i].ID == id && owner[i] == m.focus {
-					cur = i
-				}
-			}
+	for j := i + delta; j >= 0 && j < len(l); j += delta {
+		if l[j].note == "" {
+			m.sel, m.scroll = l[j].key, 0
+			return
 		}
 	}
-	next := cur + delta
-	if cur < 0 && delta < 0 {
-		next = len(seq) - 1
+}
+
+func (m *Model) setBucket(step int) {
+	at := 0
+	for i, b := range BUCKETS {
+		if b.key == m.bucket {
+			at = i
+		}
 	}
-	next = min(max(next, 0), len(seq)-1)
-	m.focus = owner[next]
-	m.sel[owner[next]] = seq[next].ID
+	m.bucket = BUCKETS[(at+step+len(BUCKETS))%len(BUCKETS)].key
+	m.rowsOK, m.sel, m.scroll = false, "", 0
+	m.normalizeSelection()
+}
+
+func (m *Model) show(view string) {
+	m.view, m.scroll, m.detail = view, 0, false
 }
 
 func (m *Model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	k := msg.String()
 	if m.modal != nil {
 		return m.modalKey(msg, k)
+	}
+	if m.picker != nil {
+		return m.pickerKey(k)
 	}
 	if m.filtering {
 		switch k {
@@ -217,7 +197,6 @@ func (m *Model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			} else {
 				m.move(1)
 			}
-			m.syncViewport()
 			return m, m.loadSelected()
 		default:
 			var cmd tea.Cmd
@@ -238,85 +217,148 @@ func (m *Model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		switch {
 		case m.help:
 			m.help = false
-		case m.view != "":
-			m.view = ""
+		case m.view != VIEW_AGENTS:
+			m.show(VIEW_AGENTS)
 		case m.detail:
-			m.detail = false
+			m.detail, m.scroll = false, 0
 		case m.filter.Value() != "":
 			m.filter.SetValue("")
 			m.normalizeSelection()
 		}
-	case "g":
-		if m.view == "graph" {
-			m.view = ""
-		} else {
-			m.view = "graph"
+	case "1", "2", "3", "4":
+		m.show(VIEWS[k[0]-'1'].key)
+	case "g", "c":
+		to := VIEW_GRAPH
+		if k == "c" {
+			to = VIEW_CONFIG
 		}
-	case "c":
-		if m.view == "config" {
-			m.view = ""
-		} else {
-			m.view = "config"
+		if m.view == to {
+			to = VIEW_AGENTS
 		}
-	case "tab":
-		m.view = ""
-		m.focus = (m.focus + 1) % 3
-	case "shift+tab":
-		m.view = ""
-		m.focus = (m.focus + 2) % 3
-	case "1", "2", "3":
-		m.view = ""
-		m.focus = pane(k[0] - '1')
+		m.show(to)
+	case "tab", "shift+tab":
+		step := 1
+		if k == "shift+tab" {
+			step = len(VIEWS) - 1
+		}
+		for i, v := range VIEWS {
+			if v.key == m.view {
+				m.show(VIEWS[(i+step)%len(VIEWS)].key)
+				break
+			}
+		}
+	case "pgdown", "pgup":
+		step := max((m.h-6)/2, 1)
+		if k == "pgup" {
+			step = -step
+		}
+		m.scroll = max(m.scroll+step, 0)
+		m.Render()
 	case "up", "k":
 		m.move(-1)
+		return m, m.loadSelected()
 	case "down", "j":
 		m.move(1)
+		return m, m.loadSelected()
+	case "left", "h", "right", "l":
+		if m.view == VIEW_AGENTS {
+			step := 1
+			if k == "left" || k == "h" {
+				step = -1
+			}
+			m.setBucket(step)
+			return m, m.loadSelected()
+		}
 	case "enter":
-		if m.w < 60 {
-			m.detail = true
+		if _, ok := m.selected(); ok && m.view == VIEW_AGENTS {
+			m.detail, m.scroll = true, 0
 		}
 		return m, m.loadSelected()
-	case "[":
-		m.tab = (m.tab + len(detailTabs) - 1) % len(detailTabs)
-		return m, m.loadSelected()
-	case "]":
-		m.tab = (m.tab + 1) % len(detailTabs)
+	case "[", "]":
+		step := 1
+		if k == "[" {
+			step = len(detailTabs) - 1
+		}
+		m.tab, m.scroll = (m.tab+step)%len(detailTabs), 0
 		return m, m.loadSelected()
 	case "r":
 		return m, m.refresh()
 	case "/":
+		m.show(VIEW_AGENTS)
 		m.filtering = true
 		return m, m.filter.Focus()
 	case "a":
-		m.showAll, m.agentsOK = !m.showAll, false
+		if m.bucket == BUCKET_ALL {
+			m.bucket = BUCKET_ACTIVE
+		} else {
+			m.bucket = BUCKET_ALL
+		}
+		m.rowsOK = false
 		m.normalizeSelection()
-		m.syncViewport()
 		return m, m.loadSelected()
+	case "R":
+		m.openPicker()
 	case "x", "f":
 		m.openModal(k)
-	}
-	m.syncViewport()
-	if k == "up" || k == "down" || k == "j" || k == "k" || k == "tab" || k == "shift+tab" || k == "1" || k == "2" || k == "3" {
-		return m, m.loadSelected()
 	}
 	return m, nil
 }
 
+func (m *Model) openPicker() {
+	r, ok := m.selected()
+	switch {
+	case !ok || m.act == nil || m.view != VIEW_AGENTS:
+	case Layout(m.w, m.h, m.detail).Mode == ModeTiny:
+		m.notice = "window too small to choose a role; make it taller"
+	case !r.session:
+		m.notice = "a worker's role comes from its ticket: acp launch ROLE --text ..."
+	case r.sess.State != "live" || r.sess.PID == 0:
+		m.notice = "only an agent that is running outside ACP can be given a role here"
+	default:
+		s := r.sess
+		m.picker = &s
+	}
+}
+
+func (m *Model) pickerKey(k string) (tea.Model, tea.Cmd) {
+	role, ok := map[string]string{"o": "orchestrator", "d": "driver", "n": ""}[k]
+	if k == "esc" || k == "ctrl+c" {
+		m.picker = nil
+		m.notice = "cancelled"
+	}
+	if !ok {
+		return m, nil
+	}
+	req := RoleRequest{PID: m.picker.PID, Birth: m.picker.Birth, Role: role}
+	m.picker = nil
+	act := m.act
+	return m, func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		return ActionMsg{Err: act.SetRole(ctx, req)}
+	}
+}
+
 func (m *Model) loadSelected() tea.Cmd {
-	if m.tab == 0 || m.tab == 2 {
+	if !m.detail || m.tab == 0 || m.tab == 2 {
 		return nil
 	}
-	if t, ok := m.selected(); ok {
-		return m.loadDetail(t.ID)
+	if r, ok := m.selected(); ok && !r.session {
+		return m.loadDetail(r.ID)
 	}
 	return nil
 }
 
 func (m *Model) openModal(k string) {
-	t, ok := m.selected()
-	if !ok || m.act == nil {
+	r, ok := m.selected()
+	if !ok || m.act == nil || m.view != VIEW_AGENTS {
 		return
 	}
+	if r.session {
+		m.notice = "x and f work on tickets; press R to change this agent's role"
+		return
+	}
+	t := r.Ticket
 	switch t.State {
 	case "closed", "failed", "dropped":
 		m.notice = t.ID + " is already " + t.State
@@ -358,19 +400,6 @@ func (m *Model) modalKey(msg tea.KeyPressMsg, k string) (tea.Model, tea.Cmd) {
 	m.modal.reason, cmd = m.modal.reason.Update(msg)
 	m.modal.problem = ""
 	return m, cmd
-}
-
-func (m *Model) syncViewport() {
-	f := Layout(m.w, m.h, m.detail)
-	w, h := f.Detail.W-2, f.Detail.H-4
-	if w < 1 || h < 1 {
-		return
-	}
-	m.vp.SetWidth(w)
-	m.vp.SetHeight(h)
-	if t, ok := m.selected(); ok {
-		m.vp.SetContent(m.tabText(t))
-	}
 }
 
 func (m *Model) age() string {

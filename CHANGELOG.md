@@ -4,6 +4,22 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-16
+
+### Changed
+- The dashboard is redesigned around one full-width list of agents. Four screens are named at the top: Agents, Graph, Setup and Config (`1` to `4` or Tab). Details open with Enter and close with Esc ([ADR 0046](docs/ADR.md#0046-the-dashboard-is-one-list-with-named-screens)).
+- Status filters are on screen: Active, Done, Dropped, Failed, All, switched with the left and right arrows.
+- Each row shows the app (Claude Code, Codex, Gemini, ...), role, model and age.
+- The Graph screen draws each ticket under the ticket it waits for.
+- The Output tab of a finished worker shows its report instead of `terminal: target gone`.
+- Quota without a recorded reading is one line instead of a column of `Unknown`.
+
+### Added
+- Agents running on the machine without an ACP role appear in the list, with their folder.
+- Press `R` on a running agent to make it an orchestrator or a driver, or to remove its role. Managed workers are refused.
+- Sub-agents appear under the agent or ticket that started them.
+- A Setup screen shows, per app, whether the CLI is found and whether ACP's roles, skills and hooks are installed.
+
 ## [0.5.3] - 2026-12-16
 
 ### Changed

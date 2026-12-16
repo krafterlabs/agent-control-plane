@@ -1,24 +1,32 @@
 package tui
 
 import (
+	"fmt"
 	"sort"
 	"strings"
+	"time"
+
+	"acp/internal/constants"
 )
 
-func agentRows(tickets []Ticket, sessions []Session, query string, g glyphs, all bool) []row {
-	f := newForest(tickets, sessions)
-	f.all = all
+func agentRows(snap Snapshot, query string, g glyphs, bucket string) []row {
+	f := newForest(snap.Tickets, snap.Sessions)
+	f.bucket, f.now = bucket, snap.At
+	if query != "" {
+		f.bucket = BUCKET_ALL
+	}
+	f.subs = subsByParent(snap.Native)
 	var roots []branch
-	for _, s := range sessions {
+	for _, s := range snap.Sessions {
 		if _, merged := f.merged[s.ID]; !merged {
-			if b, ok := f.grow(sessionKey(s.ID), row{Ticket: Ticket{ID: s.ID, Role: s.Role, State: s.State}, session: true}, query); ok {
+			if b, ok := f.grow(sessionKey(s.ID), sessionRow(s), query); ok {
 				roots = append(roots, b)
 			}
 		}
 	}
-	for _, t := range tickets {
+	for _, t := range snap.Tickets {
 		if f.parent[t.ID] == "" {
-			if b, ok := f.grow(ticketKey(t.ID), row{Ticket: t}, query); ok {
+			if b, ok := f.grow(ticketKey(t.ID), ticketRow(t), query); ok {
 				roots = append(roots, b)
 			}
 		}
@@ -28,6 +36,24 @@ func agentRows(tickets []Ticket, sessions []Session, query string, g glyphs, all
 	for _, b := range roots {
 		out = append(out, b.row)
 		out = appendKids(out, b.kids, nil, g)
+	}
+	return out
+}
+
+func sessionRow(s Session) row {
+	return row{Ticket: Ticket{ID: s.ID, Role: s.Role, State: s.State, Provider: s.App}, sess: s, key: sessionKey(s.ID), session: true}
+}
+
+func ticketRow(t Ticket) row { return row{Ticket: t, key: ticketKey(t.ID)} }
+
+func subsByParent(native []SubSummary) map[string]SubSummary {
+	out := map[string]SubSummary{}
+	for _, n := range native {
+		s := out[n.Parent]
+		s.Done += n.Done
+		s.Stale += n.Stale
+		s.Subs = append(s.Subs, n.Subs...)
+		out[n.Parent] = s
 	}
 	return out
 }
@@ -69,25 +95,87 @@ func newForest(tickets []Ticket, sessions []Session) forest {
 func (f forest) grow(key string, r row, query string) (branch, bool) {
 	b := branch{row: r}
 	for _, t := range f.kids[key] {
-		if k, ok := f.grow(ticketKey(t.ID), row{Ticket: t}, query); ok {
+		if k, ok := f.grow(ticketKey(t.ID), ticketRow(t), query); ok {
 			b.kids = append(b.kids, k)
 		}
 	}
 	liveFirst(b.kids)
-	b.row.match = matches(r.Ticket, query)
+	b.row.match = matches(r, query)
 	shown := b.row.match && f.visible(r)
 	b.live = r.session && r.State != "ended" || !r.session && !terminalState(r.State)
 	for _, k := range b.kids {
 		b.live = b.live || k.live
 	}
+	if shown && query == "" {
+		b.kids = append(f.subRows(r), b.kids...)
+	}
 	return b, shown || len(b.kids) > 0
 }
 
-func (f forest) visible(r row) bool {
-	if r.session {
-		return f.all || r.State != "ended"
+func (f forest) subRows(r row) []branch {
+	parent := r.ID
+	if !r.session {
+		parent = constants.SESSION_RUN_PREFIX + r.ID
 	}
-	return !queuedState(r.State) && (f.all || !terminalState(r.State))
+	s := f.subs[parent]
+	var out []branch
+	for _, sub := range s.Subs {
+		if sub.State != "running" {
+			continue
+		}
+		id := sub.ID
+		if len(id) > SUB_ID_WIDTH {
+			id = id[:SUB_ID_WIDTH]
+		}
+		note := "sub-agent " + id + "  running"
+		if !sub.Since.IsZero() && !f.now.IsZero() {
+			note += " " + shortDur(max(f.now.Sub(sub.Since), time.Duration(0)))
+		}
+		out = append(out, branch{row: row{note: note}})
+	}
+	var parts []string
+	if s.Done > 0 {
+		parts = append(parts, plural(s.Done, "sub-agent")+" finished")
+	}
+	if s.Stale > 0 {
+		parts = append(parts, plural(s.Stale, "sub-agent")+" silent")
+	}
+	if len(parts) > 0 {
+		out = append(out, branch{row: row{note: strings.Join(parts, ", ")}})
+	}
+	return out
+}
+
+func (f forest) visible(r row) bool {
+	if f.bucket == BUCKET_ALL {
+		return true
+	}
+	if r.session {
+		return f.bucket == BUCKET_ACTIVE && r.State != "ended"
+	}
+	return inBucket(r.State, f.bucket)
+}
+
+func inBucket(state, bucket string) bool {
+	switch bucket {
+	case BUCKET_ALL:
+		return true
+	case BUCKET_ACTIVE:
+		return !terminalState(state)
+	}
+	for _, b := range BUCKETS {
+		if b.key == bucket {
+			return b.state == state
+		}
+	}
+	return false
+}
+
+func plural(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
 }
 
 func appendKids(out []row, kids []branch, rails []string, g glyphs) []row {
@@ -97,7 +185,7 @@ func appendKids(out []row, kids []branch, rails []string, g glyphs) []row {
 			joint, rail = g.elbow, "   "
 		}
 		r := k.row
-		r.prefix = "  " + strings.Join(rails[max(len(rails)-treeMaxRails, 0):], "") + joint + " "
+		r.prefix = strings.Join(rails[max(len(rails)-TREE_MAX_RAILS, 0):], "") + joint + " "
 		out = append(out, r)
 		out = appendKids(out, k.kids, append(rails[:len(rails):len(rails)], rail), g)
 	}
@@ -119,14 +207,24 @@ func inCycle(id string, owner map[string]string) bool {
 	return false
 }
 
-func matches(t Ticket, query string) bool {
-	return query == "" || strings.Contains(strings.ToLower(t.ID+" "+t.Name+" "+t.Role+" "+t.Provider+" "+t.State+" "+stateLabels[t.State].word), query)
+func matches(r row, query string) bool {
+	if query == "" {
+		return true
+	}
+	t := r.Ticket
+	hay := strings.Join([]string{t.ID, t.Name, t.Role, t.Provider, appName(t.Provider), r.sess.Dir, t.State, stateLabels[t.State].word}, " ")
+	return strings.Contains(strings.ToLower(hay), query)
 }
-
-func queuedState(state string) bool { return state == "queued" || state == "stale" }
 
 func terminalState(state string) bool {
 	return state == "closed" || state == "failed" || state == "dropped"
+}
+
+func appName(provider string) string {
+	if n, ok := APP_NAMES[provider]; ok {
+		return n
+	}
+	return provider
 }
 
 func sessionKey(id string) string { return "s:" + id }

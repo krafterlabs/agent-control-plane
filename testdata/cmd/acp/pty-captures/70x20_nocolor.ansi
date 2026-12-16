@@ -1,20 +1,20 @@
-┌─ [1] Agents (1) ─────────┐┌─ T5eae31129a Update docs ──────────────┐
-│ 1 WAIT                   ││ [Status] Output Deps Log			│
-│  orchestrator  ex… ended ││                                        │
-│>   └─ WAIT  Update do… 6s││ State    WAIT [####-] reported		│
-│                          ││ Reason   -                             │
-│                          ││ Activity unknown (no signal yet)		│
-└──────────────────────────┘│ Role     implementer			│
-┌─ [2] Queue (1) ──────────┐│ Provider custom                        │
-│  WAIT  Package build   6s││ Model    any                           │
-│                          ││ Effort   -                             │
-└──────────────────────────┘│ Profile  gen                           │
-┌─ [3] Health ─────────────┐│ Owner    ext-629970-7123916		│
-│ tmux · 0s ago            ││ Scope    x/**                          │
-│ 2 WAIT                   ││ Attempt  att-6a3632fcaf · generation 1 │
-│ claude Unknown           ││ Started  6s ago                        │
-│ codex Unknown            ││ Updated  6s ago                        │
-│ custom Unknown           ││                                        │
-│ gemini off               ││                                        │
-└──────────────────────────┘└────────────────────────────────────────┘
- Tab pane  ↑↓ select  x drop  ? help  q quit  acp dev · tmux · 0s ago
+ [1 Agents]  2 Graph   3 Setup   4 Config                     acp dev
+┌─ Agents ───────────────────────────────────────────────────────────┐
+│ [Active 2]  Done 0   Dropped 0   Failed 0   All 3			│
+│  STATUS  AGENT                                                AGE  │
+│  ended  ext-860692-10096750  orchestrator                          │
+│> ├─ WAIT   Update docs                                        6s   │
+│  └─ WAIT   Package build                                      6s   │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+└────────────────────────────────────────────────────────────────────┘
+ quota not recorded (acp quota record claude 47)
+ Enter details  / filter  ↑↓ select  ? help  q quit	tmux · 0s ago

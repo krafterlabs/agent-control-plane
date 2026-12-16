@@ -2,208 +2,185 @@ package tui
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/x/ansi"
+	"acp/internal/constants"
 )
 
-func (m *Model) paneBox(p pane, w, h int) []string {
-	title := paneTitles[p]
-	if p != paneHealth {
-		title += fmt.Sprintf(" (%d)", ticketCount(m.list(p)))
-	}
-	if m.filter.Value() != "" && p != paneHealth {
-		title += " /" + m.filter.Value()
-	}
+func (m *Model) listBox(w, h int) []string {
 	inner := h - 2
-	var lines []string
-	switch p {
-	case paneHealth:
-		lines = m.healthLines(w-2, inner)
-		if len(lines) > inner && inner > 0 {
-			lines = lines[1:]
+	lines := []string{m.bucketLine(w - 2)}
+	l := m.list()
+	switch {
+	case !m.have:
+		lines = append(lines, "", m.theme.Muted(" loading..."))
+	case len(l) == 0:
+		lines = append(lines, "")
+		for _, s := range m.emptyLines() {
+			lines = append(lines, m.theme.Muted(" "+s))
 		}
 	default:
-		lines = m.rows(p, w-2, inner)
+		c := columnsFor(w - 2)
+		lines = append(lines, m.theme.Muted(c.line(m.theme.glyphs().ell, " ", "STATUS  AGENT", "ROLE", "APP", "MODEL", "AGE")))
+		room := max(inner-len(lines), 1)
+		idx := m.index()
+		off := 0
+		if len(l) > room {
+			off = min(max(idx-room/2, 0), len(l)-room)
+		}
+		for i := off; i < len(l) && i < off+room; i++ {
+			lines = append(lines, m.rowLine(l[i], c, i == idx))
+		}
 	}
-	return m.theme.box(w, h, title, lines, m.focus == p)
+	title := "Agents"
+	if q := m.filter.Value(); q != "" {
+		title += "  /" + q
+	}
+	return m.theme.box(w, h, title, lines, !m.detail)
 }
 
-func (m *Model) rows(p pane, w, inner int) []string {
-	l := m.list(p)
-	if len(l) == 0 {
-		if !m.have {
-			return []string{m.theme.Muted(" loading...")}
-		}
-		if hint := m.finishedHint(p); hint != "" {
-			return []string{m.theme.Muted(" nothing active"), m.theme.Muted(" " + hint)}
-		}
-		return []string{m.theme.Muted(" none")}
+func (m *Model) emptyLines() []string {
+	switch {
+	case m.filter.Value() != "":
+		return []string{"Nothing matches. Esc clears the filter."}
+	case len(m.snap.Tickets) == 0:
+		return []string{"No agents yet.", "Start Claude Code, Codex or Gemini and it appears here.", "Delegate work with: acp launch ROLE --text ..."}
+	case m.bucket == BUCKET_ACTIVE:
+		return []string{"Nothing is running right now.", "Use the right arrow to see Done, Dropped and Failed."}
 	}
-	var out []string
-	rowCap := inner
-	if p == paneAgents && inner > 1 {
-		out = append(out, m.agentsSummary(l, w))
-		rowCap--
+	return []string{"No tickets here. Left and right arrows switch the list."}
+}
+
+func (m *Model) bucketLine(w int) string {
+	var parts []string
+	for _, b := range BUCKETS {
+		n := m.countIn(b.key)
+		s := fmt.Sprintf(" %s %d ", b.title, n)
+		if b.key == m.bucket {
+			s = m.theme.Paint("FOCUS", "["+strings.TrimSpace(s)+"]")
+		}
+		parts = append(parts, s)
 	}
-	idx := m.index(p)
-	off := 0
-	if len(l) > rowCap {
-		off = min(max(idx-rowCap/2, 0), len(l)-rowCap)
-		if idx >= 0 && idx == lastTicketRow(l) {
-			off = min(idx, len(l)-rowCap)
+	return fit(" "+strings.Join(parts, " "), w, m.theme.glyphs().ell)
+}
+
+func (m *Model) countIn(bucket string) int {
+	n := 0
+	for _, t := range m.snap.Tickets {
+		if inBucket(t.State, bucket) {
+			n++
 		}
 	}
-	for i := off; i < len(l) && i < off+rowCap; i++ {
-		if l[i].session {
-			out = append(out, m.sessionLine(l[i], w))
-		} else {
-			out = append(out, m.ticketLine(l[i], p, i == idx, w))
+	for _, s := range m.snap.Sessions {
+		if s.Ticket == "" && (bucket == BUCKET_ALL || bucket == BUCKET_ACTIVE && s.State == "live") {
+			n++
+		}
+	}
+	return n
+}
+
+func columnsFor(w int) columns {
+	c := columns{age: 4}
+	if w >= 72 {
+		c.app = 11
+	}
+	if w >= 100 {
+		c.role = 12
+	}
+	if w >= 126 {
+		c.model = 14
+	}
+	c.name = w - 3
+	for _, x := range []int{c.role, c.app, c.model, c.age} {
+		if x > 0 {
+			c.name -= x + 2
+		}
+	}
+	c.name = max(c.name, 8)
+	return c
+}
+
+func (c columns) line(ell, mark, name, role, app, model, age string) string {
+	out := mark + " " + fit(name, c.name, ell)
+	for _, x := range []struct {
+		w int
+		s string
+	}{{c.role, role}, {c.app, app}, {c.model, model}, {c.age, age}} {
+		if x.w > 0 {
+			out += "  " + fit(x.s, x.w, ell)
 		}
 	}
 	return out
 }
 
-func (m *Model) sessionLine(r row, w int) string {
-	word, tok := Label(r.State)
-	left := fit("  "+r.Role+"  "+r.ID, w-2-strWidth(word), m.theme.glyphs().ell)
-	return left + " " + m.theme.Paint(tok, word)
-}
-
-func (m *Model) ticketLine(t row, p pane, current bool, w int) string {
-	g := m.theme.glyphs()
-	word, tok := Label(t.State)
+func (m *Model) rowLine(r row, c columns, current bool) string {
+	if r.note != "" {
+		return "  " + m.theme.Muted(r.prefix+r.note)
+	}
 	mark := " "
-	if current && (m.focus == p || m.focus == paneHealth) {
-		mark = g.sel
+	if current {
+		mark = m.theme.Paint("FOCUS", m.theme.glyphs().sel)
 	}
-	name := t.Name
-	if name == "" {
-		name = t.ID
-	}
-	line := mark + " " + t.prefix + m.theme.Paint(tok, pad(word, 5)) + " "
-	if aw, at := ActivityLabel(t.Activity); aw != "" && w >= activityMinWidth {
-		line += m.theme.Paint(at, pad(aw, 7)) + " "
-	}
-	room := w - strWidth(t.prefix)
-	meta := rowMeta(t.Ticket, name, room, g.ell, m.snap.At)
-	if t.prefix != "" && t.Role != "" {
-		long := t.Role + "  " + name
-		longMeta := rowMeta(t.Ticket, long, room, g.ell, m.snap.At)
-		used := strWidth(line + long)
-		if longMeta != "" {
-			used += 1 + strWidth(longMeta)
+	word, tok := Label(r.State)
+	name := r.prefix + m.theme.Paint(tok, pad(word, 5)) + "  "
+	role, age := orDash(r.Role), ticketElapsed(r.Ticket, m.snap.At)
+	if r.session {
+		name += sessionName(r.sess)
+		if r.Role == "" {
+			role = "no role"
 		}
-		if used <= w-1 && (longMeta != "" || meta == "") {
-			name, meta = long, longMeta
+	} else {
+		label := r.Name
+		if label == "" {
+			label = r.ID
+		}
+		name += label
+		if aw, at := ActivityLabel(r.Activity); aw != "" && r.Activity.State != constants.ACTIVITY_UNKNOWN {
+			name += "  " + m.theme.Paint(at, aw)
 		}
 	}
-	line += name
-	if meta != "" {
-		line = fit(line, w-1-strWidth(meta), g.ell) + " " + m.theme.Muted(meta)
+	if c.role == 0 && r.session {
+		name += "  " + role
 	}
-	if current && m.focus == p {
-		return m.theme.Paint("FOCUS", mark) + line[len(mark):]
+	model := r.Model
+	if model != "" && r.Effort != "" {
+		model += " " + r.Effort
 	}
-	return line
+	return c.line(m.theme.glyphs().ell, mark, name, role, appName(r.Provider), model, age)
 }
 
-func (m *Model) agentsSummary(rs []row, w int) string {
-	counts := map[string]int{}
-	for _, t := range rs {
-		if t.session {
-			continue
-		}
-		word, _ := Label(t.State)
-		counts[word]++
+func sessionName(s Session) string {
+	if s.Dir != "" {
+		return filepath.Base(s.Dir)
 	}
-	var parts []string
-	for _, k := range []string{"RUN", "WAIT", "HOLD", "FAIL", "DONE", "DROP", "STALE"} {
-		if counts[k] > 0 {
-			parts = append(parts, m.theme.Paint(k, fmt.Sprintf("%d %s", counts[k], k)))
-		}
-	}
-	if hint := m.finishedHint(paneAgents); hint != "" {
-		parts = append(parts, m.theme.Muted(hint))
-	}
-	return fit(" "+strings.Join(parts, " "+m.dot()+" "), w, m.theme.glyphs().ell)
+	return s.ID
 }
 
-func (m *Model) finishedHint(p pane) string {
-	if p != paneAgents || m.showAll || strings.TrimSpace(m.filter.Value()) != "" {
-		return ""
-	}
-	n := 0
-	for _, t := range m.snap.Tickets {
-		if terminalState(t.State) {
-			n++
-		}
-	}
-	if n == 0 {
-		return ""
-	}
-	return fmt.Sprintf("a show finished (%d)", n)
-}
-
-func (m *Model) healthLines(w, inner int) []string {
+func (m *Model) statusLine(w int) string {
 	if !m.have {
-		return []string{m.theme.Muted(" waiting for first snapshot")}
-	}
-	counts := map[string]int{}
-	for _, t := range m.snap.Tickets {
-		w, _ := Label(t.State)
-		counts[w]++
+		return fit(m.theme.Muted(" waiting for first snapshot"), w, "")
 	}
 	var parts []string
-	for _, k := range []string{"RUN", "WAIT", "HOLD", "FAIL", "DONE", "DROP", "STALE"} {
-		if counts[k] > 0 {
-			word, tok := k, k
-			parts = append(parts, m.theme.Paint(tok, fmt.Sprintf("%d %s", counts[k], word)))
-		}
-	}
-	if len(parts) == 0 {
-		parts = []string{"idle"}
-	}
-	age := m.age()
-	state := m.snap.Host + " " + m.dot() + " " + age
 	if m.refreshErr != nil {
-		state = m.theme.Paint("STALE", "STALE") + " " + m.snap.Host + " " + m.dot() + " last good " + age
+		parts = append(parts, m.theme.Paint("STALE", "STALE")+" refresh failed, last good "+m.age())
 	}
-	lines := []string{" " + state}
-	cur := ""
-	for _, p := range parts {
-		next := p
-		if cur != "" {
-			next = cur + " " + m.dot() + " " + p
-		}
-		if cur != "" && strWidth(next)+1 > w {
-			lines = append(lines, " "+cur)
-			cur = p
-		} else {
-			cur = next
-		}
-	}
-	lines = append(lines, " "+cur)
 	if m.snap.Degraded != "" {
-		lines = append(lines, " "+m.theme.Paint("HOLD", "HOLD")+" "+m.snap.Degraded)
+		parts = append(parts, m.theme.Paint("HOLD", "HOLD")+" "+m.snap.Degraded)
 	}
 	if q := m.quotaParts(); len(q) > 0 {
-		if len(lines)+len(q) <= inner {
-			for _, p := range q {
-				lines = append(lines, " "+p)
-			}
-		} else {
-			lines = append(lines, " quota "+strings.Join(q, " "+m.dot()+" "))
-		}
+		parts = append(parts, "quota "+strings.Join(q, " "+m.dot()+" "))
+	} else if len(m.snap.Quota) > 0 {
+		parts = append(parts, m.theme.Muted("quota not recorded (acp quota record claude 47)"))
 	}
 	if u := m.usageParts(); len(u) > 0 {
-		lines = append(lines, " usage "+strings.Join(u, " "+m.dot()+" "))
+		parts = append(parts, "usage "+strings.Join(u, " "+m.dot()+" "))
 	}
 	if m.snap.Advisor != "" && m.snap.Advisor != "off" {
-		lines = append(lines, " advisor "+m.snap.Advisor)
+		parts = append(parts, "advisor "+m.snap.Advisor)
 	}
-	return lines
+	return fit(" "+strings.Join(parts, "   "), w, m.theme.glyphs().ell)
 }
 
 func (m *Model) usageParts() []string {
@@ -228,89 +205,12 @@ func (m *Model) usageParts() []string {
 func (m *Model) quotaParts() []string {
 	var out []string
 	for _, q := range m.snap.Quota {
-		if q.Off {
-			out = append(out, q.Provider+" "+m.theme.Muted("off"))
-			continue
-		}
-		if !q.Known {
-			out = append(out, q.Provider+" "+m.theme.Muted("Unknown"))
+		if q.Off || !q.Known {
 			continue
 		}
 		out = append(out, q.Provider+" "+m.theme.Paint(Severity(q.Percent, q.Ceiling), fmt.Sprintf("%d%%", q.Percent)))
 	}
 	return out
-}
-
-func ticketCount(rs []row) int {
-	n := 0
-	for _, r := range rs {
-		if !r.session {
-			n++
-		}
-	}
-	return n
-}
-
-func lastTicketRow(rs []row) int {
-	for i := len(rs) - 1; i >= 0; i-- {
-		if !rs[i].session {
-			return i
-		}
-	}
-	return -1
-}
-
-func rowSpec(t Ticket, budget int, ell string) string {
-	if t.Provider == "" || budget < strWidth(t.Provider) {
-		return ""
-	}
-	eff := ""
-	if t.Effort != "" {
-		eff = " " + t.Effort
-	}
-	if t.Model == "" {
-		if strWidth(t.Provider+eff) <= budget {
-			return t.Provider + eff
-		}
-		return t.Provider
-	}
-	head := t.Provider + "/"
-	if full := head + t.Model + eff; strWidth(full) <= budget {
-		return full
-	}
-	for _, e := range []string{eff, ""} {
-		if room := budget - strWidth(head+e); room >= 2 {
-			return head + ansi.Truncate(t.Model, room, ell) + e
-		}
-	}
-	return t.Provider
-}
-
-func rowSpecFor(t Ticket, name string, w int, ell string) string {
-	spec := rowSpec(t, w-1-8-strWidth(name), ell)
-	if t.Model == "" && t.Effort == "" || spec != "" && (t.Effort == "" || strings.HasSuffix(spec, t.Effort)) {
-		return spec
-	}
-	return rowSpec(t, w-1-8-min(strWidth(name), 10), ell)
-}
-
-func rowMeta(t Ticket, name string, w int, ell string, ref time.Time) string {
-	elapsed := ticketElapsed(t, ref)
-	reserve := 0
-	if elapsed != "" {
-		reserve = strWidth(elapsed) + 1
-	}
-	spec := rowSpecFor(t, name, w-reserve, ell)
-	switch {
-	case spec != "" && elapsed != "":
-		return spec + " " + elapsed
-	case spec != "":
-		return spec
-	case elapsed != "" && w-1-strWidth(elapsed) >= 12:
-		return elapsed
-	default:
-		return ""
-	}
 }
 
 func ticketElapsed(t Ticket, ref time.Time) string {

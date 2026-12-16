@@ -13,6 +13,7 @@ import (
 	"acp/internal/app"
 	"acp/internal/graph"
 	"acp/internal/monitor"
+	"acp/internal/proc"
 	"acp/internal/session"
 	"acp/internal/store"
 	"acp/internal/task"
@@ -96,13 +97,17 @@ func (d dashSource) Snapshot(ctx context.Context) (tui.Snapshot, error) {
 		snap.Degraded = strings.TrimPrefix(snap.Degraded+"; terminal inventory unavailable", "; ")
 	}
 	snap.Sessions = dashSessions(session.ProcFS{}, obs, ierr, sessions, ts)
-	for _, p := range monitor.Summarize(native, time.Now(), 10*time.Minute) {
-		name := p.ACPSession
-		if name == "" {
-			name = p.Parent
+	if d.scan != nil {
+		if running, err := d.a.Sess.Agents(ctx, d.scan, agentNames(d.a)); err == nil {
+			births := map[string]string{}
+			for _, s := range sessions {
+				births[s.ID] = s.Birth
+			}
+			snap.Sessions = withRunningAgents(snap.Sessions, births, running, proc.Cwd)
 		}
-		snap.Native = append(snap.Native, tui.SubSummary{Parent: name, Running: p.Running, Done: p.Done, Stale: p.Stale, Source: p.Source})
 	}
+	snap.Native = subSummaries(monitor.Summarize(native, time.Now(), 10*time.Minute))
+	snap.Apps = d.appStatuses()
 	snap.Quota = d.quotaEntries(ctx)
 	snap.Routes = d.routeEntries()
 	snap.Installed = d.installedEntries()
@@ -165,7 +170,7 @@ func cmdTUI(ctx context.Context, args []string, io IO) (int, error) {
 		return ExitError, err
 	}
 	defer a.Close()
-	src := dashSource{a: a, usage: &usageCache{}, getenv: io.Getenv}
+	src := dashSource{a: a, usage: &usageCache{}, getenv: io.Getenv, scan: agentScanner(io.Getenv)}
 	m := tui.New(src, src, tui.ThemeFromEnv(io.Getenv, *ascii))
 	if _, err := tea.NewProgram(m).Run(); err != nil {
 		return ExitError, err

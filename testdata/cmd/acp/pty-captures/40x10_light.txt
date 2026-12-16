@@ -1,5 +1,5 @@
  acp dev
- > WAIT T5eae31129a Update docs
+ > WAIT T39bc82102b Update docs
 
 
 
@@ -7,4 +7,4 @@
 
 
 
- ? help  q quit acp dev · tmux · 0s ago
+ ? help  q quit           tmux · 0s ago

@@ -63,13 +63,3 @@ func TestFramesWithoutActivityAreUnchanged(t *testing.T) {
 		t.Fatal("a frame without activity readings shows a heuristic mark")
 	}
 }
-
-func TestNarrowAgentsPaneKeepsNamesOverActivity(t *testing.T) {
-	m, _, _ := newModel(t, withActivity(), Theme{NoColor: true}, 100, 28)
-	out := m.Render()
-	for _, l := range strings.Split(out, "\n") {
-		if strings.Contains(l, "Update do") && strings.Contains(l, "idle") {
-			t.Fatalf("a 36 column agents pane must keep the task name:\n%s", out)
-		}
-	}
-}

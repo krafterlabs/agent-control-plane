@@ -46,7 +46,7 @@ flowchart TD
 
 - **cmd/acp** is the entry point. It holds nothing but `main`, so the whole program is testable from `cli`.
 - **cli** parses commands, enrolls the caller, enforces roles, calls the backend and prints. It supplies the `Source` and `Actions` the dashboard uses.
-- **tui** is the Bubble Tea v2 dashboard: panes for agents, queue and health, tabs for status, output, deps and log. The agents pane is a tree of enrolled sessions and the tickets they own, built by a pure function (`tree.go`) from the snapshot; `cli` links each session to its ticket and asks `session.Liveness` whether it is live. `View` does no I/O and all text from tickets and sessions is cleaned before display.
+- **tui** is the Bubble Tea v2 dashboard: four screens (Agents, Graph, Setup, Config). Agents is a filterable tree of agent sessions, the tickets they own and their sub-agents, built by a pure function (`tree.go`) from the snapshot; details (status, output, deps, log) open on demand. `cli` collects the snapshot: it links each session to its ticket, asks `session.Liveness` whether it is live, adds agent processes found by `session.Manager.Agents` and reads per-app install state from `install`. Role changes go through `Actions.SetRole` to `session.Manager.Assign` (ADR 0046). `View` does no I/O and all text from tickets and sessions is cleaned before display.
 - **app** is the composition root. It wires providers into the backend and decides the runtime choices, so everything else depends on small contracts.
 - **task** holds pure rules for tickets, states, briefs, dependencies and write-scope leases. It has no I/O, so it is the cheapest to test and the safest to change.
 - **config** loads `config.yml` over the embedded defaults with Viper, validates it strictly and computes routes. A schema change changes its `Generation()`.
@@ -177,6 +177,7 @@ Built-in roles are orchestrator, implementer, writer, reviewer, explorer, resear
 | `ACP_TMUX_SOCKET` | tmux socket name for isolated runs |
 | `ACP_INSTALL_HOME` | With `acp setup -g`, install into this scratch directory instead of the real home (used by tests and `make setup DRY_RUN=1`) |
 | `ACP_TICKET`, `ACP_ROLE`, `ACP_ATTEMPT`, `ACP_BRIEF_FILE` | Set for workers by the scheduler; never read as configuration |
+| `ACP_AGENT_SCAN` | Dashboard: `off` stops it listing agent processes that run without an ACP role |
 | `ACP_THEME`, `ACP_ASCII` | Dashboard: `light` or `dark` theme; `1` for ASCII borders and glyphs |
 | `ACP_UPDATE_LATEST_URL`, `ACP_UPDATE_BASE_URL`, `ACP_UPDATE_BIN` | `acp update` mirrors and test targets; https only (http to localhost), redirects may not leave https |
 

@@ -404,3 +404,14 @@ Status: Accepted (2026-12-16), owner request: `acp completion zsh` should instal
 Decision: when stdout is a terminal, `acp completion SHELL` installs; otherwise, or with `--print`, it prints the script as before. zsh and bash get the script in `completions/` under ACP's state root and one marked block in the rc file that sources it. fish gets `fish/completions/acp.fish` under its config directory, the only place it autoloads from. `uninstall.sh` removes the files and terminated blocks, and leaves a fish file without acp's header alone.
 
 Consequence: this is a command that edits a shell rc file without asking first; it prints every path it changed. On a machine not yet moved to `~/.acp` the script lives in the old state directory and the block points there; run `acp completion SHELL` again after the move.
+
+## 0046 The dashboard is one list with named screens
+
+Using the dashboard showed the three-pane layout did not answer the questions it exists for. Two thirds of the width was a detail pane that was usually empty, the graph and config views were reachable only through keys listed in the help box, sessions were process ids, and whether ACP was installed into an app was one cryptic line.
+
+- Four screens are named on the first line: Agents, Graph, Setup, Config (`1` to `4`, or Tab).
+- Agents is one full-width tree. Status filters (Active, Done, Dropped, Failed, All) are on screen and switch with the arrow keys; they supersede the Queue pane and the show-finished toggle. Details open on Enter, beside the list at 150 columns or more and full screen below that.
+- The tree shows agent processes that run on the machine without an ACP role (`session.Manager.Agents`: known agent binaries, outermost process only, managed workers excluded), and the sub-agents recorded by hooks under the session or ticket that started them.
+- The operator gives such an agent a role with `R`. This is a second way to create a session besides `acp role`, so it keeps the same limits: only `orchestrator` or `driver`; the pid must still have the start time that was listed; it must be a known agent binary; neither it nor the dashboard process may be inside a managed worker (`session.Manager.Assign`). Removing a role deletes the session rows for that process; its tickets stay and show at the top level.
+- Setup reads the installed files per host (`install.Layout.Apps`) and only reports. It never writes; it names the command to run.
+- Accepted limits: the process scan runs on each snapshot (`ACP_AGENT_SCAN=off` disables it, which the PTY tests use); the working folder of a process is read on Linux only; a sub-agent is shown as running only if its start hook fired.
