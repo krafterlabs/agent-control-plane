@@ -6,9 +6,21 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [0.5.1] - 2026-12-16
 
-Fixes from the review of the 0.5.0 release.
+Everything merged since 0.5.0 (#6, #7): the agents tree and Claude worker fixes, one `~/.acp` folder, completion install, and review fixes to `acp send` and the release workflow.
+
+**Upgrade notes:** close open tickets before upgrading, or the move to `~/.acp` waits until they are closed. `ACP_HOME` is now flat (`$ACP_HOME/config.yml`); an existing split `ACP_HOME` must be moved by hand.
+
+### Added
+- The dashboard's Agents pane is a tree: every enrolled session, orchestrators included, shows as `live`, `ended` or `unknown` with the tickets it owns nested under it; finished tickets stay visible ([ADR 0042](docs/ADR.md#0042-the-agents-pane-is-a-tree-of-sessions-and-tickets)).
+- `acp completion zsh|bash|fish` installs the completion when run on a terminal; piped or with `--print` it prints the script as before. `uninstall.sh` removes it ([ADR 0045](docs/ADR.md#0045-acp-completion-installs-when-run-on-a-terminal)).
+
+### Changed
+- Everything ACP owns (config, roles, ledger, briefs, setup state, caches) lives in `~/.acp`. The first data-changing command after upgrading copies the old data, verifies it and renames it into place; hooks and read-only commands never start the move, it refuses while any ticket is open, and the old folders are never modified ([ADR 0044](docs/ADR.md#0044-everything-acp-owns-lives-in-acp)).
+- Read-only Claude workers launch in `default` mode with Edit, Write and NotebookEdit removed instead of plan mode, which blocked `acp report`. Tools the operator's own Claude settings allow run for them without a prompt ([ADR 0043](docs/ADR.md#0043-claude-workers-can-read-their-brief-and-report)).
 
 ### Fixed
+- Every Claude worker stopped on a permission prompt to read its own brief; it now gets one allow rule for that file (ADR 0043). A state path containing whitespace still prompts.
+- Dropped tickets showed as `STALE` in the dashboard and `acp status`; they show `DROP`.
 - `acp send`: a send that failed before the text reached the pane left the worker shown as `working`, so its later messages never went out; it is now set back to `idle`. A failed paste no longer leaves the message text in a tmux buffer.
 - A manual run of the release workflow on a branch other than `master` could tag and publish unmerged code; it now releases nothing.
 
