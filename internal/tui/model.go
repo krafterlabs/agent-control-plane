@@ -103,7 +103,7 @@ func (m *Model) list(p pane) []row {
 	q := strings.ToLower(strings.TrimSpace(m.filter.Value()))
 	if p == paneAgents {
 		if !m.agentsOK || m.agentsFor != q {
-			m.agents = agentRows(m.snap.Tickets, m.snap.Sessions, q, m.theme.glyphs())
+			m.agents = agentRows(m.snap.Tickets, m.snap.Sessions, q, m.theme.glyphs(), m.showAll || q != "")
 			m.agentsFor, m.agentsOK = q, true
 		}
 		return m.agents
@@ -287,6 +287,11 @@ func (m *Model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "/":
 		m.filtering = true
 		return m, m.filter.Focus()
+	case "a":
+		m.showAll, m.agentsOK = !m.showAll, false
+		m.normalizeSelection()
+		m.syncViewport()
+		return m, m.loadSelected()
 	case "x", "f":
 		m.openModal(k)
 	}

@@ -5,8 +5,9 @@ import (
 	"strings"
 )
 
-func agentRows(tickets []Ticket, sessions []Session, query string, g glyphs) []row {
+func agentRows(tickets []Ticket, sessions []Session, query string, g glyphs, all bool) []row {
 	f := newForest(tickets, sessions)
+	f.all = all
 	var roots []branch
 	for _, s := range sessions {
 		if _, merged := f.merged[s.ID]; !merged {
@@ -74,12 +75,19 @@ func (f forest) grow(key string, r row, query string) (branch, bool) {
 	}
 	liveFirst(b.kids)
 	b.row.match = matches(r.Ticket, query)
-	shown := b.row.match && (r.session || !queuedState(r.State))
+	shown := b.row.match && f.visible(r)
 	b.live = r.session && r.State != "ended" || !r.session && !terminalState(r.State)
 	for _, k := range b.kids {
 		b.live = b.live || k.live
 	}
 	return b, shown || len(b.kids) > 0
+}
+
+func (f forest) visible(r row) bool {
+	if r.session {
+		return f.all || r.State != "ended"
+	}
+	return !queuedState(r.State) && (f.all || !terminalState(r.State))
 }
 
 func appendKids(out []row, kids []branch, rails []string, g glyphs) []row {

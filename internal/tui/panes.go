@@ -36,6 +36,9 @@ func (m *Model) rows(p pane, w, inner int) []string {
 		if !m.have {
 			return []string{m.theme.Muted(" loading...")}
 		}
+		if hint := m.finishedHint(p); hint != "" {
+			return []string{m.theme.Muted(" nothing active"), m.theme.Muted(" " + hint)}
+		}
 		return []string{m.theme.Muted(" none")}
 	}
 	var out []string
@@ -121,7 +124,26 @@ func (m *Model) agentsSummary(rs []row, w int) string {
 			parts = append(parts, m.theme.Paint(k, fmt.Sprintf("%d %s", counts[k], k)))
 		}
 	}
+	if hint := m.finishedHint(paneAgents); hint != "" {
+		parts = append(parts, m.theme.Muted(hint))
+	}
 	return fit(" "+strings.Join(parts, " "+m.dot()+" "), w, m.theme.glyphs().ell)
+}
+
+func (m *Model) finishedHint(p pane) string {
+	if p != paneAgents || m.showAll || strings.TrimSpace(m.filter.Value()) != "" {
+		return ""
+	}
+	n := 0
+	for _, t := range m.snap.Tickets {
+		if terminalState(t.State) {
+			n++
+		}
+	}
+	if n == 0 {
+		return ""
+	}
+	return fmt.Sprintf("a show finished (%d)", n)
 }
 
 func (m *Model) healthLines(w, inner int) []string {

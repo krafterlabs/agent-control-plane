@@ -60,6 +60,7 @@ type Model struct {
 	agents     []row
 	agentsFor  string
 	agentsOK   bool
+	showAll    bool
 	refreshErr error
 	loaded     map[string]Detail
 	loadErr    map[string]string
@@ -188,6 +189,7 @@ type branch struct {
 }
 
 type forest struct {
+	all            bool
 	merged, parent map[string]string
 	kids           map[string][]Ticket
 }

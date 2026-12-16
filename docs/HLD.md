@@ -212,7 +212,7 @@ Example: [configs/example.yml](configs/example.yml). Changing the schema changes
  Tab pane  ↑↓ select  x drop  f fail  [ ] tab  r refresh  ? help  q quit        acp v0.3.0 · tmux · 0s ago
 ```
 
-The Agents pane is a tree. Every enrolled session shows with its role and the word `live` or `ended` (`unknown` when it is a managed session and the terminal inventory cannot be read), and the tickets it owns nest under it. A worker's own session is part of its ticket's row, so tickets the worker owns nest under that ticket. Finished tickets stay in the tree, live branches sort first, and a ticket whose owner has no session row is at top level. Queued and stale tickets are in the Queue pane, and appear in the tree only as the parent of a shown ticket. Session rows cannot be selected.
+The Agents pane is a tree. Every enrolled session shows with its role and the word `live` or `ended` (`unknown` when it is a managed session and the terminal inventory cannot be read), and the tickets it owns nest under it. A worker's own session is part of its ticket's row, so tickets the worker owns nest under that ticket. Finished tickets (closed, failed, dropped) and ended sessions with nothing to show under them are hidden until `a` is pressed or a filter is typed; live branches sort first, and a ticket whose owner has no session row is at top level. Queued and stale tickets are in the Queue pane, and appear in the tree only as the parent of a shown ticket. Session rows cannot be selected.
 
 Agents rows at least 44 columns wide show the worker's activity after the state word (`busy`, `idle`, `input`, `unknown`, with `~` for a pane-text guess); the Status tab shows it with its source.
 

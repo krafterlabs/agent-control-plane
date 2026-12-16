@@ -4,6 +4,11 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-16
+
+### Changed
+- The dashboard's Agents pane shows only active tickets. Press `a` to show finished ones (closed, failed, dropped); filtering still searches all of them, and the Health pane still counts them.
+
 ## [0.5.2] - 2026-12-16
 
 ### Fixed
