@@ -57,6 +57,9 @@ type Model struct {
 
 	snap       Snapshot
 	have       bool
+	agents     []row
+	agentsFor  string
+	agentsOK   bool
 	refreshErr error
 	loaded     map[string]Detail
 	loadErr    map[string]string
@@ -79,6 +82,10 @@ type Ticket struct {
 	Activity              types.Activity
 }
 
+type Session struct {
+	ID, Role, Ticket, State string
+}
+
 type SubSummary struct {
 	Parent               string
 	Running, Done, Stale int
@@ -91,6 +98,7 @@ type Snapshot struct {
 	Version   string
 	Degraded  string
 	Tickets   []Ticket
+	Sessions  []Session
 	Native    []SubSummary
 	Advisor   string
 	Quota     []QuotaEntry
@@ -165,4 +173,21 @@ type modal struct {
 
 type pair struct{ dark, light string }
 
-type glyphs struct{ h, v, tl, tr, bl, br, sel, ell string }
+type glyphs struct{ h, v, tl, tr, bl, br, sel, ell, tee, elbow string }
+
+type row struct {
+	Ticket
+	prefix         string
+	session, match bool
+}
+
+type branch struct {
+	row  row
+	kids []branch
+	live bool
+}
+
+type forest struct {
+	merged, parent map[string]string
+	kids           map[string][]Ticket
+}

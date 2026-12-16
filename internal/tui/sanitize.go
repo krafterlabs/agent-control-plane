@@ -44,6 +44,10 @@ func cleanSnapshot(s Snapshot) Snapshot {
 			Scope: clean(t.Scope, false), Attempt: clean(t.Attempt, false), Generation: t.Generation, StartedAt: t.StartedAt, UpdatedAt: t.UpdatedAt, Deps: deps, Layer: t.Layer,
 			Activity: types.Activity{State: clean(t.Activity.State, false), Source: clean(t.Activity.Source, false), Heuristic: t.Activity.Heuristic, Since: t.Activity.Since}}
 	}
+	out.Sessions = make([]Session, len(s.Sessions))
+	for i, x := range s.Sessions {
+		out.Sessions[i] = Session{ID: clean(x.ID, false), Role: clean(x.Role, false), Ticket: clean(x.Ticket, false), State: clean(x.State, false)}
+	}
 	out.Native = make([]SubSummary, len(s.Native))
 	for i, n := range s.Native {
 		n.Parent, n.Source = clean(n.Parent, false), clean(n.Source, false)

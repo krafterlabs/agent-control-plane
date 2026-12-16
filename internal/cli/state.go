@@ -78,9 +78,9 @@ func cmdState(ctx context.Context, args []string, io IO) (int, error) {
 		printJSON(io, map[string]any{
 			"schema": stateSchema, "ruleset_generation": a.Rules.Generation(), "host": a.Host.Name(),
 			"degraded": degraded, "tickets": tickets, "terminals": sessions, "counts": counts,
-			"quota":                      quotaJSON(ctx, a),
-			"native":                     monitor.Summarize(native, time.Now(), 10*time.Minute),
-			constants.HOOK_EVENT_ADVISOR: adv,
+			"quota":                       quotaJSON(ctx, a),
+			"native":                      monitor.Summarize(native, time.Now(), 10*time.Minute),
+			constants.STATE_FIELD_ADVISOR: adv,
 		})
 		return ExitOK, nil
 	}

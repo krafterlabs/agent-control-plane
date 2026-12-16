@@ -43,6 +43,7 @@ func (m *Model) helpBox() []string {
 		"  " + m.theme.Paint("RUN", "RUN") + " running / ok    " + m.theme.Paint("WAIT", "WAIT") + " queued / warn",
 		"  " + m.theme.Paint("HOLD", "HOLD") + " blocked / hold  " + m.theme.Paint("FAIL", "FAIL") + " failed / alarm",
 		"  " + m.theme.Paint("DONE", "DONE") + " closed / done   " + m.theme.Paint("STALE", "STALE") + " stale / muted",
+		"  " + m.theme.Paint("DROP", "DROP") + " dropped",
 		"Activity: busy idle input unknown; ~ marks a guess from pane text",
 	}
 	w := 0

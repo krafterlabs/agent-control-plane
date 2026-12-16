@@ -46,7 +46,7 @@ flowchart TD
 
 - **cmd/acp** is the entry point. It holds nothing but `main`, so the whole program is testable from `cli`.
 - **cli** parses commands, enrolls the caller, enforces roles, calls the backend and prints. It supplies the `Source` and `Actions` the dashboard uses.
-- **tui** is the Bubble Tea v2 dashboard: panes for agents, queue and health, tabs for status, output, deps and log. `View` does no I/O and all text from tickets is cleaned before display.
+- **tui** is the Bubble Tea v2 dashboard: panes for agents, queue and health, tabs for status, output, deps and log. The agents pane is a tree of enrolled sessions and the tickets they own, built by a pure function (`tree.go`) from the snapshot; `cli` links each session to its ticket and asks `session.Liveness` whether it is live. `View` does no I/O and all text from tickets and sessions is cleaned before display.
 - **app** is the composition root. It wires providers into the backend and decides the runtime choices, so everything else depends on small contracts.
 - **task** holds pure rules for tickets, states, briefs, dependencies and write-scope leases. It has no I/O, so it is the cheapest to test and the safest to change.
 - **config** loads `config.yml` over the embedded defaults with Viper, validates it strictly and computes routes. A schema change changes its `Generation()`.
@@ -110,7 +110,7 @@ If the spawn outcome is unknown the ticket is Uncertain and keeps its reservatio
 | `cli` | Briefs written to `<state>/briefs/` through the scheduler; nothing else durable |
 | `tui` | View state only (selection, tab, last good snapshot) |
 
-Operator files: `config.yml` in `${XDG_CONFIG_HOME:-~/.config}/acp/` (or `$ACP_HOME/config/`) and custom roles in `roles/` beside it. State lives under `~/.local/state/acp/` (or `$ACP_HOME`).
+Everything ACP owns lives in one directory, `~/.acp/` (or `$ACP_HOME`): `config.yml`, custom roles in `roles/`, the ledger `acp.db` (with `-wal` and `-shm`), `briefs/`, setup state in `install/go/` and the update check cache. `XDG_*` variables do not move it. The `acp` binary and the files setup writes into other tools' folders (`~/.claude`, `~/.gemini`, `~/.cursor`, `~/.codex`, `~/.agents`) stay where they are. When `~/.acp` does not exist but the old `~/.config/acp` or `~/.local/state/acp` (or the same under an absolute `XDG_CONFIG_HOME` or `XDG_STATE_HOME`) does, the first `acp` command that changes data (never `hook` or a read-only command) copies them into `~/.acp` ([ADR 0044](ADR.md#0044-everything-acp-owns-lives-in-acp)).
 
 ## Security boundaries
 
@@ -151,7 +151,7 @@ Still planned: a command registry in `cli` that also drives dispatch (ADR 0025; 
 - Hook entries are merged, never replaced: foreign hooks are kept and rollback restores them. Hook commands call `$HOME/.local/bin/acp`, not `acp` from `PATH`.
 - Codex agent files cannot enforce read-only, so reviewer and explorer carry a read-only instruction there. Cursor enforces `readonly: true`.
 - `acp hook` never stores the `user_email` Cursor sends on stdin.
-- Setup state (manifest, generation backups, journal, lock) lives in `~/.local/state/acp/install/go/`. A second apply with the same bytes changes nothing; a symlink, an unowned file or an edited owned file is a conflict and nothing is written. `acp setup --rollback --generation N` restores a recorded generation, and `0` removes everything ACP manages.
+- Setup state (manifest, generation backups, journal, lock) lives in `~/.acp/install/go/`. A second apply with the same bytes changes nothing; a symlink, an unowned file or an edited owned file is a conflict and nothing is written. `acp setup --rollback --generation N` restores a recorded generation, and `0` removes everything ACP manages.
 
 ### Custom roles
 
@@ -166,13 +166,13 @@ access: read
 You are the ACP security reviewer. ...
 ```
 
-Built-in roles are orchestrator, implementer, writer, reviewer, explorer, researcher and designer. Put your own in `~/.config/acp/roles/` (or `$ACP_HOME/config/roles/`); `acp setup` installs them as `acp-<name>` for every host above, and a file with a built-in's name replaces it. `acp doctor` reports a malformed file.
+Built-in roles are orchestrator, implementer, writer, reviewer, explorer, researcher and designer. Put your own in `~/.acp/roles/` (or `$ACP_HOME/roles/`); `acp setup` installs them as `acp-<name>` for every host above, and a file with a built-in's name replaces it. `acp doctor` reports a malformed file.
 
 ## Environment
 
 | Variable | Use |
 |---|---|
-| `ACP_HOME` | Put config and state under this directory instead of the XDG paths |
+| `ACP_HOME` | Use this directory instead of `~/.acp` for everything ACP owns (no migration runs) |
 | `ACP_BACKEND` | `fake` selects the in-memory terminal (tests); default is tmux |
 | `ACP_TMUX_SOCKET` | tmux socket name for isolated runs |
 | `ACP_INSTALL_HOME` | With `acp setup -g`, install into this scratch directory instead of the real home (used by tests and `make setup DRY_RUN=1`) |
@@ -180,7 +180,7 @@ Built-in roles are orchestrator, implementer, writer, reviewer, explorer, resear
 | `ACP_THEME`, `ACP_ASCII` | Dashboard: `light` or `dark` theme; `1` for ASCII borders and glyphs |
 | `ACP_UPDATE_LATEST_URL`, `ACP_UPDATE_BASE_URL`, `ACP_UPDATE_BIN` | `acp update` mirrors and test targets; https only (http to localhost), redirects may not leave https |
 
-A relative `ACP_HOME` is made absolute; a relative `XDG_CONFIG_HOME` or `XDG_STATE_HOME` is ignored, as the XDG Base Directory spec requires.
+A relative `ACP_HOME` is made absolute. `XDG_CONFIG_HOME` and `XDG_STATE_HOME` are read only to find a pre-`~/.acp` install, and only when absolute.
 
 `acp setup -g` installs agents, skills and hooks into your real home. Preview first with `acp setup -g --plan` or `make setup DRY_RUN=1`; roll back with `acp setup -g --rollback`. Without `-g` or `--home`, `acp setup --apply` refuses.
 
@@ -188,7 +188,7 @@ A relative `ACP_HOME` is made absolute; a relative `XDG_CONFIG_HOME` or `XDG_STA
 
 The operator file is `config.yml`:
 
-- `${XDG_CONFIG_HOME:-~/.config}/acp/config.yml`, or `$ACP_HOME/config/config.yml` when `ACP_HOME` is set.
+- `~/.acp/config.yml`, or `$ACP_HOME/config.yml` when `ACP_HOME` is set.
 - No file means the embedded defaults.
 - Read with Viper. Named maps (providers, profiles, models, scoring) merge field by field at any depth; lists replace whole. Keys are case-insensitive and stored lowercase. Unknown keys, wrong types and duplicate keys are errors. Environment variables never become configuration.
 
@@ -200,8 +200,8 @@ Example: [configs/example.yml](configs/example.yml). Changing the schema changes
 
 ```
 ┌─ [1] Agents (1) ─────────────────┐┌─ Tcf85bf825a Update docs ────────────────────────────────────┐
-│> WAIT  Update docs         custom││ [Status] Output Deps Log                                     │
-│                                  ││ State    WAIT reported                                       │
+│  orchestrator  ext-153416… live  ││ [Status] Output Deps Log                                     │
+│>   └─ WAIT  Update docs          ││ State    WAIT reported                                       │
 │                                  ││ Role     implementer · custom/gen                            │
 │                                  ││ Owner    ext-153416-11118084                                 │
 │                                  ││ Scope    x/**                                                │
@@ -211,6 +211,8 @@ Example: [configs/example.yml](configs/example.yml). Changing the schema changes
 │ tmux · 0s ago   2 WAIT           ││                                                              │
  Tab pane  ↑↓ select  x drop  f fail  [ ] tab  r refresh  ? help  q quit        acp v0.3.0 · tmux · 0s ago
 ```
+
+The Agents pane is a tree. Every enrolled session shows with its role and the word `live` or `ended` (`unknown` when it is a managed session and the terminal inventory cannot be read), and the tickets it owns nest under it. A worker's own session is part of its ticket's row, so tickets the worker owns nest under that ticket. Finished tickets stay in the tree, live branches sort first, and a ticket whose owner has no session row is at top level. Queued and stale tickets are in the Queue pane, and appear in the tree only as the parent of a shown ticket. Session rows cannot be selected.
 
 Agents rows at least 44 columns wide show the worker's activity after the state word (`busy`, `idle`, `input`, `unknown`, with `~` for a pane-text guess); the Status tab shows it with its source.
 
@@ -256,7 +258,7 @@ Flags may appear before or after positional arguments on commands that use the f
 | `acp config` | | Show, validate, initialize, set, or edit `config.yml` | Operator |
 | `acp roles` | | List, add, or edit agent roles | Operator |
 | `acp graph` | | Print ticket dependency graph (`text`, `--layers`, `--mermaid`, `--dot`, `--json`) | Anyone |
-| `acp completion` | | Print shell completions (`bash`, `zsh`, `fish`) | Anyone |
+| `acp completion` | | Install or print shell completions (`bash`, `zsh`, `fish`) | Anyone |
 | `acp update` | | Check for or install a newer `acp` release | Operator |
 | `acp setup` | | Preview, install, or roll back agents, skills, and hooks for every host (`-g`) | Operator |
 | `acp state` | | Print a human summary or schema v1 JSON snapshot of control-plane state | Anyone (operator, orchestrator, driver) |
@@ -515,9 +517,9 @@ Print a human-readable control-plane summary, or a machine-readable JSON snapsho
 ### `acp config` / `acp roles` / `acp graph` / `acp completion` / `acp update`
 
 - `acp config [show|path|validate|init|set KEY VALUE|edit]`: manage `config.yml` with strict validation before atomic `0600` writes. `show --effective` prints the merged ruleset with real key names. `set` splits KEY on `.`, or on `::` when present (`models::gpt-5.1`), and rewrites the file without comments. `edit` keeps a rejected edit and prints its path.
-- `acp roles [list|path|add NAME|edit NAME]`: manage built-in and custom Markdown roles (`~/.config/acp/roles/`).
+- `acp roles [list|path|add NAME|edit NAME]`: manage built-in and custom Markdown roles (`~/.acp/roles/`).
 - `acp graph [--mermaid | --dot | --json | --layers]`: render ticket dependency layers and edges; ticket text is stripped of control characters (ADR 0034).
-- `acp completion bash|zsh|fish`: print shell completion scripts.
+- `acp completion [--print] bash|zsh|fish`: on a terminal, install the completion script (ADR 0045); piped or with `--print`, print it.
 - `acp update [--check] [--force] [--json]`: verify SHA-256 and atomically replace `acp` from GitHub Releases (backing up to `.acp.prev`). `ACP_UPDATE_LATEST_URL` and `ACP_UPDATE_BASE_URL` must be https or loopback http.
 
 ### `acp hook`

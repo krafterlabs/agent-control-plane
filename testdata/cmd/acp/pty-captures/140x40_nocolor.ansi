@@ -1,19 +1,19 @@
-┌─ [1] Agents (1) ───────────────────────────────┐┌─ T285b0d01a6 Update docs ──────────────────────────────────────────────────────────────┐
+┌─ [1] Agents (1) ───────────────────────────────┐┌─ T5eae31129a Update docs ──────────────────────────────────────────────────────────────┐
 │ 1 WAIT                                         ││ [Status] Output Deps Log                                                               │
-│> WAIT  Update docs                custom/any 5s││                                                                                        │
-│                                                ││ State    WAIT [####-] reported                                                         │
+│  orchestrator  ext-629970-7123916        ended ││                                                                                        │
+│>   └─ WAIT  unknown Update docs   custom/any 5s││ State    WAIT [####-] reported                                                         │
 │                                                ││ Reason   -                                                                             │
+│                                                ││ Activity unknown (no signal yet)                                                       │
 │                                                ││ Role     implementer                                                                   │
 │                                                ││ Provider custom                                                                        │
 │                                                ││ Model    any                                                                           │
 │                                                ││ Effort   -                                                                             │
 │                                                ││ Profile  gen                                                                           │
-│                                                ││ Owner    ext-490993-3064305                                                            │
+│                                                ││ Owner    ext-629970-7123916                                                            │
 │                                                ││ Scope    x/**                                                                          │
-│                                                ││ Attempt  att-3b3b477643 · generation 1                                                 │
+│                                                ││ Attempt  att-6a3632fcaf · generation 1                                                 │
 │                                                ││ Started  5s ago                                                                        │
 │                                                ││ Updated  5s ago                                                                        │
-│                                                ││                                                                                        │
 │                                                ││                                                                                        │
 │                                                ││                                                                                        │
 │                                                ││                                                                                        │

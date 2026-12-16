@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+unset ZDOTDIR XDG_CONFIG_HOME XDG_STATE_HOME ACP_HOME ACP_INSTALL_HOME ACP_INSTALL_DIR
 
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/.." && pwd)
@@ -96,8 +97,7 @@ dry_out=$(
 ) || fail "--dry-run failed"
 
 case "$dry_out" in *"$dry_bin/acp"*) ;; *) fail "dry-run missing binary path" ;; esac
-case "$dry_out" in *"$dry_cfg"*) ;; *) fail "dry-run missing config path" ;; esac
-case "$dry_out" in *"$dry_state"*) ;; *) fail "dry-run missing state path" ;; esac
+case "$dry_out" in *"$dry_dir/acp (ACP data)"*) ;; *) fail "dry-run missing ACP data path" ;; esac
 [ -x "$dry_bin/acp" ] || fail "dry-run removed binary"
 [ -e "$dry_bin/.acp.prev" ] || fail "dry-run removed .acp.prev"
 [ -e "$dry_cfg/config.yml" ] || fail "dry-run removed config"
@@ -177,7 +177,8 @@ purge_cfg="$purge_dir/xdg-cfg/acp"
 purge_state="$purge_dir/xdg-state/acp"
 purge_acp_log="$purge_dir/acp.log"
 purge_tmux_log="$purge_dir/tmux.log"
-mkdir -p "$purge_home" "$purge_cfg" "$purge_state/briefs" "$purge_state/logs" "$purge_dir/xdg-cfg/other" "$purge_dir/fakebin"
+mkdir -p "$purge_home/.acp/briefs" "$purge_cfg" "$purge_state/briefs" "$purge_state/logs" "$purge_dir/xdg-cfg/other" "$purge_dir/fakebin"
+: >"$purge_home/.acp/acp.db"
 make_fake_acp "$purge_bin/acp" "$purge_acp_log" 0
 make_fake_tmux "$purge_dir/fakebin/tmux" "$purge_tmux_log" 1
 : >"$purge_cfg/config.yml"
@@ -197,6 +198,8 @@ env -u ACP_HOME \
 [ ! -e "$purge_bin/acp" ] || fail "--purge did not remove binary"
 [ ! -e "$purge_cfg" ] || fail "--purge did not remove XDG config dir"
 [ ! -e "$purge_state" ] || fail "--purge did not remove XDG state dir"
+[ ! -e "$purge_home/.acp" ] || fail "--purge did not remove ~/.acp"
+[ -d "$purge_home" ] || fail "--purge removed HOME"
 [ -e "$purge_dir/xdg-cfg/other/keep" ] || fail "--purge touched sibling XDG config dir"
 if grep -q -- "kill-server" "$purge_tmux_log"; then
 	fail "kill-server called when no acp tmux server was running"
@@ -215,6 +218,11 @@ make_fake_tmux "$ah_dir/fakebin/tmux" "$ah_tmux_log" 0
 : >"$ah_root/state/acp.db"
 : >"$ah_root/state/briefs/T3.md"
 : >"$ah_root/state/logs/acp.log"
+mkdir -p "$ah_root/briefs"
+: >"$ah_root/config.yml"
+: >"$ah_root/acp.db"
+: >"$ah_root/briefs/T4.md"
+: >"$ah_root/not-ours"
 
 PATH="$ah_dir/fakebin:$PATH" \
 HOME="$ah_home" \
@@ -222,8 +230,30 @@ ACP_INSTALL_DIR="$ah_bin" \
 ACP_HOME="$ah_root" \
 sh "$uninstaller" --yes --purge </dev/null >/dev/null || fail "--purge (ACP_HOME) failed"
 
-[ ! -e "$ah_root/config" ] || fail "--purge did not remove ACP_HOME/config"
-[ ! -e "$ah_root/state" ] || fail "--purge did not remove ACP_HOME/state"
+for gone in config state config.yml acp.db briefs; do
+	[ ! -e "$ah_root/$gone" ] || fail "--purge did not remove ACP_HOME/$gone"
+done
+[ -e "$ah_root/not-ours" ] || fail "--purge removed a file ACP does not own from ACP_HOME"
+
+foreign_dir="$tmp/purge-foreign"
+foreign_root="$foreign_dir/projects"
+mkdir -p "$foreign_dir/home" "$foreign_dir/bin" "$foreign_root/roles" "$foreign_root/briefs" "$foreign_root/install" "$foreign_dir/fakebin"
+make_fake_acp "$foreign_dir/bin/acp" "$foreign_dir/acp.log" 0
+make_fake_tmux "$foreign_dir/fakebin/tmux" "$foreign_dir/tmux.log" 1
+: >"$foreign_root/roles/precious"
+: >"$foreign_root/briefs/precious"
+foreign_rc=0
+PATH="$foreign_dir/fakebin:$PATH" \
+HOME="$foreign_dir/home" \
+ACP_INSTALL_DIR="$foreign_dir/bin" \
+ACP_HOME="$foreign_root" \
+sh "$uninstaller" --yes --purge </dev/null >/dev/null 2>"$tmp/foreign.err" || foreign_rc=$?
+[ "$foreign_rc" -eq 1 ] || fail "purge of an ACP_HOME without acp.db or config.yml returned $foreign_rc, want 1"
+grep -q "not an ACP directory" "$tmp/foreign.err" || fail "foreign ACP_HOME refusal message missing"
+[ -e "$foreign_root/roles/precious" ] || fail "purge removed roles/ from a non-ACP directory"
+[ -e "$foreign_root/briefs/precious" ] || fail "purge removed briefs/ from a non-ACP directory"
+[ -d "$foreign_root/install" ] || fail "purge removed install/ from a non-ACP directory"
+[ -d "$ah_home" ] || fail "--purge (ACP_HOME) touched HOME"
 
 miss_dir="$tmp/missing-bin"
 miss_home="$miss_dir/home"
@@ -287,7 +317,7 @@ for bad_dir in "" "/" "$safe_home"; do
 	[ "$rc" -eq 1 ] || fail "unsafe ACP_HOME='$bad_dir' returned $rc, want 1"
 done
 
-for bad_xdg in "" "/" "$safe_home"; do
+for bad_xdg in "/" "$safe_home"; do
 	rc=0
 	env -u ACP_HOME HOME="$safe_home" ACP_INSTALL_DIR="$tmp/unused-bin" XDG_CONFIG_HOME="$bad_xdg" sh "$uninstaller" --yes --purge </dev/null >/dev/null 2>&1 || rc=$?
 	[ "$rc" -eq 1 ] || fail "unsafe XDG_CONFIG_HOME='$bad_xdg' returned $rc, want 1"
@@ -296,11 +326,18 @@ for bad_xdg in "" "/" "$safe_home"; do
 	[ "$rc" -eq 1 ] || fail "unsafe XDG_STATE_HOME='$bad_xdg' returned $rc, want 1"
 done
 
+rel_out=$(cd "$tmp" && env -u ACP_HOME HOME="$safe_home" ACP_INSTALL_DIR="$tmp/unused-bin" XDG_CONFIG_HOME="rel" sh "$uninstaller" --dry-run --purge </dev/null) || fail "relative XDG_CONFIG_HOME was not ignored"
+case "$rel_out" in *"$safe_home/.acp (ACP data)"*) ;; *) fail "dry-run with relative XDG lacks ~/.acp: $rel_out" ;; esac
+rc=0
+(cd "$tmp" && HOME="$safe_home" ACP_INSTALL_DIR="$tmp/unused-bin" ACP_HOME="relhome" sh "$uninstaller" --dry-run --purge </dev/null >/dev/null 2>&1) || rc=$?
+[ "$rc" -eq 1 ] || fail "relative ACP_HOME returned $rc, want 1"
+
 def_dir="$tmp/default-paths"
 def_home="$def_dir/home"
 def_acp_log="$def_dir/acp.log"
 def_tmux_log="$def_dir/tmux.log"
-mkdir -p "$def_home/.local/bin" "$def_home/.config/acp" "$def_home/.local/state/acp" "$def_dir/fakebin"
+mkdir -p "$def_home/.local/bin" "$def_home/.config/acp" "$def_home/.local/state/acp" "$def_home/.acp" "$def_dir/fakebin"
+: >"$def_home/.acp/config.yml"
 make_fake_acp "$def_home/.local/bin/acp" "$def_acp_log" 0
 make_fake_tmux "$def_dir/fakebin/tmux" "$def_tmux_log" 1
 : >"$def_home/.config/acp/config.yml"
@@ -316,6 +353,7 @@ def_out=$(
 [ ! -e "$def_home/.local/bin/acp" ] || fail "default path binary not removed"
 [ -e "$def_home/.config/acp/config.yml" ] || fail "default path config not kept"
 [ -e "$def_home/.local/state/acp/acp.db" ] || fail "default path state not kept"
+[ -e "$def_home/.acp/config.yml" ] || fail "default path ~/.acp not kept"
 grep -q -- "setup --rollback -g" "$def_acp_log" || fail "default path rollback missing -g"
 
 for bad_home in "" "/"; do
@@ -428,6 +466,9 @@ env -u ACP_INSTALL_HOME -u ACP_HOME -u XDG_CONFIG_HOME -u XDG_STATE_HOME -u ACP_
 [ -f "$real_home/.cursor/hooks.json" ] || fail "setup did not install cursor hooks"
 [ -f "$real_home/.codex/hooks.json" ] || fail "setup did not install codex hooks"
 grep -q "SubagentStart" "$real_home/.claude/settings.json" || fail "setup did not merge claude hooks"
+[ -f "$real_home/.acp/install/go/manifest.json" ] || fail "setup did not keep its manifest in ~/.acp"
+mkdir -p "$real_home/.local/state"
+mv "$real_home/.acp" "$real_home/.local/state/acp"
 
 env -u ACP_INSTALL_HOME -u ACP_HOME -u XDG_CONFIG_HOME -u XDG_STATE_HOME -u ACP_INSTALL_DIR \
 	PATH="$real_dir/fakebin:$PATH" \
@@ -447,5 +488,56 @@ grep -q "keep-me" "$real_home/.claude/settings.json" || fail "real uninstall rem
 if grep -q "SubagentStart" "$real_home/.claude/settings.json"; then
 	fail "real uninstall left acp SubagentStart hook in claude settings"
 fi
+[ -e "$real_home/.local/state/acp/install/go/manifest.json" ] || fail "real uninstall changed the old-layout state"
+
+cp_dir="$tmp/completion"
+cp_home="$cp_dir/home"
+cp_fish="$cp_home/.config/fish/completions/acp.fish"
+mkdir -p "$cp_home/.acp/completions" "$cp_home/.local/state/acp/completions" "$cp_home/.config/fish/completions" "$cp_home/zdot" "$cp_home/dotfiles" "$cp_dir/fakebin"
+make_fake_acp "$cp_home/.local/bin/acp" "$cp_dir/acp.log" 0
+make_fake_tmux "$cp_dir/fakebin/tmux" "$cp_dir/tmux.log" 1
+cp_block='# >>> acp completion >>>
+anything
+# <<< acp completion <<<'
+printf 'before  \n%s\nafter without newline' "$cp_block" >"$cp_home/dotfiles/zshrc"
+ln -s "$cp_home/dotfiles/zshrc" "$cp_home/.zshrc"
+printf 'before  \nafter without newline' >"$cp_dir/zshrc.want"
+printf '%s\nz\n' "$cp_block" >"$cp_home/zdot/.zshrc"
+printf 'z\n' >"$cp_dir/zdot.want"
+printf '%s\n' "$cp_block" >"$cp_home/.bashrc"
+printf 'no block here' >"$cp_home/.profile"
+printf 'no block here' >"$cp_dir/profile.want"
+printf 'keep\n# >>> acp completion >>>\nunterminated\n' >"$cp_home/.bash_login"
+cp "$cp_home/.bash_login" "$cp_dir/login.want"
+printf '# installed by acp completion; removed by uninstall.sh\nx\n' >"$cp_fish"
+: >"$cp_home/.acp/completions/acp.zsh"
+: >"$cp_home/.acp/completions/mine"
+: >"$cp_home/.local/state/acp/completions/acp.bash"
+
+cp_run() {
+	PATH="$cp_dir/fakebin:$PATH" HOME="$cp_home" ZDOTDIR="$cp_home/zdot" sh "$uninstaller" "$@" </dev/null
+}
+
+cp_out=$(cp_run --dry-run) || fail "completion dry-run failed"
+case "$cp_out" in *"shell completions"*) ;; *) fail "dry-run plan does not mention completions" ;; esac
+grep -q "acp completion >>>" "$cp_home/.bashrc" || fail "dry-run edited .bashrc"
+[ -e "$cp_fish" ] || fail "dry-run removed the fish completion"
+
+cp_run --yes >/dev/null || fail "completion uninstall failed"
+[ -L "$cp_home/.zshrc" ] || fail "uninstall replaced the symlinked .zshrc"
+cmp "$cp_dir/zshrc.want" "$cp_home/dotfiles/zshrc" || fail "uninstall changed .zshrc beyond the block"
+cmp "$cp_dir/zdot.want" "$cp_home/zdot/.zshrc" || fail "uninstall did not clean ZDOTDIR/.zshrc"
+[ -f "$cp_home/.bashrc" ] && [ ! -s "$cp_home/.bashrc" ] || fail "uninstall did not empty a block-only .bashrc"
+cmp "$cp_dir/profile.want" "$cp_home/.profile" || fail "uninstall touched an rc without a block"
+cmp "$cp_dir/login.want" "$cp_home/.bash_login" || fail "uninstall touched an rc with an unterminated block"
+[ ! -e "$cp_fish" ] || fail "uninstall left the fish completion"
+[ ! -e "$cp_home/.acp/completions/acp.zsh" ] || fail "uninstall left acp.zsh"
+[ -e "$cp_home/.acp/completions/mine" ] || fail "uninstall removed a foreign file from completions/"
+[ ! -e "$cp_home/.local/state/acp/completions" ] || fail "uninstall left the old-layout completions dir"
+
+printf 'mine\n' >"$cp_fish"
+make_fake_acp "$cp_home/.local/bin/acp" "$cp_dir/acp.log" 0
+cp_run --yes >/dev/null || fail "second completion uninstall failed"
+[ -e "$cp_fish" ] || fail "uninstall removed a fish completion acp did not write"
 
 printf 'ok: uninstall script checks passed\n'

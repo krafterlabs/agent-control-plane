@@ -80,7 +80,7 @@ func Summarize(events []store.NativeEvent, now time.Time, staleAfter time.Durati
 func Advisor(enabled bool, budget int, events []store.NativeEvent) AdvisorStatus {
 	n := 0
 	for _, e := range events {
-		if e.Kind == constants.HOOK_EVENT_ADVISOR {
+		if e.Kind == constants.NATIVE_KIND_ADVISOR {
 			n++
 		}
 	}

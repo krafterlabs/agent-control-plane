@@ -46,8 +46,8 @@ func newRig(t *testing.T) *rig {
 	dir := t.TempDir()
 	bin := builtBin
 	home := filepath.Join(dir, "home")
-	os.MkdirAll(filepath.Join(home, "config"), 0o755)
-	os.WriteFile(filepath.Join(home, "config", "config.yml"), []byte(ruleset), 0o644)
+	os.MkdirAll(home, 0o755)
+	os.WriteFile(filepath.Join(home, "config.yml"), []byte(ruleset), 0o644)
 	sock := "acp-e2e-" + filepath.Base(dir)
 	r := &rig{t: t, bin: bin, home: home, sck: sock}
 	r.env = append(os.Environ(), "ACP_HOME="+home, "ACP_TMUX_SOCKET="+sock, "ACP_BIN="+bin, "HOME="+filepath.Join(dir, "realhome"), "TMUX=", "PATH=/usr/bin:/bin:"+filepath.Dir(tmuxPath)+":"+filepath.Dir(bin))
@@ -149,6 +149,9 @@ func TestMain(m *testing.M) {
 	if out, err := exec.Command("go", "build", "-o", builtBin, ".").CombinedOutput(); err != nil {
 		builtErr = fmt.Errorf("%w\n%s", err, out)
 	}
+	home := filepath.Join(dir, "home")
+	os.Mkdir(home, 0o700)
+	os.Setenv("HOME", home)
 	code := m.Run()
 	os.RemoveAll(dir)
 	os.Exit(code)
@@ -249,7 +252,7 @@ func TestNativeHooksDedupeAndAdvisorIsInert(t *testing.T) {
 	if code != 0 || strings.TrimSpace(out) != "" {
 		t.Fatalf("%d %q", code, out)
 	}
-	if _, err := os.Stat(filepath.Join(r.home, "state")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(r.home, "acp.db")); !os.IsNotExist(err) {
 		t.Fatal("hook created a ledger")
 	}
 	res := r.agent(`"$ACP_BIN" role orchestrator`, `"$ACP_BIN" launch implementer --text x --json`)
@@ -338,7 +341,7 @@ func TestOnlyOrchestratorsLaunchAndClose(t *testing.T) {
 func TestTickFindsLostTerminalsAndDoctorChecks(t *testing.T) {
 	r := newRig(t)
 	rs := strings.Replace(ruleset, `command: ["sh", "-c", "$ACP_BIN role driver >/dev/null && $ACP_BIN report --evidence 'driver joined via generic path'; sleep 60"]`, `command: ["sh", "-c", "exit 0"]`, 1)
-	os.WriteFile(filepath.Join(r.home, "config", "config.yml"), []byte(rs), 0o644)
+	os.WriteFile(filepath.Join(r.home, "config.yml"), []byte(rs), 0o644)
 	res := r.agent(`"$ACP_BIN" role orchestrator`, `"$ACP_BIN" launch implementer --text x --json`)
 	if !strings.HasPrefix(res[1], "0") {
 		t.Fatal(res)
@@ -362,7 +365,7 @@ func TestTickFindsLostTerminalsAndDoctorChecks(t *testing.T) {
 func TestQuotaRecordStatusAndCeiling(t *testing.T) {
 	r := newRig(t)
 	rs := strings.Replace(ruleset, "max_sessions: 2", "max_sessions: 2\n    quota_ceiling_pct: 50", 1)
-	os.WriteFile(filepath.Join(r.home, "config", "config.yml"), []byte(rs), 0o644)
+	os.WriteFile(filepath.Join(r.home, "config.yml"), []byte(rs), 0o644)
 	if out, code := r.sh(`"$ACP_BIN" quota record custom 101`); code == 0 {
 		t.Fatalf("bad percent accepted: %s", out)
 	}
@@ -399,7 +402,7 @@ func TestLargeBriefLaunchesThroughTmux(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "size")
 	rs := strings.Replace(ruleset, `command: ["sh", "-c", "$ACP_BIN role driver >/dev/null && $ACP_BIN report --evidence 'driver joined via generic path'; sleep 60"]`,
 		`command: ["sh", "-c", "wc -c < \"$ACP_BRIEF_FILE\" > `+out+`; sleep 30"]`, 1)
-	os.WriteFile(filepath.Join(r.home, "config", "config.yml"), []byte(rs), 0o644)
+	os.WriteFile(filepath.Join(r.home, "config.yml"), []byte(rs), 0o644)
 	big := filepath.Join(t.TempDir(), "brief.md")
 	os.WriteFile(big, []byte(strings.Repeat("x", 30*1024)), 0o644)
 	res := r.agent(`"$ACP_BIN" role orchestrator`, `"$ACP_BIN" launch implementer --brief `+big+` --json`)
@@ -415,7 +418,7 @@ func TestLargeBriefLaunchesThroughTmux(t *testing.T) {
 	if strings.TrimSpace(got) != "30720" {
 		t.Fatalf("worker saw %q bytes", got)
 	}
-	st, err := os.Stat(filepath.Join(r.home, "state", "briefs"))
+	st, err := os.Stat(filepath.Join(r.home, "briefs"))
 	if err != nil || st.Mode().Perm() != 0o700 {
 		t.Fatalf("briefs dir: %v %v", st, err)
 	}

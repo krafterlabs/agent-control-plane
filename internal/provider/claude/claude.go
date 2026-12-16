@@ -1,17 +1,25 @@
 package claude
 
-import "fmt"
+import (
+	"fmt"
+	"path/filepath"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
 
-var RequiredFlags = []string{"--model", "--effort", "--permission-mode", "--append-system-prompt", "--allowedTools"}
+var RequiredFlags = []string{"--model", "--effort", "--permission-mode", "--append-system-prompt", "--allowedTools", "--disallowedTools"}
 
-func Argv(s Spec) ([]string, error) {
+func Argv(s Spec, briefFile string) ([]string, error) {
 	if s.Model == "" {
 		return nil, fmt.Errorf("claude: model is required")
 	}
 	mode := ""
+	var deny []string
 	switch s.Access {
 	case "read_only":
-		mode = "plan"
+		mode = "default"
+		deny = []string{"--disallowedTools", "Edit", "Write", "NotebookEdit"}
 	case "scoped_write":
 		mode = "acceptEdits"
 	default:
@@ -26,6 +34,24 @@ func Argv(s Spec) ([]string, error) {
 		return nil, fmt.Errorf("claude: unsupported effort %q", s.Effort)
 	}
 
-	a = append(a, "--allowedTools", "Bash(acp *)", "--permission-mode", mode, "--append-system-prompt", s.Primer, "--", s.Prompt)
+	a = append(a, "--allowedTools", "Bash(acp *)")
+	if rule := readRule(briefFile); rule != "" {
+		a = append(a, rule)
+	}
+	a = append(a, deny...)
+	a = append(a, "--permission-mode", mode, "--append-system-prompt", s.Primer, "--", s.Prompt)
 	return a, nil
+}
+
+func readRule(path string) string {
+	if !filepath.IsAbs(path) || filepath.Clean(path) != path || path == "/" || !utf8.ValidString(path) {
+		return ""
+	}
+	unsafe := func(r rune) bool {
+		return unicode.IsSpace(r) || unicode.IsControl(r) || strings.ContainsRune(BRIEF_RULE_UNSAFE_CHARS, r)
+	}
+	if strings.IndexFunc(path, unsafe) >= 0 {
+		return ""
+	}
+	return "Read(/" + path + ")"
 }

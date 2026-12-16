@@ -3,17 +3,37 @@ package cli
 import (
 	"context"
 	"fmt"
+	"runtime"
 	"strings"
+
+	"acp/internal/constants"
 )
 
 func cmdCompletion(_ context.Context, args []string, io IO) (int, error) {
 	fs := newFlags("completion", io)
+	printOnly := fs.Bool("print", false, "print the script instead of installing it")
 	if err := parse(fs, io, args); err != nil {
 		return ExitUsage, err
 	}
 	if fs.NArg() != 1 {
-		return ExitUsage, usageError{"usage: acp completion bash|zsh|fish"}
+		return ExitUsage, usageError{constants.COMPLETION_USAGE}
 	}
+	shell := fs.Arg(0)
+	script, ok := completionScript(shell)
+	if !ok {
+		return ExitUsage, usageError{constants.COMPLETION_USAGE}
+	}
+	if *printOnly || !completionTTY(io.Out) {
+		fmt.Fprint(io.Out, script)
+		return ExitOK, nil
+	}
+	if err := installCompletion(shell, script, runtime.GOOS, io.Getenv, io.Out); err != nil {
+		return ExitError, err
+	}
+	return ExitOK, nil
+}
+
+func completionScript(shell string) (string, bool) {
 	var cmds []string
 	for _, e := range commandTable {
 		if e.Group != "" {
@@ -21,21 +41,21 @@ func cmdCompletion(_ context.Context, args []string, io IO) (int, error) {
 		}
 	}
 	list := strings.Join(cmds, " ")
-	switch fs.Arg(0) {
+	switch shell {
 	case "bash":
-		fmt.Fprintf(io.Out, "_acp_complete() {\n  local cur=${COMP_WORDS[COMP_CWORD]}\n  if [ \"$COMP_CWORD\" -eq 1 ]; then\n    COMPREPLY=($(compgen -W \"%s\" -- \"$cur\"))\n  fi\n}\ncomplete -F _acp_complete acp\n", list)
+		return fmt.Sprintf("_acp_complete() {\n  local cur=${COMP_WORDS[COMP_CWORD]}\n  if [ \"$COMP_CWORD\" -eq 1 ]; then\n    COMPREPLY=($(compgen -W \"%s\" -- \"$cur\"))\n  fi\n}\ncomplete -F _acp_complete acp\n", list), true
 	case "zsh":
-		fmt.Fprintf(io.Out, "#compdef acp\n_acp() {\n  local -a cmds\n  cmds=(%s)\n  _arguments '1:command:($cmds)'\n}\ncompdef _acp acp\n", list)
+		return fmt.Sprintf("#compdef acp\n_acp() {\n  local -a cmds\n  cmds=(%s)\n  _arguments '1:command:($cmds)'\n}\ncompdef _acp acp\n", list), true
 	case "fish":
-		fmt.Fprintln(io.Out, "complete -c acp -f")
+		var b strings.Builder
+		b.WriteString("complete -c acp -f\n")
 		for _, e := range commandTable {
 			if e.Group != "" {
 				desc := strings.ReplaceAll(e.Desc, "'", "")
-				fmt.Fprintf(io.Out, "complete -c acp -n '__fish_use_subcommand' -a '%s' -d '%s'\n", e.Name, desc)
+				fmt.Fprintf(&b, "complete -c acp -n '__fish_use_subcommand' -a '%s' -d '%s'\n", e.Name, desc)
 			}
 		}
-	default:
-		return ExitUsage, usageError{"usage: acp completion bash|zsh|fish"}
+		return b.String(), true
 	}
-	return ExitOK, nil
+	return "", false
 }
