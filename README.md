@@ -90,7 +90,7 @@ Add `--dry-run` to preview or `--purge` to also delete config and state, which a
 
 ## Releases
 
-Pushing a tag `v*` runs the release workflow: GoReleaser builds static archives for linux and darwin (amd64, arm64) with `checksums.txt` and provenance attestations, and publishes the GitHub release. `master` takes pull requests only; the `ci-ok` check must pass and the CI bot approves. See [docs/HLD.md](docs/HLD.md#verify-pipeline-and-merging).
+Merging a pull request that adds a new `## [X.Y.Z] - date` section to `CHANGELOG.md` releases it: the release workflow tags `vX.Y.Z` on `master` and GoReleaser builds static archives for linux and darwin (amd64, arm64) with `checksums.txt` and provenance attestations, and publishes the GitHub release. A merge without a new CHANGELOG version releases nothing; pushing a `v*` tag by hand still works. `master` takes pull requests only; the `ci-ok` check must pass and the CI bot approves. See [docs/HLD.md](docs/HLD.md#verify-pipeline-and-merging).
 
 ## Contributing
 

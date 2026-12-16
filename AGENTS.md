@@ -31,7 +31,7 @@ internal/tui/        Bubble Tea v2 dashboard (front end)
 internal/cli/        commands; the only package that prints for users (front end)
 internal/app/        composition root (wire)
 internal/archtest/   repository-wide convention checks
-scripts/             verify.sh, no-python.sh, apply-ruleset.sh, apply-settings.sh, test-*.sh (POSIX sh; test-truncation.sh checks install.sh and uninstall.sh run nothing when cut short)
+scripts/             verify.sh, cover-check.sh, release-version.sh, no-python.sh, apply-ruleset.sh, apply-settings.sh, test-*.sh (POSIX sh; test-truncation.sh checks install.sh and uninstall.sh run nothing when cut short)
 .githooks/           pre-commit, pre-push (enable with make hooks)
 .github/             workflows/ci.yml, workflows/coverage.yml, workflows/release.yml, dependabot.yml
 .claude/             rules/ (go, tests, tui) and skills/

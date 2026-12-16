@@ -49,7 +49,7 @@ State: the repository `krafterlabs/agent-control-plane` exists and `master` is p
 
 Do next:
 
-1. Every merged change waits for a tag: a release is cut only by pushing `vX.Y.Z` on `master` (the release workflow does nothing on merge). After the 0.5.0 pull request merges, tag `v0.5.0`, watch the release (GoReleaser, attestation, `install.sh` and `uninstall.sh` assets), then run `acp update --check` and `acp version` from the installed binary.
+1. A release is cut by merging a pull request that adds a new `## [X.Y.Z] - date` section to `CHANGELOG.md` (ADR 0041). After the 0.5.0 pull request merges, watch the release workflow tag `v0.5.0` and publish (GoReleaser, attestation, `install.sh` and `uninstall.sh` assets), then run `acp update --check` and `acp version` from the installed binary.
 2. Open pull requests for the items under Remaining and the owner decisions in "0.4.0 review", one concern per PR.
 
 Gotchas:

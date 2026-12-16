@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes are listed here. Releases are tag-driven: pushing a tag `v*` runs GoReleaser, which builds the archives and writes the GitHub release notes from the commit history. Format: [Keep a Changelog](https://keepachangelog.com/), versions follow [SemVer](https://semver.org/).
+All notable changes are listed here. Releases are cut on merge: when `master` gets a `## [X.Y.Z] - date` section that has no `vX.Y.Z` tag yet, the release workflow tags it and GoReleaser builds the archives and writes the GitHub release notes from the commit history (ADR 0041). Format: [Keep a Changelog](https://keepachangelog.com/), versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
@@ -23,6 +23,7 @@ Everything merged since 0.4.0: the 0.5 review fixes, agent activity and `acp lau
 - `install.sh` printed `(vX, pinnedvX)` for a pinned version.
 
 ### Changed
+- A merge to `master` that adds a new version section to `CHANGELOG.md` now tags and publishes that release automatically; no manual tag is needed ([ADR 0041](docs/ADR.md#0041-a-merge-with-a-new-changelog-version-cuts-the-release)).
 - Ledger migration 7 adds a `messages` table. Text sent to a tmux pane now travels on stdin as a bracketed paste instead of in tmux argv.
 - CI fails when statement coverage drops below 77% (the target in `codecov.yml`) and a separate workflow uploads coverage to Codecov after each merge to `master`; the README shows CI and coverage badges ([ADR 0039](docs/ADR.md#0039-coverage-floor-and-codecov)).
 - Tests run faster: the dashboard tests no longer wait on the cursor blink timer, and the end-to-end tests build the binary once. Two end-to-end tests that duplicated in-process tests were removed.
