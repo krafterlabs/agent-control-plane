@@ -235,3 +235,17 @@ func TestSessionStringsAreSanitized(t *testing.T) {
 		t.Errorf("got %+v, want %+v", got.Sessions, want)
 	}
 }
+
+func TestFilterMatchesTheStateWordOnScreen(t *testing.T) {
+	for state, label := range stateLabels {
+		if !matches(Ticket{ID: "T1", State: state}, strings.ToLower(label.word)) {
+			t.Errorf("state %q is displayed as %q but filtering for that word hides it", state, label.word)
+		}
+		if !matches(Ticket{ID: "T1", State: state}, state) {
+			t.Errorf("filtering by the raw state %q stopped working", state)
+		}
+	}
+	if matches(Ticket{ID: "T1", State: "running"}, "done") {
+		t.Error("a running ticket matched the DONE filter")
+	}
+}

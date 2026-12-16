@@ -112,7 +112,7 @@ func inCycle(id string, owner map[string]string) bool {
 }
 
 func matches(t Ticket, query string) bool {
-	return query == "" || strings.Contains(strings.ToLower(t.ID+" "+t.Name+" "+t.Role+" "+t.Provider+" "+t.State), query)
+	return query == "" || strings.Contains(strings.ToLower(t.ID+" "+t.Name+" "+t.Role+" "+t.Provider+" "+t.State+" "+stateLabels[t.State].word), query)
 }
 
 func queuedState(state string) bool { return state == "queued" || state == "stale" }
