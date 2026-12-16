@@ -4,6 +4,14 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-16
+
+Fixes from the review of the 0.5.0 release.
+
+### Fixed
+- `acp send`: a send that failed before the text reached the pane left the worker shown as `working`, so its later messages never went out; it is now set back to `idle`. A failed paste no longer leaves the message text in a tmux buffer.
+- A manual run of the release workflow on a branch other than `master` could tag and publish unmerged code; it now releases nothing.
+
 ## [0.5.0] - 2026-12-16
 
 Everything merged since 0.4.0: the 0.5 review fixes, agent activity and `acp launch --wait`, `acp send`, the coverage floor and the CI changes.

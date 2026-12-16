@@ -35,6 +35,10 @@ jobs:
             echo "tag=$GITHUB_REF_NAME" >>"$GITHUB_OUTPUT"
             exit 0
           fi
+          if [ "$GITHUB_REF" != refs/heads/master ]; then
+            echo "Only master or a v* tag can release; $GITHUB_REF is neither."
+            exit 0
+          fi
           git tag -l 'v*' >"$RUNNER_TEMP/tags"
           tag=$(sh scripts/release-version.sh CHANGELOG.md "$RUNNER_TEMP/tags")
           if [ -z "$tag" ]; then

@@ -90,6 +90,7 @@ func (h *Host) Send(ctx context.Context, t terminal.Handle, text string) error {
 		return err
 	}
 	if _, err := h.run(ctx, "paste-buffer", "-p", "-d", "-b", buf, "-t", t.Locator); err != nil {
+		h.run(ctx, "delete-buffer", "-b", buf)
 		return err
 	}
 	select {

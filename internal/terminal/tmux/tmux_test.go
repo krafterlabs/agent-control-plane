@@ -220,3 +220,29 @@ func TestSendTextTravelsOnStdinAsABracketedPaste(t *testing.T) {
 func TestTmuxHostMeetsTheContract(t *testing.T) {
 	terminaltest.Contract(t, newHost(t), []string{"cat"})
 }
+
+func TestFailedPasteLeavesNoBufferBehind(t *testing.T) {
+	h := newHost(t)
+	dir := t.TempDir()
+	wrapper := dir + "/tmux"
+	script := "#!/bin/sh\nfor a in \"$@\"; do [ \"$a\" = paste-buffer ] && exit 1; done\nexec " + h.Bin + " \"$@\"\n"
+	if err := os.WriteFile(wrapper, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	real := h.Bin
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	hd, err := h.Launch(ctx, terminal.LaunchSpec{AttemptID: "att-nopaste", CWD: t.TempDir(), Argv: []string{"cat"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.Bin = wrapper
+	if err := h.Send(ctx, hd, "secret-plan-7731"); err == nil {
+		t.Fatal("a failed paste reported success")
+	}
+	h.Bin = real
+	bufs, _ := h.run(ctx, "list-buffers", "-F", "#{buffer_name}")
+	if strings.Contains(bufs, pasteBufferPrefix) {
+		t.Fatalf("message text left in a tmux buffer: %q", bufs)
+	}
+}
