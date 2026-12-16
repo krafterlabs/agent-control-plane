@@ -18,6 +18,8 @@ All notable changes are listed here. Releases are tag-driven: pushing a tag `v*`
 - `install.sh` printed `(vX, pinnedvX)` for a pinned version.
 
 ### Changed
+- Pull-request CI skips drafts and runs the three-pass `cmd/acp` race check only after merge, and CI runs on the 1-core `ubuntu-slim` runner at a third of the per-minute price ([ADR 0038](docs/ADR.md#0038-lean-pull-request-ci)).
+- All test data moved to the root `testdata/`, at the path of the package that uses it; `internal/archtest` rejects a `testdata` folder anywhere else ([ADR 0037](docs/ADR.md#0037-test-data-lives-in-the-root-testdata-folder)).
 - Ledger migration 6 adds an `activity` table; older ledgers upgrade on open.
 - Ledger migration 5 adds indexes on `events(ticket, ts)` and `deps(on_id)`.
 - Config, installer and update writes go through one atomic write that fsyncs the file and its directory; install state directories are 0700.

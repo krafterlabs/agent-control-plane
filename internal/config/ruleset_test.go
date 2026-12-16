@@ -103,7 +103,7 @@ func TestRouteGolden(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
-		golden := filepath.Join("testdata", strings.ReplaceAll(c.name, " ", "_")+".golden")
+		golden := filepath.Join(TESTDATA, strings.ReplaceAll(c.name, " ", "_")+".golden")
 		got := ex.String()
 		if *update {
 			os.WriteFile(golden, []byte(got), 0o644)
@@ -208,3 +208,5 @@ func TestDefaultRoutesUseLaunchableProfiles(t *testing.T) {
 		}
 	}
 }
+
+const TESTDATA = "../../testdata/internal/config"

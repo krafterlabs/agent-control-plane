@@ -19,7 +19,7 @@ func TestPaneHintFromCapturedScreens(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.file, func(t *testing.T) {
-			b, err := os.ReadFile(filepath.Join("testdata", tc.file))
+			b, err := os.ReadFile(filepath.Join(TESTDATA, tc.file))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -47,3 +47,5 @@ func TestPaneHintLooksOnlyAtTheBottomOfThePane(t *testing.T) {
 		t.Fatalf("a dialog that scrolled away still counted: %q", got)
 	}
 }
+
+const TESTDATA = "../../../testdata/internal/provider/claude"

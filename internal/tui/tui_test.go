@@ -134,7 +134,7 @@ func TestGoldenFrames(t *testing.T) {
 	for _, sz := range sizes {
 		m, _, _ := newModel(t, sample(), Theme{NoColor: true}, sz[0], sz[1])
 		got := m.Render() + "\n"
-		p := filepath.Join("testdata", fmt.Sprintf("frame_%dx%d.txt", sz[0], sz[1]))
+		p := filepath.Join(TESTDATA, fmt.Sprintf("frame_%dx%d.txt", sz[0], sz[1]))
 		if *update {
 			os.WriteFile(p, []byte(got), 0o644)
 		}
@@ -765,3 +765,5 @@ func TestActionErrorNoticeIsCleaned(t *testing.T) {
 		t.Fatalf("notice carries control characters: %q", out)
 	}
 }
+
+const TESTDATA = "../../testdata/internal/tui"

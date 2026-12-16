@@ -22,8 +22,10 @@ Decisions are in [ADR 0036](ADR.md#0036-agent-activity-state-and-blocking-launch
 Done (tests first):
 
 - [x] Activity state per live ticket (`working`, `idle`, `waiting_input`, `unknown`) in `acp state` (human and `--json`) and the dashboard, from Claude `UserPromptSubmit`, `Stop` and `PermissionRequest` hooks attributed by process evidence and attempt; ledger schema v6 (`activity` table, upgrade from v5 tested, pruned with its ticket).
-- [x] Pane hint when no hook reading exists: Claude input dialogs only (`waiting_input`, labelled heuristic), from two real Claude 2.1.348 captures in `internal/provider/claude/testdata`; pane text is cleaned, capped at 8 KB and never stored.
-- [x] `acp launch --wait [--timeout D]` with real-tmux end-to-end coverage (`cmd/acp/launch_wait_e2e_test.go`).
+- [x] Pane hint when no hook reading exists: Claude input dialogs only (`waiting_input`, labelled heuristic), from two real Claude 2.1.348 captures in `testdata/internal/provider/claude`; pane text is cleaned, capped at 8 KB and never stored.
+- [x] `acp launch --wait [--timeout D]`, covered by unit tests in `internal/cli/launch_wait_test.go` (the end-to-end tests first written for it were removed, ADR 0037).
+- [x] All test data moved to the root `testdata/`, mirroring package paths, with archtest guards ([ADR 0037](ADR.md#0037-test-data-lives-in-the-root-testdata-folder)).
+- [x] Lean pull-request CI: drafts skipped, `cmd-race` only after merge, 1-core `ubuntu-slim` runner ([ADR 0038](ADR.md#0038-lean-pull-request-ci)).
 
 Open, by who unblocks them:
 

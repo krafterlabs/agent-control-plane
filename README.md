@@ -100,6 +100,8 @@ make ship     # verify, then push the current branch (never master)
 make cover    # coverage summary (local only)
 ```
 
+Tests sit beside the code they test; all test data (fixtures, goldens, PTY captures) lives in the root `testdata/` at the package path, for example `testdata/internal/tui/frame_*.txt`. New behavior gets unit tests, not end-to-end tests ([ADR 0037](docs/ADR.md#0037-test-data-lives-in-the-root-testdata-folder)).
+
 Enable shell completion with `source <(acp completion bash)` (or `zsh`, `fish`).
 
 ## Docs

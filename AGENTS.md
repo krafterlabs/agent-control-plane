@@ -36,6 +36,7 @@ scripts/             verify.sh, no-python.sh, apply-ruleset.sh, apply-settings.s
 .github/             workflows/ci.yml, workflows/release.yml, dependabot.yml
 .claude/             rules/ (go, tests, tui) and skills/
 docs/                ADR.md, HLD.md, TODO.md
+testdata/            all test data, at the path of the package that uses it (testdata/internal/tui/...)
 bin/bench/, dist/    generated and git-ignored
 ```
 
@@ -103,9 +104,9 @@ SOLID, YAGNI, KISS and DRY all apply. "Try" in a request means DRY. When they co
 
 ## 8. Tests
 
-- Every non-test `.go` file that declares a function or method has its test beside it: `foo.go` and `foo_test.go` in the same directory, `testdata/` beside the code, tests in the package under test. No separate `tests/` tree. `cmd/acp` keeps `e2e_test.go` and `pty_test.go` beside `main.go`. Exempt: `main.go`, `wire.go`, `wire_gen.go`, generated mocks, `aliases.go` and files that declare only constants, types or imports. A migrating package may list temporarily exempt files, one per line, in its `.migrated` file; the list only shrinks. **Checked by:** `TestEveryGoFileHasSiblingTest`.
+- Every non-test `.go` file that declares a function or method has its test beside it: `foo.go` and `foo_test.go` in the same directory, tests in the package under test. Test data (fixtures, goldens, PTY captures) lives only in the root `testdata/`, at the path of the package that uses it (`testdata/internal/tui/`, `testdata/cmd/acp/`); a test reaches it through a `TESTDATA` relative-path constant ([ADR 0037](docs/ADR.md#0037-test-data-lives-in-the-root-testdata-folder)). No separate `tests/` tree. `cmd/acp` keeps `e2e_test.go` and `pty_test.go` beside `main.go`. New behavior is covered by unit tests; do not add end-to-end tests. Exempt: `main.go`, `wire.go`, `wire_gen.go`, generated mocks, `aliases.go` and files that declare only constants, types or imports. A migrating package may list temporarily exempt files, one per line, in its `.migrated` file; the list only shrinks. **Checked by:** `TestEveryGoFileHasSiblingTest`; the test-data location by `TestTestDataLivesInTheRootFolder` and `TestTestDataFoldersMirrorAPackage`.
 - Table tests for rules with many cases; `-race` always. A bug fix starts with a test that fails first. **Reviewer judgment.**
-- Golden files (`testdata/*.golden`, `testdata/frame_*.txt`) are regenerated with `-update` only after reading the diff. PTY `.txt` captures must stay byte-identical unless the change is meant to alter them; `.ansi` captures change with color and are reviewed by eye. **Reviewer judgment.**
+- Golden files (`testdata/<package path>/*.golden`, `testdata/internal/tui/frame_*.txt`) are regenerated with `-update` only after reading the diff. PTY `.txt` captures must stay byte-identical unless the change is meant to alter them; `.ansi` captures change with color and are reviewed by eye. **Reviewer judgment.**
 - Timing-dependent tests live in `cmd/acp`; they must also pass `go test -race -count=3 ./cmd/...`. **Checked by:** that command.
 - Area details: `.claude/rules/tests.md`.
 
