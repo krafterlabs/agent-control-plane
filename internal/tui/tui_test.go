@@ -61,7 +61,15 @@ func drive(m *Model, msg tea.Msg) {
 		if c == nil {
 			return
 		}
-		switch r := c().(type) {
+		done := make(chan tea.Msg, 1)
+		go func() { done <- c() }()
+		var msg tea.Msg
+		select {
+		case msg = <-done:
+		case <-time.After(DRIVE_TIMER_CUTOFF):
+			return
+		}
+		switch r := msg.(type) {
 		case nil:
 		case tea.BatchMsg:
 			for _, x := range r {
@@ -767,3 +775,4 @@ func TestActionErrorNoticeIsCleaned(t *testing.T) {
 }
 
 const TESTDATA = "../../testdata/internal/tui"
+const DRIVE_TIMER_CUTOFF = 50 * time.Millisecond

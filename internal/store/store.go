@@ -108,6 +108,12 @@ var migrations = []string{
 	`CREATE TABLE activity(
 		ticket TEXT PRIMARY KEY, attempt TEXT NOT NULL, state TEXT NOT NULL,
 		event TEXT NOT NULL DEFAULT '', ts INTEGER NOT NULL);`,
+
+	`CREATE TABLE messages(
+		id INTEGER PRIMARY KEY AUTOINCREMENT, ticket TEXT NOT NULL, attempt TEXT NOT NULL,
+		sender TEXT NOT NULL DEFAULT '', text TEXT NOT NULL, state TEXT NOT NULL,
+		reason TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL, updated INTEGER NOT NULL);
+	CREATE INDEX messages_ticket ON messages(ticket, state, id);`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {

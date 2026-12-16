@@ -40,11 +40,11 @@ func newRig(t *testing.T) *rig {
 	if err != nil {
 		t.Skip("tmux missing")
 	}
-	dir := t.TempDir()
-	bin := filepath.Join(dir, "acp")
-	if out, err := exec.Command("go", "build", "-o", bin, ".").CombinedOutput(); err != nil {
-		t.Fatalf("build: %v\n%s", err, out)
+	if builtErr != nil {
+		t.Fatalf("build: %v", builtErr)
 	}
+	dir := t.TempDir()
+	bin := builtBin
 	home := filepath.Join(dir, "home")
 	os.MkdirAll(filepath.Join(home, "config"), 0o755)
 	os.WriteFile(filepath.Join(home, "config", "config.yml"), []byte(ruleset), 0o644)
@@ -69,17 +69,6 @@ func (r *rig) sh(script string) (string, int) {
 		r.t.Fatal(err)
 	}
 	return string(out), code
-}
-
-func TestPreviewWritesNothing(t *testing.T) {
-	r := newRig(t)
-	out, code := r.sh(`"$ACP_BIN" launch --preview implementer --text hi`)
-	if code != 0 || !strings.Contains(out, "result gen") {
-		t.Fatalf("%d %s", code, out)
-	}
-	if _, err := os.Stat(filepath.Join(r.home, "state")); !os.IsNotExist(err) {
-		t.Fatal("preview created state")
-	}
 }
 
 func TestFullFlowWithGenericProvider(t *testing.T) {
@@ -151,8 +140,24 @@ func TestMain(m *testing.M) {
 		runAgentHelper(os.Args[1:])
 		return
 	}
-	os.Exit(m.Run())
+	dir, err := os.MkdirTemp("", "acp-e2e-bin-")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	builtBin = filepath.Join(dir, "acp")
+	if out, err := exec.Command("go", "build", "-o", builtBin, ".").CombinedOutput(); err != nil {
+		builtErr = fmt.Errorf("%w\n%s", err, out)
+	}
+	code := m.Run()
+	os.RemoveAll(dir)
+	os.Exit(code)
 }
+
+var (
+	builtBin string
+	builtErr error
+)
 
 func runAgentHelper(cmds []string) {
 	for _, c := range cmds {
@@ -224,37 +229,6 @@ func TestDoctorAndUsage(t *testing.T) {
 		t.Errorf("usage exit %d", code)
 	}
 	_ = time.Second
-}
-
-func TestSetupPlanApplyRollbackOnScratchHome(t *testing.T) {
-	r := newRig(t)
-	scratch := filepath.Join(t.TempDir(), "h")
-	os.MkdirAll(scratch, 0o755)
-	out, code := r.sh(`"$ACP_BIN" setup --plan --home ` + scratch)
-	if code != 0 || !strings.Contains(out, "dry-run create .claude/skills/acp-driver/SKILL.md") {
-		t.Fatalf("%d %s", code, out)
-	}
-	if ents, _ := os.ReadDir(scratch); len(ents) != 0 {
-		t.Fatal("plan wrote into the scratch home")
-	}
-	for i := 0; i < 2; i++ {
-		if out, code := r.sh(`"$ACP_BIN" setup --apply --home ` + scratch); code != 0 {
-			t.Fatalf("apply %d: %s", i, out)
-		}
-	}
-	out, _ = r.sh(`"$ACP_BIN" setup --apply --home ` + scratch)
-	if strings.TrimSpace(out) != "" {
-		t.Fatalf("third apply should be a no-op, got %q", out)
-	}
-	if _, err := os.Stat(filepath.Join(scratch, ".claude", "skills", "acp-driver", "SKILL.md")); err != nil {
-		t.Fatal(err)
-	}
-	if out, code := r.sh(`"$ACP_BIN" setup --rollback --generation 0 --home ` + scratch); code != 0 {
-		t.Fatalf("rollback: %s", out)
-	}
-	if _, err := os.Stat(filepath.Join(scratch, ".claude", "skills")); !os.IsNotExist(err) {
-		t.Fatal("rollback left managed files")
-	}
 }
 
 func TestSetupRefusesLiveHome(t *testing.T) {

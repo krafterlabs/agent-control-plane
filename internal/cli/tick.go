@@ -30,6 +30,13 @@ func cmdTick(ctx context.Context, args []string, io IO) (int, error) {
 	if err != nil {
 		return ExitError, err
 	}
+	delivered, err := a.Sched.Deliver(ctx)
+	if err != nil {
+		return ExitError, err
+	}
 	fmt.Fprintf(io.Out, "launched %d\n", len(launched))
+	if delivered > 0 {
+		fmt.Fprintf(io.Out, "delivered %d\n", delivered)
+	}
 	return ExitOK, nil
 }

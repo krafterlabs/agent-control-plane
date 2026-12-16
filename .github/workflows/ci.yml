@@ -84,6 +84,8 @@ jobs:
         run: sh scripts/verify.sh build
       - name: race
         run: sh scripts/verify.sh race
+      - name: cover
+        run: sh scripts/verify.sh cover
       - name: cmd-race
         if: github.event_name != 'pull_request'
         run: sh scripts/verify.sh cmd-race

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"acp/internal/terminal"
+	"acp/internal/terminal/terminaltest"
 )
 
 func newHost(t *testing.T) *Host {
@@ -172,4 +173,50 @@ func TestFindsTmuxOutsideMinimalPath(t *testing.T) {
 	if err != nil || !strings.Contains(out, "found") {
 		t.Fatalf("out %q err %v", out, err)
 	}
+}
+
+func TestSendTextTravelsOnStdinAsABracketedPaste(t *testing.T) {
+	h := newHost(t)
+	dir := t.TempDir()
+	log := dir + "/argv.log"
+	wrapper := dir + "/tmux"
+	script := "#!/bin/sh\nprintf '%s\\n' \"$*\" >>" + log + "\nexec " + h.Bin + " \"$@\"\n"
+	if err := os.WriteFile(wrapper, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	h.Bin = wrapper
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	hd, err := h.Launch(ctx, terminal.LaunchSpec{AttemptID: "att-paste", CWD: t.TempDir(), Argv: []string{"cat"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Send(ctx, hd, "secret-plan-7731"); err != nil {
+		t.Fatal(err)
+	}
+	var out string
+	for i := 0; i < 20; i++ {
+		out, _ = h.Read(ctx, hd, 20)
+		if strings.Contains(out, "secret-plan-7731") {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if !strings.Contains(out, "secret-plan-7731") {
+		t.Fatalf("message never reached the pane: %q", out)
+	}
+	argv, _ := os.ReadFile(log)
+	if strings.Contains(string(argv), "secret-plan-7731") {
+		t.Fatalf("message text reached tmux argv:\n%s", argv)
+	}
+	if !strings.Contains(string(argv), "paste-buffer -p") {
+		t.Fatalf("message was not pasted with bracketed paste:\n%s", argv)
+	}
+	if strings.Contains(string(argv), "load-buffer -b acp-") && !strings.Contains(string(argv), "-d") {
+		t.Fatalf("paste buffer is not deleted after use:\n%s", argv)
+	}
+}
+
+func TestTmuxHostMeetsTheContract(t *testing.T) {
+	terminaltest.Contract(t, newHost(t), []string{"cat"})
 }

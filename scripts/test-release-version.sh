@@ -1,0 +1,49 @@
+#!/bin/sh
+set -eu
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+fail() {
+	echo "FAIL: $*" >&2
+	exit 1
+}
+
+log() {
+	printf '# Changelog\n\n## [Unreleased]\n\n## [%s] - 2026-12-16\n\n### Added\n- x\n\n## [0.4.0] - 2026-12-16\n' "$1" >"$tmp/CHANGELOG.md"
+}
+
+printf 'v0.3.0\nv0.4.0\n' >"$tmp/tags"
+log 0.5.0
+out=$(sh "$root/scripts/release-version.sh" "$tmp/CHANGELOG.md" "$tmp/tags") || fail "a new version was refused"
+[ "$out" = v0.5.0 ] || fail "want v0.5.0, got '$out'"
+
+printf 'v0.5.0\n' >>"$tmp/tags"
+out=$(sh "$root/scripts/release-version.sh" "$tmp/CHANGELOG.md" "$tmp/tags") || fail "an already tagged version must not be an error"
+[ -z "$out" ] || fail "an already tagged version must print nothing, got '$out'"
+
+printf 'v0.3.0\nv0.4.0\n' >"$tmp/tags"
+log 0.3.9
+if sh "$root/scripts/release-version.sh" "$tmp/CHANGELOG.md" "$tmp/tags" >/dev/null 2>&1; then fail "a version below the latest tag was accepted"; fi
+
+log 0.10.0
+printf 'v0.9.0\n' >"$tmp/tags"
+out=$(sh "$root/scripts/release-version.sh" "$tmp/CHANGELOG.md" "$tmp/tags") || fail "0.10.0 after 0.9.0 was refused"
+[ "$out" = v0.10.0 ] || fail "versions must compare numerically, got '$out'"
+
+printf '# Changelog\n\n## [Unreleased]\n' >"$tmp/CHANGELOG.md"
+if sh "$root/scripts/release-version.sh" "$tmp/CHANGELOG.md" "$tmp/tags" >/dev/null 2>&1; then fail "a changelog without a version was accepted"; fi
+
+log '0.5'
+if sh "$root/scripts/release-version.sh" "$tmp/CHANGELOG.md" "$tmp/tags" >/dev/null 2>&1; then fail "a version that is not X.Y.Z was accepted"; fi
+
+: >"$tmp/none"
+log 0.1.0
+out=$(sh "$root/scripts/release-version.sh" "$tmp/CHANGELOG.md" "$tmp/none") || fail "the first release was refused"
+[ "$out" = v0.1.0 ] || fail "first release: got '$out'"
+
+out=$(sh "$root/scripts/release-version.sh" "$root/CHANGELOG.md" "$tmp/none")
+case "$out" in v[0-9]*.[0-9]*.[0-9]*) ;; *) fail "the repository CHANGELOG has no release version: '$out'" ;; esac
+
+echo "ok: release version verified"

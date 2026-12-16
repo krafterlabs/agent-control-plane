@@ -55,6 +55,7 @@ func TestMigrationFromV5AddsActivityAndStaysPrivate(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.db.Exec(`DROP TABLE activity`)
+	s.db.Exec(`DROP TABLE messages`)
 	s.db.Exec(`PRAGMA user_version = 5`)
 	s.Close()
 	s, err = Open(ctx, p)
@@ -62,9 +63,6 @@ func TestMigrationFromV5AddsActivityAndStaysPrivate(t *testing.T) {
 		t.Fatalf("v5 -> v6 migration: %v", err)
 	}
 	defer s.Close()
-	if SchemaVersion() != 6 {
-		t.Fatalf("schema version %d, want 6", SchemaVersion())
-	}
 	if err := s.Tx(ctx, func(tx *Tx) error {
 		return tx.PutActivity(ActivityRow{Ticket: "T1", Attempt: "a", State: "idle", Event: "turn-end", TS: time.Now()})
 	}); err != nil {

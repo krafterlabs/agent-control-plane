@@ -100,7 +100,7 @@ If the spawn outcome is unknown the ticket is Uncertain and keeps its reservatio
 |---|---|
 | `task` | Types and rules for tickets, states, briefs, dependencies and leases; stores nothing |
 | `config` | The parsed ruleset, routes and generation (from `config.yml` and the embedded default); reads files, writes none |
-| `store` | The ledger: tickets, attempts, leases, events, enrolled sessions, quota readings, native subagent events, the latest hook activity reading per ticket (schema v6) |
+| `store` | The ledger: tickets, attempts, leases, events, enrolled sessions, quota readings, native subagent events, the latest hook activity reading per ticket, and orchestrator messages with their delivery state (schema v7) |
 | `scheduler` | No data of its own; moves tickets through states by writing the ledger |
 | `session` | Process-evidence identities of enrolled callers (kept in the ledger) |
 | `terminal` | Live panes and their identity (pane, process birth, attempt ID); nothing durable |
@@ -117,8 +117,9 @@ Operator files: `config.yml` in `${XDG_CONFIG_HOME:-~/.config}/acp/` (or `$ACP_H
 - Brief text never goes in argv or the environment; it travels in a private file (0600, directory 0700) named by `ACP_BRIEF_FILE`, and argv carries a fixed pointer after `--`.
 - Text from tickets, reports and terminals is untrusted: escape sequences and control characters are stripped on ingestion in `tui` and `cli`. Pane text read for an activity hint (the visible screen plus 40 lines of scrollback, only for adapters that have a hint) is cleaned and capped at 8 KB, reduced to one state word, and never stored, shown or logged.
 - Activity is observation only: a reading never moves a ticket or kills a pane, and a turn hook is attributed by process evidence and attempt, never by `ACP_TICKET`.
+- Messages (`acp send`) reach only a ticket's owning orchestrator's worker, are one line of printable text (no control or bidi characters, at most 4 KB), travel to tmux on stdin and never in argv, and are delivered only after a hook reports the current attempt idle; a send that fails or times out is never retried, so a message is never typed twice.
 - Identity comes from process evidence (pid plus start time, pane birth, attempt ID), never from a claimed name; a reused terminal address is refused.
-- Roles are enforced: only an orchestrator launches, closes or reworks, a managed worker cannot enroll as orchestrator, and acceptance is owner-only.
+- Roles are enforced: only an orchestrator launches, closes, reworks or sends messages, a managed worker cannot enroll as orchestrator, and acceptance is owner-only.
 - The ledger and its `-wal` and `-shm` files are mode 0600.
 - Configuration is strict (unknown keys, wrong types and duplicates fail) and the environment never becomes configuration; `ACP_TICKET`, `ACP_ROLE`, `ACP_ATTEMPT` and `ACP_BRIEF_FILE` are set for workers only.
 - `acp setup -g` is the only way to write the real home; without `-g` or `--home`, `acp setup --apply` refuses. Writes are journaled and backed up, and rollback refuses on drift.
@@ -217,7 +218,9 @@ Keys: `Tab` and `Shift+Tab` pane, `1` `2` `3` jump to a pane, `↑↓` or `k` `j
 
 ## Verify pipeline and merging
 
-`make verify` runs `scripts/verify.sh`: named stages (fmt, vet for linux and both darwin targets, check-generated, tidy, build, unit, race, cmd-race, scripts, no-python, goreleaser-check, goreleaser-snapshot, setup-dry-run) that stop at the first failure and print PASS or FAIL with seconds per stage. `scripts/verify.sh fast` runs fmt, vet, check-generated, build and unit tests; the pre-push hook uses it and skips docs-only pushes. `make ci` is an alias of `make verify`. CI runs one `test` job whose steps mirror the stages. The bookkeeping jobs run on the 1-core `ubuntu-slim` runner and the test job on 2-core `ubuntu-latest` (1 core hit the 15-minute limit). On a pull request it skips drafts and leaves out `cmd-race` (the three-pass flake check, about 2 of the 4 minutes); a push to `master` and a manual run add it; the GoReleaser stages and actionlint run when release files change (ADR 0038). `scripts/test-ci.sh` holds these rules. `make verify` needs `goreleaser` on `PATH` locally; without it the `goreleaser-check` stage fails. `make ship` runs `make verify` and then pushes the current branch (never master, never with a dirty tree, never forced).
+Releases: on every push to `master`, the `version` job of `release.yml` (1-core runner) reads the newest `## [X.Y.Z] - date` heading in `CHANGELOG.md` with `scripts/release-version.sh`. If `vX.Y.Z` is not tagged yet, it creates the tag through the REST API and the `release` job checks it out and runs GoReleaser and the provenance attestation in the same workflow; a version below the latest tag fails the job. A hand-pushed `v*` tag runs the same `release` job (ADR 0041).
+
+`make verify` runs `scripts/verify.sh`: named stages (fmt, vet for linux and both darwin targets, check-generated, tidy, build, unit, race, cmd-race, scripts, no-python, goreleaser-check, goreleaser-snapshot, setup-dry-run) that stop at the first failure and print PASS or FAIL with seconds per stage. `scripts/verify.sh fast` runs fmt, vet, check-generated, build and unit tests; the pre-push hook uses it and skips docs-only pushes. `make ci` is an alias of `make verify`. CI runs one `test` job whose steps mirror the stages. The bookkeeping jobs run on the 1-core `ubuntu-slim` runner and the test job on 2-core `ubuntu-latest` (1 core hit the 15-minute limit). On a pull request it skips drafts and leaves out `cmd-race` (the three-pass flake check, about 2 of the 4 minutes); a push to `master` and a manual run add it; the GoReleaser stages and actionlint run when release files change (ADR 0038). `scripts/test-ci.sh` holds these rules. The race stage writes a coverage profile; the `cover` stage fails below the 77% floor in `codecov.yml`, and on pushes to `master` the separate `coverage.yml` workflow uploads coverage to Codecov over OIDC; it is kept out of `ci.yml` so it can never stop `ci-ok` (ADR 0039). `make verify` needs `goreleaser` on `PATH` locally; without it the `goreleaser-check` stage fails. `make ship` runs `make verify` and then pushes the current branch (never master, never with a dirty tree, never forced).
 
 `master` takes pull requests only. The `ci-ok` check runs on every pull request, but tests and builds run only when code changes. When `ci-ok` passes, the `approve` job in `ci.yml` approves the pull request as the GitHub Actions bot, and one approval is required to merge. Any new commit on the branch discards the approval and the bot approves again after CI passes on the new commit. Pull requests from forks, drafts and Dependabot are not auto-approved.
 
@@ -243,11 +246,12 @@ Flags may appear before or after positional arguments on commands that use the f
 | `acp report` | | Report work done and verification evidence for a ticket | Worker (owning `driver` session `run-<TICKET>`) |
 | `acp close` | | Accept, fail, or drop a ticket and run a scheduler pass | Orchestrator (ticket owner) |
 | `acp rework` | | Bump ticket generation, requeue it, and update dependents | Orchestrator (ticket owner) |
+| `acp send` | | Queue one line for a running worker; delivered at its next idle turn | Orchestrator (ticket owner) |
 | `acp quota record` | | Store a provider quota usage reading | Anyone (operator, orchestrator, driver) |
 | `acp quota` | `acp quota status` | Display current non-expired provider quota readings | Anyone (operator, orchestrator, driver, worker) |
 | `acp tui` | | Open the interactive dashboard | Operator (interactive terminal) |
 | `acp doctor` | | Check config, ledger, terminal host, providers, roles, tmux, and PATH | Anyone (operator, orchestrator, driver) |
-| `acp tick` | | Run one scheduler pass (reconcile terminals and admit queued tickets) | Anyone (operator, orchestrator, driver) |
+| `acp tick` | | Run one scheduler pass (reconcile terminals, admit queued tickets, deliver pending messages) | Anyone (operator, orchestrator, driver) |
 | `acp version` | `--version` | Print the `acp` version (`--json` for build metadata) | Anyone |
 | `acp config` | | Show, validate, initialize, set, or edit `config.yml` | Operator |
 | `acp roles` | | List, add, or edit agent roles | Operator |
@@ -350,6 +354,22 @@ Accept, fail, or drop a ticket as its owning orchestrator and run one scheduler 
   acp close T1234 --failed --reason "unit tests failed on race check"
   ```
 
+### `acp send`
+
+Queue one line of text for a running worker and deliver it at the worker's next idle turn.
+
+- **Usage**: `acp send [--json] TICKET MESSAGE`
+- **Flags**:
+  - `--json` (`bool`, default `false`): print `ticket`, `message` (ID), `state` (`pending`, `delivered`, `failed`) and `reason`.
+- **Required arguments**: `TICKET`, then the message; words after the ticket are joined with single spaces. The message is one line of printable UTF-8, at most 4 KB, with no control or bidi-override characters.
+- **Delivery**: the message is stored as `pending` for the ticket's current attempt. `acp send`, `acp tick` and the `acp launch --wait` loop each try delivery: a message goes out only when the ticket is Running or Reported and its last hook reading for that attempt is `idle` (never a pane guess), one message per idle turn, oldest first. Delivery marks the worker `working`, pastes `[acp message from your orchestrator] TEXT` as a bracketed paste through a tmux buffer loaded from stdin (the text never reaches argv), waits 200 ms and presses Enter. A failed or timed-out send is marked `failed` and never retried; a pending message fails when the ticket ends or is relaunched.
+- **Exit codes**: `0` queued (and possibly delivered or failed, see the output); `1` caller not `orchestrator`, caller does not own the ticket, ticket not Running or Reported, invalid message text, or store error; `2` missing ticket or message, or invalid flag.
+- **Who may run it**: enrolled `orchestrator` that owns the ticket.
+- **Example**:
+  ```
+  acp send T1234 use the v2 client, not v1
+  ```
+
 ### `acp rework`
 
 Bump a ticket's generation, requeue it for another attempt, mark or block dependents, and run one scheduler pass.
@@ -428,12 +448,12 @@ Check ruleset validity, SQLite ledger status, terminal host reachability, enable
 
 ### `acp tick`
 
-Run one scheduler pass: reconcile live terminals with active tickets, then admit and launch eligible queued tickets.
+Run one scheduler pass: reconcile live terminals with active tickets, admit and launch eligible queued tickets, then deliver pending `acp send` messages to idle workers. It prints `launched N`, and `delivered N` when a message went out.
 
 - **Usage**: `acp tick`
 - **Flags**: none.
 - **Required arguments**: none.
-- **Exit codes**: `0` pass completed (or no ledger exists yet); `1` config/store open, reconcile, or tick error; `2` invalid flag.
+- **Exit codes**: `0` pass completed (or no ledger exists yet); `1` config/store open, reconcile, tick or delivery error; `2` invalid flag.
 - **Who may run it**: anyone (operator, orchestrator, driver).
 - **Example**:
   ```

@@ -5,11 +5,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"acp/internal/proc"
 	"acp/internal/terminal"
@@ -83,8 +85,17 @@ func (h *Host) Send(ctx context.Context, t terminal.Handle, text string) error {
 	if err := h.verify(ctx, t); err != nil {
 		return err
 	}
-	if _, err := h.run(ctx, "send-keys", "-t", t.Locator, "-l", "--", text); err != nil {
+	buf := pasteBufferPrefix + t.AttemptID
+	if _, err := h.runInput(ctx, strings.NewReader(text), "load-buffer", "-b", buf, "-"); err != nil {
 		return err
+	}
+	if _, err := h.run(ctx, "paste-buffer", "-p", "-d", "-b", buf, "-t", t.Locator); err != nil {
+		return err
+	}
+	select {
+	case <-time.After(submitDelay):
+	case <-ctx.Done():
+		return fmt.Errorf("%w: %v", terminal.ErrUncertain, ctx.Err())
 	}
 	_, err := h.run(ctx, "send-keys", "-t", t.Locator, "Enter")
 	return err
@@ -106,6 +117,10 @@ func (h *Host) Shutdown(ctx context.Context) error {
 func (h *Host) Verify(ctx context.Context, t terminal.Handle) error { return h.verify(ctx, t) }
 
 func (h *Host) run(ctx context.Context, args ...string) (string, error) {
+	return h.runInput(ctx, nil, args...)
+}
+
+func (h *Host) runInput(ctx context.Context, stdin io.Reader, args ...string) (string, error) {
 	bin := h.Bin
 	if bin == "" {
 		bin = findTmux()
@@ -114,6 +129,7 @@ func (h *Host) run(ctx context.Context, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, bin, full...)
 
 	cmd.Env = withoutEnv(os.Environ(), "TMUX", "TMUX_PANE")
+	cmd.Stdin = stdin
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	if err := cmd.Run(); err != nil {

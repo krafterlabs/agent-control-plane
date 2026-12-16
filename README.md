@@ -1,11 +1,13 @@
 # ACP
 
+[![ci](https://github.com/krafterlabs/agent-control-plane/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/krafterlabs/agent-control-plane/actions/workflows/ci.yml) [![coverage](https://codecov.io/gh/krafterlabs/agent-control-plane/graph/badge.svg)](https://codecov.io/gh/krafterlabs/agent-control-plane)
+
 A local control plane for coding agents, as one Go binary. It routes scoped tasks to providers (Claude, Gemini, Cursor, Codex, generic commands), tracks ownership and write scopes in a SQLite ledger, runs workers in tmux, and shows a lazygit-style dashboard.
 
 - **Routes** a task by impact, quota and consent and explains the choice (`launch --preview` writes nothing).
 - **Prevents collisions** with write-scope leases, capacity limits and dependencies.
 - **Runs workers in tmux.** Brief text travels in a private 0600 file, never in argv or the environment.
-- **Enforces roles:** only an orchestrator launches, closes or reworks; only the worker running a ticket reports it; only the ticket's owner accepts it.
+- **Enforces roles:** only an orchestrator launches, closes, reworks or messages a worker; only the worker running a ticket reports it; only the ticket's owner accepts it.
 - **Installs agents, the driver skill and subagent hooks** for every supported host with rollback (`acp setup -g`).
 - **Shows what each worker is doing:** `working`, `idle`, `waiting_input` or `unknown`, from provider hooks, with a labelled guess from the pane when no hook has fired (`acp state`, dashboard).
 - **Shows the plan:** a dependency graph (`acp graph`, or `g` in the dashboard), a read-only config view (`c`) and opt-in local token usage.
@@ -18,7 +20,7 @@ Needs Linux or macOS (amd64 or arm64), tmux 3.2 or newer (`brew install tmux` or
 curl -fsSL https://raw.githubusercontent.com/krafterlabs/agent-control-plane/master/install.sh | sh
 ```
 
-The script downloads the archive and `checksums.txt` in parallel, verifies the checksum, installs `acp` to `~/.local/bin` and never runs `acp setup`. Set `ACP_VERSION=v0.4.0` to pin a version or `ACP_INSTALL_DIR` to install elsewhere. Make sure `~/.local/bin` is on your `PATH`.
+The script downloads the archive and `checksums.txt` in parallel, verifies the checksum, installs `acp` to `~/.local/bin` and never runs `acp setup`. Set `ACP_VERSION=v0.5.0` to pin a version or `ACP_INSTALL_DIR` to install elsewhere. Make sure `~/.local/bin` is on your `PATH`.
 
 ## First run
 
@@ -44,6 +46,7 @@ acp tui               # open the dashboard
 | `acp status [TICKET]` | Show one ticket or the queue |
 | `acp report TICKET --evidence TEXT` | Report work done and how it was verified |
 | `acp close TICKET` / `acp rework TICKET` | Accept, fail or drop a ticket; requeue one (orchestrator) |
+| `acp send TICKET MESSAGE` | Send one line to a running worker at its next idle turn (orchestrator) |
 | `acp quota record PROVIDER PERCENT` | Record provider quota (`quota status` reads it) |
 | `acp graph [--layers\|--mermaid\|--dot\|--json]` | Show ticket dependencies |
 | `acp config [show\|path\|validate\|init\|set\|edit]` | Read and change `config.yml` (`show --effective` merges the defaults) |
@@ -87,7 +90,7 @@ Add `--dry-run` to preview or `--purge` to also delete config and state, which a
 
 ## Releases
 
-Pushing a tag `v*` runs the release workflow: GoReleaser builds static archives for linux and darwin (amd64, arm64) with `checksums.txt` and provenance attestations, and publishes the GitHub release. `master` takes pull requests only; the `ci-ok` check must pass and the CI bot approves. See [docs/HLD.md](docs/HLD.md#verify-pipeline-and-merging).
+Merging a pull request that adds a new `## [X.Y.Z] - date` section to `CHANGELOG.md` releases it: the release workflow tags `vX.Y.Z` on `master` and GoReleaser builds static archives for linux and darwin (amd64, arm64) with `checksums.txt` and provenance attestations, and publishes the GitHub release. A merge without a new CHANGELOG version releases nothing; pushing a `v*` tag by hand still works. `master` takes pull requests only; the `ci-ok` check must pass and the CI bot approves. See [docs/HLD.md](docs/HLD.md#verify-pipeline-and-merging).
 
 ## Contributing
 
@@ -97,10 +100,12 @@ Read [AGENTS.md](AGENTS.md) first, then:
 make hooks    # enable the pre-commit and pre-push hooks
 make verify   # every stage CI runs, with timings (needs goreleaser on PATH); scripts/verify.sh fast is the quick subset
 make ship     # verify, then push the current branch (never master)
-make cover    # coverage summary (local only)
+make cover    # coverage profile in bin/cover.out; fails below the 77% floor in codecov.yml
 ```
 
 Tests sit beside the code they test; all test data (fixtures, goldens, PTY captures) lives in the root `testdata/` at the package path, for example `testdata/internal/tui/frame_*.txt`. New behavior gets unit tests, not end-to-end tests ([ADR 0037](docs/ADR.md#0037-test-data-lives-in-the-root-testdata-folder)).
+
+Coverage: CI measures statement coverage in the race stage, fails below the 77% floor set in `codecov.yml` (generated code excluded), and, after each merge to `master`, uploads the profile to [Codecov](https://codecov.io/gh/krafterlabs/agent-control-plane) ([ADR 0039](docs/ADR.md#0039-coverage-floor-and-codecov)).
 
 Enable shell completion with `source <(acp completion bash)` (or `zsh`, `fish`).
 

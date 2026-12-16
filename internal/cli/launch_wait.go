@@ -29,6 +29,9 @@ func launchWait(ctx context.Context, a *app.App, io IO, start task.Ticket, timeo
 		if _, err := a.Sched.Tick(ctx); err != nil {
 			return ExitError, err
 		}
+		if _, err := a.Sched.Deliver(ctx); err != nil {
+			return ExitError, err
+		}
 		next, err := getTicket(ctx, a, start.ID)
 		if err != nil {
 			return ExitError, err

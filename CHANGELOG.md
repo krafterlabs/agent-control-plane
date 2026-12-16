@@ -1,10 +1,15 @@
 # Changelog
 
-All notable changes are listed here. Releases are tag-driven: pushing a tag `v*` runs GoReleaser, which builds the archives and writes the GitHub release notes from the commit history. Format: [Keep a Changelog](https://keepachangelog.com/), versions follow [SemVer](https://semver.org/).
+All notable changes are listed here. Releases are cut on merge: when `master` gets a `## [X.Y.Z] - date` section that has no `vX.Y.Z` tag yet, the release workflow tags it and GoReleaser builds the archives and writes the GitHub release notes from the commit history (ADR 0041). Format: [Keep a Changelog](https://keepachangelog.com/), versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-16
+
+Everything merged since 0.4.0: the 0.5 review fixes, agent activity and `acp launch --wait`, `acp send`, the coverage floor and the CI changes.
+
 ### Added
+- `acp send [--json] TICKET MESSAGE`: the owning orchestrator queues one line for a running worker; it is delivered at the worker's next idle turn reported by its hooks (on the next `acp send`, `acp tick` or `acp launch --wait` pass), one message per turn, never retried ([ADR 0040](docs/ADR.md#0040-acp-send-delivers-at-an-idle-turn)).
 - Agent activity state for live tickets (`working`, `idle`, `waiting_input`, `unknown`) in `acp state` (human and `--json`, field `activity`) and the dashboard. Claude workers report it through new `UserPromptSubmit`, `Stop` and `PermissionRequest` hooks (`acp hook claude turn-start|turn-end|needs-input`), attributed by process evidence; without a hook reading ACP reads the pane and may report `waiting_input`, labelled a heuristic. Other providers show `unknown`. Run `acp setup -g` again to install the hooks ([ADR 0036](docs/ADR.md#0036-agent-activity-state-and-blocking-launch)).
 - `acp launch --wait [--timeout D]` blocks until the ticket is reported or ends and prints the report (exit 0, 1, or 3 when still queued).
 
@@ -18,6 +23,10 @@ All notable changes are listed here. Releases are tag-driven: pushing a tag `v*`
 - `install.sh` printed `(vX, pinnedvX)` for a pinned version.
 
 ### Changed
+- A merge to `master` that adds a new version section to `CHANGELOG.md` now tags and publishes that release automatically; no manual tag is needed ([ADR 0041](docs/ADR.md#0041-a-merge-with-a-new-changelog-version-cuts-the-release)).
+- Ledger migration 7 adds a `messages` table. Text sent to a tmux pane now travels on stdin as a bracketed paste instead of in tmux argv.
+- CI fails when statement coverage drops below 77% (the target in `codecov.yml`) and a separate workflow uploads coverage to Codecov after each merge to `master`; the README shows CI and coverage badges ([ADR 0039](docs/ADR.md#0039-coverage-floor-and-codecov)).
+- Tests run faster: the dashboard tests no longer wait on the cursor blink timer, and the end-to-end tests build the binary once. Two end-to-end tests that duplicated in-process tests were removed.
 - Pull-request CI skips drafts and runs the three-pass `cmd/acp` race check only after merge; CI bookkeeping jobs run on the 1-core `ubuntu-slim` runner at a third of the per-minute price ([ADR 0038](docs/ADR.md#0038-lean-pull-request-ci)).
 - All test data moved to the root `testdata/`, at the path of the package that uses it; `internal/archtest` rejects a `testdata` folder anywhere else ([ADR 0037](docs/ADR.md#0037-test-data-lives-in-the-root-testdata-folder)).
 - Ledger migration 6 adds an `activity` table; older ledgers upgrade on open.

@@ -1,6 +1,6 @@
 # TODO
 
-What is left, by who can unblock it. Updated 2026-12-15 (0.5 review). Finished work is in [CHANGELOG.md](../CHANGELOG.md); decisions are in [ADR.md](ADR.md); structure is in [HLD.md](HLD.md). 0.3.0 is the first release of the clean history; this file lists what is done in it and what remains.
+What is left, by who can unblock it. Updated 2026-12-16 (0.5.0 release: #3, #4, #5). Finished work is in [CHANGELOG.md](../CHANGELOG.md); decisions are in [ADR.md](ADR.md); structure is in [HLD.md](HLD.md). 0.3.0 is the first release of the clean history; this file lists what is done in it and what remains.
 
 ## Done in 0.3.0
 
@@ -26,14 +26,18 @@ Done (tests first):
 - [x] `acp launch --wait [--timeout D]`, covered by unit tests in `internal/cli/launch_wait_test.go` (the end-to-end tests first written for it were removed, ADR 0037).
 - [x] All test data moved to the root `testdata/`, mirroring package paths, with archtest guards ([ADR 0037](ADR.md#0037-test-data-lives-in-the-root-testdata-folder)).
 - [x] Lean pull-request CI: drafts skipped, `cmd-race` only after merge, bookkeeping jobs on 1-core `ubuntu-slim` (the test job stays on 2 cores) ([ADR 0038](ADR.md#0038-lean-pull-request-ci)).
+- [x] Coverage floor (77%, from `codecov.yml`) in CI and Codecov upload over OIDC; faster dashboard and e2e tests; two redundant e2e tests removed ([ADR 0039](ADR.md#0039-coverage-floor-and-codecov)).
+- [ ] **Owner:** install the Codecov GitHub App on this repository (https://github.com/apps/codecov, choose only `agent-control-plane`). No secret is needed: the upload uses OIDC. If the organization limits which actions may run, also allow `codecov/codecov-action@*` (Settings, Actions, General); with it in `ci.yml` the CI workflow failed to start (ADR 0039).
+- [ ] Parallel e2e tests: with `t.Parallel` in the rig, `TestFullFlowWithGenericProvider` failed two of three passes (worker never reported; once "terminal lost: not observed after launch"). Find out whether load alone explains it or whether reconcile can block a live worker, then parallelize (10 s instead of 31 s).
 
 Open, by who unblocks them:
 
 - [ ] **Owner:** run `acp setup -g` again so Claude gets the turn hooks, then launch one real Claude worker and check `acp state --json` shows `working` then `idle` from `source: hook`. Nobody has seen these hooks fire in a logged-in worker; there is no Claude login in the build environment.
 - [ ] **Needs a logged-in Claude:** capture the idle prompt, a working spinner and the folder-trust dialog as fixtures before any pane hint may say `idle` or `working`.
 - [ ] **Unverified providers show `unknown`:** Gemini, Codex and Cursor turn hooks and screens, and generic commands. Each needs its CLI installed here and real captures.
-- [ ] **`acp send TICKET MESSAGE` (deferred, owner: whoever closes the two items above):** needs an `idle` reading proven on real workers. CAO needed bracketed paste, submit confirmation, per-terminal locks and a dialog guard to deliver safely (`docs/inbox-delivery.md`); without a daemon, delivery would also need a trigger (the `Stop` hook or `acp tick`).
-- [ ] **herdr backend (blocked on a real herdr):** herdr is not installable in the build environment (its site is not reachable). CAO's backend starts agents by typing a command into a pane shell (`herdr pane run`), which breaks the argv rule (ADR 0016); verify a herdr way to start an argv array with a custom environment first, then turn `internal/terminal/tmux/tmux_test.go` into a contract test shared by both adapters.
+- [x] `acp send TICKET MESSAGE`: stored per attempt, delivered only at a hook-verified idle turn, one per turn, as a bracketed paste whose text never reaches argv; never retried ([ADR 0040](ADR.md#0040-acp-send-delivers-at-an-idle-turn)).
+- [ ] **Needs a logged-in Claude:** confirm a pasted message is submitted (the Enter after 200 ms is not swallowed) and that `UserPromptSubmit` fires for it.
+- [ ] **herdr backend (blocked on a real herdr):** herdr is not installable in the build environment (its site is not reachable). CAO's backend starts agents by typing a command into a pane shell (`herdr pane run`), which breaks the argv rule (ADR 0016); verify a herdr way to start an argv array with a custom environment first, then make the adapter pass `internal/terminal/terminaltest.Contract`, which the fake and tmux hosts already run (ADR 0040).
 - [ ] **MCP front (rejected for now):** no evidence that agents fail or waste tokens with the CLI and the `acp-driver` skill. Revisit with transcripts that show it.
 - [ ] `waiting_input` stays until the next turn event after a permission is granted, and an interrupted turn stays `working` (`Interrupt` and `StopFailure` hooks are newer than some installed Claude versions).
 
@@ -41,11 +45,11 @@ Open, by who unblocks them:
 
 For the next agent or person (Gemini, Claude or a human). Read [AGENTS.md](../AGENTS.md) first; it is the source of truth for rules.
 
-State: the repository `krafterlabs/agent-control-plane` exists and `master` is protected by an active ruleset (pull request, `ci-ok`, bot approval, squash only). 0.3.0 is on `master`; 0.4.0 work goes through a pull request from a branch whose name is not a version tag. Merge with `gh pr merge N --squash --delete-branch --author-email <noreply address>` so no personal address enters the history; never use `--admin`.
+State: the repository `krafterlabs/agent-control-plane` exists and `master` is protected by an active ruleset (pull request, `ci-ok`, bot approval, squash only). 0.4.0 is the last release; 0.5.0 (the 0.5 review, activity, `launch --wait`, `acp send`, coverage) is on `master` once its pull request merges. Work goes through a pull request from a branch whose name is not a version tag. Merge with `gh pr merge N --squash --delete-branch --author-email <noreply address>` so no personal address enters the history; never use `--admin`.
 
 Do next:
 
-1. Merge the 0.4.0 pull request, tag `v0.4.0`, watch the first tag-driven release (GoReleaser, attestation, `install.sh` and `uninstall.sh` assets), then run `acp update --check` and `acp version` from the installed binary.
+1. A release is cut by merging a pull request that adds a new `## [X.Y.Z] - date` section to `CHANGELOG.md` (ADR 0041). After the 0.5.0 pull request merges, watch the release workflow tag `v0.5.0` and publish (GoReleaser, attestation, `install.sh` and `uninstall.sh` assets), then run `acp update --check` and `acp version` from the installed binary.
 2. Open pull requests for the items under Remaining and the owner decisions in "0.4.0 review", one concern per PR.
 
 Gotchas:
@@ -126,7 +130,7 @@ Not fixed, with the reason and who unblocks it:
 - [ ] `TestStringKeysAreConstants` matches every equal literal, so the `acp state --json` field `advisor` and the stored native-event kind now use `constants.HOOK_EVENT_ADVISOR`; renaming the hook event would rename both. Give them their own constants if they ever need to differ. Any agent (Nice).
 - [ ] `uninstall.sh` refuses a relative `ACP_HOME`, `XDG_CONFIG_HOME` or `XDG_STATE_HOME` ("must be absolute"), while `acp` makes `ACP_HOME` absolute and ignores relative XDG values. Refusing is safe (nothing is deleted); align if it bites. Any agent (Nice).
 - [ ] staticcheck ST1012 wants `ErrFoo` names; AGENTS.md mandates `ERR_*`. Kept AGENTS.md; noted as a proposed rule decision in the pull request.
-- [ ] Coverage under 77%: `internal/app` (17%, covered through `cli` and `cmd/acp`), `internal/update` (about 70%), `internal/buildinfo` (67%), `internal/cli` (77%). Any agent.
+- [ ] Per-package coverage under 77% (total is 85.7% and CI enforces the 77% floor on the total, ADR 0039): `internal/app` (19%, covered through `cli` and `cmd/acp`) and `internal/buildinfo` (67%). Any agent.
 - [ ] Split backlog from `TestSizeReport`: 20 functions over 60 lines (largest `cmdSetup`, `cmdDoctor`, `Apply`, `cmdLaunch`). Split by job only when touched.
 
 Owner actions (repository settings; not run by agents):
@@ -189,7 +193,7 @@ The repository exists and a ruleset is active (checked 2026-12-16). Confirm `scr
 ## Verification gaps
 
 - [ ] **Antigravity (`agy`) host.** Verified read-only with a scratch HOME: `agy agents` lists markdown agents with `name` and `description` front matter from `~/.gemini/agents` (and `~/.gemini/antigravity-cli/agents`), not from `~/.claude/agents`, `~/.cursor/agents` or `~/.config/agy`. So the existing Gemini host already installs agents that agy reads, and gemini stays. Not verified: where agy reads skills (`~/.agents/skills` is unconfirmed), the hooks file schema and subagent hook events (agy loads `hooks.json` files from `~/.gemini/` and `~/.gemini/config/`, but the format is undocumented here), and the CLI flags for launch. Verify with a real agy session before adding an `agy` host or hook entries.
-- [ ] First tag-driven release: the release workflow (GoReleaser, attestation step) and the CI bot approval have not run on the new repository yet.
+- [x] First tag-driven release: v0.4.0 was published by the release workflow (GoReleaser and attestation), and the CI bot approval runs on every pull request. From 0.5.0 a merge with a new CHANGELOG version creates the tag (ADR 0041).
 - [ ] Darwin binaries are cross-compiled and format-checked only; CI never runs them natively. A native macOS test run is the owner's step.
 - [ ] Nobody has used the dashboard in a real macOS terminal. The macOS amd64 binary is cross-compiled and format-checked only.
 - [ ] Launch a real `claude` worker through `acp launch` end to end (the flag canary passes against claude 2.1.347; no full launch has been run).
@@ -215,7 +219,7 @@ The repository exists and a ruleset is active (checked 2026-12-16). Confirm `scr
 
 ## Small cleanups
 
-- [ ] Coverage is 77% or more in every package with logic; `internal/app` is covered only through `cli` and `cmd/acp`, and the interactive `cmdTUI` loop needs a real terminal (see "0.5 review").
+- [ ] Coverage is 77% or more in every package with logic (see the per-package item under "0.5 review"); `internal/app` is covered only through `cli` and `cmd/acp`, and the interactive `cmdTUI` loop needs a real terminal.
 
 ## CLI review
 
