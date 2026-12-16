@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"acp/internal/utils"
 )
 
 func TestSetKeyAndAtomicWrite(t *testing.T) {
@@ -31,7 +33,7 @@ func TestSetKeyAndAtomicWrite(t *testing.T) {
 		t.Fatal("expected mixed-case rejection")
 	}
 	p := filepath.Join(t.TempDir(), "sub", "config.yml")
-	if err := WriteFileAtomic(p, out, 0o600); err != nil {
+	if err := utils.WriteFileAtomic(p, out, 0o600, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	fi, err := os.Stat(p)

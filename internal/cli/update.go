@@ -9,6 +9,7 @@ import (
 	"acp/internal/constants"
 	"acp/internal/store"
 	"acp/internal/task"
+	"acp/internal/types"
 	upd "acp/internal/update"
 )
 
@@ -23,7 +24,7 @@ func cmdUpdate(ctx context.Context, args []string, io IO) (int, error) {
 	if fs.NArg() > 0 {
 		return ExitUsage, usageError{"usage: acp update [--check] [--force] [--json]"}
 	}
-	opt := upd.Options{
+	opt := types.UpdateOptions{
 		LatestURL: io.Getenv(constants.ENV_ACP_UPDATE_LATEST_URL),
 		BaseURL:   io.Getenv(constants.ENV_ACP_UPDATE_BASE_URL),
 	}
@@ -34,7 +35,7 @@ func cmdUpdate(ctx context.Context, args []string, io IO) (int, error) {
 		}
 		if res.Latest != "" {
 			if paths, perr := app.ResolvePaths(io.Getenv); perr == nil {
-				_ = upd.WriteCache(paths.State, upd.Cache{Latest: res.Latest})
+				_ = upd.WriteCache(paths.State, types.UpdateCache{Latest: res.Latest})
 			}
 		}
 		if *asJSON {

@@ -6,10 +6,11 @@ import (
 
 	"acp/internal/config"
 	"acp/internal/constants"
+	"acp/internal/types"
 	"acp/internal/usage"
 )
 
-func (c *usageCache) get(cfg config.UsageConfig, now time.Time) []usage.Reading {
+func (c *usageCache) get(cfg config.UsageConfig, now time.Time) []types.UsageReading {
 	if !cfg.Enabled {
 		return nil
 	}

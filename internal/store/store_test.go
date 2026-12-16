@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -174,6 +175,8 @@ func TestNativeDedupeAndMigrationFromV1(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	s.db.Exec(`DROP INDEX events_ticket`)
+	s.db.Exec(`DROP INDEX deps_on`)
 	s.db.Exec(`DROP TABLE native_events`)
 	s.db.Exec(`DROP TABLE quota`)
 	s.db.Exec(`ALTER TABLE tickets DROP COLUMN closed_at`)
@@ -291,4 +294,74 @@ func TestTicketUpdatedTracksLatestEvent(t *testing.T) {
 		}
 		return nil
 	})
+}
+
+func TestOpenKeepsPathsWithURIMetacharacters(t *testing.T) {
+	for _, name := range []string{"a?b", "a#b", "a%20b"} {
+		dir := filepath.Join(t.TempDir(), name)
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		p := filepath.Join(dir, "acp.db")
+		s, err := Open(context.Background(), p)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		err = s.Tx(context.Background(), func(tx *Tx) error { _, _, err := tx.Submit(mk("T1", "r1")); return err })
+		s.Close()
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		fi, err := os.Stat(p)
+		if err != nil || fi.Size() == 0 {
+			t.Fatalf("%s: ledger not written at %s (%v)", name, p, err)
+		}
+		entries, _ := os.ReadDir(filepath.Dir(dir))
+		if len(entries) != 1 {
+			t.Fatalf("%s: stray files beside the state dir: %v", name, entries)
+		}
+	}
+}
+
+func TestEventQueriesUseIndexes(t *testing.T) {
+	s, _ := open(t)
+	queries := []string{
+		`SELECT seq,ticket,kind,detail FROM events WHERE ticket=? ORDER BY seq`,
+		`SELECT ticket, MAX(ts) FROM events WHERE ticket != '' GROUP BY ticket`,
+		`DELETE FROM events WHERE ticket=?`,
+		`DELETE FROM deps WHERE ticket_id=?1 OR on_id=?1`,
+	}
+	for _, q := range queries {
+		rows, err := s.db.Query(`EXPLAIN QUERY PLAN `+q, "T1")
+		if err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+		var plan []string
+		for rows.Next() {
+			var id, parent, notused int
+			var detail string
+			if err := rows.Scan(&id, &parent, &notused, &detail); err != nil {
+				t.Fatal(err)
+			}
+			plan = append(plan, detail)
+		}
+		rows.Close()
+		for _, step := range plan {
+			if strings.HasPrefix(step, "SCAN ") && !strings.Contains(step, "INDEX") {
+				t.Errorf("%s: full table scan: %v", q, plan)
+			}
+		}
+	}
+}
+
+func TestOpenAcceptsARelativePath(t *testing.T) {
+	t.Chdir(t.TempDir())
+	s, err := Open(context.Background(), "rel.db")
+	if err != nil {
+		t.Fatalf("relative ledger path: %v", err)
+	}
+	s.Close()
+	if _, err := os.Stat("rel.db"); err != nil {
+		t.Fatal(err)
+	}
 }

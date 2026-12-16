@@ -40,6 +40,7 @@ type Model struct {
 	act   Actions
 	theme Theme
 	now   func() time.Time
+	clock time.Time
 
 	w, h      int
 	focus     pane

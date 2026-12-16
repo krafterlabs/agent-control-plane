@@ -1,6 +1,6 @@
-package buildinfo
+package types
 
-type Info struct {
+type BuildInfo struct {
 	Version   string `json:"version"`
 	Commit    string `json:"commit,omitempty"`
 	Date      string `json:"date,omitempty"`

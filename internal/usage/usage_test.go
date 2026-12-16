@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"acp/internal/config"
+	"acp/internal/constants"
 )
 
 func TestCollectOptInAndParsers(t *testing.T) {
@@ -82,7 +83,7 @@ func TestOversizedGeminiFilesAreSkipped(t *testing.T) {
 	home := t.TempDir()
 	dir := filepath.Join(home, ".gemini", "tmp", "chats")
 	os.MkdirAll(dir, 0o755)
-	big := make([]byte, geminiMaxFile+1)
+	big := make([]byte, constants.USAGE_GEMINI_MAX_FILE+1)
 	copy(big, `{"messages":[{"tokens":5}]}`)
 	os.WriteFile(filepath.Join(dir, "big.json"), big, 0o600)
 	os.WriteFile(filepath.Join(dir, "ok.json"), []byte(`{"messages":[{"tokens":3}]}`), 0o600)

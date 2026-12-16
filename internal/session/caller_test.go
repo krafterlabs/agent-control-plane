@@ -5,7 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+	"time"
 
+	"acp/internal/store"
+	"acp/internal/task"
 	"acp/internal/terminal"
 )
 
@@ -121,5 +124,30 @@ func TestDeadManagedPaneCannotEnrollOrchestrator(t *testing.T) {
 	p := fakeProc{parent: map[int]int{300: 200, 200: 1}, birth: map[int]string{200: h.Birth}}
 	if _, err := m.EnrollCaller(ctx, p, 300, "orchestrator"); !errors.Is(err, ErrNotPermitted) {
 		t.Fatalf("worker of a dead pane became orchestrator: %v", err)
+	}
+}
+
+func TestWorkerEnrollingBeforeItsLaunchIsRecordedGetsTheTicketSession(t *testing.T) {
+	m, host := setup(t)
+	ctx := context.Background()
+	err := m.Store.Tx(ctx, func(tx *store.Tx) error {
+		tk := task.Ticket{ID: "T7", Receipt: "r7", Brief: task.Brief{Role: "implementer", Text: "x"}}
+		if _, _, err := tx.Submit(tk); err != nil {
+			return err
+		}
+		return tx.Reserve("T7", "att7", "custom", "gen", time.Now())
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, _ := host.Launch(ctx, terminal.LaunchSpec{AttemptID: "att7"})
+	p := fakeProc{parent: map[int]int{300: 200, 200: 1}, birth: map[int]string{200: h.Birth}}
+	s, err := m.EnrollCaller(ctx, p, 300, "driver")
+	if err != nil || s.ID != "run-T7" {
+		t.Fatalf("worker enrolled as %+v (%v); report would be refused for T7", s, err)
+	}
+	enroll(t, m, "run-T7", "implementer", h)
+	if got, err := m.Caller(ctx, p, 300); err != nil || got.ID != "run-T7" {
+		t.Fatalf("caller resolved to %+v %v", got, err)
 	}
 }

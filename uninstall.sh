@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
 
+main() {
 usage() {
 	cat <<EOF
 Uninstall acp and optionally remove its config and state.
@@ -352,3 +353,6 @@ if [ -n "$failures" ]; then
 	exit 1
 fi
 printf 'uninstall: done\n'
+}
+
+main "$@"

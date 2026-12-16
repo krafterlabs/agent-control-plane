@@ -16,7 +16,7 @@ repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
 echo "repository: $repo"
 echo "merging:    squash only, delete head branch after merge"
 echo "actions:    enabled for all actions, default workflow token read-only, Actions may approve pull requests"
-echo "security:   vulnerability alerts and Dependabot security updates on"
+echo "security:   vulnerability alerts, Dependabot security updates, secret scanning and push protection on"
 
 if [ "$apply" -ne 1 ]; then
 	echo "dry run: pass --yes to apply"
@@ -30,4 +30,6 @@ gh api -X PUT "repos/$repo/actions/permissions" -F enabled=true -f allowed_actio
 gh api -X PUT "repos/$repo/actions/permissions/workflow" -f default_workflow_permissions=read -F can_approve_pull_request_reviews=true >/dev/null
 gh api -X PUT "repos/$repo/vulnerability-alerts" >/dev/null
 gh api -X PUT "repos/$repo/automated-security-fixes" >/dev/null
+gh api -X PATCH "repos/$repo" -f 'security_and_analysis[secret_scanning][status]=enabled' \
+	-f 'security_and_analysis[secret_scanning_push_protection][status]=enabled' >/dev/null
 echo "applied"

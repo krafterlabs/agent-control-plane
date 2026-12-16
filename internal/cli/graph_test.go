@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"acp/internal/graph"
+	"acp/internal/types"
 )
 
 func TestGraphCommand(t *testing.T) {
@@ -42,7 +42,7 @@ func TestGraphCommand(t *testing.T) {
 	if code, out, _ := h.run("graph", "--json"); code != ExitOK {
 		t.Fatalf("json graph: %d", code)
 	} else {
-		var g graph.Graph
+		var g types.Graph
 		if err := json.Unmarshal([]byte(out), &g); err != nil || len(g.Nodes) != 2 || len(g.Edges) != 1 {
 			t.Fatalf("bad graph json: %v %+v", err, g)
 		}

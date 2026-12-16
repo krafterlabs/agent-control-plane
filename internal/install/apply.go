@@ -10,6 +10,8 @@ import (
 	"sort"
 	"strings"
 	"syscall"
+
+	"acp/internal/utils"
 )
 
 func (l Layout) Apply(items []Item, opt Options) ([]Action, error) {
@@ -50,18 +52,18 @@ func (l Layout) Apply(items []Item, opt Options) ([]Action, error) {
 		ch := change{Rel: a.Rel, Hooked: a.item != nil && a.item.IsHooks}
 		if b, err := os.ReadFile(l.abs(a.Rel)); err == nil {
 			ch.Had = true
-			if err := writeAtomic(filepath.Join(dir, "backup", filepath.FromSlash(a.Rel)), b, 0o600); err != nil {
+			if err := utils.WriteFileAtomic(filepath.Join(dir, "backup", filepath.FromSlash(a.Rel)), b, 0o600, 0o700); err != nil {
 				return nil, err
 			}
 		}
 		rec.Changes = append(rec.Changes, ch)
 	}
 	rb, _ := json.Marshal(rec)
-	if err := writeAtomic(filepath.Join(dir, "changes.json"), rb, 0o600); err != nil {
+	if err := utils.WriteFileAtomic(filepath.Join(dir, "changes.json"), rb, 0o600, 0o700); err != nil {
 		return nil, err
 	}
 
-	if err := writeAtomic(filepath.Join(l.StateDir, "pending.json"), rb, 0o600); err != nil {
+	if err := utils.WriteFileAtomic(filepath.Join(l.StateDir, "pending.json"), rb, 0o600, 0o700); err != nil {
 		return nil, err
 	}
 	next := newManifest()
@@ -88,7 +90,7 @@ func (l Layout) Apply(items []Item, opt Options) ([]Action, error) {
 			if a.item != nil && a.item.IsHooks {
 				mode = existingMode(l.abs(a.Rel), mode)
 			}
-			if err := writeAtomic(l.abs(a.Rel), a.next, mode); err != nil {
+			if err := utils.WriteFileAtomic(l.abs(a.Rel), a.next, mode, 0o755); err != nil {
 				return acts, err
 			}
 			if a.item.IsHooks {
@@ -115,7 +117,7 @@ func (l Layout) Apply(items []Item, opt Options) ([]Action, error) {
 		}
 	}
 	mb, _ := json.MarshalIndent(next, "", "  ")
-	if err := writeAtomic(filepath.Join(dir, "manifest.json"), mb, 0o600); err != nil {
+	if err := utils.WriteFileAtomic(filepath.Join(dir, "manifest.json"), mb, 0o600, 0o700); err != nil {
 		return acts, err
 	}
 	if err := l.saveManifest(next); err != nil {
@@ -184,32 +186,9 @@ func (l Layout) Rollback(target *int, dryRun bool) ([]string, error) {
 
 func (l Layout) genDir(g int) string { return filepath.Join(l.StateDir, fmt.Sprintf("gen-%d", g)) }
 
-func writeAtomic(path string, b []byte, mode fs.FileMode) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".acp-tmp-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if _, err := tmp.Write(b); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Chmod(mode); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
-}
-
 func (l Layout) saveManifest(m *Manifest) error {
 	b, _ := json.MarshalIndent(m, "", "  ")
-	return writeAtomic(filepath.Join(l.StateDir, "manifest.json"), b, 0o600)
+	return utils.WriteFileAtomic(filepath.Join(l.StateDir, "manifest.json"), b, 0o600, 0o700)
 }
 
 func (l Layout) lock() (unlock func(), err error) {
@@ -258,7 +237,7 @@ func (l Layout) restoreGeneration(g int, prev, cur *Manifest, exact bool) ([]str
 				l.pruneEmptyDirs(filepath.Dir(path))
 				continue
 			}
-			if err := writeAtomic(path, merged, existingMode(path, 0o600)); err != nil {
+			if err := utils.WriteFileAtomic(path, merged, existingMode(path, 0o600), 0o755); err != nil {
 				return notes, err
 			}
 			continue
@@ -274,7 +253,7 @@ func (l Layout) restoreGeneration(g int, prev, cur *Manifest, exact bool) ([]str
 			} else if fi, err := os.Stat(path); err == nil {
 				mode = fi.Mode().Perm()
 			}
-			if err := writeAtomic(path, orig, mode); err != nil {
+			if err := utils.WriteFileAtomic(path, orig, mode, 0o755); err != nil {
 				return notes, err
 			}
 		} else {

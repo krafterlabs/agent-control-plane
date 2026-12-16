@@ -1,12 +1,13 @@
 package cli
 
 import (
-	"acp/internal/app"
-	"acp/internal/session"
-	"acp/internal/usage"
 	"io"
 	"sync"
 	"time"
+
+	"acp/internal/app"
+	"acp/internal/session"
+	"acp/internal/types"
 )
 
 type IO struct {
@@ -36,7 +37,7 @@ type dashSource struct {
 type usageCache struct {
 	mu   sync.Mutex
 	at   time.Time
-	read []usage.Reading
+	read []types.UsageReading
 }
 
 type helpEntry struct {

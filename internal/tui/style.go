@@ -3,13 +3,15 @@ package tui
 import (
 	"strings"
 
+	"acp/internal/constants"
+
 	"charm.land/lipgloss/v2"
 )
 
 func ThemeFromEnv(getenv func(string) string, ascii bool) Theme {
-	t := Theme{Dark: getenv("ACP_THEME") != "light"}
+	t := Theme{Dark: getenv(constants.ENV_ACP_THEME) != "light"}
 	t.NoColor = getenv("NO_COLOR") != ""
-	t.ASCII = ascii || getenv("ACP_ASCII") == "1" || getenv("TERM") == "linux"
+	t.ASCII = ascii || getenv(constants.ENV_ACP_ASCII) == "1" || getenv("TERM") == "linux"
 	return t
 }
 

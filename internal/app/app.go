@@ -2,23 +2,30 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
+
+	"acp/internal/constants"
 )
 
 func ResolvePaths(getenv Env) (Paths, error) {
-	if h := getenv("ACP_HOME"); h != "" {
-		return Paths{State: filepath.Join(h, "state"), Config: filepath.Join(h, "config", "config.yml")}, nil
+	if h := getenv(constants.ENV_ACP_HOME); h != "" {
+		abs, err := filepath.Abs(h)
+		if err != nil {
+			return Paths{}, fmt.Errorf("%s: %w", constants.ENV_ACP_HOME, err)
+		}
+		return Paths{State: filepath.Join(abs, "state"), Config: filepath.Join(abs, "config", "config.yml")}, nil
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return Paths{}, err
 	}
 	cfg, st := getenv("XDG_CONFIG_HOME"), getenv("XDG_STATE_HOME")
-	if cfg == "" {
+	if !filepath.IsAbs(cfg) {
 		cfg = filepath.Join(home, ".config")
 	}
-	if st == "" {
+	if !filepath.IsAbs(st) {
 		st = filepath.Join(home, ".local", "state")
 	}
 	return Paths{State: filepath.Join(st, "acp"), Config: filepath.Join(cfg, "acp", "config.yml")}, nil

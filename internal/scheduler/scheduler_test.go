@@ -1,7 +1,6 @@
 package scheduler
 
 import (
-	"acp/internal/terminal/terminalmock"
 	"context"
 	"errors"
 	"fmt"
@@ -12,6 +11,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"acp/internal/terminal/terminalmock"
 
 	"go.uber.org/mock/gomock"
 
@@ -231,7 +232,7 @@ func TestDependencyLifecycle(t *testing.T) {
 	if get(t, e, b.ID).State != task.Queued || get(t, e, a.ID).State != task.Running {
 		t.Fatal("dependent launched early")
 	}
-	if err := e.s.Report(ctx, a.ID, SessionID(a.ID), "done"); err != nil {
+	if err := e.s.Report(ctx, a.ID, task.SessionID(a.ID), "done"); err != nil {
 		t.Fatal(err)
 	}
 	e.s.Tick(ctx)
@@ -302,7 +303,7 @@ func TestCloseDoesNotKillReusedPane(t *testing.T) {
 	e := newEnv(t)
 	tk := submit(t, e, brief("implementer", task.PriorityNormal, "a/**"), "o")
 	e.s.Tick(ctx)
-	sess := SessionID(tk.ID)
+	sess := task.SessionID(tk.ID)
 	var loc string
 	e.s.Store.View(ctx, func(tx *store.Tx) error { s, _ := tx.GetSession(sess); loc = s.Locator; return nil })
 	e.host.Die(loc)
@@ -326,7 +327,7 @@ func TestReworkInvalidatesDependents(t *testing.T) {
 	e := newEnv(t)
 	a := submit(t, e, brief("implementer", task.PriorityNormal, "a/**"), "o")
 	e.s.Tick(ctx)
-	e.s.Report(ctx, a.ID, SessionID(a.ID), "ok")
+	e.s.Report(ctx, a.ID, task.SessionID(a.ID), "ok")
 	e.s.Close(ctx, a.ID, "o", task.Accepted, "")
 	bb := brief("implementer", task.PriorityNormal, "b/**")
 	bb.After = []string{a.ID}
@@ -375,7 +376,7 @@ func TestLostRunningTerminalIsNeverRelaunched(t *testing.T) {
 	tk := submit(t, e, brief("implementer", task.PriorityNormal, "a/**"), "o")
 	e.s.Tick(ctx)
 	var loc string
-	e.s.Store.View(ctx, func(tx *store.Tx) error { s, _ := tx.GetSession(SessionID(tk.ID)); loc = s.Locator; return nil })
+	e.s.Store.View(ctx, func(tx *store.Tx) error { s, _ := tx.GetSession(task.SessionID(tk.ID)); loc = s.Locator; return nil })
 	e.host.Die(loc)
 	*e.clk = e.clk.Add(10 * time.Minute)
 	for i := 0; i < 2; i++ {
@@ -478,7 +479,7 @@ func TestReworkNeverReleasesARunningDependentsScope(t *testing.T) {
 	e := newEnv(t)
 	a := submit(t, e, brief("implementer", task.PriorityNormal, "a/**"), "o")
 	e.s.Tick(ctx)
-	e.s.Report(ctx, a.ID, SessionID(a.ID), "ok")
+	e.s.Report(ctx, a.ID, task.SessionID(a.ID), "ok")
 	e.s.Close(ctx, a.ID, "o", task.Accepted, "")
 	bb := brief("implementer", task.PriorityNormal, "b/**")
 	bb.After = []string{a.ID}
@@ -551,7 +552,7 @@ func TestReworkRefusesReportedTicketAndHoldsReportedDependents(t *testing.T) {
 	e := newEnv(t)
 	a := submit(t, e, brief("implementer", task.PriorityNormal, "a/**"), "o")
 	e.s.Tick(ctx)
-	e.s.Report(ctx, a.ID, SessionID(a.ID), "done")
+	e.s.Report(ctx, a.ID, task.SessionID(a.ID), "done")
 	launches := e.host.Launches
 	if err := e.s.Rework(ctx, a.ID, "o"); err == nil {
 		t.Fatal("reworked a reported ticket whose worker is still alive")
@@ -564,7 +565,7 @@ func TestReworkRefusesReportedTicketAndHoldsReportedDependents(t *testing.T) {
 	bb.After = []string{a.ID}
 	b := submit(t, e, bb, "o")
 	e.s.Tick(ctx)
-	e.s.Report(ctx, b.ID, SessionID(b.ID), "done")
+	e.s.Report(ctx, b.ID, task.SessionID(b.ID), "done")
 	if err := e.s.Rework(ctx, a.ID, "o"); err != nil {
 		t.Fatal(err)
 	}
@@ -585,7 +586,7 @@ func TestReworkRefusesWhileDependentIsLaunching(t *testing.T) {
 	e := newEnv(t)
 	a := submit(t, e, brief("implementer", task.PriorityNormal, "a/**"), "o")
 	e.s.Tick(ctx)
-	e.s.Report(ctx, a.ID, SessionID(a.ID), "ok")
+	e.s.Report(ctx, a.ID, task.SessionID(a.ID), "ok")
 	e.s.Close(ctx, a.ID, "o", task.Accepted, "")
 	bb := brief("implementer", task.PriorityNormal, "b/**")
 	bb.After = []string{a.ID}
@@ -607,7 +608,7 @@ func TestOperatorCloseKillsTheRecordedTerminalOnce(t *testing.T) {
 			e.s.Tick(ctx)
 			cur := get(t, e, tk.ID)
 			var sess store.Session
-			e.s.Store.View(ctx, func(tx *store.Tx) (err error) { sess, err = tx.GetSession(SessionID(tk.ID)); return })
+			e.s.Store.View(ctx, func(tx *store.Tx) (err error) { sess, err = tx.GetSession(task.SessionID(tk.ID)); return })
 			host := terminalmock.NewMockHost(gomock.NewController(t))
 			host.EXPECT().Kill(gomock.Any(), terminal.Handle{Locator: sess.Locator, Birth: sess.Birth, AttemptID: cur.Attempt}).Return(killErr).Times(1)
 			e.s.Host = host
@@ -809,5 +810,45 @@ func TestTickPrunesOldEndedTickets(t *testing.T) {
 	e.s.Tick(ctx)
 	if !exists(keep.ID) {
 		t.Fatal("retention_days 0 must keep everything")
+	}
+}
+
+type racingHost struct {
+	*fake.Host
+	during func()
+}
+
+func (r racingHost) Inventory(c context.Context) ([]terminal.Observation, error) {
+	obs, err := r.Host.Inventory(c)
+	if r.during != nil {
+		r.during()
+	}
+	return obs, err
+}
+
+func TestReconcileDoesNotBlockATicketLaunchedAfterItsInventory(t *testing.T) {
+	e := newEnv(t)
+	tk := submit(t, e, brief("implementer", task.PriorityNormal, "a/**"), "o")
+	e.s.Host = racingHost{Host: e.host, during: func() {
+		if _, err := e.s.Tick(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}}
+	if err := e.s.Reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := get(t, e, tk.ID); got.State != task.Running {
+		t.Fatalf("state=%s reason=%q; a launch that raced the inventory was judged lost", got.State, got.Reason)
+	}
+	e.s.Host = e.host
+	*e.clk = e.clk.Add(10 * time.Minute)
+	var loc string
+	e.s.Store.View(ctx, func(tx *store.Tx) error { s, _ := tx.GetSession(task.SessionID(tk.ID)); loc = s.Locator; return nil })
+	e.host.Die(loc)
+	if err := e.s.Reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := get(t, e, tk.ID); got.State != task.Blocked {
+		t.Fatalf("after grace a lost terminal must block, got %s", got.State)
 	}
 }

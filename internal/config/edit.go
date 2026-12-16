@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"reflect"
 	"strings"
 
-	"acp/configs"
 	"gopkg.in/yaml.v3"
+
+	"acp/configs"
 )
 
 func DefaultYAML() []byte {
@@ -75,29 +75,6 @@ func SetKey(data []byte, key, rawVal string) ([]byte, error) {
 
 func (r *Ruleset) EffectiveYAML() ([]byte, error) {
 	return yaml.Marshal(tagged(reflect.ValueOf(r)))
-}
-
-func WriteFileAtomic(path string, data []byte, mode fs.FileMode) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".acp-cfg-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Chmod(mode); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
 }
 
 func ReadOrEmpty(path string) ([]byte, bool, error) {

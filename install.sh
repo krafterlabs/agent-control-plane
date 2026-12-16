@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
 
+main() {
 REPO="krafterlabs/agent-control-plane"
 
 usage() {
@@ -116,7 +117,9 @@ dir=${ACP_INSTALL_DIR:-$HOME/.local/bin}
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT INT TERM
 
-echo "install: downloading $archive ($tag${ACP_VERSION:+, pinned}${ACP_VERSION:-, latest})" >&2
+how=latest
+[ -z "${ACP_VERSION:-}" ] || how=pinned
+echo "install: downloading $archive ($tag, $how)" >&2
 fetch "$base/checksums.txt" "$tmp/checksums.txt" &
 sums_pid=$!
 if ! fetch_big "$base/$archive" "$tmp/$archive"; then
@@ -163,3 +166,6 @@ Next steps (nothing was configured):
   acp setup --plan -g       # preview what setup would write
   acp setup -g              # install agents, skills and hooks for every supported host
 EOF
+}
+
+main "$@"

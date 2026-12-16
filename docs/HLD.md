@@ -9,10 +9,10 @@ ACP is one Go binary, `acp`. It routes scoped tasks to providers, records owners
 | Entry | `cmd/acp` | `main` only; passes arguments and environment to `cli` |
 | Front ends | `internal/cli`, `internal/tui` | Turn input into backend calls and backend data into text or a screen. `cli` is the only package that prints; `tui` never does I/O |
 | Composition | `internal/app` | Builds the backend with google/wire and is the only place that picks concrete adapters (tmux or fake terminal, store or none) |
-| Backend | `task`, `config`, `store`, `scheduler`, `session`, `terminal`, `provider`, `monitor`, `install` | Decide, record, launch, observe. No printing, no keys, no screens |
-| Foundation | constants, types and helpers (`configs/` holds the embedded default config; `internal/constants`, `types`, `utils` are planned by ADR 0024) | Names and facts every package shares; imports nothing above it |
+| Backend | `task`, `config`, `store`, `scheduler`, `session`, `terminal`, `provider`, `monitor`, `install`, `buildinfo`, `graph`, `update`, `usage` | Decide, record, launch, observe. No printing, no keys, no screens |
+| Foundation | `internal/constants`, `internal/types`, `internal/utils` (one file per domain) and `configs/` (the embedded default config) | Names, plain data and shared helpers; `types` imports the standard library only, `constants` imports `types`, `utils` imports both (ADR 0024) |
 
-Import directions: the entry imports front ends and `app`; front ends import the backend; backend packages never import `cli`, `tui` or `app`; `tui` reads through `Source` and mutates through `Actions`, which `cli` implements; concrete adapters (`terminal/tmux`, `terminal/fake`) are imported only by `app` and tests. `internal/archtest` checks the conventions.
+Import directions: the entry imports front ends and `app`; front ends import the backend; backend packages never import `cli`, `tui` or `app`; `tui` reads through `Source` and mutates through `Actions`, which `cli` implements; concrete adapters (`terminal/tmux`, `terminal/fake`) are imported only by `app` and tests. `internal/archtest` checks the conventions (`TestImportDirections` checks these directions; ADR 0035).
 
 ## Components
 
@@ -37,9 +37,10 @@ flowchart TD
     monitor["monitor<br/>subagent summaries"] --> store
     install["install<br/>manifest, generations"] --> host[("host files<br/>agents, skills, hooks")]
     tui -. "Source / Actions" .-> cli
-    graph["graph (planned 0.3)"] -.-> cli
-    usage["usage (planned 0.3)"] -.-> config
-    buildinfo["buildinfo (planned 0.3)"] -.-> cli
+    cli --> graph["graph<br/>layers, renderers"]
+    cli --> usage["usage<br/>transcript tokens"]
+    cli --> buildinfo["buildinfo<br/>version facts"]
+    cli --> update["update<br/>release check, replace"]
 ```
 
 - **cmd/acp** is the entry point. It holds nothing but `main`, so the whole program is testable from `cli`.
@@ -117,16 +118,17 @@ Operator files: `config.yml` in `${XDG_CONFIG_HOME:-~/.config}/acp/` (or `$ACP_H
 - `acp setup -g` is the only way to write the real home; without `-g` or `--home`, `acp setup --apply` refuses. Writes are journaled and backed up, and rollback refuses on drift.
 - A vanished Running worker is Blocked, never auto-relaunched, and rework never frees the scope of a live (Running, Reported, Uncertain) process.
 
-## Planned after 0.3 (not built)
+## Added in 0.4
 
-| Module | Job | Ticket |
-|---|---|---|
-| `buildinfo` | One answer to "what is installed": version facts, host CLI versions, install stamp | T1, T2 |
-| config commands | `acp config path/show/validate/edit/init/set` and `acp roles`, strict validation and atomic 0600 writes | T3, T4 |
-| `usage` | Read-only, opt-in usage collector for Claude (and Gemini, unverified); cached for a minute, shown in the Config view, not fed to quota severity (ADR 0033) | T5 |
-| `graph` | One pure model and renderers (text, Mermaid, DOT, JSON) for `acp graph` and a dashboard Graph view | T6, T7 |
+| Module | Job |
+|---|---|
+| `buildinfo` | One answer to "what is installed": version facts, host CLI versions, install stamp |
+| config commands | `acp config path/show/validate/edit/init/set` and `acp roles`, strict validation and atomic 0600 writes |
+| `usage` | Read-only, opt-in usage collector for Claude (and Gemini, unverified); cached for a minute, shown in the Config view, not fed to quota severity (ADR 0033) |
+| `graph` | One pure model and renderers (text, Mermaid, DOT, JSON) for `acp graph` and the dashboard Graph view (ADR 0034) |
+| `update` | `acp update`: release check, SHA-256 verified download, atomic replace (ADR 0028) |
 
-Also planned: `internal/constants`, `types` and `utils` foundation packages and a command registry in `cli` that also drives dispatch (ADR 0024 and 0025; the help table already exists), and hook definitions as embedded assets. All await owner approval. The order and open items are in [TODO.md](TODO.md).
+Still planned: a command registry in `cli` that also drives dispatch (ADR 0025; the help table already exists) and the stepwise migration of the remaining packages into the foundation layout (ADR 0024). The order and open items are in [TODO.md](TODO.md).
 
 ## Hosts and roles
 
@@ -168,6 +170,10 @@ Built-in roles are orchestrator, implementer, writer, reviewer, explorer, resear
 | `ACP_TMUX_SOCKET` | tmux socket name for isolated runs |
 | `ACP_INSTALL_HOME` | With `acp setup -g`, install into this scratch directory instead of the real home (used by tests and `make setup DRY_RUN=1`) |
 | `ACP_TICKET`, `ACP_ROLE`, `ACP_ATTEMPT`, `ACP_BRIEF_FILE` | Set for workers by the scheduler; never read as configuration |
+| `ACP_THEME`, `ACP_ASCII` | Dashboard: `light` or `dark` theme; `1` for ASCII borders and glyphs |
+| `ACP_UPDATE_LATEST_URL`, `ACP_UPDATE_BASE_URL`, `ACP_UPDATE_BIN` | `acp update` mirrors and test targets; https only (http to localhost), redirects may not leave https |
+
+A relative `ACP_HOME` is made absolute; a relative `XDG_CONFIG_HOME` or `XDG_STATE_HOME` is ignored, as the XDG Base Directory spec requires.
 
 `acp setup -g` installs agents, skills and hooks into your real home. Preview first with `acp setup -g --plan` or `make setup DRY_RUN=1`; roll back with `acp setup -g --rollback`. Without `-g` or `--home`, `acp setup --apply` refuses.
 
@@ -199,11 +205,11 @@ Example: [configs/example.yml](configs/example.yml). Changing the schema changes
  Tab pane  ↑↓ select  x drop  f fail  [ ] tab  r refresh  ? help  q quit        acp v0.3.0 · tmux · 0s ago
 ```
 
-Keys: `Tab` pane, `↑↓` select, `[` `]` tab, `x` drop, `f` fail, `r` refresh, `?` help, `q` quit. The state word always shows, so color is never the only signal; `NO_COLOR` removes all color.
+Keys: `Tab` and `Shift+Tab` pane, `1` `2` `3` jump to a pane, `↑↓` or `k` `j` select, `Enter` open the detail, `[` `]` tab, `/` filter, `g` dependency graph, `c` config view, `Esc` back, `x` drop, `f` fail, `r` refresh, `?` help and color legend, `q` quit. `View` reads no clock and does no I/O: the age shown comes from the last tick. The state word always shows, so color is never the only signal; `NO_COLOR` removes all color.
 
 ## Verify pipeline and merging
 
-`make verify` runs `scripts/verify.sh`: named stages (fmt, vet for linux and both darwin targets, check-generated, tidy, build, unit, race, cmd-race, scripts, no-python, goreleaser-check, goreleaser-snapshot, setup-dry-run) that stop at the first failure and print PASS or FAIL with seconds per stage. `scripts/verify.sh fast` runs fmt, vet, check-generated, build and unit tests; the pre-push hook uses it and skips docs-only pushes. `make ci` is an alias of `make verify`. CI runs one `test` job whose steps mirror the stages. `make ship` runs `make verify` and then pushes the current branch (never master, never with a dirty tree, never forced).
+`make verify` runs `scripts/verify.sh`: named stages (fmt, vet for linux and both darwin targets, check-generated, tidy, build, unit, race, cmd-race, scripts, no-python, goreleaser-check, goreleaser-snapshot, setup-dry-run) that stop at the first failure and print PASS or FAIL with seconds per stage. `scripts/verify.sh fast` runs fmt, vet, check-generated, build and unit tests; the pre-push hook uses it and skips docs-only pushes. `make ci` is an alias of `make verify`. CI runs one `test` job whose steps mirror the stages (all of them, including `cmd-race` and `setup-dry-run`; the GoReleaser stages and actionlint run when release files change). `make verify` needs `goreleaser` on `PATH` locally; without it the `goreleaser-check` stage fails. `make ship` runs `make verify` and then pushes the current branch (never master, never with a dirty tree, never forced).
 
 `master` takes pull requests only. The `ci-ok` check runs on every pull request, but tests and builds run only when code changes. When `ci-ok` passes, the `approve` job in `ci.yml` approves the pull request as the GitHub Actions bot, and one approval is required to merge. Any new commit on the branch discards the approval and the bot approves again after CI passes on the new commit. Pull requests from forks, drafts and Dependabot are not auto-approved.
 
@@ -425,12 +431,13 @@ Run one scheduler pass: reconcile live terminals with active tickets, then admit
 
 ### `acp version` (alias `acp --version`)
 
-Print the `acp` binary version string.
+Print the `acp` binary version string, or build metadata as JSON.
 
-- **Usage**: `acp version`
-- **Flags**: none (arguments after `version` are ignored).
-- **Required arguments**: none.
-- **Exit codes**: `0` always.
+- **Usage**: `acp version [--json]`
+- **Flags**:
+  - `--json` (`bool`, default `false`): output `version`, `commit`, `date`, `dirty`, `go`, `os`, `arch`.
+- **Required arguments**: none; extra positional arguments exit `2`.
+- **Exit codes**: `0` printed; `2` extra argument or invalid flag.
 - **Who may run it**: anyone.
 - **Example**:
   ```

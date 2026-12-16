@@ -1,6 +1,6 @@
 # TODO
 
-What is left, by who can unblock it. Updated 2026-12-16. Finished work is in [CHANGELOG.md](../CHANGELOG.md); decisions are in [ADR.md](ADR.md); structure is in [HLD.md](HLD.md). 0.3.0 is the first release of the clean history; this file lists what is done in it and what remains.
+What is left, by who can unblock it. Updated 2026-12-15 (0.5 review). Finished work is in [CHANGELOG.md](../CHANGELOG.md); decisions are in [ADR.md](ADR.md); structure is in [HLD.md](HLD.md). 0.3.0 is the first release of the clean history; this file lists what is done in it and what remains.
 
 ## Done in 0.3.0
 
@@ -28,7 +28,6 @@ Do next:
 
 Gotchas:
 
-- `TestFullFlowWithGenericProvider` (`cmd/acp`) failed once under load and then passed 15 repeats under `-race`; the cause is not found. If it fails in CI, fix the timing in the test, do not retry blindly.
 - Workers launched through `acp launch` cannot run unattended: Claude stops at the folder-trust prompt, and `agy` print mode was denied `ReadFile` in five attempts. Running `agy` directly works: `agy --mode accept-edits --model gemini-4-hydrogen-high --settings FILE --print-timeout 29m --print="PROMPT"`, with `command(...)` and `read_file(...)` allow rules in FILE. Do not use `find`, `echo` or `sed -i` in prompts; they are denied.
 - `ACP_HOME` does not isolate the tmux server (shared `-L acp` socket).
 - `acp setup -g` and `uninstall.sh` write to the real home; run them only on the owner's request, and use `--home DIR` or `ACP_INSTALL_HOME` for tests.
@@ -65,7 +64,54 @@ Open, recorded decisions for the owner (not defects):
 - [ ] `config set` drops YAML comments (ADR 0033). A node-level edit would keep them; say if it is worth the code.
 - [ ] Usage readings do not feed quota severity (ADR 0033). Say if they should.
 - [ ] Pre-release ordering compares identifiers as text, so `rc10` sorts before `rc9`; use `rc.10` style tags.
-- [ ] The new 0.4 packages (`buildinfo`, `usage`, `graph`, `update`) have no `.migrated` file yet; adding it needs their `types.go` and `consts.go` split into `internal/types` and `internal/constants`. See "Rules rollout".
+- [x] The new 0.4 packages (`buildinfo`, `usage`, `graph`, `update`) are migrated (0.5 review).
+
+## 0.5 review
+
+Whole-codebase review by Claude on 2026-12-15 against AGENTS.md, every lens (security, Go practice, config and names, external interfaces, TUI and CLI, data, layout, tests, CI and release, docs). Each finding had a concrete trigger, reproduced on this tree; each fix started with a test that failed. Decisions: [ADR 0035](ADR.md#0035-convention-tests-scope-and-the-05-review-fixes). Baseline: `make test` failed once on `TestFullFlowWithGenericProvider`; flake check, `go test -race -count=3 ./cmd/...` and `make setup DRY_RUN=1` passed.
+
+Plan, by rank (correctness and data loss, security, load, missing tests, speed, leanness), one batch per package group:
+
+1. archtest and foundation: add the seven checks AGENTS.md names; split `constants`; migrate the 0.4 packages.
+2. scheduler, session, store: reconcile race, worker session race, indexes, DSN escaping.
+3. utils, config, install, update: one atomic write with fsync; redirect policy.
+4. tui, app: clock in `View`, notice sanitizing, XDG paths.
+5. scripts, CI, docs.
+
+Fixed (test that failed first in brackets):
+
+- [x] Must, correctness: a worker that ran `acp role driver` before its launch was recorded got session `run-<attempt>`, so its `acp report` was refused and the ticket stayed Running; this was the `TestFullFlowWithGenericProvider` flake. `internal/session/caller.go` [`TestWorkerEnrollingBeforeItsLaunchIsRecordedGetsTheTicketSession`].
+- [x] Must, correctness: `Reconcile` took the inventory before reading Running tickets, so a ticket launched by a concurrent `launch` or `tick` was moved to Blocked ("terminal lost"). `internal/scheduler/reconcile.go` [`TestReconcileDoesNotBlockATicketLaunchedAfterItsInventory`].
+- [x] Must, rules: AGENTS.md cited seven archtests that did not exist, so import directions, constant placement and naming, literal env names and sibling tests were unchecked. `internal/archtest/layout_test.go` [the tests themselves failed on `ACP_HOME`, `ACP_BACKEND`, `ACP_TMUX_SOCKET`, `ACP_TICKET` literals; a probe file proved each check fires].
+- [x] Should, data: a state path with `?`, `#` or `%` opened a different SQLite file. `internal/store/store.go` [`TestOpenKeepsPathsWithURIMetacharacters`].
+- [x] Should, security: `acp update` followed an https to http redirect. `internal/update/update.go` [`TestRedirectsNeverDowngradeFromHTTPS`].
+- [x] Should, load: every 2 second snapshot, ticket log and retention prune scanned all of `events`; dependency pruning scanned `deps`. Migration 5 [`TestEventQueriesUseIndexes`].
+- [x] Should, data: four atomic-write copies, none fsynced; install state dirs were 0755. `internal/utils/fs.go` [`TestWriteFileAtomicReplacesWithModeAndLeavesNoTemp`, `TestWriteFileAtomicCleansUpWhenRenameFails`; durability itself cannot be unit-tested].
+- [x] Should, TUI: `View` read the clock (`age()`), so two renders of one model could differ. `internal/tui/model.go` [`TestViewNeverReadsTheClock`].
+- [x] Should, security: an action error was shown in the footer unsanitized. [`TestActionErrorNoticeIsCleaned`].
+- [x] Should, data: relative `XDG_*_HOME` was used relative to the cwd; a relative `ACP_HOME` gave hooks a different ledger. `internal/app/app.go` [`TestResolvePathsTable`, `TestRelativeACPHomeBecomesAbsolute`].
+- [x] Should, security: a truncated `curl | sh` of `install.sh` or `uninstall.sh` ran a partial script. [`scripts/test-truncation.sh`].
+- [x] Should, from the independent review: the DSN fix broke relative ledger paths (`file://rel.db` is read as a URI authority). `Open` makes the path absolute first [`TestOpenAcceptsARelativePath`]. Also fixed (Nice): reconcile keys the pre-read by attempt; the `run-` prefix is one constant used by `task`, `session` and `tui`; directory fsync tolerates EINVAL and ENOTSUP.
+- [x] Nice: `install.sh` printed `(vX, pinnedvX)` [`scripts/test-install.sh`]; SC2015 in `scripts/test-install.sh`; an `OperatorClose` event error was dropped; staticcheck S1011 and SA4000; dead `types.EnvFunc`; duplicate exit-code constants.
+- [x] CI and release: `persist-credentials: false`, no Go cache in the release job, GoReleaser pinned to v2.20.6, CI runs `cmd-race` and `setup-dry-run`; `apply-settings.sh` enables secret scanning and push protection.
+- [x] Docs: ADR contents statuses and missing 0033 and 0034 rows; HLD said `graph`, `usage`, `buildinfo` and the foundation were planned, listed old dashboard keys and `acp version` without `--json`; README said the owner reports; AGENTS.md and the rules named files and tables that do not exist.
+
+Not fixed, with the reason and who unblocks it:
+
+- [ ] Pin third-party actions to commit SHAs (GitHub hardening guide). Resolving the SHAs needs read access to the action repositories, outside this session's scope. Owner, or an agent with that access.
+- [ ] A worker that double-forks so its parent becomes a session subreaper (`systemd --user`) might enroll that process as orchestrator. Heuristic identity limit (ADR 0015); needs a probe on a desktop Linux session. Owner.
+- [ ] `govulncheck` could not reach `vuln.go.dev` from this environment. Owner or CI (add a `govulncheck` step if wanted).
+- [ ] `TestStringKeysAreConstants` matches every equal literal, so the `acp state --json` field `advisor` and the stored native-event kind now use `constants.HOOK_EVENT_ADVISOR`; renaming the hook event would rename both. Give them their own constants if they ever need to differ. Any agent (Nice).
+- [ ] `uninstall.sh` refuses a relative `ACP_HOME`, `XDG_CONFIG_HOME` or `XDG_STATE_HOME` ("must be absolute"), while `acp` makes `ACP_HOME` absolute and ignores relative XDG values. Refusing is safe (nothing is deleted); align if it bites. Any agent (Nice).
+- [ ] staticcheck ST1012 wants `ErrFoo` names; AGENTS.md mandates `ERR_*`. Kept AGENTS.md; noted as a proposed rule decision in the pull request.
+- [ ] Coverage under 77%: `internal/app` (17%, covered through `cli` and `cmd/acp`), `internal/update` (about 70%), `internal/buildinfo` (67%), `internal/cli` (77%). Any agent.
+- [ ] Split backlog from `TestSizeReport`: 20 functions over 60 lines (largest `cmdSetup`, `cmdDoctor`, `Apply`, `cmdLaunch`). Split by job only when touched.
+
+Owner actions (repository settings; not run by agents):
+
+- [ ] A second ruleset `protect-master` (id 29615511) targets the default branch beside `master-protection` and is not in `.github/rulesets/`. Keep one: `gh api -X DELETE repos/krafterlabs/agent-control-plane/rulesets/29615511`.
+- [ ] Secret scanning and push protection are off on this public repository: `sh scripts/apply-settings.sh --yes` (now includes them).
+- [ ] Confirm "Allow GitHub Actions to create and approve pull requests" is on (the Actions settings API is not readable from here): `gh api repos/krafterlabs/agent-control-plane/actions/permissions/workflow`.
 
 ## Remaining
 
@@ -75,7 +121,7 @@ Scope decision: [ADR 0023](ADR.md#0023-acp-03-scope) (accepted in a reduced form
 - [x] Verify `uninstall.sh` against a real install on a scratch home, not only the fake `acp` used in its tests.
 
 - [x] Graph, config commands, usage and versions (items C, D, E, F, G below).
-- [~] Rules rollout ([ADR 0024](ADR.md#0024-go-structure-and-naming)): `configs/default.yml` + `configs/embed.go` and `internal/constants`, `types`, `utils` scaffold plus new 0.4 packages (`buildinfo`, `usage`, `graph`, `update`) added; stepwise migration of remaining legacy packages still pending.
+- [~] Rules rollout ([ADR 0024](ADR.md#0024-go-structure-and-naming), [ADR 0035](ADR.md#0035-convention-tests-scope-and-the-05-review-fixes)): foundation packages split by domain; `buildinfo`, `graph`, `update`, `usage` migrated and checked by every archtest. Remaining: `task`, `config`, `store`, `scheduler`, `session`, `terminal`, `provider`, `proc`, `monitor`, `install`, `tui`, `cli`, `app` (40 files without a sibling test are part of that backlog). Unblocked by: any agent, one package per pull request, in dependency order.
 - [ ] CLI registry and test strategy ([ADR 0025](ADR.md#0025-cli-registry-and-in-process-tests)): the help table exists; the registry that also drives dispatch, role and app mode, and completion does not. Owner decision pending on replacing e2e and PTY tests.
 - [x] Hooks as assets: hook definitions live in embedded `internal/install/assets/hooks.json` loaded via `AssetHookSet`.
 - [x] Skills and agents metadata: `acp_version` stamp in installed skill/agent files and `manifest.json`, plus optional `version` and `tags` in role frontmatter.
@@ -147,7 +193,7 @@ The repository exists and a ruleset is active (checked 2026-12-16). Confirm `scr
 
 ## Small cleanups
 
-- [ ] Coverage is 77% or more in every package with logic; `internal/app` is covered only through `cli` and `cmd/acp`, and the interactive `cmdTUI` loop needs a real terminal.
+- [ ] Coverage is 77% or more in every package with logic; `internal/app` is covered only through `cli` and `cmd/acp`, and the interactive `cmdTUI` loop needs a real terminal (see "0.5 review").
 
 ## CLI review
 
