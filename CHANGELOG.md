@@ -4,6 +4,17 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-16
+
+### Changed
+- Each box in the dashboard's Graph screen shows the role, app and model, and how the ticket went: how long it has been running, when it finished, why it was dropped, what it waits for, or that it needs your input.
+- Workers are told how to avoid approval prompts: no reading environment variables to find their ticket, and one command per call.
+
+### Fixed
+- `acp launch --wait` kept waiting until its timeout when the worker was stopped at a permission prompt. It now returns with the worker's screen, says the ticket is waiting for input, and says how to resume the wait after you answer.
+- `acp status TICKET` shows the worker's activity, and its screen when it is waiting for input.
+- Claude's "allow external CLAUDE.md imports" dialog is recognized as waiting for input.
+
 ## [0.6.1] - 2026-12-16
 
 ### Changed

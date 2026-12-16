@@ -1,8 +1,12 @@
 package tui
 
 import (
+	"fmt"
 	"sort"
 	"strings"
+	"time"
+
+	"acp/internal/constants"
 )
 
 func (m *Model) graphLines(w int) []string {
@@ -16,6 +20,7 @@ func (m *Model) graphLines(w int) []string {
 		return m.graph
 	}
 	roots := graphTree(m.snap)
+	describeGraph(roots, m.snap)
 	depth := 0
 	for _, n := range roots {
 		depth = max(depth, n.depth())
@@ -99,6 +104,82 @@ func graphTree(s Snapshot) []*graphNode {
 	return roots
 }
 
+func describeGraph(nodes []*graphNode, s Snapshot) {
+	byID := map[string]Ticket{}
+	owned, running := map[string]int{}, map[string]int{}
+	for _, t := range s.Tickets {
+		byID[t.ID] = t
+		owned[t.Owner]++
+		if t.State == "running" {
+			running[t.Owner]++
+		}
+	}
+	var walk func([]*graphNode)
+	walk = func(ns []*graphNode) {
+		for _, n := range ns {
+			if x := n.row.sess; n.row.session {
+				n.who = joinSet(x.Role, appName(x.App))
+				if c := owned[x.ID]; c > 0 {
+					n.outcome = plural(c, "ticket")
+					if r := running[x.ID]; r > 0 {
+						n.outcome += fmt.Sprintf(", %d running", r)
+					}
+				}
+			} else {
+				t := n.row.Ticket
+				n.who = joinSet(t.Role, appName(t.Provider), t.Model)
+				n.outcome = ticketOutcome(t, byID, s.At)
+			}
+			walk(n.kids)
+		}
+	}
+	walk(nodes)
+}
+
+func ticketOutcome(t Ticket, byID map[string]Ticket, at time.Time) string {
+	if t.Activity.State == constants.ACTIVITY_WAITING_INPUT && !terminalState(t.State) {
+		return "needs your input"
+	}
+	switch t.State {
+	case "running":
+		if d := ticketElapsed(t, at); d != "" {
+			return "running for " + d
+		}
+	case "closed":
+		if !t.UpdatedAt.IsZero() {
+			return "finished " + relOrDash(t.UpdatedAt, at)
+		}
+	case "dropped", "failed":
+		if t.Reason != "" {
+			return t.State + ": " + t.Reason
+		}
+	}
+	var waits []string
+	for _, d := range t.Deps {
+		if p, ok := byID[d]; ok && p.State != "closed" {
+			name := p.Name
+			if name == "" {
+				name = p.ID
+			}
+			waits = append(waits, name)
+		}
+	}
+	if len(waits) > 0 && !terminalState(t.State) && (t.State == "queued" || t.Reason == "") {
+		return "waits for " + strings.Join(waits, ", ")
+	}
+	return t.Reason
+}
+
+func joinSet(parts ...string) string {
+	var out []string
+	for _, p := range parts {
+		if p != "" {
+			out = append(out, p)
+		}
+	}
+	return strings.Join(out, " · ")
+}
+
 func liveTicketsFirst(ts []Ticket) {
 	sort.SliceStable(ts, func(i, j int) bool { return !terminalState(ts[i].State) && terminalState(ts[j].State) })
 }
@@ -172,12 +253,18 @@ func (m *Model) graphBox(n *graphNode, bw int) []string {
 	}
 	title := fit(" "+id+" ", min(strWidth(id)+2, inner-1), g.ell)
 	word, tok := Label(n.row.State)
-	body := fit(" "+m.theme.Paint(tok, pad(word, 5))+"  "+name, inner, g.ell)
-	return []string{
-		m.theme.Muted(c.tl+g.h) + title + m.theme.Muted(strings.Repeat(g.h, max(inner-1-strWidth(title), 0))+c.tr),
-		m.theme.Muted(g.v) + body + m.theme.Muted(g.v),
-		m.theme.Muted(c.bl + strings.Repeat(g.h, inner) + c.br),
+	who, outcome := n.who, n.outcome
+	if m.theme.ASCII {
+		who = strings.ReplaceAll(who, " · ", " | ")
 	}
+	line := func(s string) string { return m.theme.Muted(g.v) + fit(s, inner, g.ell) + m.theme.Muted(g.v) }
+	out := []string{
+		m.theme.Muted(c.tl+g.h) + title + m.theme.Muted(strings.Repeat(g.h, max(inner-1-strWidth(title), 0))+c.tr),
+		line(" " + m.theme.Paint(tok, pad(word, 5)) + "  " + name),
+		line(" " + m.theme.Muted(who)),
+		line(" " + m.theme.Muted(outcome)),
+	}
+	return append(out, m.theme.Muted(c.bl+strings.Repeat(g.h, inner)+c.br))
 }
 
 func (t Theme) connectors() connectors {

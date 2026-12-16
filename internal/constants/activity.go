@@ -23,3 +23,8 @@ var HOOK_ACTIVITY = map[string]string{
 }
 
 const HOOK_ACTIVITY_TIMEOUT = 2 * time.Second
+
+const (
+	LAUNCH_WAIT_GUESS_POLLS  = 3
+	LAUNCH_WAIT_SCREEN_LINES = 15
+)

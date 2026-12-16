@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"acp/internal/types"
 )
 
 func diamond() Snapshot {
@@ -26,12 +28,16 @@ func graphText(t *testing.T, s Snapshot) string {
 
 func TestGraphDrawsBoxesLeftToRightWithEveryArrow(t *testing.T) {
 	want := strings.TrimPrefix(`
-╭─ pid 597066 ─────────────────────╮      ╭─ Taaa ───────────────────────────╮      ╭─ Tccc ───────────────────────────╮      ╭─ Tddd ───────────────────────────╮
-│ live   shop                      │─────▶│ DONE   schema                    │──┬──▶│ RUN    ui                        │─────▶│ WAIT   release                   │
-╰──────────────────────────────────╯      ╰──────────────────────────────────╯  │   ╰──────────────────────────────────╯      ╰──────────────────────────────────╯
-                                                                                │   ╭─ Tbbb ───────────────────────────╮      ╭─ Tddd ───────────────────────────╮
-                                                                                └──▶│ DONE   api                       │─────▶│ WAIT   release  (also above)     │
-                                                                                    ╰──────────────────────────────────╯      ╰──────────────────────────────────╯`, "\n")
+╭─ pid 597066 ───────────────────────────╮      ╭─ Taaa ─────────────────────────────────╮      ╭─ Tccc ─────────────────────────────────╮      ╭─ Tddd ─────────────────────────────────╮
+│ live   shop                            │─────▶│ DONE   schema                          │──┬──▶│ RUN    ui                              │─────▶│ WAIT   release                         │
+│ orchestrator · Claude Code             │      │                                        │  │   │                                        │      │                                        │
+│ 4 tickets, 1 running                   │      │                                        │  │   │                                        │      │ waits for ui                           │
+╰────────────────────────────────────────╯      ╰────────────────────────────────────────╯  │   ╰────────────────────────────────────────╯      ╰────────────────────────────────────────╯
+                                                                                            │   ╭─ Tbbb ─────────────────────────────────╮      ╭─ Tddd ─────────────────────────────────╮
+                                                                                            └──▶│ DONE   api                             │─────▶│ WAIT   release  (also above)           │
+                                                                                                │                                        │      │                                        │
+                                                                                                │                                        │      │ waits for ui                           │
+                                                                                                ╰────────────────────────────────────────╯      ╰────────────────────────────────────────╯`, "\n")
 	if got := graphText(t, diamond()); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
@@ -175,4 +181,48 @@ func TestNoQuotaNagWhenNothingIsRecorded(t *testing.T) {
 	s.Quota = []QuotaEntry{{Provider: "claude"}}
 	m, _, _ := newModel(t, s, Theme{NoColor: true}, 160, 40)
 	wants(t, m.Render(), nil, []string{"quota not recorded"})
+}
+
+func TestGraphBoxesSayWhoIsDoingWhatAndHowItWent(t *testing.T) {
+	ago := func(d time.Duration) time.Time { return t0.Add(-d) }
+	owner := "ext-597066-6703603"
+	s := Snapshot{At: t0, Host: "tmux",
+		Sessions: []Session{{ID: owner, Role: "orchestrator", State: "live", App: "claude", Dir: "/w/shop", PID: 597066}},
+		Tickets: []Ticket{
+			{ID: "Taaa", Name: "schema", State: "closed", Owner: owner, Role: "implementer", Provider: "claude", Model: "sonnet", StartedAt: ago(3 * time.Hour), UpdatedAt: ago(2 * time.Hour)},
+			{ID: "Tbbb", Name: "api", State: "dropped", Owner: owner, Role: "reviewer", Provider: "claude", Model: "opus", Reason: "superseded", UpdatedAt: ago(time.Hour)},
+			{ID: "Tccc", Name: "ui", State: "running", Owner: owner, Role: "implementer", StartedAt: ago(12 * time.Minute)},
+			{ID: "Tddd", Name: "release", State: "queued", Owner: owner, Deps: []string{"Taaa", "Tccc"}, Layer: 1},
+			{ID: "Teee", Name: "docs", State: "running", Owner: owner, StartedAt: ago(5 * time.Minute), Activity: types.Activity{State: "waiting_input"}},
+		}}
+	out := graphText(t, s)
+	for _, want := range []string{
+		"orchestrator · Claude Code", "5 tickets, 2 running",
+		"implementer · Claude Code · sonnet", "finished 2h ago",
+		"reviewer · Claude Code · opus", "dropped: superseded",
+		"running for 12m", "waits for ui", "needs your input",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "waits for schema") {
+		t.Errorf("a finished prerequisite is not something to wait for:\n%s", out)
+	}
+}
+
+func TestGraphPrefersTheReasonOverWaitingUnlessQueued(t *testing.T) {
+	byID := map[string]Ticket{"Tapi": {ID: "Tapi", Name: "api", State: "running"}}
+	for _, tc := range []struct{ state, reason, want string }{
+		{"blocked", "terminal lost", "terminal lost"},
+		{"held", "prerequisite is being reworked", "prerequisite is being reworked"},
+		{"blocked", "", "waits for api"},
+		{"queued", "", "waits for api"},
+		{"queued", "waiting for a slot", "waits for api"},
+	} {
+		got := ticketOutcome(Ticket{State: tc.state, Reason: tc.reason, Deps: []string{"Tapi"}}, byID, t0)
+		if got != tc.want {
+			t.Errorf("%s with reason %q: got %q, want %q", tc.state, tc.reason, got, tc.want)
+		}
+	}
 }

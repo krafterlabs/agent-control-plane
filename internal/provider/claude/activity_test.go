@@ -15,6 +15,7 @@ func TestPaneHintFromCapturedScreens(t *testing.T) {
 	}{
 		{"pane_onboarding_theme.txt", constants.ACTIVITY_WAITING_INPUT},
 		{"pane_login_method.txt", constants.ACTIVITY_WAITING_INPUT},
+		{"pane_external_imports.txt", constants.ACTIVITY_WAITING_INPUT},
 		{"pane_synthetic_prose.txt", ""},
 	}
 	for _, tc := range tests {
@@ -49,3 +50,15 @@ func TestPaneHintLooksOnlyAtTheBottomOfThePane(t *testing.T) {
 }
 
 const TESTDATA = "../../../testdata/internal/provider/claude"
+
+func TestPaneHintNeedsTheDialogFooterNotItsWords(t *testing.T) {
+	for _, s := range []string{
+		"press enter to confirm in the installer docs\nrunning go build ./...",
+		"  the footer says enter to confirm · esc to disable\nrunning go test ./...",
+		"enter to confirm your address\n",
+	} {
+		if got := PaneHint(s); got != "" {
+			t.Errorf("PaneHint(%q) = %q; a worker printing these words is not waiting", s, got)
+		}
+	}
+}
