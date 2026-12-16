@@ -1,6 +1,6 @@
 # TODO
 
-What is left, by who can unblock it. Updated 2026-12-15 (0.5 review). Finished work is in [CHANGELOG.md](../CHANGELOG.md); decisions are in [ADR.md](ADR.md); structure is in [HLD.md](HLD.md). 0.3.0 is the first release of the clean history; this file lists what is done in it and what remains.
+What is left, by who can unblock it. Updated 2026-12-16 (0.5.0 release: #3, #4, #5). Finished work is in [CHANGELOG.md](../CHANGELOG.md); decisions are in [ADR.md](ADR.md); structure is in [HLD.md](HLD.md). 0.3.0 is the first release of the clean history; this file lists what is done in it and what remains.
 
 ## Done in 0.3.0
 
@@ -130,7 +130,7 @@ Not fixed, with the reason and who unblocks it:
 - [ ] `TestStringKeysAreConstants` matches every equal literal, so the `acp state --json` field `advisor` and the stored native-event kind now use `constants.HOOK_EVENT_ADVISOR`; renaming the hook event would rename both. Give them their own constants if they ever need to differ. Any agent (Nice).
 - [ ] `uninstall.sh` refuses a relative `ACP_HOME`, `XDG_CONFIG_HOME` or `XDG_STATE_HOME` ("must be absolute"), while `acp` makes `ACP_HOME` absolute and ignores relative XDG values. Refusing is safe (nothing is deleted); align if it bites. Any agent (Nice).
 - [ ] staticcheck ST1012 wants `ErrFoo` names; AGENTS.md mandates `ERR_*`. Kept AGENTS.md; noted as a proposed rule decision in the pull request.
-- [ ] Coverage under 77%: `internal/app` (17%, covered through `cli` and `cmd/acp`), `internal/update` (about 70%), `internal/buildinfo` (67%), `internal/cli` (77%). Any agent.
+- [ ] Per-package coverage under 77% (total is 85.7% and CI enforces the 77% floor on the total, ADR 0039): `internal/app` (19%, covered through `cli` and `cmd/acp`) and `internal/buildinfo` (67%). Any agent.
 - [ ] Split backlog from `TestSizeReport`: 20 functions over 60 lines (largest `cmdSetup`, `cmdDoctor`, `Apply`, `cmdLaunch`). Split by job only when touched.
 
 Owner actions (repository settings; not run by agents):
@@ -193,7 +193,7 @@ The repository exists and a ruleset is active (checked 2026-12-16). Confirm `scr
 ## Verification gaps
 
 - [ ] **Antigravity (`agy`) host.** Verified read-only with a scratch HOME: `agy agents` lists markdown agents with `name` and `description` front matter from `~/.gemini/agents` (and `~/.gemini/antigravity-cli/agents`), not from `~/.claude/agents`, `~/.cursor/agents` or `~/.config/agy`. So the existing Gemini host already installs agents that agy reads, and gemini stays. Not verified: where agy reads skills (`~/.agents/skills` is unconfirmed), the hooks file schema and subagent hook events (agy loads `hooks.json` files from `~/.gemini/` and `~/.gemini/config/`, but the format is undocumented here), and the CLI flags for launch. Verify with a real agy session before adding an `agy` host or hook entries.
-- [ ] First tag-driven release: the release workflow (GoReleaser, attestation step) and the CI bot approval have not run on the new repository yet.
+- [x] First tag-driven release: v0.4.0 was published by the release workflow (GoReleaser and attestation), and the CI bot approval runs on every pull request. From 0.5.0 a merge with a new CHANGELOG version creates the tag (ADR 0041).
 - [ ] Darwin binaries are cross-compiled and format-checked only; CI never runs them natively. A native macOS test run is the owner's step.
 - [ ] Nobody has used the dashboard in a real macOS terminal. The macOS amd64 binary is cross-compiled and format-checked only.
 - [ ] Launch a real `claude` worker through `acp launch` end to end (the flag canary passes against claude 2.1.347; no full launch has been run).
@@ -219,7 +219,7 @@ The repository exists and a ruleset is active (checked 2026-12-16). Confirm `scr
 
 ## Small cleanups
 
-- [ ] Coverage is 77% or more in every package with logic; `internal/app` is covered only through `cli` and `cmd/acp`, and the interactive `cmdTUI` loop needs a real terminal (see "0.5 review").
+- [ ] Coverage is 77% or more in every package with logic (see the per-package item under "0.5 review"); `internal/app` is covered only through `cli` and `cmd/acp`, and the interactive `cmdTUI` loop needs a real terminal.
 
 ## CLI review
 

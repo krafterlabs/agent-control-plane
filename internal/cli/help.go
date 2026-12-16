@@ -25,7 +25,7 @@ var commandTable = []helpEntry{
 	{"quota", "Providers", "", "Show or record provider quota readings", "acp quota [status] [--json]  |  acp quota record PROVIDER PERCENT [--pool NAME] [--ttl DURATION | --resets YYYY-MM-DD]", "acp quota record claude 72 --pool weekly"},
 	{"role", "Session and tools", "", "Enroll this process as driver or orchestrator", "acp role [--json] driver|orchestrator", "acp role orchestrator"},
 	{"state", "Session and tools", "", "Show control-plane state and agent activity (human or --json)", "acp state [--json]", "acp state --json"},
-	{"tick", "Session and tools", "", "Run one scheduler pass (reconcile and admit)", "acp tick", "acp tick"},
+	{"tick", "Session and tools", "", "Run one scheduler pass (reconcile, admit, deliver messages)", "acp tick", "acp tick"},
 	{"version", "Session and tools", "", "Print the version", "acp version [--json]", "acp version --json"},
 	{"completion", "Session and tools", " SHELL", "Print shell completions (bash, zsh or fish)", "acp completion bash|zsh|fish", "acp completion zsh"},
 	{"update", "Session and tools", "", "Check for or install a newer acp release", "acp update [--check] [--force] [--json]", "acp update --check"},

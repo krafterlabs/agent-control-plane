@@ -41,11 +41,11 @@ Every design decision in one place, compressed. Each entry has a number, title, 
 | [0033](#0033-config-editing-effective-view-and-usage-collector) | Config editing, effective view and usage collector | Accepted |
 | [0034](#0034-dependency-graph-has-one-layering-function) | Dependency graph has one layering function | Accepted |
 | [0035](#0035-convention-tests-scope-and-the-05-review-fixes) | Convention tests scope and the 0.5 review fixes | Accepted |
-| [0036](#0036-agent-activity-state-and-blocking-launch) | Agent activity state and blocking launch | Proposed, implemented |
+| [0036](#0036-agent-activity-state-and-blocking-launch) | Agent activity state and blocking launch | Accepted |
 | [0037](#0037-test-data-lives-in-the-root-testdata-folder) | Test data lives in the root `testdata/` folder; no new end-to-end tests | Accepted |
 | [0038](#0038-lean-pull-request-ci) | Lean pull-request CI; the flake check runs after merge | Accepted |
 | [0039](#0039-coverage-floor-and-codecov) | Coverage floor and Codecov; faster, leaner tests | Accepted |
-| [0040](#0040-acp-send-delivers-at-an-idle-turn) | `acp send` delivers at an idle turn; shared terminal contract | Proposed, implemented |
+| [0040](#0040-acp-send-delivers-at-an-idle-turn) | `acp send` delivers at an idle turn; shared terminal contract | Accepted |
 | [0041](#0041-a-merge-with-a-new-changelog-version-cuts-the-release) | A merge with a new CHANGELOG version cuts the release | Accepted |
 
 ## 0001 Python core behind a backend adapter
@@ -308,7 +308,7 @@ Consequence: a convention named in AGENTS.md is now enforced, and adding a `.mig
 
 ## 0036 Agent activity state and blocking launch
 
-Status: Proposed, implemented (2026-12-15), from the review of CLI Agent Orchestrator (CAO) ideas.
+Status: Accepted (2026-12-16, merged in #4), from the review of CLI Agent Orchestrator (CAO) ideas.
 
 Decision: every live ticket (Running, Reported, Uncertain) carries an activity state, `working`, `idle`, `waiting_input` or `unknown`, shown in `acp state` (human and `--json`, field `activity` with `state`, `source`, `heuristic`, `since`) and in the dashboard (word and color from one `activityLabels` table, `~` marks a heuristic, hidden in Agents rows narrower than 44 columns, always in the detail pane). The source of truth is the provider's own hook events: `acp setup` installs Claude `UserPromptSubmit` (turn-start, working), `Stop` (turn-end, idle) and `PermissionRequest` (needs-input, waiting_input), and `acp hook claude turn-*` records the latest reading per ticket in a new `activity` table (schema v6). The installed turn hooks end in `|| true`, because exit 2 blocks a prompt or a permission in Claude and an older `acp` answers an unknown event with exit 2. The hook exits at once when `ACP_TICKET` is unset, gives up after 2 seconds, and otherwise attributes the event only through process evidence: the caller must resolve to the ticket's `run-` session with the ticket's current attempt, so the environment never chooses the ticket and a stale attempt is ignored. Only when no hook reading exists for the current attempt, and only for an adapter that has a hint (Claude today), does ACP read the pane (`Host.Read`: the visible screen plus 40 lines of scrollback, at most 16 panes per snapshot), strip escapes and control characters, cap it at 8 KB, never store or log it, and ask the provider adapter for a hint. That hint is labelled `heuristic` and can only be `waiting_input`, from two real Claude 2.1.348 captures (the `↑/↓ to navigate` footer and a `❯ 1.` numbered choice); idle and working are never guessed from text. Activity never moves a ticket's state and never triggers a kill. `acp launch --wait [--timeout D]` (default 30m) polls the ledger, running reconcile and admission each second like `acp tick`, until the ticket is Reported, Closed, Failed, Dropped, Blocked or Stale, then prints the last report; exit 0 for Reported or Closed, 1 for the others and for a timeout, 3 when the ticket is still queued at the timeout. The worker keeps running after a timeout.
 Consequence: a stuck worker (an onboarding, login, trust or permission dialog) is visible without opening its pane, and an orchestrator can run sequential steps without a polling loop. Existing installs need `acp setup -g` again to get the turn hooks; until then Claude workers show the pane hint or `unknown`. The hooks fire in every Claude session on the machine, at a cost of one short `acp` process per prompt and per turn end that does nothing without `ACP_TICKET`.
@@ -343,7 +343,7 @@ Consequence: coverage is visible on every push to `master` and cannot drop below
 
 ## 0040 acp send delivers at an idle turn
 
-Status: Proposed, implemented (2026-12-16), owner request to build every CAO candidate that passed review.
+Status: Accepted (2026-12-16, released in 0.5.0), owner request to build every CAO candidate that passed review.
 
 Decision: `acp send [--json] TICKET MESSAGE` lets the ticket's owning orchestrator redirect a running worker without killing it. The message is validated (one line of printable UTF-8, no control or bidi-override characters, at most 4 KB) and stored in a new `messages` table (schema v7, pruned with its ticket) as `pending` for the ticket's current attempt. There is no daemon: `acp send`, `acp tick` and the `acp launch --wait` loop each run one delivery pass. A pass takes, per ticket, the oldest pending message and asks the pure rule `monitor.Delivery`: deliver only when the ticket is Running or Reported and the last hook reading for this attempt is `idle`; fail the message when the ticket has ended or been relaunched; otherwise wait. Pane hints never allow delivery. Claiming the message (`pending` to `sending`, compare-and-set) and marking the worker `working` (event `message`) happen in one transaction, so concurrent passes cannot deliver twice and a second message waits for the next idle turn. The terminal write happens outside the transaction; the result is recorded as `delivered` or `failed` with ticket events `message-queued`, `message-delivered` and `message-failed`. A failed send, including a timeout where the text may have reached the pane, is never retried.
 

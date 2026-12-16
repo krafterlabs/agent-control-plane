@@ -251,7 +251,7 @@ Flags may appear before or after positional arguments on commands that use the f
 | `acp quota` | `acp quota status` | Display current non-expired provider quota readings | Anyone (operator, orchestrator, driver, worker) |
 | `acp tui` | | Open the interactive dashboard | Operator (interactive terminal) |
 | `acp doctor` | | Check config, ledger, terminal host, providers, roles, tmux, and PATH | Anyone (operator, orchestrator, driver) |
-| `acp tick` | | Run one scheduler pass (reconcile terminals and admit queued tickets) | Anyone (operator, orchestrator, driver) |
+| `acp tick` | | Run one scheduler pass (reconcile terminals, admit queued tickets, deliver pending messages) | Anyone (operator, orchestrator, driver) |
 | `acp version` | `--version` | Print the `acp` version (`--json` for build metadata) | Anyone |
 | `acp config` | | Show, validate, initialize, set, or edit `config.yml` | Operator |
 | `acp roles` | | List, add, or edit agent roles | Operator |
@@ -448,12 +448,12 @@ Check ruleset validity, SQLite ledger status, terminal host reachability, enable
 
 ### `acp tick`
 
-Run one scheduler pass: reconcile live terminals with active tickets, then admit and launch eligible queued tickets.
+Run one scheduler pass: reconcile live terminals with active tickets, admit and launch eligible queued tickets, then deliver pending `acp send` messages to idle workers. It prints `launched N`, and `delivered N` when a message went out.
 
 - **Usage**: `acp tick`
 - **Flags**: none.
 - **Required arguments**: none.
-- **Exit codes**: `0` pass completed (or no ledger exists yet); `1` config/store open, reconcile, or tick error; `2` invalid flag.
+- **Exit codes**: `0` pass completed (or no ledger exists yet); `1` config/store open, reconcile, tick or delivery error; `2` invalid flag.
 - **Who may run it**: anyone (operator, orchestrator, driver).
 - **Example**:
   ```

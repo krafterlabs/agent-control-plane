@@ -23,7 +23,7 @@ Providers:
 Session and tools:
   role                   Enroll this process as driver or orchestrator
   state                  Show control-plane state and agent activity (human or --json)
-  tick                   Run one scheduler pass (reconcile and admit)
+  tick                   Run one scheduler pass (reconcile, admit, deliver messages)
   version                Print the version
   completion SHELL       Print shell completions (bash, zsh or fish)
   update                 Check for or install a newer acp release
