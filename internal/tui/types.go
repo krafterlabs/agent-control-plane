@@ -43,6 +43,10 @@ type Model struct {
 	clock time.Time
 
 	w, h      int
+	hscroll   int
+	graph     []string
+	graphW    int
+	graphMax  int
 	sel       string
 	bucket    string
 	tab       int
@@ -216,4 +220,12 @@ type forest struct {
 	now            time.Time
 }
 
-type columns struct{ name, role, app, model, age int }
+type columns struct{ id, name, role, app, model, age int }
+
+type graphNode struct {
+	row   row
+	kids  []*graphNode
+	again bool
+}
+
+type connectors struct{ tl, tr, bl, br, single, first, middle, last, rail string }

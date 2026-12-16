@@ -1,8 +1,8 @@
  [1 Agents]  2 Graph   3 Setup   4 Config                     acp dev
 ┌─ Agents ───────────────────────────────────────────────────────────┐
-│ [Active 2]  Done 0   Dropped 0   Failed 0   All 3                     │
+│ [Active 2]  Done 0   Dropped 0   Failed 0   All 2                     │
 │  STATUS  AGENT                                                AGE  │
-│  ended  ext-860692-10096750  orchestrator                          │
+│  ended  agent  orchestrator                                        │
 │> ├─ WAIT   Update docs                                        6s   │
 │  └─ WAIT   Package build                                      6s   │
 │                                                                    │
@@ -16,5 +16,5 @@
 │                                                                    │
 │                                                                    │
 └────────────────────────────────────────────────────────────────────┘
- quota not recorded (acp quota record claude 47)
+
  Enter details  / filter  ↑↓ select  ? help  q quit     tmux · 0s ago

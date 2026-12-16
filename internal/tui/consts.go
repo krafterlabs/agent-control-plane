@@ -26,6 +26,10 @@ const (
 	DETAIL_SPLIT_MIN_WIDTH = 150
 	TREE_MAX_RAILS         = 4
 	SUB_ID_WIDTH           = 8
+	GRAPH_GAP              = 6
+	GRAPH_BOX_MIN          = 24
+	GRAPH_BOX_MAX          = 36
+	GRAPH_PAN              = 12
 )
 
 var (

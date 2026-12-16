@@ -2,7 +2,8 @@ package tui
 
 import (
 	"fmt"
-	"sort"
+
+	"github.com/charmbracelet/x/ansi"
 )
 
 func (m *Model) altView(w, h int) []string {
@@ -10,7 +11,7 @@ func (m *Model) altView(w, h int) []string {
 	var lines []string
 	switch m.view {
 	case VIEW_GRAPH:
-		title, lines = "Graph: each ticket under what it waits for", m.graphLines()
+		title, lines = "Graph: who owns what, and what runs after what", m.graphLines(w-2)
 	case VIEW_SETUP:
 		title, lines = "Setup: is ACP injected into each app?", m.setupLines()
 	default:
@@ -22,72 +23,10 @@ func (m *Model) altView(w, h int) []string {
 	if len(lines) > inner {
 		lines = lines[:inner]
 	}
+	if m.view == VIEW_GRAPH {
+		lines = m.pan(lines, w-2)
+	}
 	return m.theme.box(w, h, title, lines, true)
-}
-
-func (m *Model) graphLines() []string {
-	if !m.have {
-		return []string{m.theme.Muted(" loading...")}
-	}
-	if len(m.snap.Tickets) == 0 {
-		return []string{m.theme.Muted(" No tickets yet.")}
-	}
-	byID := map[string]Ticket{}
-	for _, t := range m.snap.Tickets {
-		byID[t.ID] = t
-	}
-	kids := map[string][]branch{}
-	var roots []Ticket
-	sorted := append([]Ticket(nil), m.snap.Tickets...)
-	sort.SliceStable(sorted, func(i, j int) bool {
-		if sorted[i].Layer != sorted[j].Layer {
-			return sorted[i].Layer < sorted[j].Layer
-		}
-		return sorted[i].ID < sorted[j].ID
-	})
-	for _, t := range sorted {
-		parent := ""
-		for _, d := range t.Deps {
-			if p, ok := byID[d]; ok && p.Layer < t.Layer {
-				parent = d
-				break
-			}
-		}
-		if parent == "" {
-			roots = append(roots, t)
-		} else {
-			kids[parent] = append(kids[parent], branch{row: ticketRow(t)})
-		}
-	}
-	var grow func(id string, depth int) []branch
-	grow = func(id string, depth int) []branch {
-		out := kids[id]
-		if depth < len(byID) {
-			for i := range out {
-				out[i].kids = grow(out[i].row.ID, depth+1)
-			}
-		}
-		return out
-	}
-	var rows []row
-	for _, t := range roots {
-		rows = append(rows, ticketRow(t))
-		rows = appendKids(rows, grow(t.ID, 0), nil, m.theme.glyphs())
-	}
-	out := make([]string, 0, len(rows))
-	for _, r := range rows {
-		word, tok := Label(r.State)
-		name := r.Name
-		if name == "" {
-			name = r.Role
-		}
-		line := " " + r.prefix + m.theme.Paint(tok, pad(word, 5)) + " " + name + "  " + m.theme.Muted(r.ID)
-		if len(r.Deps) > 1 {
-			line += m.theme.Muted(fmt.Sprintf("  (waits for %d tickets)", len(r.Deps)))
-		}
-		out = append(out, line)
-	}
-	return out
 }
 
 func (m *Model) setupLines() []string {
@@ -156,6 +95,15 @@ func (m *Model) configLines() []string {
 			out = append(out, "   "+pad(q.Provider, 10)+" "+v)
 		}
 		out = append(out, m.theme.Muted("   Record one with: acp quota record claude 47"))
+	}
+	return out
+}
+
+func (m *Model) pan(lines []string, w int) []string {
+	m.hscroll = min(m.hscroll, max(m.graphMax-w, 0))
+	out := make([]string, len(lines))
+	for i, l := range lines {
+		out[i] = ansi.Cut(l, m.hscroll, m.hscroll+w)
 	}
 	return out
 }

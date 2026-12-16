@@ -27,9 +27,9 @@ func agentProcs(workerBirth string) scanProc {
 }
 
 func TestAgentsListsTopLevelUnmanagedAgentProcesses(t *testing.T) {
-	m, host := setup(t)
-	h, _ := host.Launch(context.Background(), terminal.LaunchSpec{AttemptID: "att1"})
-	got, err := m.Agents(context.Background(), agentProcs(h.Birth), agentNames)
+	m := &Manager{}
+	obs := []terminal.Observation{{Birth: "20:1"}}
+	got, err := m.Agents(agentProcs("20:1"), agentNames, obs)
 	if err != nil {
 		t.Fatal(err)
 	}

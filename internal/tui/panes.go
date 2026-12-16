@@ -23,7 +23,7 @@ func (m *Model) listBox(w, h int) []string {
 		}
 	default:
 		c := columnsFor(w - 2)
-		lines = append(lines, m.theme.Muted(c.line(m.theme.glyphs().ell, " ", "STATUS  AGENT", "ROLE", "APP", "MODEL", "AGE")))
+		lines = append(lines, m.theme.Muted(c.line(m.theme.glyphs().ell, " ", "ID", "STATUS  AGENT", "ROLE", "APP", "MODEL", "AGE")))
 		room := max(inner-len(lines), 1)
 		idx := m.index()
 		off := 0
@@ -63,7 +63,11 @@ func (m *Model) bucketLine(w int) string {
 		}
 		parts = append(parts, s)
 	}
-	return fit(" "+strings.Join(parts, " "), w, m.theme.glyphs().ell)
+	line := " " + strings.Join(parts, " ")
+	if n := m.runningAgents(); n > 0 {
+		line += "   " + m.theme.Paint("RUN", plural(n, "agent")+" running")
+	}
+	return fit(line, w, m.theme.glyphs().ell)
 }
 
 func (m *Model) countIn(bucket string) int {
@@ -73,8 +77,13 @@ func (m *Model) countIn(bucket string) int {
 			n++
 		}
 	}
+	return n
+}
+
+func (m *Model) runningAgents() int {
+	n := 0
 	for _, s := range m.snap.Sessions {
-		if s.Ticket == "" && (bucket == BUCKET_ALL || bucket == BUCKET_ACTIVE && s.State == "live") {
+		if s.Ticket == "" && s.State == "live" {
 			n++
 		}
 	}
@@ -92,8 +101,11 @@ func columnsFor(w int) columns {
 	if w >= 126 {
 		c.model = 14
 	}
+	if w >= 96 {
+		c.id = 11
+	}
 	c.name = w - 3
-	for _, x := range []int{c.role, c.app, c.model, c.age} {
+	for _, x := range []int{c.id, c.role, c.app, c.model, c.age} {
 		if x > 0 {
 			c.name -= x + 2
 		}
@@ -102,8 +114,12 @@ func columnsFor(w int) columns {
 	return c
 }
 
-func (c columns) line(ell, mark, name, role, app, model, age string) string {
-	out := mark + " " + fit(name, c.name, ell)
+func (c columns) line(ell, mark, id, name, role, app, model, age string) string {
+	out := mark + " "
+	if c.id > 0 {
+		out += fit(id, c.id, ell) + "  "
+	}
+	out += fit(name, c.name, ell)
 	for _, x := range []struct {
 		w int
 		s string
@@ -126,7 +142,9 @@ func (m *Model) rowLine(r row, c columns, current bool) string {
 	word, tok := Label(r.State)
 	name := r.prefix + m.theme.Paint(tok, pad(word, 5)) + "  "
 	role, age := orDash(r.Role), ticketElapsed(r.Ticket, m.snap.At)
+	id := r.ID
 	if r.session {
+		id = sessionLabel(r.sess)
 		name += sessionName(r.sess)
 		if r.Role == "" {
 			role = "no role"
@@ -148,12 +166,27 @@ func (m *Model) rowLine(r row, c columns, current bool) string {
 	if model != "" && r.Effort != "" {
 		model += " " + r.Effort
 	}
-	return c.line(m.theme.glyphs().ell, mark, name, role, appName(r.Provider), model, age)
+	return c.line(m.theme.glyphs().ell, mark, m.theme.Muted(id), name, role, appName(r.Provider), model, age)
 }
 
 func sessionName(s Session) string {
-	if s.Dir != "" {
+	switch {
+	case s.Dir != "":
 		return filepath.Base(s.Dir)
+	case s.App != "":
+		return appName(s.App)
+	}
+	return "agent"
+}
+
+func sessionLabel(s Session) string {
+	if s.PID > 0 {
+		return fmt.Sprintf("pid %d", s.PID)
+	}
+	if rest, ok := strings.CutPrefix(s.ID, "ext-"); ok {
+		if pid, _, _ := strings.Cut(rest, "-"); pid != "" && strings.Trim(pid, "0123456789") == "" {
+			return "pid " + pid
+		}
 	}
 	return s.ID
 }
@@ -171,8 +204,6 @@ func (m *Model) statusLine(w int) string {
 	}
 	if q := m.quotaParts(); len(q) > 0 {
 		parts = append(parts, "quota "+strings.Join(q, " "+m.dot()+" "))
-	} else if len(m.snap.Quota) > 0 {
-		parts = append(parts, m.theme.Muted("quota not recorded (acp quota record claude 47)"))
 	}
 	if u := m.usageParts(); len(u) > 0 {
 		parts = append(parts, "usage "+strings.Join(u, " "+m.dot()+" "))
