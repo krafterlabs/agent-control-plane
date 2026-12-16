@@ -45,11 +45,11 @@ Open, by who unblocks them:
 
 For the next agent or person (Gemini, Claude or a human). Read [AGENTS.md](../AGENTS.md) first; it is the source of truth for rules.
 
-State: the repository `krafterlabs/agent-control-plane` exists and `master` is protected by an active ruleset (pull request, `ci-ok`, bot approval, squash only). 0.3.0 is on `master`; 0.4.0 work goes through a pull request from a branch whose name is not a version tag. Merge with `gh pr merge N --squash --delete-branch --author-email <noreply address>` so no personal address enters the history; never use `--admin`.
+State: the repository `krafterlabs/agent-control-plane` exists and `master` is protected by an active ruleset (pull request, `ci-ok`, bot approval, squash only). 0.4.0 is the last release; 0.5.0 (the 0.5 review, activity, `launch --wait`, `acp send`, coverage) is on `master` once its pull request merges. Work goes through a pull request from a branch whose name is not a version tag. Merge with `gh pr merge N --squash --delete-branch --author-email <noreply address>` so no personal address enters the history; never use `--admin`.
 
 Do next:
 
-1. Merge the 0.4.0 pull request, tag `v0.4.0`, watch the first tag-driven release (GoReleaser, attestation, `install.sh` and `uninstall.sh` assets), then run `acp update --check` and `acp version` from the installed binary.
+1. Every merged change waits for a tag: a release is cut only by pushing `vX.Y.Z` on `master` (the release workflow does nothing on merge). After the 0.5.0 pull request merges, tag `v0.5.0`, watch the release (GoReleaser, attestation, `install.sh` and `uninstall.sh` assets), then run `acp update --check` and `acp version` from the installed binary.
 2. Open pull requests for the items under Remaining and the owner decisions in "0.4.0 review", one concern per PR.
 
 Gotchas:

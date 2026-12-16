@@ -4,6 +4,10 @@ All notable changes are listed here. Releases are tag-driven: pushing a tag `v*`
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-16
+
+Everything merged since 0.4.0: the 0.5 review fixes, agent activity and `acp launch --wait`, `acp send`, the coverage floor and the CI changes.
+
 ### Added
 - `acp send [--json] TICKET MESSAGE`: the owning orchestrator queues one line for a running worker; it is delivered at the worker's next idle turn reported by its hooks, one message per turn, never retried ([ADR 0040](docs/ADR.md#0040-acp-send-delivers-at-an-idle-turn)).
 - Agent activity state for live tickets (`working`, `idle`, `waiting_input`, `unknown`) in `acp state` (human and `--json`, field `activity`) and the dashboard. Claude workers report it through new `UserPromptSubmit`, `Stop` and `PermissionRequest` hooks (`acp hook claude turn-start|turn-end|needs-input`), attributed by process evidence; without a hook reading ACP reads the pane and may report `waiting_input`, labelled a heuristic. Other providers show `unknown`. Run `acp setup -g` again to install the hooks ([ADR 0036](docs/ADR.md#0036-agent-activity-state-and-blocking-launch)).
