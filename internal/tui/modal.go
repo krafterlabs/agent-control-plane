@@ -1,5 +1,7 @@
 package tui
 
+import "fmt"
+
 func (m *Model) modalBox() []string {
 	md := m.modal
 	lines := []string{
@@ -58,6 +60,8 @@ func (m *Model) pickerBox() []string {
 	s := *m.picker
 	lines := []string{
 		m.kv("Agent", sessionName(s)),
+		m.kv("Folder", orDash(s.Dir)),
+		m.kv("Process", fmt.Sprint(s.PID)),
 		m.kv("Now", orDash(s.Role)),
 		"",
 		m.theme.Key("o") + "  orchestrator   plans work and launches other agents",

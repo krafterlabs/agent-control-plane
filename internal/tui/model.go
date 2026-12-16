@@ -308,6 +308,8 @@ func (m *Model) openPicker() {
 	r, ok := m.selected()
 	switch {
 	case !ok || m.act == nil || m.view != VIEW_AGENTS:
+	case Layout(m.w, m.h, m.detail).Mode == ModeTiny:
+		m.notice = "window too small to choose a role; make it taller"
 	case !r.session:
 		m.notice = "a worker's role comes from its ticket: acp launch ROLE --text ..."
 	case r.sess.State != "live" || r.sess.PID == 0:

@@ -92,3 +92,19 @@ func TestAssignRefuses(t *testing.T) {
 		})
 	}
 }
+
+func TestAssignWritesNothingWhenTheLookupFails(t *testing.T) {
+	m, _ := setup(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	err := m.Assign(ctx, agentProcs("20:1"), 90, agentNames, 10, "10:1", "driver")
+	if err == nil {
+		t.Fatal("a failed lookup was treated as success")
+	}
+	if got := assignLookupError(errors.New("database is locked")); got == nil {
+		t.Fatal("a database error must stop the assignment")
+	}
+	if got := assignLookupError(store.ErrNotFound); got != nil {
+		t.Fatalf("a missing session is the normal case: %v", got)
+	}
+}

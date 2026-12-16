@@ -2,6 +2,7 @@ package session
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strconv"
@@ -65,12 +66,22 @@ func (m *Manager) Assign(ctx context.Context, p Proc, self int, names map[string
 			return tx.DeleteSessionsByBirth(birth)
 		}
 		s, err := tx.SessionByBirth(birth)
+		if e := assignLookupError(err); e != nil {
+			return e
+		}
 		if err != nil {
 			s = store.Session{ID: "ext-" + strings.ReplaceAll(birth, ":", "-"), Locator: PID_LOCATOR_PREFIX + strconv.Itoa(pid), Birth: birth}
 		}
 		s.Role = role
 		return tx.PutSession(s)
 	})
+}
+
+func assignLookupError(err error) error {
+	if errors.Is(err, store.ErrNotFound) {
+		return nil
+	}
+	return err
 }
 
 func (m *Manager) managedBirths(ctx context.Context) (map[string]bool, error) {

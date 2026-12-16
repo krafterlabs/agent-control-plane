@@ -23,7 +23,7 @@ func uxSnap() Snapshot {
 	return Snapshot{At: at, Host: "tmux",
 		Tickets: []Ticket{
 			{ID: "Trun", Name: "build-login", State: "running", Role: "implementer", Provider: "claude", Model: "sonnet", Owner: "ext-1", StartedAt: at.Add(-time.Minute)},
-			{ID: "Twait", Name: "write-docs", State: "queued", Role: "writer", Provider: "codex", Owner: "ext-1", Deps: []string{"Trun"}},
+			{ID: "Twait", Name: "write-docs", State: "queued", Role: "writer", Provider: "codex", Owner: "ext-1", Deps: []string{"Trun"}, Layer: 1},
 			{ID: "Tdone", Name: "old-fix", State: "closed", Role: "implementer", Provider: "claude", Owner: "ext-1"},
 			{ID: "Tdrop", Name: "bad-idea", State: "dropped", Role: "reviewer", Provider: "claude", Owner: "ext-1"},
 			{ID: "Tfail", Name: "broken-job", State: "failed", Role: "implementer", Provider: "agy", Owner: "ext-1"},
@@ -234,5 +234,23 @@ func TestTruncatedColumnsStayASCII(t *testing.T) {
 		if r == '…' {
 			t.Fatalf("ellipsis glyph in ASCII mode:\n%s", m.Render())
 		}
+	}
+}
+
+func TestRolePickerNamesTheProcess(t *testing.T) {
+	m, _, _ := newModel(t, uxSnap(), Theme{NoColor: true}, 180, 40)
+	m.act = &roleSpy{}
+	m.sel = "s:pid-77"
+	drive(m, key("R"))
+	wants(t, m.Render(), []string{"Process  77", "/w/blog"}, nil)
+}
+
+func TestRolePickerDoesNotOpenWhereItCannotBeSeen(t *testing.T) {
+	m, _, _ := newModel(t, uxSnap(), Theme{NoColor: true}, 180, 10)
+	m.act = &roleSpy{}
+	m.sel = "s:pid-77"
+	drive(m, key("R"))
+	if m.picker != nil || !strings.Contains(m.notice, "too small") {
+		t.Fatalf("picker %v notice %q", m.picker, m.notice)
 	}
 }

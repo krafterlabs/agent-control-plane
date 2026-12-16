@@ -177,6 +177,7 @@ Built-in roles are orchestrator, implementer, writer, reviewer, explorer, resear
 | `ACP_TMUX_SOCKET` | tmux socket name for isolated runs |
 | `ACP_INSTALL_HOME` | With `acp setup -g`, install into this scratch directory instead of the real home (used by tests and `make setup DRY_RUN=1`) |
 | `ACP_TICKET`, `ACP_ROLE`, `ACP_ATTEMPT`, `ACP_BRIEF_FILE` | Set for workers by the scheduler; never read as configuration |
+| `ACP_AGENT_SCAN` | Dashboard: `off` stops it listing agent processes that run without an ACP role |
 | `ACP_THEME`, `ACP_ASCII` | Dashboard: `light` or `dark` theme; `1` for ASCII borders and glyphs |
 | `ACP_UPDATE_LATEST_URL`, `ACP_UPDATE_BASE_URL`, `ACP_UPDATE_BIN` | `acp update` mirrors and test targets; https only (http to localhost), redirects may not leave https |
 

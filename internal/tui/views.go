@@ -53,11 +53,6 @@ func (m *Model) graphLines() []string {
 				break
 			}
 		}
-		if parent == "" && len(t.Deps) > 0 {
-			if _, ok := byID[t.Deps[0]]; ok && t.Deps[0] != t.ID && t.Layer == 0 && len(byID[t.Deps[0]].Deps) == 0 {
-				parent = t.Deps[0]
-			}
-		}
 		if parent == "" {
 			roots = append(roots, t)
 		} else {
