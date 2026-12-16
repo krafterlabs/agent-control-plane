@@ -20,7 +20,7 @@ All notable changes are listed here. Releases are tag-driven: pushing a tag `v*`
 
 ### Changed
 - Ledger migration 7 adds a `messages` table. Text sent to a tmux pane now travels on stdin as a bracketed paste instead of in tmux argv.
-- CI fails when statement coverage drops below 77% (the target in `codecov.yml`) and uploads coverage to Codecov; the README shows CI and coverage badges ([ADR 0039](docs/ADR.md#0039-coverage-floor-and-codecov)).
+- CI fails when statement coverage drops below 77% (the target in `codecov.yml`) and a separate workflow uploads coverage to Codecov after each merge to `master`; the README shows CI and coverage badges ([ADR 0039](docs/ADR.md#0039-coverage-floor-and-codecov)).
 - Tests run faster: the dashboard tests no longer wait on the cursor blink timer, and the end-to-end tests build the binary once. Two end-to-end tests that duplicated in-process tests were removed.
 - Pull-request CI skips drafts and runs the three-pass `cmd/acp` race check only after merge; CI bookkeeping jobs run on the 1-core `ubuntu-slim` runner at a third of the per-minute price ([ADR 0038](docs/ADR.md#0038-lean-pull-request-ci)).
 - All test data moved to the root `testdata/`, at the path of the package that uses it; `internal/archtest` rejects a `testdata` folder anywhere else ([ADR 0037](docs/ADR.md#0037-test-data-lives-in-the-root-testdata-folder)).

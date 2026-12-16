@@ -27,7 +27,7 @@ Done (tests first):
 - [x] All test data moved to the root `testdata/`, mirroring package paths, with archtest guards ([ADR 0037](ADR.md#0037-test-data-lives-in-the-root-testdata-folder)).
 - [x] Lean pull-request CI: drafts skipped, `cmd-race` only after merge, bookkeeping jobs on 1-core `ubuntu-slim` (the test job stays on 2 cores) ([ADR 0038](ADR.md#0038-lean-pull-request-ci)).
 - [x] Coverage floor (77%, from `codecov.yml`) in CI and Codecov upload over OIDC; faster dashboard and e2e tests; two redundant e2e tests removed ([ADR 0039](ADR.md#0039-coverage-floor-and-codecov)).
-- [ ] **Owner:** install the Codecov GitHub App on this repository (https://github.com/apps/codecov, choose only `agent-control-plane`). No secret is needed: the upload uses OIDC.
+- [ ] **Owner:** install the Codecov GitHub App on this repository (https://github.com/apps/codecov, choose only `agent-control-plane`). No secret is needed: the upload uses OIDC. If the organization limits which actions may run, also allow `codecov/codecov-action@*` (Settings, Actions, General); with it in `ci.yml` the CI workflow failed to start (ADR 0039).
 - [ ] Parallel e2e tests: with `t.Parallel` in the rig, `TestFullFlowWithGenericProvider` failed two of three passes (worker never reported; once "terminal lost: not observed after launch"). Find out whether load alone explains it or whether reconcile can block a live worker, then parallelize (10 s instead of 31 s).
 
 Open, by who unblocks them:

@@ -61,9 +61,6 @@ jobs:
       (needs.changes.outputs.code == 'true' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    permissions:
-      contents: read
-      id-token: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -89,13 +86,6 @@ jobs:
         run: sh scripts/verify.sh race
       - name: cover
         run: sh scripts/verify.sh cover
-      - name: upload coverage
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-        uses: codecov/codecov-action@v7
-        with:
-          files: bin/cover.out
-          use_oidc: true
-          fail_ci_if_error: false
       - name: cmd-race
         if: github.event_name != 'pull_request'
         run: sh scripts/verify.sh cmd-race

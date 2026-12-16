@@ -105,7 +105,7 @@ make cover    # coverage profile in bin/cover.out; fails below the 77% floor in 
 
 Tests sit beside the code they test; all test data (fixtures, goldens, PTY captures) lives in the root `testdata/` at the package path, for example `testdata/internal/tui/frame_*.txt`. New behavior gets unit tests, not end-to-end tests ([ADR 0037](docs/ADR.md#0037-test-data-lives-in-the-root-testdata-folder)).
 
-Coverage: CI measures statement coverage in the race stage, fails below the 77% floor set in `codecov.yml` (generated code excluded), and uploads the profile to [Codecov](https://codecov.io/gh/krafterlabs/agent-control-plane) ([ADR 0039](docs/ADR.md#0039-coverage-floor-and-codecov)).
+Coverage: CI measures statement coverage in the race stage, fails below the 77% floor set in `codecov.yml` (generated code excluded), and, after each merge to `master`, uploads the profile to [Codecov](https://codecov.io/gh/krafterlabs/agent-control-plane) ([ADR 0039](docs/ADR.md#0039-coverage-floor-and-codecov)).
 
 Enable shell completion with `source <(acp completion bash)` (or `zsh`, `fish`).
 
