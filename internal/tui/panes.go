@@ -11,7 +11,7 @@ import (
 func (m *Model) paneBox(p pane, w, h int) []string {
 	title := paneTitles[p]
 	if p != paneHealth {
-		title += fmt.Sprintf(" (%d)", len(m.list(p)))
+		title += fmt.Sprintf(" (%d)", ticketCount(m.list(p)))
 	}
 	if m.filter.Value() != "" && p != paneHealth {
 		title += " /" + m.filter.Value()
@@ -48,44 +48,75 @@ func (m *Model) rows(p pane, w, inner int) []string {
 	off := 0
 	if len(l) > rowCap {
 		off = min(max(idx-rowCap/2, 0), len(l)-rowCap)
+		if idx >= 0 && idx == lastTicketRow(l) {
+			off = min(idx, len(l)-rowCap)
+		}
 	}
-	g := m.theme.glyphs()
 	for i := off; i < len(l) && i < off+rowCap; i++ {
-		t := l[i]
-		word, tok := Label(t.State)
-		mark := " "
-		if i == idx && (m.focus == p || m.focus == paneHealth) {
-			mark = g.sel
-		}
-		name := t.Name
-		if name == "" {
-			name = t.ID
-		}
-		row := mark + " " + m.theme.Paint(tok, pad(word, 5)) + " "
-		if aw, at := ActivityLabel(t.Activity); aw != "" && w >= activityMinWidth {
-			row += m.theme.Paint(at, pad(aw, 7)) + " "
-		}
-		row += name
-		if meta := rowMeta(t, name, w, g.ell, m.snap.At); meta != "" {
-			row = fit(row, w-1-strWidth(meta), g.ell) + " " + m.theme.Muted(meta)
-		}
-		if i == idx && m.focus == p {
-			out = append(out, m.theme.Paint("FOCUS", mark)+row[len(mark):])
+		if l[i].session {
+			out = append(out, m.sessionLine(l[i], w))
 		} else {
-			out = append(out, row)
+			out = append(out, m.ticketLine(l[i], p, i == idx, w))
 		}
 	}
 	return out
 }
 
-func (m *Model) agentsSummary(ts []Ticket, w int) string {
+func (m *Model) sessionLine(r row, w int) string {
+	word, tok := Label(r.State)
+	left := fit("  "+r.Role+"  "+r.ID, w-2-strWidth(word), m.theme.glyphs().ell)
+	return left + " " + m.theme.Paint(tok, word)
+}
+
+func (m *Model) ticketLine(t row, p pane, current bool, w int) string {
+	g := m.theme.glyphs()
+	word, tok := Label(t.State)
+	mark := " "
+	if current && (m.focus == p || m.focus == paneHealth) {
+		mark = g.sel
+	}
+	name := t.Name
+	if name == "" {
+		name = t.ID
+	}
+	line := mark + " " + t.prefix + m.theme.Paint(tok, pad(word, 5)) + " "
+	if aw, at := ActivityLabel(t.Activity); aw != "" && w >= activityMinWidth {
+		line += m.theme.Paint(at, pad(aw, 7)) + " "
+	}
+	room := w - strWidth(t.prefix)
+	meta := rowMeta(t.Ticket, name, room, g.ell, m.snap.At)
+	if t.prefix != "" && t.Role != "" {
+		long := t.Role + "  " + name
+		longMeta := rowMeta(t.Ticket, long, room, g.ell, m.snap.At)
+		used := strWidth(line + long)
+		if longMeta != "" {
+			used += 1 + strWidth(longMeta)
+		}
+		if used <= w-1 && (longMeta != "" || meta == "") {
+			name, meta = long, longMeta
+		}
+	}
+	line += name
+	if meta != "" {
+		line = fit(line, w-1-strWidth(meta), g.ell) + " " + m.theme.Muted(meta)
+	}
+	if current && m.focus == p {
+		return m.theme.Paint("FOCUS", mark) + line[len(mark):]
+	}
+	return line
+}
+
+func (m *Model) agentsSummary(rs []row, w int) string {
 	counts := map[string]int{}
-	for _, t := range ts {
+	for _, t := range rs {
+		if t.session {
+			continue
+		}
 		word, _ := Label(t.State)
 		counts[word]++
 	}
 	var parts []string
-	for _, k := range []string{"RUN", "WAIT", "HOLD", "FAIL", "DONE", "STALE"} {
+	for _, k := range []string{"RUN", "WAIT", "HOLD", "FAIL", "DONE", "DROP", "STALE"} {
 		if counts[k] > 0 {
 			parts = append(parts, m.theme.Paint(k, fmt.Sprintf("%d %s", counts[k], k)))
 		}
@@ -103,7 +134,7 @@ func (m *Model) healthLines(w, inner int) []string {
 		counts[w]++
 	}
 	var parts []string
-	for _, k := range []string{"RUN", "WAIT", "HOLD", "FAIL", "DONE", "STALE"} {
+	for _, k := range []string{"RUN", "WAIT", "HOLD", "FAIL", "DONE", "DROP", "STALE"} {
 		if counts[k] > 0 {
 			word, tok := k, k
 			parts = append(parts, m.theme.Paint(tok, fmt.Sprintf("%d %s", counts[k], word)))
@@ -186,6 +217,25 @@ func (m *Model) quotaParts() []string {
 		out = append(out, q.Provider+" "+m.theme.Paint(Severity(q.Percent, q.Ceiling), fmt.Sprintf("%d%%", q.Percent)))
 	}
 	return out
+}
+
+func ticketCount(rs []row) int {
+	n := 0
+	for _, r := range rs {
+		if !r.session {
+			n++
+		}
+	}
+	return n
+}
+
+func lastTicketRow(rs []row) int {
+	for i := len(rs) - 1; i >= 0; i-- {
+		if !rs[i].session {
+			return i
+		}
+	}
+	return -1
 }
 
 func rowSpec(t Ticket, budget int, ell string) string {

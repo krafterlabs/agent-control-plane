@@ -34,7 +34,7 @@ case "$out" in *"nothing was configured"*) ;; *) fail "next steps must say nothi
 [ -x "$ok/acp" ] || fail "binary not installed"
 [ "$("$ok/acp" version)" = "acp v0.0.0-test" ] || fail "unexpected version output: $("$ok/acp" version)"
 case "$out" in *"acp setup --apply"*) fail "installer must not suggest applying setup" ;; esac
-if [ -e "$tmp/home/.config" ] || [ -e "$tmp/home/.claude" ]; then fail "installer touched the home directory"; fi
+if [ -e "$tmp/home/.config" ] || [ -e "$tmp/home/.acp" ] || [ -e "$tmp/home/.claude" ]; then fail "installer touched the home directory"; fi
 
 latest="$tmp/latest"
 mkdir -p "$latest/releases"

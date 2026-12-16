@@ -47,6 +47,10 @@ Every design decision in one place, compressed. Each entry has a number, title, 
 | [0039](#0039-coverage-floor-and-codecov) | Coverage floor and Codecov; faster, leaner tests | Accepted |
 | [0040](#0040-acp-send-delivers-at-an-idle-turn) | `acp send` delivers at an idle turn; shared terminal contract | Accepted |
 | [0041](#0041-a-merge-with-a-new-changelog-version-cuts-the-release) | A merge with a new CHANGELOG version cuts the release | Accepted |
+| [0042](#0042-the-agents-pane-is-a-tree-of-sessions-and-tickets) | The Agents pane is a tree of sessions and tickets | Accepted |
+| [0043](#0043-claude-workers-can-read-their-brief-and-report) | Claude workers can read their brief; read-only workers can report | Accepted |
+| [0044](#0044-everything-acp-owns-lives-in-acp) | Everything ACP owns lives in `~/.acp` | Accepted |
+| [0045](#0045-acp-completion-installs-when-run-on-a-terminal) | `acp completion` installs when run on a terminal | Accepted |
 
 ## 0001 Python core behind a backend adapter
 
@@ -157,7 +161,7 @@ Consequence: an external agent that restarts must enroll again, and two agents o
 
 Status: Accepted.
 
-Decision: argv is an array, never a shell string. The only task text in argv is a fixed pointer after `--`; the brief is written to `<state>/briefs/<ticket>.md` (file 0600, dir 0700) and its path passed as `ACP_BRIEF_FILE`. Claude workers get `--allowedTools "Bash(acp *)"`; `read_only` maps to plan mode and `scoped_write` to acceptEdits. Profiles with an unresolved `model_ref` or no launcher are skipped with a reason in preview and admission alike. `acp doctor` runs a flag canary against each enabled provider CLI.
+Decision: argv is an array, never a shell string. The only task text in argv is a fixed pointer after `--`; the brief is written to `<state>/briefs/<ticket>.md` (file 0600, dir 0700) and its path passed as `ACP_BRIEF_FILE`. Claude workers get `--allowedTools "Bash(acp *)"`; `read_only` maps to plan mode and `scoped_write` to acceptEdits (amended by 0043). Profiles with an unresolved `model_ref` or no launcher are skipped with a reason in preview and admission alike. `acp doctor` runs a flag canary against each enabled provider CLI.
 Consequence: codex, cursor and agy run through a configured `command` until a verified adapter exists, and Gemini flags are provisional. The brief file is removed at close but may linger after a failed launch.
 
 ## 0017 Manifest-driven installer
@@ -362,3 +366,41 @@ Why releases were manual: under 0021 the release workflow ran only on a pushed `
 Decision: `release.yml` also runs on every push to `master` (and by hand). Its `version` job, on the 1-core runner, runs `scripts/release-version.sh CHANGELOG.md <tags>`: the version is the newest `## [X.Y.Z] - date` heading (the `[Unreleased]` heading has no date and is skipped). If `vX.Y.Z` already exists it prints nothing and the workflow stops; a version that is not `X.Y.Z`, or that is below the latest tag, fails the job. Otherwise it creates the tag on the merged commit through the REST API (`contents: write`, no stored credentials, `persist-credentials: false`), and the `release` job in the same workflow checks the tag out and runs GoReleaser and the provenance attestation exactly as before. Because both jobs are in one workflow, nothing depends on a token-created tag triggering anything. A hand-pushed `v*` tag still runs the `release` job, and the tag created by the workflow does not start a second run. The concurrency group `release` never cancels a run in progress. `scripts/test-release-version.sh` covers the version rule and `scripts/test-ci.sh` the workflow shape.
 
 Consequence: to release, a pull request moves its CHANGELOG entries from `[Unreleased]` into a new `## [X.Y.Z] - date` section; merging it publishes the release. Ordinary merges release nothing, which keeps versions deliberate (SemVer needs a person to choose major, minor or patch). Each merge costs one short 1-core job. No repository setting or secret is needed: the workflow-level token gets `contents: write` only in the two jobs, and the ruleset protects `master` only, not tags. Merging itself stays with the owner while Claude sessions cannot set the squash commit's author email (GraphQL is not reachable from them and the REST merge endpoint has no author field); turning on auto-merge in the repository settings would let a session queue a squash merge.
+
+## 0042 The Agents pane is a tree of sessions and tickets
+
+Status: Accepted (2026-12-16), owner request.
+
+Context: the Agents pane was built from tickets only and hid finished ones, so orchestrators, which exist only as rows in `sessions`, were invisible.
+
+Decision: orchestrator is a role like any other. The dashboard snapshot carries every enrolled session, and the Agents pane nests tickets under the session in their `owner`, to any depth. A session belongs to a ticket when its attempt is the ticket's attempt, or when its id is the ticket's `run-` id (which keeps it attached between a rework and the next reservation); it then merges into that ticket's row. Tickets in an ownership cycle go to top level. All tickets show, finished ones included; queued and stale ones stay in the Queue pane unless they are the parent of a shown row. Liveness uses the existing process evidence and is computed in the `Source`: an external session is live while its pid still has the recorded birth, a managed one while the terminal inventory holds a live pane with that birth and the session's attempt. If the inventory cannot be read, or a birth lookup fails with anything other than `proc.ErrGone`, the session shows `unknown` rather than a guessed `ended`; `internal/proc` still reports most read failures as `ErrGone`, and those show `ended`. Session rows are display only: they cannot be selected, so fail and drop cannot target them.
+
+Consequence: finished tickets and their `run-` sessions accumulate in the pane until the ticket is pruned. External sessions (`ext-*`) are never pruned, so they pile up as `ended` rows; this is an accepted limit. Live branches sort first and `/` narrows the tree. Session rows have no detail view.
+
+## 0043 Claude workers can read their brief and report
+
+Status: Accepted (2026-12-16), owner request after a real launch.
+
+Context: the brief is outside the project folder, so every Claude worker stopped on a permission prompt before starting, and `read_only` workers in plan mode could not run `acp report` and waited on the plan approval dialog.
+
+Decision: the Claude adapter adds one allow rule for the ticket's brief file, `Read(//<absolute path>)`, with no wildcard or directory rule. The rule is omitted when the path is not absolute and clean, is not valid UTF-8, or contains whitespace, a control character or one of ``,()*?[]{}\``. `read_only` launches in `default` mode with `--disallowedTools Edit Write NotebookEdit`; its only allow rules are `Bash(acp *)` and the brief. `--disallowedTools` is in `RequiredFlags`.
+
+Consequence: a state directory whose path has such a character (a space, for example) still gets the prompt. `read_only` is no longer backed by plan mode: Bash stays available, and commands other than `acp` are governed by Claude's permission prompts and the operator's own allow rules. The mode, the rule syntax and the tool removal follow the vendor docs and were not verified on a live worker when this was written.
+
+## 0044 Everything ACP owns lives in ~/.acp
+
+Status: Accepted (2026-12-16), owner request: "i mean literally ~/.acp all things must be here only".
+
+Context: config lived in `${XDG_CONFIG_HOME:-~/.config}/acp`, the ledger, briefs, setup state and update cache in `${XDG_STATE_HOME:-~/.local/state}/acp`, and `ACP_HOME` split into `config/` and `state/`. The owner wants one folder.
+
+Decision: the root is `~/.acp` (`$ACP_HOME` when set, made absolute), flat: `config.yml`, `roles/`, `acp.db` (+`-wal`, `-shm`), `briefs/`, `install/go/`, `update-check.json`. `XDG_*` no longer moves anything. A scratch setup home (`--home`, `ACP_INSTALL_HOME`) keeps its state in `<home>/.acp/install/go`, falling back to an existing `<home>/.local/state/acp/install/go`. Unchanged: the `acp` binary location and the files setup writes into other tools' folders. Migration is tried only at the start of commands that change ACP data (`role`, `launch` without `--preview`, `report`, `close`, `send`, `rework`, `tick`, `tui`, `config init|set|edit`, `roles add|edit`, `quota record`, and `setup` without `--home`, `--plan` or `--dry-run`). It is never tried by `hook` (which runs on every agent turn) or by read-only commands, which keep using the old folders until such a command moves them. It never runs under `ACP_HOME` or `ACP_INSTALL_HOME`, and only when `~/.acp` is absent and `~/.config/acp` or `~/.local/state/acp` (or the same under an absolute `XDG_*`) exists. An old folder that is a symlink is resolved and its target copied. The copy goes into a `~/.acp-migrate-*` sibling: the ledger first (`acp.db` and `-wal`, re-copied until their size and mtime hold still, never opened in place; `-shm` is rebuilt), checked with `PRAGMA quick_check` and opened there to refuse while any ticket holds capacity (`task.State.HoldsCapacity`: reserved, running, reported, uncertain, blocked), then the config and state trees with modes kept. Symlinks inside them are recreated; a relative target that leaves its tree is rewritten to the absolute path it named. Then a byte comparison, which also checks every link resolves to the same content; if the old ledger's size or mtime changed meanwhile the copy is dropped, otherwise one `rename` makes it `~/.acp`. A lost race (another process renamed first) removes its own copy and uses the winner's. Any failure removes the copy, prints the reason on stderr and the command carries on with the old folders, so a refused move never strands live workers. The old folders are never modified or deleted; `uninstall.sh --purge` removes `~/.acp` and any old folders it finds, and under `ACP_HOME` only ACP's own entries (then the directory if empty), refusing when the directory holds neither `acp.db` nor `config.yml` (old layout: `state/acp.db`, `config/config.yml`). The ledger stores no ACP paths and the setup manifest stores paths relative to the home, so nothing inside the copy needs rewriting.
+
+Consequence: an existing `ACP_HOME` with the old `config/` and `state/` split is not migrated; move its contents up one level by hand. A process that resolved the old paths before the move and keeps running (an open dashboard, `launch --wait`, an older `acp`) keeps writing to the old ledger after the rename; those writes are not carried over. The same holds for a short command (a `hook`, `status` or `report` from an older binary) that resolved the old paths just before the rename and writes just after it: the ledger re-check before the rename cannot see a write that has not happened yet, so that write lands in the old ledger only. Closing every ticket first keeps this window to hooks and read-only commands. A refused move is retried, with a fresh copy of the ledger, by every command until the live tickets end. `uninstall.sh` now ignores a relative `XDG_*`, as `acp` does; it still refuses a relative `ACP_HOME`.
+
+## 0045 acp completion installs when run on a terminal
+
+Status: Accepted (2026-12-16), owner request: `acp completion zsh` should install itself.
+
+Decision: when stdout is a terminal, `acp completion SHELL` installs; otherwise, or with `--print`, it prints the script as before. zsh and bash get the script in `completions/` under ACP's state root and one marked block in the rc file that sources it. fish gets `fish/completions/acp.fish` under its config directory, the only place it autoloads from. `uninstall.sh` removes the files and terminated blocks, and leaves a fish file without acp's header alone.
+
+Consequence: this is a command that edits a shell rc file without asking first; it prints every path it changed. On a machine not yet moved to `~/.acp` the script lives in the old state directory and the block points there; run `acp completion SHELL` again after the move.

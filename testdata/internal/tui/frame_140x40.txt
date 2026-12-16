@@ -1,9 +1,9 @@
-┌─ [1] Agents (2) ───────────────────────────────┐┌─ T1 Verify release ────────────────────────────────────────────────────────────────────┐
-│ 1 RUN · 1 HOLD                                 ││ [Status] Output Deps Log                                                               │
+┌─ [1] Agents (4) ───────────────────────────────┐┌─ T1 Verify release ────────────────────────────────────────────────────────────────────┐
+│ 1 RUN · 1 HOLD · 1 FAIL · 1 DONE               ││ [Status] Output Deps Log                                                               │
 │> HOLD  Verify release Codex/gpt-5.1-c… high 45s││                                                                                        │
 │  RUN   Update docs     Claude/sonnet medium 12s││ State    HOLD [##---] blocked                                                          │
-│                                                ││ Reason   permission request · 45s                                                      │
-│                                                ││ Role     reviewer                                                                      │
+│  DONE  Review config                     Cursor││ Reason   permission request · 45s                                                      │
+│  FAIL  Lint fixtures                     Gemini││ Role     reviewer                                                                      │
 │                                                ││ Provider Codex                                                                         │
 │                                                ││ Model    gpt-5.1-codex-max-extra-long-name                                             │
 │                                                ││ Effort   high                                                                          │

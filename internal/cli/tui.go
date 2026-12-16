@@ -13,6 +13,7 @@ import (
 	"acp/internal/app"
 	"acp/internal/graph"
 	"acp/internal/monitor"
+	"acp/internal/session"
 	"acp/internal/store"
 	"acp/internal/task"
 	"acp/internal/tui"
@@ -32,10 +33,14 @@ func (d dashSource) Snapshot(ctx context.Context) (tui.Snapshot, error) {
 	snap := tui.Snapshot{At: time.Now(), Host: d.a.Host.Name(), Version: Version}
 	var native []store.NativeEvent
 	var ts []task.Ticket
+	var sessions []store.Session
 	if d.a.Store != nil {
 		err := d.a.Store.View(ctx, func(tx *store.Tx) (err error) {
 			ts, err = tx.List()
 			if err != nil {
+				return err
+			}
+			if sessions, err = tx.Sessions(); err != nil {
 				return err
 			}
 			updated, err := tx.TicketUpdated()
@@ -86,9 +91,11 @@ func (d dashSource) Snapshot(ctx context.Context) (tui.Snapshot, error) {
 	for i := range snap.Tickets {
 		snap.Tickets[i].Activity = act[snap.Tickets[i].ID]
 	}
-	if _, err := d.a.Host.Inventory(ctx); err != nil {
+	obs, ierr := d.a.Host.Inventory(ctx)
+	if ierr != nil {
 		snap.Degraded = strings.TrimPrefix(snap.Degraded+"; terminal inventory unavailable", "; ")
 	}
+	snap.Sessions = dashSessions(session.ProcFS{}, obs, ierr, sessions, ts)
 	for _, p := range monitor.Summarize(native, time.Now(), 10*time.Minute) {
 		name := p.ACPSession
 		if name == "" {

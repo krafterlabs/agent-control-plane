@@ -29,13 +29,15 @@ func ticket(prov, prof string) task.Ticket {
 func TestClaudeArgv(t *testing.T) {
 	r := rules(t, "")
 	got := Argv(r, bp)(ticket("claude", "balanced"))
-	want := []string{"claude", "--model", "sonnet", "--effort", "medium", "--allowedTools", "Bash(acp *)", "--permission-mode", "acceptEdits", "--append-system-prompt", Primer(ticket("claude", "balanced")), "--", BriefPrompt("/b/T1.md")}
+	want := []string{"claude", "--model", "sonnet", "--effort", "medium", "--allowedTools", "Bash(acp *)", "Read(//b/T1.md)", "--permission-mode", "acceptEdits", "--append-system-prompt", Primer(ticket("claude", "balanced")), "--", BriefPrompt("/b/T1.md")}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %q", got)
 	}
-	ro := Argv(r, bp)(ticket("claude", "fast"))
-	if ro[8] != "plan" || ro[5] != "--allowedTools" || ro[6] != "Bash(acp *)" {
-		t.Errorf("read_only must use plan mode: %q", ro)
+	y := "profiles:\n  ro: {provider: claude, model: m, access: read_only}\n"
+	ro := Argv(rules(t, y), bp)(ticket("claude", "ro"))
+	want = []string{"claude", "--model", "m", "--allowedTools", "Bash(acp *)", "Read(//b/T1.md)", "--disallowedTools", "Edit", "Write", "NotebookEdit", "--permission-mode", "default", "--append-system-prompt", Primer(ticket("claude", "ro")), "--", BriefPrompt("/b/T1.md")}
+	if !reflect.DeepEqual(ro, want) {
+		t.Errorf("read_only: got %q", ro)
 	}
 }
 
@@ -82,7 +84,7 @@ func TestCanaryDetectsMissingFlags(t *testing.T) {
 		case args[0] == "--version":
 			return "9.9.9 (Fake)\n", nil
 		}
-		return "  --model  --permission-mode  --append-system-prompt  --allowedTools", nil
+		return "  --model  --permission-mode  --append-system-prompt  --allowedTools  --disallowedTools", nil
 	}
 	res, ok := Canary(context.Background(), "claude", run)
 	if !ok || !res.Installed || res.Version != "9.9.9 (Fake)" || !reflect.DeepEqual(res.Missing, []string{"--effort"}) || res.OK() {

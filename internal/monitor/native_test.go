@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"acp/internal/constants"
 	"acp/internal/store"
 )
 
@@ -23,6 +24,15 @@ func TestConvergence(t *testing.T) {
 	p := Summarize(events, t0.Add(time.Minute), 10*time.Minute)
 	if len(p) != 1 || p[0].Running != 1 || p[0].Done != 2 || p[0].Stale != 1 {
 		t.Fatalf("%+v", p)
+	}
+}
+
+func TestAdvisorKindAndFieldKeepTheirValues(t *testing.T) {
+	if constants.NATIVE_KIND_ADVISOR != "advisor" || constants.STATE_FIELD_ADVISOR != "advisor" {
+		t.Fatalf("stored kind %q and state field %q must stay advisor", constants.NATIVE_KIND_ADVISOR, constants.STATE_FIELD_ADVISOR)
+	}
+	if a := Advisor(true, 3, []store.NativeEvent{{Kind: constants.NATIVE_KIND_ADVISOR}}); a.Observed != 1 {
+		t.Fatalf("stored kind not counted: %+v", a)
 	}
 }
 

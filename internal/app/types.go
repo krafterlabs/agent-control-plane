@@ -29,3 +29,8 @@ type Options struct {
 }
 
 type Env func(string) string
+
+type move struct {
+	tmp, root, ledger, stamp string
+	srcs                     []string
+}

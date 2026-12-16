@@ -1,3 +1,4 @@
+# Copy to ~/.acp/config.yml ($ACP_HOME/config.yml when ACP_HOME is set), or run `acp config init`.
 version: 1
 scoring:
   dimensions: {scope: 3, uncertainty: 3, impact: 3, coordination: 2}
