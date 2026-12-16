@@ -12,6 +12,7 @@ import (
 
 	"acp/internal/app"
 	"acp/internal/config"
+	"acp/internal/utils"
 )
 
 func cmdConfig(ctx context.Context, args []string, io IO) (int, error) {
@@ -167,7 +168,7 @@ func configInit(io IO, path string, force bool) (int, error) {
 	} else if ok && !force {
 		return ExitError, fmt.Errorf("%s already exists (pass --force to overwrite)", path)
 	}
-	if err := config.WriteFileAtomic(path, config.DefaultYAML(), 0o600); err != nil {
+	if err := utils.WriteFileAtomic(path, config.DefaultYAML(), 0o600, 0o700); err != nil {
 		return ExitError, err
 	}
 	fmt.Fprintf(io.Out, "wrote %s\n", path)
@@ -183,7 +184,7 @@ func configSet(io IO, path, key, rawVal string) (int, error) {
 	if err != nil {
 		return ExitError, err
 	}
-	if err := config.WriteFileAtomic(path, next, 0o600); err != nil {
+	if err := utils.WriteFileAtomic(path, next, 0o600, 0o700); err != nil {
 		return ExitError, err
 	}
 	fmt.Fprintf(io.Out, "updated %s (%s)\n", path, key)
@@ -205,7 +206,7 @@ func configEdit(ctx context.Context, io IO, path string) (int, error) {
 	if err != nil {
 		return ExitError, err
 	}
-	if err := config.WriteFileAtomic(path, edited, 0o600); err != nil {
+	if err := utils.WriteFileAtomic(path, edited, 0o600, 0o700); err != nil {
 		return ExitError, err
 	}
 	fmt.Fprintf(io.Out, "saved %s\n", path)

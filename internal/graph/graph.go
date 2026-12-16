@@ -7,10 +7,11 @@ import (
 	"time"
 
 	"acp/internal/task"
+	"acp/internal/types"
 	"acp/internal/utils"
 )
 
-func Build(tickets []task.Ticket, ref time.Time) Graph {
+func Build(tickets []task.Ticket, ref time.Time) types.Graph {
 	byID := make(map[string]task.Ticket, len(tickets))
 	for _, t := range tickets {
 		byID[t.ID] = t
@@ -45,12 +46,12 @@ func Build(tickets []task.Ticket, ref time.Time) Graph {
 	}
 
 	rev := map[string][]string{}
-	var edges []Edge
+	var edges []types.GraphEdge
 	for _, t := range tickets {
 		for _, d := range t.Deps {
 			on, ok := byID[d.On]
 			broken := !ok || on.Generation != d.Generation || on.State == task.Failed || on.State == task.Dropped || on.State == task.Stale
-			edges = append(edges, Edge{From: d.On, To: t.ID, Broken: broken})
+			edges = append(edges, types.GraphEdge{From: d.On, To: t.ID, Broken: broken})
 			rev[d.On] = append(rev[d.On], t.ID)
 		}
 	}
@@ -61,7 +62,7 @@ func Build(tickets []task.Ticket, ref time.Time) Graph {
 		return edges[i].To < edges[j].To
 	})
 
-	nodes := make([]Node, 0, len(tickets))
+	nodes := make([]types.GraphNode, 0, len(tickets))
 	maxLayer := 0
 	for _, t := range tickets {
 		layer := layerOf(t.ID)
@@ -83,7 +84,7 @@ func Build(tickets []task.Ticket, ref time.Time) Graph {
 		if t.ReservedAt > 0 && !ref.IsZero() {
 			elapsed = max(ref.Sub(time.UnixMilli(t.ReservedAt)), 0)
 		}
-		nodes = append(nodes, Node{
+		nodes = append(nodes, types.GraphNode{
 			ID: t.ID, Name: utils.Safe(t.Brief.Name), Role: utils.Safe(t.Brief.Role), State: string(t.State),
 			Provider: utils.Safe(t.Provider), Layer: layer, Blocked: blocked, Elapsed: elapsed,
 			Deps: deps, Dependents: dependents,
@@ -102,10 +103,10 @@ func Build(tickets []task.Ticket, ref time.Time) Graph {
 			layers[n.Layer] = append(layers[n.Layer], n.ID)
 		}
 	}
-	return Graph{Nodes: nodes, Edges: edges, Layers: layers}
+	return types.Graph{Nodes: nodes, Edges: edges, Layers: layers}
 }
 
-func RenderText(g Graph) string {
+func RenderText(g types.Graph) string {
 	if len(g.Nodes) == 0 {
 		return "no tickets\n"
 	}
@@ -127,11 +128,11 @@ func RenderText(g Graph) string {
 	return b.String()
 }
 
-func RenderLayers(g Graph) string {
+func RenderLayers(g types.Graph) string {
 	if len(g.Nodes) == 0 {
 		return "no tickets\n"
 	}
-	byID := make(map[string]Node, len(g.Nodes))
+	byID := make(map[string]types.GraphNode, len(g.Nodes))
 	for _, n := range g.Nodes {
 		byID[n.ID] = n
 	}
@@ -154,7 +155,7 @@ func RenderLayers(g Graph) string {
 	return b.String()
 }
 
-func RenderMermaid(g Graph) string {
+func RenderMermaid(g types.Graph) string {
 	var b strings.Builder
 	b.WriteString("flowchart LR\n")
 	for _, n := range g.Nodes {
@@ -176,7 +177,7 @@ func RenderMermaid(g Graph) string {
 	return b.String()
 }
 
-func RenderDOT(g Graph) string {
+func RenderDOT(g types.Graph) string {
 	var b strings.Builder
 	b.WriteString("digraph acp {\n  rankdir=LR;\n")
 	for _, n := range g.Nodes {

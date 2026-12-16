@@ -1,0 +1,25 @@
+package constants
+
+import "time"
+
+const (
+	ACTIVITY_IDLE          = "idle"
+	ACTIVITY_WORKING       = "working"
+	ACTIVITY_WAITING_INPUT = "waiting_input"
+	ACTIVITY_UNKNOWN       = "unknown"
+
+	ACTIVITY_SOURCE_HOOK = "hook"
+	ACTIVITY_SOURCE_PANE = "pane"
+
+	ACTIVITY_PANE_LINES     = 40
+	ACTIVITY_PANE_MAX_BYTES = 8 << 10
+	ACTIVITY_PANE_MAX_READS = 16
+)
+
+var HOOK_ACTIVITY = map[string]string{
+	HOOK_TURN_START:  ACTIVITY_WORKING,
+	HOOK_TURN_END:    ACTIVITY_IDLE,
+	HOOK_NEEDS_INPUT: ACTIVITY_WAITING_INPUT,
+}
+
+const HOOK_ACTIVITY_TIMEOUT = 2 * time.Second

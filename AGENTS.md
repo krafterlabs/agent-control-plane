@@ -17,7 +17,7 @@ cmd/acp/             main plus end-to-end and PTY tests, beside main.go
 configs/             default.yml (default configuration) and embed.go (package configs)
 internal/constants/  ALL constants, tables and sentinel errors, one file per domain
 internal/types/      ALL plain-data types and interfaces, one file per domain; stdlib only
-internal/utils/      helpers used by two or more packages, one file per domain
+internal/utils/      helpers used by two or more packages, one file per domain (strings.go, fs.go)
 internal/task/       pure rules: tickets, briefs, deps, leases (no I/O)
 internal/config/     config.yml loading (Viper), validation, routing
 internal/store/      SQLite ledger (pure Go, WAL, 0600)
@@ -31,7 +31,7 @@ internal/tui/        Bubble Tea v2 dashboard (front end)
 internal/cli/        commands; the only package that prints for users (front end)
 internal/app/        composition root (wire)
 internal/archtest/   repository-wide convention checks
-scripts/             verify.sh, no-python.sh, apply-ruleset.sh, apply-settings.sh, test-*.sh (POSIX sh)
+scripts/             verify.sh, no-python.sh, apply-ruleset.sh, apply-settings.sh, test-*.sh (POSIX sh; test-truncation.sh checks install.sh and uninstall.sh run nothing when cut short)
 .githooks/           pre-commit, pre-push (enable with make hooks)
 .github/             workflows/ci.yml, workflows/release.yml, dependabot.yml
 .claude/             rules/ (go, tests, tui) and skills/
@@ -39,7 +39,7 @@ docs/                ADR.md, HLD.md, TODO.md
 bin/bench/, dist/    generated and git-ignored
 ```
 
-Planned in 0.3: `internal/usage`, `internal/graph`, `internal/buildinfo` (see docs/TODO.md). They are born migrated.
+Migrated so far: `internal/buildinfo`, `internal/graph`, `internal/update`, `internal/usage` (ADR 0035). New packages are born migrated: add a `.migrated` file with the package.
 
 - Layers: foundation (`constants`, `types`, `utils`), backend, front ends (`cli`, `tui`), composition (`app`). Foundation never imports upward: `types` imports the standard library only, `constants` imports `types`, `utils` imports `types` and `constants`. Backend never imports `cli`, `tui` or `app`. `tui` imports foundation only. Adapters (`terminal/tmux`, `terminal/fake`) are imported only by `app` and tests. **Checked by:** `internal/archtest` `TestImportDirections`.
 - Where things go: constants in `internal/constants/<domain>.go`, plain-data types and interfaces in `internal/types/<domain>.go`, helpers used by two or more packages in `internal/utils/<domain>.go`; a helper used by one package stays private beside its caller. **Checked by:** `TestConstantsLiveInConstantsPackage`, `TestTypesLiveInTypesPackage`.
@@ -51,8 +51,8 @@ Commands: `make test` (gofmt, vet, check-generated, race tests), `make generate`
 
 ## 3. Naming, declaration order and files
 
-- Every `const` identifier, exported or not, top-level or local, is SCREAMING_SNAKE_CASE with its domain as prefix (`TICKET_STATE_RUNNING`, `EXIT_USAGE`). Lookup tables (`STATE_LABELS`) and sentinel errors (`ERR_UNKNOWN_SCHEMA`) are named the same way and live in `internal/constants`. **Checked by:** `TestConstantsAreScreamingSnake`.
-- Environment names (`ACP_TICKET`, `ACP_ROLE`, `ACP_ATTEMPT`, `ACP_BRIEF_FILE`, ...), config keys and hook event names are named constants in `constants/env.go`, `constants/config_keys.go` and `constants/hook_events.go`. A literal equal to one of them is allowed only in `internal/constants`, in a struct tag or in a test. **Checked by:** `TestStringKeysAreConstants`.
+- Every `const` identifier, exported or not, top-level or local, is SCREAMING_SNAKE_CASE with its domain as prefix (`TICKET_STATE_RUNNING`, `EXIT_USAGE`). Lookup tables (`STATE_LABELS`, today still `stateLabels` in the unmigrated `internal/tui`) and sentinel errors (`ERR_UNKNOWN_SCHEMA`) are named the same way and live in `internal/constants`. **Checked by:** `TestConstantsAreScreamingSnake`.
+- Environment names (`ACP_TICKET`, `ACP_ROLE`, `ACP_ATTEMPT`, `ACP_BRIEF_FILE`, ...), config keys and hook event names are named constants (`ENV_*` in `constants/env.go`, `CONFIG_KEY_*` in `constants/config_keys.go` once a key is used outside a struct tag, `HOOK_EVENT_*` in `constants/hook_events.go`). A literal equal to one of them is allowed only in `internal/constants`, in a struct tag or in a test. **Checked by:** `TestStringKeysAreConstants`.
 - Exported top-level declarations come before unexported ones in every non-test, non-generated `.go` file. A method is exported only when its name and its receiver type are both exported. **Checked by:** `TestPublicDeclarationsComeFirst`.
 - Go files carry no comments, not even package docs. Only compiler directives (`//go:build`, `//go:embed`, `//go:generate`) are allowed. **Checked by:** `TestCodeHasNoComments`.
 - Behavior lives in files named by job (`scheduler/scheduler.go`, `store/tx.go`, `cli/cmd_launch.go`). Split by job; size only raises a flag (section 4).

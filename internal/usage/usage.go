@@ -10,9 +10,11 @@ import (
 	"time"
 
 	"acp/internal/config"
+	"acp/internal/constants"
+	"acp/internal/types"
 )
 
-func Collect(home string, cfg config.UsageConfig, now time.Time) []Reading {
+func Collect(home string, cfg config.UsageConfig, now time.Time) []types.UsageReading {
 	if !cfg.Enabled || home == "" {
 		return nil
 	}
@@ -20,7 +22,7 @@ func Collect(home string, cfg config.UsageConfig, now time.Time) []Reading {
 		now = time.Now()
 	}
 	cutoff := now.Add(-24 * time.Hour)
-	var out []Reading
+	var out []types.UsageReading
 	claudeTok, claudeFound := collectClaude(filepath.Join(home, ".claude", "projects"), cutoff)
 	out = append(out, toReading("claude", "local transcripts", claudeTok, claudeFound, cfg.Providers["claude"].WindowTokens))
 	geminiTok, geminiFound := collectGemini(filepath.Join(home, ".gemini", "tmp"), cutoff)
@@ -28,8 +30,8 @@ func Collect(home string, cfg config.UsageConfig, now time.Time) []Reading {
 	return out
 }
 
-func toReading(prov, src string, tokens int64, found bool, window int64) Reading {
-	r := Reading{Provider: prov, Source: src, Tokens: tokens}
+func toReading(prov, src string, tokens int64, found bool, window int64) types.UsageReading {
+	r := types.UsageReading{Provider: prov, Source: src, Tokens: tokens}
 	if !found {
 		return r
 	}
@@ -70,7 +72,7 @@ func collectClaude(dir string, cutoff time.Time) (int64, bool) {
 			if err != nil {
 				break
 			}
-			if skip || len(line)+len(part) > claudeMaxLine {
+			if skip || len(line)+len(part) > constants.USAGE_CLAUDE_MAX_LINE {
 				skip = more
 				line = line[:0]
 				continue
@@ -89,12 +91,12 @@ func collectClaude(dir string, cutoff time.Time) (int64, bool) {
 
 func parseClaudeLine(line []byte, cutoff time.Time, seen map[string]bool) int64 {
 	var rec struct {
-		Timestamp string        `json:"timestamp"`
-		RequestID string        `json:"requestId"`
-		Usage     *claudeTokens `json:"usage"`
+		Timestamp string                   `json:"timestamp"`
+		RequestID string                   `json:"requestId"`
+		Usage     *types.UsageClaudeTokens `json:"usage"`
 		Message   struct {
-			ID    string        `json:"id"`
-			Usage *claudeTokens `json:"usage"`
+			ID    string                   `json:"id"`
+			Usage *types.UsageClaudeTokens `json:"usage"`
 		} `json:"message"`
 	}
 	if json.Unmarshal(line, &rec) != nil {
@@ -117,10 +119,10 @@ func parseClaudeLine(line []byte, cutoff time.Time, seen map[string]bool) int64 
 		}
 		seen[key] = true
 	}
-	return u.sum()
+	return claudeSum(*u)
 }
 
-func (c claudeTokens) sum() int64 {
+func claudeSum(c types.UsageClaudeTokens) int64 {
 	return c.Input + c.Output + c.CacheCreation + c.CacheRead
 }
 
@@ -139,7 +141,7 @@ func collectGemini(dir string, cutoff time.Time) (int64, bool) {
 		if err != nil || fi.ModTime().Before(cutoff) {
 			return nil
 		}
-		if fi.Size() > geminiMaxFile {
+		if fi.Size() > constants.USAGE_GEMINI_MAX_FILE {
 			return nil
 		}
 		b, err := os.ReadFile(p)
@@ -161,10 +163,10 @@ func collectGemini(dir string, cutoff time.Time) (int64, bool) {
 
 func parseGeminiBlob(b []byte) int64 {
 	var doc struct {
-		UsageMetadata *geminiMeta `json:"usageMetadata"`
+		UsageMetadata *types.UsageGeminiMeta `json:"usageMetadata"`
 		Messages      []struct {
-			UsageMetadata *geminiMeta `json:"usageMetadata"`
-			Tokens        int64       `json:"tokens"`
+			UsageMetadata *types.UsageGeminiMeta `json:"usageMetadata"`
+			Tokens        int64                  `json:"tokens"`
 		} `json:"messages"`
 	}
 	if json.Unmarshal(b, &doc) != nil {
@@ -172,11 +174,11 @@ func parseGeminiBlob(b []byte) int64 {
 	}
 	var sum int64
 	if doc.UsageMetadata != nil {
-		sum += doc.UsageMetadata.sum()
+		sum += geminiSum(*doc.UsageMetadata)
 	}
 	for _, m := range doc.Messages {
 		if m.UsageMetadata != nil {
-			sum += m.UsageMetadata.sum()
+			sum += geminiSum(*m.UsageMetadata)
 		} else {
 			sum += m.Tokens
 		}
@@ -184,7 +186,7 @@ func parseGeminiBlob(b []byte) int64 {
 	return sum
 }
 
-func (g geminiMeta) sum() int64 {
+func geminiSum(g types.UsageGeminiMeta) int64 {
 	if g.Total > 0 {
 		return g.Total
 	}

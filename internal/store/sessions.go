@@ -42,3 +42,12 @@ func (t *Tx) SessionByAttempt(attempt string) (Session, error) {
 	}
 	return s, err
 }
+
+func (t *Tx) TicketByAttempt(attempt string) (string, error) {
+	var id string
+	err := t.q.QueryRowContext(t.ctx, `SELECT id FROM tickets WHERE attempt=? AND attempt<>''`, attempt).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return id, err
+}

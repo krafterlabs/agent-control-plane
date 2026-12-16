@@ -8,7 +8,6 @@ import (
 	"acp/internal/app"
 	"acp/internal/monitor"
 	"acp/internal/provider"
-	"acp/internal/scheduler"
 	"acp/internal/store"
 	"acp/internal/task"
 	"acp/internal/types"
@@ -28,7 +27,7 @@ func collectActivity(ctx context.Context, a *app.App, ts []task.Ticket) (map[str
 	adapter := func(p string) string { return a.Rules.Providers[p].Adapter }
 	hints := map[string]string{}
 	for id := range paneTargets(ts, rows, adapter) {
-		if text, err := a.Sess.Read(ctx, scheduler.SessionID(id), constants.ACTIVITY_PANE_LINES); err == nil {
+		if text, err := a.Sess.Read(ctx, task.SessionID(id), constants.ACTIVITY_PANE_LINES); err == nil {
 			hints[id] = text
 		}
 	}

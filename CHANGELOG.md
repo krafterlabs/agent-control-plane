@@ -5,11 +5,25 @@ All notable changes are listed here. Releases are tag-driven: pushing a tag `v*`
 ## [Unreleased]
 
 ### Added
-- Agent activity state for live tickets (`working`, `idle`, `waiting_input`, `unknown`) in `acp state` (human and `--json`, field `activity`) and the dashboard. Claude workers report it through new `UserPromptSubmit`, `Stop` and `PermissionRequest` hooks (`acp hook claude turn-start|turn-end|needs-input`), attributed by process evidence; without a hook reading ACP reads the pane and may report `waiting_input`, labelled a heuristic. Other providers show `unknown`. Run `acp setup -g` again to install the hooks ([ADR 0035](docs/ADR.md#0035-agent-activity-state-and-blocking-launch)).
+- Agent activity state for live tickets (`working`, `idle`, `waiting_input`, `unknown`) in `acp state` (human and `--json`, field `activity`) and the dashboard. Claude workers report it through new `UserPromptSubmit`, `Stop` and `PermissionRequest` hooks (`acp hook claude turn-start|turn-end|needs-input`), attributed by process evidence; without a hook reading ACP reads the pane and may report `waiting_input`, labelled a heuristic. Other providers show `unknown`. Run `acp setup -g` again to install the hooks ([ADR 0036](docs/ADR.md#0036-agent-activity-state-and-blocking-launch)).
 - `acp launch --wait [--timeout D]` blocks until the ticket is reported or ends and prints the report (exit 0, 1, or 3 when still queued).
 
+### Fixed
+- A worker that enrolled before its launch was recorded got its own session ID, so `acp report` was refused for its ticket (the cause of the intermittent `TestFullFlowWithGenericProvider` failure). It now gets `run-<ticket>`.
+- `acp tick` or `acp launch` running beside another launch could mark the new worker Blocked ("terminal lost"). Reconcile now judges only tickets that were Running before its terminal inventory.
+- A state path containing `?`, `#` or `%` opened a different SQLite file; the DSN is built with `net/url`.
+- `acp update` followed redirects from https to plain http; it now refuses them.
+- The dashboard read the clock inside `View`; action error notices were shown without sanitizing.
+- A relative `XDG_CONFIG_HOME` or `XDG_STATE_HOME` was used relative to the current directory; it is ignored now, and a relative `ACP_HOME` is made absolute.
+- `install.sh` printed `(vX, pinnedvX)` for a pinned version.
+
 ### Changed
-- Ledger schema v5 adds an `activity` table; older ledgers upgrade on open.
+- Ledger migration 6 adds an `activity` table; older ledgers upgrade on open.
+- Ledger migration 5 adds indexes on `events(ticket, ts)` and `deps(on_id)`.
+- Config, installer and update writes go through one atomic write that fsyncs the file and its directory; install state directories are 0700.
+- `install.sh` and `uninstall.sh` run from a `main` function, so a truncated download runs nothing (`scripts/test-truncation.sh`).
+- CI checks out without persisted credentials, runs the `cmd-race` and `setup-dry-run` stages, and pins GoReleaser to v2.20.6; the release job does not restore the Go cache. `scripts/apply-settings.sh` also enables secret scanning and push protection.
+- `internal/archtest` now has every check AGENTS.md names; `buildinfo`, `graph`, `update` and `usage` follow the foundation layout ([ADR 0035](docs/ADR.md#0035-convention-tests-scope-and-the-05-review-fixes)).
 
 ## [0.4.0] - 2026-12-16
 

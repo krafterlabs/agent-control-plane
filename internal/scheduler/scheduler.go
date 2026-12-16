@@ -10,8 +10,6 @@ import (
 	"acp/internal/task"
 )
 
-func SessionID(ticket string) string { return "run-" + ticket }
-
 func (s *Scheduler) now() time.Time {
 	if s.Now != nil {
 		return s.Now()

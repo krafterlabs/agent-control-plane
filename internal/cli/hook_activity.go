@@ -9,7 +9,6 @@ import (
 
 	"acp/internal/app"
 	"acp/internal/constants"
-	"acp/internal/scheduler"
 	"acp/internal/store"
 )
 
@@ -46,7 +45,7 @@ func activityHook(ctx context.Context, event string, io_ IO) (int, error) {
 }
 
 func recordActivity(ctx context.Context, st *store.Store, s store.Session, event string, now time.Time) error {
-	id, ok := strings.CutPrefix(s.ID, scheduler.SessionID(""))
+	id, ok := strings.CutPrefix(s.ID, constants.SESSION_RUN_PREFIX)
 	if s.Attempt == "" || !ok {
 		return nil
 	}

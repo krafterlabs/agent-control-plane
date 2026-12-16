@@ -24,7 +24,7 @@ allowed-tools: Read, Grep, Bash(make test), Bash(make generate), Bash(make check
 | Store tests use real temp SQLite; keep `terminal/fake` (5) | reviewer |
 | Config via Viper `viper.New`, `KeyDelimiter("::")`, strict decode, lowercase keys, no `AutomaticEnv` (6) | `internal/config` tests |
 | Brief in a 0600 file, never argv or env; untrusted text sanitized; roles enforced; 0600 ledger (7) | scheduler, cli, store, e2e tests |
-| `NO_COLOR` zero escapes; color never the only signal; one `stateLabels` table; CLI colors only on a TTY (9) | `internal/tui` and `internal/cli` tests |
+| `NO_COLOR` zero escapes; color never the only signal; one `stateLabels` table (`STATE_LABELS` after migration); CLI colors only on a TTY (9) | `internal/tui` and `internal/cli` tests |
 | Behavior change updates `docs/HLD.md` when structure changes; decisions get an entry in `docs/ADR.md` (3, 11) | reviewer |
 
 ## Before you finish a change

@@ -7,8 +7,10 @@ import (
 	"strconv"
 	"strings"
 
+	"acp/internal/constants"
 	"acp/internal/proc"
 	"acp/internal/store"
+	"acp/internal/task"
 )
 
 func (ProcFS) Parent(pid int) (int, error) { return proc.Parent(pid) }
@@ -62,11 +64,15 @@ func (m *Manager) EnrollCaller(ctx context.Context, p Proc, pid int, role string
 				return store.Session{}, fmt.Errorf("%w: managed workers cannot enroll as orchestrator", ErrNotPermitted)
 			}
 			if o.Alive && o.Birth == b {
-				s := store.Session{ID: "run-" + o.AttemptID, Role: role, Locator: o.Locator, Birth: o.Birth, Attempt: o.AttemptID}
-				if existing, err := m.sessionByAttempt(ctx, o.AttemptID); err == nil {
-					s.ID = existing.ID
-				}
-				return s, m.Store.Tx(ctx, func(tx *store.Tx) error { return tx.PutSession(s) })
+				s := store.Session{ID: constants.SESSION_RUN_PREFIX + o.AttemptID, Role: role, Locator: o.Locator, Birth: o.Birth, Attempt: o.AttemptID}
+				return s, m.Store.Tx(ctx, func(tx *store.Tx) error {
+					if id, err := tx.TicketByAttempt(o.AttemptID); err == nil {
+						s.ID = task.SessionID(id)
+					} else if existing, err := tx.SessionByAttempt(o.AttemptID); err == nil {
+						s.ID = existing.ID
+					}
+					return tx.PutSession(s)
+				})
 			}
 		}
 	}
@@ -120,10 +126,4 @@ func agentAncestor(p Proc, chain []int) int {
 		}
 	}
 	return chain[len(chain)-1]
-}
-
-func (m *Manager) sessionByAttempt(ctx context.Context, attempt string) (store.Session, error) {
-	var s store.Session
-	err := m.Store.View(ctx, func(tx *store.Tx) (e error) { s, e = tx.SessionByAttempt(attempt); return })
-	return s, err
 }

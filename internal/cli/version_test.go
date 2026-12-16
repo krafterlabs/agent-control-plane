@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"acp/internal/buildinfo"
+	"acp/internal/types"
 )
 
 func TestVersionJSONAndUsage(t *testing.T) {
@@ -22,7 +22,7 @@ func TestVersionJSONAndUsage(t *testing.T) {
 	if code != ExitOK || errs != "" {
 		t.Fatalf("version --json: %d %q %q", code, out, errs)
 	}
-	var got buildinfo.Info
+	var got types.BuildInfo
 	if err := json.Unmarshal([]byte(out), &got); err != nil || got.Version == "" || got.OS == "" || got.Arch == "" || got.GoVersion == "" {
 		t.Fatalf("bad version json: %v %+v", err, got)
 	}

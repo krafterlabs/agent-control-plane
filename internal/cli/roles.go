@@ -117,7 +117,7 @@ func rolesAdd(io IO, dir, name, desc, access, body string, force bool) (int, err
 	if _, err := os.Stat(dest); err == nil && !force {
 		return ExitError, fmt.Errorf("%s already exists (pass --force to overwrite)", dest)
 	}
-	if err := config.WriteFileAtomic(dest, b, 0o600); err != nil {
+	if err := utils.WriteFileAtomic(dest, b, 0o600, 0o700); err != nil {
 		return ExitError, err
 	}
 	fmt.Fprintf(io.Out, "wrote %s\n", dest)
@@ -160,7 +160,7 @@ func rolesEdit(ctx context.Context, io IO, dir, name string) (int, error) {
 	if err != nil {
 		return ExitError, err
 	}
-	if err := config.WriteFileAtomic(dest, edited, 0o600); err != nil {
+	if err := utils.WriteFileAtomic(dest, edited, 0o600, 0o700); err != nil {
 		return ExitError, err
 	}
 	fmt.Fprintf(io.Out, "saved %s\n", dest)

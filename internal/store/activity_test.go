@@ -47,7 +47,7 @@ func TestActivityRejectsUnknownStates(t *testing.T) {
 	}
 }
 
-func TestMigrationFromV4AddsActivityAndStaysPrivate(t *testing.T) {
+func TestMigrationFromV5AddsActivityAndStaysPrivate(t *testing.T) {
 	ctx := context.Background()
 	p := filepath.Join(t.TempDir(), "v4.db")
 	s, err := Open(ctx, p)
@@ -55,15 +55,15 @@ func TestMigrationFromV4AddsActivityAndStaysPrivate(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.db.Exec(`DROP TABLE activity`)
-	s.db.Exec(`PRAGMA user_version = 4`)
+	s.db.Exec(`PRAGMA user_version = 5`)
 	s.Close()
 	s, err = Open(ctx, p)
 	if err != nil {
-		t.Fatalf("v4 -> v5 migration: %v", err)
+		t.Fatalf("v5 -> v6 migration: %v", err)
 	}
 	defer s.Close()
-	if SchemaVersion() != 5 {
-		t.Fatalf("schema version %d, want 5", SchemaVersion())
+	if SchemaVersion() != 6 {
+		t.Fatalf("schema version %d, want 6", SchemaVersion())
 	}
 	if err := s.Tx(ctx, func(tx *Tx) error {
 		return tx.PutActivity(ActivityRow{Ticket: "T1", Attempt: "a", State: "idle", Event: "turn-end", TS: time.Now()})

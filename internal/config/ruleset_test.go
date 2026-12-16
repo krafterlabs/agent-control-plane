@@ -17,7 +17,7 @@ func TestDefaultsValid(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.Generation() != r.Generation() || len(r.Generation()) != 12 {
+	if first, again := r.Generation(), r.Generation(); first != again || len(first) != 12 {
 		t.Fatal("generation unstable")
 	}
 }
@@ -139,7 +139,7 @@ func FuzzParse(f *testing.F) {
 		if err == nil {
 
 			r.Route(RouteInput{Role: "implementer"})
-			if r.Generation() != r.Generation() {
+			if first, again := r.Generation(), r.Generation(); first != again {
 				t.Fatal("unstable generation")
 			}
 		}

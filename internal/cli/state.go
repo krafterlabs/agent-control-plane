@@ -11,6 +11,7 @@ import (
 
 	"acp/internal/app"
 	"acp/internal/buildinfo"
+	"acp/internal/constants"
 	"acp/internal/install"
 	"acp/internal/monitor"
 	"acp/internal/provider"
@@ -77,9 +78,9 @@ func cmdState(ctx context.Context, args []string, io IO) (int, error) {
 		printJSON(io, map[string]any{
 			"schema": stateSchema, "ruleset_generation": a.Rules.Generation(), "host": a.Host.Name(),
 			"degraded": degraded, "tickets": tickets, "terminals": sessions, "counts": counts,
-			"quota":   quotaJSON(ctx, a),
-			"native":  monitor.Summarize(native, time.Now(), 10*time.Minute),
-			"advisor": adv,
+			"quota":                      quotaJSON(ctx, a),
+			"native":                     monitor.Summarize(native, time.Now(), 10*time.Minute),
+			constants.HOOK_EVENT_ADVISOR: adv,
 		})
 		return ExitOK, nil
 	}
@@ -87,10 +88,7 @@ func cmdState(ctx context.Context, args []string, io IO) (int, error) {
 	if degraded != "" {
 		fmt.Fprintf(io.Out, "degraded: %s\n", utils.Safe(degraded))
 	}
-	var cparts []string
-	for _, st := range sortedStateCounts(counts) {
-		cparts = append(cparts, st)
-	}
+	cparts := sortedStateCounts(counts)
 	if len(cparts) == 0 {
 		cparts = []string{"none"}
 	}

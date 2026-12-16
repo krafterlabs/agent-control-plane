@@ -1,6 +1,6 @@
-package usage
+package types
 
-type Reading struct {
+type UsageReading struct {
 	Provider string `json:"provider"`
 	Source   string `json:"source"`
 	Tokens   int64  `json:"tokens"`
@@ -9,14 +9,14 @@ type Reading struct {
 	Off      bool   `json:"off"`
 }
 
-type claudeTokens struct {
+type UsageClaudeTokens struct {
 	Input         int64 `json:"input_tokens"`
 	Output        int64 `json:"output_tokens"`
 	CacheCreation int64 `json:"cache_creation_input_tokens"`
 	CacheRead     int64 `json:"cache_read_input_tokens"`
 }
 
-type geminiMeta struct {
+type UsageGeminiMeta struct {
 	Prompt     int64 `json:"promptTokenCount"`
 	Candidates int64 `json:"candidatesTokenCount"`
 	Total      int64 `json:"totalTokenCount"`

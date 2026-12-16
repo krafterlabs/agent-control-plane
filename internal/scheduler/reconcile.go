@@ -11,6 +11,16 @@ import (
 )
 
 func (s *Scheduler) Reconcile(ctx context.Context) error {
+	runningBefore := map[string]string{}
+	if err := s.Store.View(ctx, func(tx *store.Tx) error {
+		ts, err := tx.List(task.Running)
+		for _, t := range ts {
+			runningBefore[t.ID] = t.Attempt
+		}
+		return err
+	}); err != nil {
+		return err
+	}
 	obs, err := s.Host.Inventory(ctx)
 	if err != nil {
 		return err
@@ -30,14 +40,16 @@ func (s *Scheduler) Reconcile(ctx context.Context) error {
 			o, ok := live[t.Attempt]
 			switch {
 			case ok && t.State != task.Running:
-				if err := tx.PutSession(store.Session{ID: SessionID(t.ID), Role: t.Brief.Role, Locator: o.Locator, Birth: o.Birth, Attempt: o.AttemptID}); err != nil {
+				if err := tx.PutSession(store.Session{ID: task.SessionID(t.ID), Role: t.Brief.Role, Locator: o.Locator, Birth: o.Birth, Attempt: o.AttemptID}); err != nil {
 					return err
 				}
 				if err := tx.Move(t.ID, t.State, task.Running, "adopted after reconcile"); err != nil {
 					return err
 				}
 			case !ok && t.State == task.Running:
-
+				if runningBefore[t.ID] != t.Attempt {
+					continue
+				}
 				if err := tx.Move(t.ID, task.Running, task.Blocked, "terminal lost: not observed after launch; the owner must close it as failed or dropped, then resubmit"); err != nil {
 					return err
 				}
@@ -61,7 +73,7 @@ func (s *Scheduler) Report(ctx context.Context, id, bySession, evidence string) 
 		if err != nil {
 			return err
 		}
-		if bySession != SessionID(id) {
+		if bySession != task.SessionID(id) {
 			return fmt.Errorf("%w: %s", ErrNotOwner, bySession)
 		}
 		if err := tx.Move(id, t.State, task.Reported, ""); err != nil {

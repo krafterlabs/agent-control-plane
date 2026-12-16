@@ -21,17 +21,21 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"acp/internal/constants"
+	"acp/internal/types"
+	"acp/internal/utils"
 )
 
-func Check(ctx context.Context, current string, opt Options) (CheckResult, error) {
-	res := CheckResult{Current: current}
+func Check(ctx context.Context, current string, opt types.UpdateOptions) (types.UpdateCheck, error) {
+	res := types.UpdateCheck{Current: current}
 	if current == "" || current == "dev" {
 		res.Skipped = "dev build"
 		return res, nil
 	}
 	latestURL := opt.LatestURL
 	if latestURL == "" {
-		latestURL = UPDATE_LATEST_URL
+		latestURL = constants.UPDATE_LATEST_URL
 	}
 	if err := checkURL(latestURL); err != nil {
 		return res, err
@@ -41,7 +45,7 @@ func Check(ctx context.Context, current string, opt Options) (CheckResult, error
 	if err != nil {
 		return res, err
 	}
-	req.Header.Set("User-Agent", UPDATE_USER_AGENT)
+	req.Header.Set("User-Agent", constants.UPDATE_USER_AGENT)
 	resp, err := cl.Do(req)
 	if err != nil {
 		return res, err
@@ -59,8 +63,8 @@ func Check(ctx context.Context, current string, opt Options) (CheckResult, error
 	return res, nil
 }
 
-func Apply(ctx context.Context, current, exePath string, opt Options) (ApplyResult, error) {
-	var out ApplyResult
+func Apply(ctx context.Context, current, exePath string, opt types.UpdateOptions) (types.UpdateApply, error) {
+	var out types.UpdateApply
 	chk, err := Check(ctx, current, opt)
 	if err != nil {
 		return out, err
@@ -69,7 +73,7 @@ func Apply(ctx context.Context, current, exePath string, opt Options) (ApplyResu
 		return out, fmt.Errorf("update: cannot update %s", chk.Skipped)
 	}
 	if !chk.Newer {
-		return ApplyResult{From: current, To: chk.Latest, Path: exePath}, nil
+		return types.UpdateApply{From: current, To: chk.Latest, Path: exePath}, nil
 	}
 	osName, archName := opt.OS, opt.Arch
 	if osName == "" {
@@ -82,7 +86,7 @@ func Apply(ctx context.Context, current, exePath string, opt Options) (ApplyResu
 	archive := fmt.Sprintf("acp_%s_%s_%s.tar.gz", ver, osName, archName)
 	base := opt.BaseURL
 	if base == "" {
-		base = UPDATE_DOWNLOAD_BASE + chk.Latest
+		base = constants.UPDATE_DOWNLOAD_BASE + chk.Latest
 	}
 	base = strings.TrimRight(base, "/")
 	if err := checkURL(base); err != nil {
@@ -103,7 +107,7 @@ func Apply(ctx context.Context, current, exePath string, opt Options) (ApplyResu
 	}
 	sum := sha256.Sum256(tgz)
 	if got := hex.EncodeToString(sum[:]); got != wantSum {
-		return out, fmt.Errorf("%w: got %s want %s", ERR_CHECKSUM_MISMATCH, got, wantSum)
+		return out, fmt.Errorf("%w: got %s want %s", constants.ERR_UPDATE_CHECKSUM_MISMATCH, got, wantSum)
 	}
 	bin, err := extractACP(tgz)
 	if err != nil {
@@ -114,7 +118,7 @@ func Apply(ctx context.Context, current, exePath string, opt Options) (ApplyResu
 	if err := writeTempAndReplace(exePath, bak, bin); err != nil {
 		return out, err
 	}
-	return ApplyResult{From: current, To: chk.Latest, Path: exePath, Backup: bak}, nil
+	return types.UpdateApply{From: current, To: chk.Latest, Path: exePath, Backup: bak}, nil
 }
 
 func Newer(cur, latest string) bool {
@@ -139,53 +143,50 @@ func Newer(cur, latest string) bool {
 	return lpre > cpre
 }
 
-func ReadCache(stateDir string) (Cache, bool, error) {
-	b, err := os.ReadFile(filepath.Join(stateDir, "update-check.json"))
+func ReadCache(stateDir string) (types.UpdateCache, bool, error) {
+	b, err := os.ReadFile(filepath.Join(stateDir, constants.UPDATE_CACHE_FILE))
 	if errors.Is(err, fs.ErrNotExist) {
-		return Cache{}, false, nil
+		return types.UpdateCache{}, false, nil
 	}
 	if err != nil {
-		return Cache{}, false, err
+		return types.UpdateCache{}, false, err
 	}
-	var c Cache
+	var c types.UpdateCache
 	if err := json.Unmarshal(b, &c); err != nil {
-		return Cache{}, false, err
+		return types.UpdateCache{}, false, err
 	}
 	return c, true, nil
 }
 
-func WriteCache(stateDir string, c Cache) error {
+func WriteCache(stateDir string, c types.UpdateCache) error {
 	if c.CheckedAt.IsZero() {
 		c.CheckedAt = time.Now()
 	}
-	if err := os.MkdirAll(stateDir, 0o700); err != nil {
-		return err
-	}
-	b, _ := json.Marshal(c)
-	tmp, err := os.CreateTemp(stateDir, ".acp-upd-*")
+	b, err := json.Marshal(c)
 	if err != nil {
 		return err
 	}
-	defer os.Remove(tmp.Name())
-	if _, err := tmp.Write(b); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Chmod(0o600); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), filepath.Join(stateDir, "update-check.json"))
+	return utils.WriteFileAtomic(filepath.Join(stateDir, constants.UPDATE_CACHE_FILE), b, 0o600, 0o700)
 }
 
-func client(opt Options) *http.Client {
+func client(opt types.UpdateOptions) *http.Client {
+	c := &http.Client{Timeout: constants.UPDATE_HTTP_TIMEOUT}
 	if opt.Client != nil {
-		return opt.Client
+		cp := *opt.Client
+		c = &cp
 	}
-	return &http.Client{Timeout: 15 * time.Second}
+	c.CheckRedirect = checkRedirect
+	return c
+}
+
+func checkRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= 10 {
+		return errors.New("update: stopped after 10 redirects")
+	}
+	if via[0].URL.Scheme == "https" && req.URL.Scheme != "https" {
+		return fmt.Errorf("update: refusing redirect from https to %s", req.URL.Redacted())
+	}
+	return checkURL(req.URL.String())
 }
 
 func tagFromURL(p string) string {
@@ -206,7 +207,7 @@ func fetchBytes(ctx context.Context, cl *http.Client, rawURL string) ([]byte, er
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", UPDATE_USER_AGENT)
+	req.Header.Set("User-Agent", constants.UPDATE_USER_AGENT)
 	resp, err := cl.Do(req)
 	if err != nil {
 		return nil, err
@@ -215,7 +216,7 @@ func fetchBytes(ctx context.Context, cl *http.Client, rawURL string) ([]byte, er
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return nil, fmt.Errorf("update: GET %s returned %s", rawURL, resp.Status)
 	}
-	return io.ReadAll(io.LimitReader(resp.Body, 128<<20))
+	return io.ReadAll(io.LimitReader(resp.Body, constants.UPDATE_MAX_DOWNLOAD))
 }
 
 func lookupSum(sums []byte, name string) string {
@@ -249,56 +250,19 @@ func extractACP(tgz []byte) ([]byte, error) {
 			return nil, fmt.Errorf("update: unsafe archive path %q", hdr.Name)
 		}
 		if (clean == "acp" || strings.HasSuffix(clean, "/acp")) && hdr.Typeflag == tar.TypeReg {
-			return io.ReadAll(io.LimitReader(tr, 128<<20))
+			return io.ReadAll(io.LimitReader(tr, constants.UPDATE_MAX_DOWNLOAD))
 		}
 	}
 	return nil, errors.New("update: archive does not contain acp")
 }
 
 func writeTempAndReplace(dest, bak string, bin []byte) error {
-	dir := filepath.Dir(dest)
 	if cur, err := os.ReadFile(dest); err == nil {
-		bTmp, err := os.CreateTemp(dir, ".acp-bak-*")
-		if err != nil {
-			return err
-		}
-		bName := bTmp.Name()
-		if _, err := bTmp.Write(cur); err != nil {
-			bTmp.Close()
-			os.Remove(bName)
-			return err
-		}
-		if err := bTmp.Chmod(0o755); err != nil {
-			bTmp.Close()
-			os.Remove(bName)
-			return err
-		}
-		if err := bTmp.Close(); err != nil {
-			os.Remove(bName)
-			return err
-		}
-		if err := os.Rename(bName, bak); err != nil {
-			os.Remove(bName)
-			return err
+		if err := utils.WriteFileAtomic(bak, cur, 0o755, 0o755); err != nil {
+			return fmt.Errorf("update: back up %s: %w", dest, err)
 		}
 	}
-	tmp, err := os.CreateTemp(dir, ".acp-new-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if _, err := tmp.Write(bin); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Chmod(0o755); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), dest)
+	return utils.WriteFileAtomic(dest, bin, 0o755, 0o755)
 }
 
 func parseSemver(v string) ([3]int, string, bool) {
