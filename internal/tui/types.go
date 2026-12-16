@@ -6,6 +6,8 @@ import (
 
 	"charm.land/bubbles/v2/textinput"
 	"charm.land/bubbles/v2/viewport"
+
+	"acp/internal/types"
 )
 
 type Mode int
@@ -74,6 +76,7 @@ type Ticket struct {
 	StartedAt, UpdatedAt  time.Time
 	Deps                  []string
 	Layer                 int
+	Activity              types.Activity
 }
 
 type SubSummary struct {

@@ -31,9 +31,10 @@ func scopeString(s task.Scope) string {
 func (d dashSource) Snapshot(ctx context.Context) (tui.Snapshot, error) {
 	snap := tui.Snapshot{At: time.Now(), Host: d.a.Host.Name(), Version: Version}
 	var native []store.NativeEvent
+	var ts []task.Ticket
 	if d.a.Store != nil {
-		err := d.a.Store.View(ctx, func(tx *store.Tx) error {
-			ts, err := tx.List()
+		err := d.a.Store.View(ctx, func(tx *store.Tx) (err error) {
+			ts, err = tx.List()
 			if err != nil {
 				return err
 			}
@@ -78,8 +79,15 @@ func (d dashSource) Snapshot(ctx context.Context) (tui.Snapshot, error) {
 			return snap, err
 		}
 	}
+	act, aerr := collectActivity(ctx, d.a, ts)
+	if aerr != nil {
+		snap.Degraded = "activity unavailable"
+	}
+	for i := range snap.Tickets {
+		snap.Tickets[i].Activity = act[snap.Tickets[i].ID]
+	}
 	if _, err := d.a.Host.Inventory(ctx); err != nil {
-		snap.Degraded = "terminal inventory unavailable"
+		snap.Degraded = strings.TrimPrefix(snap.Degraded+"; terminal inventory unavailable", "; ")
 	}
 	for _, p := range monitor.Summarize(native, time.Now(), 10*time.Minute) {
 		name := p.ACPSession

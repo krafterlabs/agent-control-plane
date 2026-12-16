@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	"acp/internal/constants"
 )
 
 func HookSet(provider, start, stop string) map[string]string {
@@ -29,6 +31,9 @@ func AssetHookSet(provider string) map[string]string {
 	out := make(map[string]string, len(events))
 	for ev, kind := range events {
 		out[ev] = installedHookPrefix + provider + " " + kind
+		if _, turn := constants.HOOK_ACTIVITY[kind]; turn {
+			out[ev] += hookNeverBlocks
+		}
 	}
 	return out
 }

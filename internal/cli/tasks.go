@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"os"
 	"strconv"
@@ -58,13 +59,25 @@ func cmdLaunch(ctx context.Context, args []string, io IO) (int, error) {
 	receipt := fs.String("receipt", "", "reuse a receipt to retry safely")
 	optIn := fs.String("allow", "", "comma-separated providers the caller consents to")
 	asJSON := fs.Bool("json", false, "JSON output")
+	wait := fs.Bool("wait", false, "block until the ticket is reported or ends, then print the report")
+	timeout := fs.Duration("timeout", constants.LAUNCH_WAIT_DEFAULT, "with --wait: give up after this long")
 	var scores scoreFlags
 	fs.Var(&scores, "score", "name=N:reason (repeatable)")
 	if err := parse(fs, io, args); err != nil {
 		return ExitUsage, err
 	}
 	if fs.NArg() < 1 || fs.NArg() > 2 {
-		return ExitUsage, usageError{"usage: acp launch [--preview] ROLE[/KIND] [PRIORITY] --brief FILE|--text TEXT"}
+		return ExitUsage, usageError{"usage: acp launch [--preview | --wait [--timeout D]] ROLE[/KIND] [PRIORITY] --brief FILE|--text TEXT"}
+	}
+	timeoutSet := false
+	fs.Visit(func(f *flag.Flag) { timeoutSet = timeoutSet || f.Name == "timeout" })
+	switch {
+	case *wait && *preview:
+		return ExitUsage, usageError{"--wait and --preview are exclusive"}
+	case timeoutSet && !*wait:
+		return ExitUsage, usageError{"--timeout needs --wait"}
+	case *wait && *timeout <= 0:
+		return ExitUsage, usageError{"--timeout must be positive"}
 	}
 	role, kind, _ := strings.Cut(fs.Arg(0), "/")
 	pri, err := task.ParsePriority(fs.Arg(1))
@@ -135,6 +148,9 @@ func cmdLaunch(ctx context.Context, args []string, io IO) (int, error) {
 	cur, err := getTicket(ctx, a, tk.ID)
 	if err != nil {
 		return ExitError, err
+	}
+	if *wait {
+		return launchWait(ctx, a, io, cur, *timeout, *asJSON)
 	}
 	rec := map[string]any{"ticket": cur.ID, "state": cur.State, "reason": cur.Reason, "receipt": cur.Receipt, "created": created, "provider": cur.Provider, "profile": cur.Profile}
 	if *asJSON {

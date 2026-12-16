@@ -3,6 +3,7 @@ name: ci
 on:
   pull_request:
     branches: [master]
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [master]
     paths-ignore:
@@ -23,7 +24,7 @@ permissions:
 
 jobs:
   changes:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     timeout-minutes: 2
     outputs:
       code: ${{ steps.filter.outputs.code }}
@@ -55,9 +56,11 @@ jobs:
 
   test:
     needs: changes
-    if: needs.changes.outputs.code == 'true' || github.event_name == 'workflow_dispatch'
+    if: >-
+      !github.event.pull_request.draft &&
+      (needs.changes.outputs.code == 'true' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
@@ -67,7 +70,8 @@ jobs:
           go-version-file: go.mod
           cache: true
           cache-dependency-path: go.sum
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq tmux
+      - name: tmux
+        run: command -v tmux || { s=; [ "$(id -u)" = 0 ] || s=sudo; $s apt-get update -qq && $s apt-get install -y -qq tmux; }
       - name: fmt
         run: sh scripts/verify.sh fmt
       - name: vet
@@ -81,6 +85,7 @@ jobs:
       - name: race
         run: sh scripts/verify.sh race
       - name: cmd-race
+        if: github.event_name != 'pull_request'
         run: sh scripts/verify.sh cmd-race
       - name: scripts
         run: sh scripts/verify.sh scripts
@@ -103,7 +108,7 @@ jobs:
   ci-ok:
     if: always()
     needs: [changes, test]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     timeout-minutes: 2
     steps:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
@@ -117,7 +122,7 @@ jobs:
       !github.event.pull_request.draft &&
       github.actor != 'dependabot[bot]' &&
       needs.ci-ok.result == 'success'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     timeout-minutes: 2
     permissions:
       pull-requests: write

@@ -1,0 +1,5 @@
+Synthetic negative fixture, not a capture: worker prose that mentions menus.
+I edited the file. In the TUI you use the arrow keys to navigate the list,
+and option 1. is the default.
+   1. first step done
+   2. second step done

@@ -327,7 +327,7 @@ func TestDocumentedClaudeHookPayloads(t *testing.T) {
 	r := newRig(t)
 	r.agent(`"$ACP_BIN" role orchestrator`, `"$ACP_BIN" launch implementer --text x --json`)
 	for _, c := range [][2]string{{"subagent-start", "claude_subagent_start.json"}, {"subagent-stop", "claude_subagent_stop.json"}} {
-		f, _ := filepath.Abs(filepath.Join("testdata", "hooks", c[1]))
+		f, _ := filepath.Abs(filepath.Join(TESTDATA, "hooks", c[1]))
 		if out, code := r.sh(`"$ACP_BIN" hook claude ` + c[0] + ` < ` + f); code != 0 || strings.TrimSpace(out) != "" {
 			t.Fatalf("%s: exit %d %q (a rejected payload prints a warning)", c[1], code, out)
 		}
@@ -446,3 +446,5 @@ func TestLargeBriefLaunchesThroughTmux(t *testing.T) {
 		t.Fatalf("briefs dir: %v %v", st, err)
 	}
 }
+
+const TESTDATA = "../../testdata/cmd/acp"

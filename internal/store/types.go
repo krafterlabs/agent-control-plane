@@ -37,4 +37,9 @@ type Event struct {
 	Detail       string
 }
 
+type ActivityRow struct {
+	Ticket, Attempt, State, Event string
+	TS                            time.Time
+}
+
 type scanner interface{ Scan(...any) error }

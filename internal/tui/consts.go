@@ -12,3 +12,5 @@ const (
 	paneQueue
 	paneHealth
 )
+
+const activityMinWidth = 44

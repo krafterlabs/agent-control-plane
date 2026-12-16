@@ -3,6 +3,7 @@ package cli
 import (
 	"flag"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -15,7 +16,7 @@ func TestTopLevelHelpGolden(t *testing.T) {
 	if code != ExitOK || errs != "" {
 		t.Fatalf("%d %q", code, errs)
 	}
-	const path = "testdata/help_top.golden"
+	path := filepath.Join(TESTDATA, "help_top.golden")
 	if *update {
 		if err := os.WriteFile(path, []byte(out), 0o644); err != nil {
 			t.Fatal(err)
@@ -137,3 +138,5 @@ func TestUsageErrorsStayOnStderr(t *testing.T) {
 		t.Fatalf("%d %q %q", code, out, errs)
 	}
 }
+
+const TESTDATA = "../../testdata/internal/cli"

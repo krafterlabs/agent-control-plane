@@ -61,7 +61,11 @@ func (m *Model) rows(p pane, w, inner int) []string {
 		if name == "" {
 			name = t.ID
 		}
-		row := mark + " " + m.theme.Paint(tok, pad(word, 5)) + " " + name
+		row := mark + " " + m.theme.Paint(tok, pad(word, 5)) + " "
+		if aw, at := ActivityLabel(t.Activity); aw != "" && w >= activityMinWidth {
+			row += m.theme.Paint(at, pad(aw, 7)) + " "
+		}
+		row += name
 		if meta := rowMeta(t, name, w, g.ell, m.snap.At); meta != "" {
 			row = fit(row, w-1-strWidth(meta), g.ell) + " " + m.theme.Muted(meta)
 		}

@@ -65,6 +65,9 @@ func (m *Model) tabText(t Ticket) string {
 			m.kv("Started", relOrDash(t.StartedAt, m.snap.At)),
 			m.kv("Updated", relOrDash(t.UpdatedAt, m.snap.At)),
 		}
+		if t.Activity.State != "" {
+			ls = append(ls[:2], append([]string{m.kv("Activity", m.activityLine(t))}, ls[2:]...)...)
+		}
 		for _, n := range m.snap.Native {
 			if n.Parent == constants.SESSION_RUN_PREFIX+t.ID {
 				nativeLine := fmt.Sprintf("%s %s %s %s %s (%s)",

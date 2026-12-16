@@ -12,3 +12,5 @@ const (
 var Version = "dev"
 
 const stateSchema = 1
+
+var launchWaitPoll = constants.LAUNCH_WAIT_POLL

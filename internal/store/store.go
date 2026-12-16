@@ -104,6 +104,10 @@ var migrations = []string{
 
 	`CREATE INDEX events_ticket ON events(ticket, ts);
 	CREATE INDEX deps_on ON deps(on_id);`,
+
+	`CREATE TABLE activity(
+		ticket TEXT PRIMARY KEY, attempt TEXT NOT NULL, state TEXT NOT NULL,
+		event TEXT NOT NULL DEFAULT '', ts INTEGER NOT NULL);`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {

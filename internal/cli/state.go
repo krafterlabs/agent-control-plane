@@ -37,15 +37,12 @@ func cmdState(ctx context.Context, args []string, io IO) (int, error) {
 	defer a.Close()
 	tickets, sessions := []map[string]any{}, []map[string]any{}
 	var native []store.NativeEvent
+	var ts []task.Ticket
 	degraded := ""
 	if a.Store != nil {
-		err = a.Store.View(ctx, func(tx *store.Tx) error {
-			ts, err := tx.List()
-			if err != nil {
+		err = a.Store.View(ctx, func(tx *store.Tx) (err error) {
+			if ts, err = tx.List(); err != nil {
 				return err
-			}
-			for _, t := range ts {
-				tickets = append(tickets, ticketRow(t))
 			}
 			native, err = tx.NativeEvents()
 			return err
@@ -54,9 +51,20 @@ func cmdState(ctx context.Context, args []string, io IO) (int, error) {
 			return ExitError, err
 		}
 	}
+	act, aerr := collectActivity(ctx, a, ts)
+	if aerr != nil {
+		degraded = "activity unavailable: " + aerr.Error()
+	}
+	for _, t := range ts {
+		row := ticketRow(t)
+		if v, ok := act[t.ID]; ok {
+			row["activity"] = v
+		}
+		tickets = append(tickets, row)
+	}
 	obs, err := a.Host.Inventory(ctx)
 	if err != nil {
-		degraded = "terminal inventory unavailable: " + err.Error()
+		degraded = strings.TrimPrefix(degraded+"; terminal inventory unavailable: "+err.Error(), "; ")
 	}
 	for _, o := range obs {
 		sessions = append(sessions, map[string]any{"locator": o.Locator, "attempt": o.AttemptID, "alive": o.Alive})
@@ -92,6 +100,9 @@ func cmdState(ctx context.Context, args []string, io IO) (int, error) {
 	}
 	fmt.Fprintf(io.Out, "tickets: %d (%s)\n", len(tickets), strings.Join(cparts, ", "))
 	fmt.Fprintf(io.Out, "terminals: %d/%d alive\n", alive, len(obs))
+	if line := activitySummary(act); line != "" {
+		fmt.Fprintf(io.Out, "activity: %s\n", line)
+	}
 	if q := quotaJSON(ctx, a); len(q) == 0 {
 		fmt.Fprintln(io.Out, "quota: Unknown")
 	} else {

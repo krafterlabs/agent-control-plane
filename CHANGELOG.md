@@ -4,6 +4,10 @@ All notable changes are listed here. Releases are tag-driven: pushing a tag `v*`
 
 ## [Unreleased]
 
+### Added
+- Agent activity state for live tickets (`working`, `idle`, `waiting_input`, `unknown`) in `acp state` (human and `--json`, field `activity`) and the dashboard. Claude workers report it through new `UserPromptSubmit`, `Stop` and `PermissionRequest` hooks (`acp hook claude turn-start|turn-end|needs-input`), attributed by process evidence; without a hook reading ACP reads the pane and may report `waiting_input`, labelled a heuristic. Other providers show `unknown`. Run `acp setup -g` again to install the hooks ([ADR 0036](docs/ADR.md#0036-agent-activity-state-and-blocking-launch)).
+- `acp launch --wait [--timeout D]` blocks until the ticket is reported or ends and prints the report (exit 0, 1, or 3 when still queued).
+
 ### Fixed
 - A worker that enrolled before its launch was recorded got its own session ID, so `acp report` was refused for its ticket (the cause of the intermittent `TestFullFlowWithGenericProvider` failure). It now gets `run-<ticket>`.
 - `acp tick` or `acp launch` running beside another launch could mark the new worker Blocked ("terminal lost"). Reconcile now judges only tickets that were Running before its terminal inventory.
@@ -14,6 +18,9 @@ All notable changes are listed here. Releases are tag-driven: pushing a tag `v*`
 - `install.sh` printed `(vX, pinnedvX)` for a pinned version.
 
 ### Changed
+- Pull-request CI skips drafts and runs the three-pass `cmd/acp` race check only after merge; CI bookkeeping jobs run on the 1-core `ubuntu-slim` runner at a third of the per-minute price ([ADR 0038](docs/ADR.md#0038-lean-pull-request-ci)).
+- All test data moved to the root `testdata/`, at the path of the package that uses it; `internal/archtest` rejects a `testdata` folder anywhere else ([ADR 0037](docs/ADR.md#0037-test-data-lives-in-the-root-testdata-folder)).
+- Ledger migration 6 adds an `activity` table; older ledgers upgrade on open.
 - Ledger migration 5 adds indexes on `events(ticket, ts)` and `deps(on_id)`.
 - Config, installer and update writes go through one atomic write that fsyncs the file and its directory; install state directories are 0700.
 - `install.sh` and `uninstall.sh` run from a `main` function, so a truncated download runs nothing (`scripts/test-truncation.sh`).
