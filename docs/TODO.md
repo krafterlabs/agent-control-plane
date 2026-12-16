@@ -41,6 +41,16 @@ Open, by who unblocks them:
 - [ ] **MCP front (rejected for now):** no evidence that agents fail or waste tokens with the CLI and the `acp-driver` skill. Revisit with transcripts that show it.
 - [ ] `waiting_input` stays until the next turn event after a permission is granted, and an interrupted turn stays `working` (`Interrupt` and `StopFailure` hooks are newer than some installed Claude versions).
 
+## Dashboard (0.6.0)
+
+Done: one-list layout, named screens, status filters, app and role columns, unassigned agents, role assignment, sub-agents in the tree, per-app Setup screen ([ADR 0046](ADR.md#0046-the-dashboard-is-one-list-with-named-screens)).
+
+Open:
+
+- [ ] Quota is shown only after `acp quota record`. Read it from the provider instead (Claude Code already knows its 5 hour and 7 day usage) so the status line fills itself in.
+- [ ] A running agent's folder is read from `/proc`, so on macOS its row shows the process id instead of the folder name.
+- [ ] Gemini CLI and Antigravity have no hooks ACP can use, so their sub-agents and busy/idle state are not tracked.
+
 ## Handoff
 
 For the next agent or person (Gemini, Claude or a human). Read [AGENTS.md](../AGENTS.md) first; it is the source of truth for rules.

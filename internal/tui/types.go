@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"charm.land/bubbles/v2/textinput"
-	"charm.land/bubbles/v2/viewport"
 
 	"acp/internal/types"
 )
@@ -15,10 +14,9 @@ type Mode int
 type Rect struct{ W, H int }
 
 type Frame struct {
-	Mode                  Mode
-	Agents, Queue, Health Rect
-	Detail                Rect
-	BodyH                 int
+	Mode         Mode
+	List, Detail Rect
+	BodyH        int
 }
 
 type (
@@ -45,10 +43,12 @@ type Model struct {
 	clock time.Time
 
 	w, h      int
-	focus     pane
-	sel       [3]string
+	sel       string
+	bucket    string
 	tab       int
+	scroll    int
 	detail    bool
+	picker    *Session
 	help      bool
 	view      string
 	notice    string
@@ -57,14 +57,12 @@ type Model struct {
 
 	snap       Snapshot
 	have       bool
-	agents     []row
-	agentsFor  string
-	agentsOK   bool
-	showAll    bool
+	rows       []row
+	rowsFor    string
+	rowsOK     bool
 	refreshErr error
 	loaded     map[string]Detail
 	loadErr    map[string]string
-	vp         viewport.Model
 	modal      *modal
 
 	Interval time.Duration
@@ -85,12 +83,27 @@ type Ticket struct {
 
 type Session struct {
 	ID, Role, Ticket, State string
+	App, Dir                string
+	PID                     int
+	Birth                   string
 }
 
 type SubSummary struct {
 	Parent               string
 	Running, Done, Stale int
 	Source               string
+	Subs                 []Sub
+}
+
+type Sub struct {
+	ID, State string
+	Since     time.Time
+}
+
+type AppStatus struct {
+	Name                 string
+	Found                bool
+	Roles, Skills, Hooks string
 }
 
 type Snapshot struct {
@@ -107,6 +120,7 @@ type Snapshot struct {
 	Installed []InstalledEntry
 	Usage     []UsageEntry
 	Versions  []VersionEntry
+	Apps      []AppStatus
 }
 
 type RouteEntry struct {
@@ -154,15 +168,19 @@ type CloseRequest struct {
 	ID, Attempt, Disposition, Reason string
 }
 
+type RoleRequest struct {
+	PID         int
+	Birth, Role string
+}
+
 type Actions interface {
 	Close(ctx context.Context, r CloseRequest) error
+	SetRole(ctx context.Context, r RoleRequest) error
 }
 
 type Theme struct {
 	Dark, NoColor, ASCII bool
 }
-
-type pane int
 
 type modal struct {
 	req     CloseRequest
@@ -178,6 +196,8 @@ type glyphs struct{ h, v, tl, tr, bl, br, sel, ell, tee, elbow string }
 
 type row struct {
 	Ticket
+	sess           Session
+	key, note      string
 	prefix         string
 	session, match bool
 }
@@ -189,7 +209,11 @@ type branch struct {
 }
 
 type forest struct {
-	all            bool
+	bucket         string
 	merged, parent map[string]string
 	kids           map[string][]Ticket
+	subs           map[string]SubSummary
+	now            time.Time
 }
+
+type columns struct{ name, role, app, model, age int }

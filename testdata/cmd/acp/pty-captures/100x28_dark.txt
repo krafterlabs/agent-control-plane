@@ -1,28 +1,28 @@
-┌─ [1] Agents (1) ─────────────────┐┌─ T5eae31129a Update docs ────────────────────────────────────┐
-│ 1 WAIT                           ││ [Status] Output Deps Log                                     │
-│  orchestrator  ext-629970… ended ││                                                              │
-│>   └─ WAIT  Update docs custom 1s││ State    WAIT [####-] reported                               │
-│                                  ││ Reason   -                                                   │
-│                                  ││ Activity unknown (no signal yet)                             │
-│                                  ││ Role     implementer                                         │
-│                                  ││ Provider custom                                              │
-│                                  ││ Model    any                                                 │
-│                                  ││ Effort   -                                                   │
-│                                  ││ Profile  gen                                                 │
-│                                  ││ Owner    ext-629970-7123916                                  │
-└──────────────────────────────────┘│ Scope    x/**                                                │
-┌─ [2] Queue (1) ──────────────────┐│ Attempt  att-6a3632fcaf · generation 1                       │
-│  WAIT  Package build           1s││ Started  1s ago                                              │
-│                                  ││ Updated  1s ago                                              │
-│                                  ││                                                              │
-│                                  ││                                                              │
-└──────────────────────────────────┘│                                                              │
-┌─ [3] Health ─────────────────────┐│                                                              │
-│ tmux · 0s ago                    ││                                                              │
-│ 2 WAIT                           ││                                                              │
-│ claude Unknown                   ││                                                              │
-│ codex Unknown                    ││                                                              │
-│ custom Unknown                   ││                                                              │
-│ gemini off                       ││                                                              │
-└──────────────────────────────────┘└──────────────────────────────────────────────────────────────┘
- Tab pane  ↑↓ select  x drop  f fail  [ ] tab  r refresh  ? help  q quit    acp dev · tmux · 0s ago
+ [1 Agents]  2 Graph   3 Setup   4 Config                                                   acp dev
+┌─ Agents ─────────────────────────────────────────────────────────────────────────────────────────┐
+│ [Active 2]  Done 0   Dropped 0   Failed 0   All 3                                                │
+│  STATUS  AGENT                                                                 APP          AGE  │
+│  ended  ext-860692-10096750  orchestrator                                                        │
+│> ├─ WAIT   Update docs                                                         custom       1s   │
+│  └─ WAIT   Package build                                                                    1s   │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+ quota not recorded (acp quota record claude 47)
+ Enter details  / filter  ↑↓ select  x drop  f fail  r refresh  ? help  q quit        tmux · 0s ago

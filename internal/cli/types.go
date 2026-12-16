@@ -32,6 +32,7 @@ type dashSource struct {
 	a      *app.App
 	usage  *usageCache
 	getenv func(string) string
+	scan   session.Scanner
 }
 
 type usageCache struct {

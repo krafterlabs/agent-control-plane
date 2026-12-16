@@ -49,7 +49,7 @@ func newModel(t testing.TB, snap Snapshot, th Theme, w, h int) (*Model, *fakeSrc
 	src, act := &fakeSrc{snap: snap, detail: map[string]Detail{}}, NewMockActions(gomock.NewController(t))
 	m := New(src, act, th)
 	m.Interval = 0
-	m.showAll = true
+	m.bucket = BUCKET_ALL
 	m.now = func() time.Time { return t0.Add(2 * time.Second) }
 	m.Update(tea.WindowSizeMsg{Width: w, Height: h})
 	m.Update(SnapshotMsg{Snap: snap})
@@ -98,6 +98,14 @@ func key(s string) tea.Msg {
 		return tea.KeyPressMsg{Code: tea.KeyDown}
 	case "up":
 		return tea.KeyPressMsg{Code: tea.KeyUp}
+	case "left":
+		return tea.KeyPressMsg{Code: tea.KeyLeft}
+	case "right":
+		return tea.KeyPressMsg{Code: tea.KeyRight}
+	case "pgdown":
+		return tea.KeyPressMsg{Code: tea.KeyPgDown}
+	case "pgup":
+		return tea.KeyPressMsg{Code: tea.KeyPgUp}
 	}
 	r := []rune(s)
 	return tea.KeyPressMsg{Code: r[0], Text: s}
@@ -164,7 +172,7 @@ func TestEmptyAndLoadingStates(t *testing.T) {
 	}
 	m.Update(SnapshotMsg{Snap: Snapshot{At: t0, Host: "tmux"}})
 	out := m.Render()
-	if !strings.Contains(out, "No tickets yet") || !strings.Contains(out, "none") {
+	if !strings.Contains(out, "No agents yet") || !strings.Contains(out, "acp launch") {
 		t.Errorf("empty state:\n%s", out)
 	}
 	for _, sz := range sizes {
@@ -216,25 +224,22 @@ func TestSelectionSurvivesRefreshReorderAndResize(t *testing.T) {
 
 func TestNavigationFilterAndQuit(t *testing.T) {
 	m, _, _ := newModel(t, sample(), Theme{NoColor: true}, 100, 28)
-	drive(m, key("tab"))
-	if m.focus != paneQueue {
-		t.Fatal("tab")
+	for _, step := range []struct{ key, want string }{{"tab", VIEW_GRAPH}, {"tab", VIEW_SETUP}, {"tab", VIEW_CONFIG}, {"tab", VIEW_AGENTS}, {"3", VIEW_SETUP}, {"1", VIEW_AGENTS}} {
+		drive(m, key(step.key))
+		if m.view != step.want {
+			t.Fatalf("after %s view is %q, want %q", step.key, m.view, step.want)
+		}
 	}
-	drive(m, key("3"))
-	if m.focus != paneHealth {
-		t.Fatal("jump")
-	}
-	drive(m, key("1"))
 	drive(m, key("/"))
 	for _, r := range "docs" {
 		drive(m, key(string(r)))
 	}
 	drive(m, key("enter"))
-	if l := m.list(paneAgents); len(l) != 1 || l[0].ID != "T2" {
+	if l := m.list(); len(l) != 1 || l[0].ID != "T2" {
 		t.Fatalf("filter: %+v", l)
 	}
 	drive(m, key("esc"))
-	if len(m.list(paneAgents)) != 4 {
+	if ticketCount(m.list()) != 6 {
 		t.Fatal("esc did not clear filter")
 	}
 	_, cmd := m.Update(key("q"))
@@ -251,7 +256,7 @@ func TestNarrowOneScreenAtATime(t *testing.T) {
 	}
 	drive(m, key("enter"))
 	out = m.Render()
-	if !strings.Contains(out, "Status") || strings.Contains(out, "[2] Queue") {
+	if !strings.Contains(out, "Status") || strings.Contains(out, "Update fixtures") {
 		t.Errorf("detail screen:\n%s", out)
 	}
 	drive(m, key("esc"))
@@ -300,19 +305,20 @@ func TestGuardedAction(t *testing.T) {
 	}
 }
 
-func TestDetailUnknownWhenUnreadable(t *testing.T) {
+func TestDetailSaysWhyOutputIsUnreadable(t *testing.T) {
 	m, src, _ := newModel(t, sample(), Theme{NoColor: true}, 100, 28)
-	src.detail["T1"] = Detail{OutputErr: "terminal gone"}
+	src.detail["T1"] = Detail{OutputErr: "permission denied"}
+	drive(m, key("enter"))
 	drive(m, key("]"))
-	if out := m.Render(); !strings.Contains(out, "Unknown: terminal gone") {
-		t.Errorf("unreadable output must show Unknown:\n%s", out)
+	if out := m.Render(); !strings.Contains(out, "Could not read this worker's terminal: permission denied") {
+		t.Errorf("unreadable output must say why:\n%s", out)
 	}
 	src.derr = errors.New("timeout")
 	delete(m.loaded, "T1")
 	drive(m, key("["))
 	drive(m, key("]"))
-	if out := m.Render(); !strings.Contains(out, "Unknown: timeout") {
-		t.Errorf("timeout must show Unknown:\n%s", out)
+	if out := m.Render(); !strings.Contains(out, "Could not load: timeout") {
+		t.Errorf("timeout must be shown:\n%s", out)
 	}
 }
 
@@ -339,12 +345,22 @@ func TestWideCharactersAndASCII(t *testing.T) {
 
 func TestNativeSubagentsNestedNotCounted(t *testing.T) {
 	m, _, _ := newModel(t, sample(), Theme{NoColor: true}, 100, 28)
-	if out := m.Render(); !strings.Contains(out, "1 running · 1 done") {
+	if out := m.Render(); !strings.Contains(out, "1 sub-agent finished") {
 		t.Errorf("native summary missing:\n%s", out)
 	}
-	if n := len(m.list(paneAgents)) + len(m.list(paneQueue)); n != 6 {
-		t.Errorf("native subagents changed row count: %d", n)
+	if n := ticketCount(m.list()); n != 6 {
+		t.Errorf("native subagents changed the ticket count: %d", n)
 	}
+}
+
+func ticketCount(rs []row) int {
+	n := 0
+	for _, r := range rs {
+		if !r.session && r.note == "" {
+			n++
+		}
+	}
+	return n
 }
 
 func bigSnapshot(n int) Snapshot {
@@ -386,12 +402,13 @@ func TestRenderCostBoundedByVisibleRows(t *testing.T) {
 
 func TestDepsShowsBothDirections(t *testing.T) {
 	m, _, _ := newModel(t, sample(), Theme{NoColor: true}, 100, 28)
-	drive(m, key("]"))
-	drive(m, key("]"))
+	for _, k := range []string{"enter", "]", "]"} {
+		drive(m, key(k))
+	}
 	if out := m.Render(); !strings.Contains(out, "Blocks:") || !strings.Contains(out, "T5 WAIT queued") {
 		t.Errorf("dependents missing:\n%s", out)
 	}
-	drive(m, key("2"))
+	m.sel = ticketKey("T5")
 	if out := m.Render(); !strings.Contains(out, "Waits for:") || !strings.Contains(out, "T1 HOLD blocked") {
 		t.Errorf("prerequisites missing:\n%s", out)
 	}
@@ -440,10 +457,8 @@ func TestDepsTransitiveChainMissingAndLease(t *testing.T) {
 		{ID: "C", State: "queued", Name: "leaf", Deps: []string{"B", "GONE"}, Reason: "write scope overlaps T9"},
 	}}
 	m, _, _ := newModel(t, snap, Theme{NoColor: true}, 100, 28)
-	drive(m, key("2"))
-	drive(m, key("down"))
-	drive(m, key("]"))
-	drive(m, key("]"))
+	m.sel = ticketKey("C")
+	m.detail, m.tab = true, 2
 	out := m.Render()
 	for _, want := range []string{"Waits for:", "  B STALE stale", "    A FAIL failed", "  GONE MISSING", "Lease blocker: write scope overlaps T9"} {
 		if !strings.Contains(out, want) {
@@ -453,9 +468,9 @@ func TestDepsTransitiveChainMissingAndLease(t *testing.T) {
 
 	cyc := Snapshot{At: t0, Host: "x", Tickets: []Ticket{{ID: "X", State: "queued", Deps: []string{"Y"}}, {ID: "Y", State: "queued", Deps: []string{"X"}}}}
 	m2, _, _ := newModel(t, cyc, Theme{NoColor: true}, 100, 28)
+	m2.detail, m2.tab = true, 2
+	_ = m2.Render()
 	drive(m2, key("2"))
-	drive(m2, key("]"))
-	drive(m2, key("]"))
 	_ = m2.Render()
 }
 
@@ -465,6 +480,7 @@ func TestTerminalEscapesInDataAreNeutralized(t *testing.T) {
 	s.Tickets[0].Reason = "line1\nline2\x08\x7f"
 	m, src, _ := newModel(t, s, Theme{NoColor: true}, 100, 28)
 	src.detail["T1"] = Detail{Output: "ok\x1b[2Jcleared\x1b]52;c;SGVsbG8=\x07 done", Log: []string{"x\x1b[31m"}}
+	drive(m, key("enter"))
 	drive(m, key("]"))
 	for i := 0; i < 2; i++ {
 		drive(m, tea.WindowSizeMsg{Width: 100, Height: 28})
@@ -483,12 +499,12 @@ func TestTerminalEscapesInDataAreNeutralized(t *testing.T) {
 	}
 }
 
-func TestHealthShowsQuotaAndUnknown(t *testing.T) {
+func TestStatusLineShowsRecordedQuotaOnly(t *testing.T) {
 	s := sample()
 	s.Quota = []QuotaEntry{{Provider: "claude", Percent: 31, Known: true}, {Provider: "codex"}, {Provider: "bad\x1b[2J", Percent: 5, Known: true}}
 	m, _, _ := newModel(t, s, Theme{NoColor: true}, 140, 40)
 	out := m.Render()
-	if !strings.Contains(out, "claude 31%") || !strings.Contains(out, "codex Unknown") || strings.ContainsRune(out, '\x1b') {
+	if !strings.Contains(out, "claude 31%") || strings.Contains(out, "codex Unknown") || strings.ContainsRune(out, '\x1b') {
 		t.Errorf("quota line:\n%s", out)
 	}
 }
@@ -526,7 +542,7 @@ func TestColorCodingDistinguishesMeaning(t *testing.T) {
 	if low == "" || low == mid || mid == high || low == high {
 		t.Errorf("quota severity colors must differ: %q %q %q", low, mid, high)
 	}
-	if k, d := sgr(out, "Tab"), sgr(out, "pane"); k == "" || k == d {
+	if k, d := sgr(out, "Enter"), sgr(out, "details"); k == "" || k == d {
 		t.Errorf("hint keys must stand out from their descriptions: %q vs %q", k, d)
 	}
 }
@@ -569,13 +585,8 @@ func TestEveryTicketStateHasItsOwnLabel(t *testing.T) {
 func TestDroppedTicketsAreCountedAsDropNotStale(t *testing.T) {
 	ts := []Ticket{{ID: "T1", State: "dropped"}, {ID: "T2", State: "dropped"}}
 	m, _, _ := newModel(t, Snapshot{At: t0, Host: "tmux", Tickets: ts}, Theme{NoColor: true}, 140, 40)
-	for name, got := range map[string]string{
-		"health": strings.Join(m.healthLines(60, 10), "\n"),
-		"agents": m.agentsSummary(m.list(paneAgents), 60),
-	} {
-		if !strings.Contains(got, "2 DROP") || strings.Contains(got, "STALE") {
-			t.Errorf("%s summary:\n%s", name, got)
-		}
+	if out := m.Render(); !strings.Contains(out, "Dropped 2") || strings.Contains(out, "STALE") {
+		t.Errorf("dropped tickets must be counted as dropped:\n%s", out)
 	}
 }
 
@@ -609,22 +620,22 @@ func TestRowShowsStateProviderModelEffort(t *testing.T) {
 			row = l
 		}
 	}
-	if !strings.Contains(row, "RUN") || !strings.Contains(row, "Claude/sonnet medium") {
+	if !strings.Contains(row, "RUN") || !strings.Contains(row, "Claude") || !strings.Contains(row, "sonnet medium") {
 		t.Fatalf("row lacks state word or provider/model effort:\n%s", out)
 	}
 }
 
 func TestDetailShowsProviderModelEffortProfileScope(t *testing.T) {
 	m, _, _ := newModel(t, sample(), Theme{NoColor: true}, 140, 40)
-	drive(m, key("1"))
-	for _, want := range []string{"Provider Codex", "Model    gpt-5.1-codex-max-extra-long-name", "Effort   high", "Profile  review", "Scope    handoffs/**", "State    HOLD"} {
+	drive(m, key("enter"))
+	for _, want := range []string{"App      Codex", "Model    gpt-5.1-codex-max-extra-long-name", "Effort   high", "Profile  review", "Scope    handoffs/**", "State    HOLD"} {
 		if !strings.Contains(m.Render(), want) {
 			t.Fatalf("detail lacks %q:\n%s", want, m.Render())
 		}
 	}
 }
 
-func TestModelTruncatesFirstAndNeverOverflows(t *testing.T) {
+func TestModelColumnIsDroppedFirstAndRowsNeverOverflow(t *testing.T) {
 	for _, sz := range sizes {
 		m, _, _ := newModel(t, sample(), Theme{NoColor: true}, sz[0], sz[1])
 		for _, l := range strings.Split(m.Render(), "\n") {
@@ -635,31 +646,20 @@ func TestModelTruncatesFirstAndNeverOverflows(t *testing.T) {
 	}
 	m, _, _ := newModel(t, sample(), Theme{NoColor: true}, 100, 28)
 	out := m.Render()
-	if !strings.Contains(out, "HOLD") || !strings.Contains(out, "Codex/gp") || !strings.Contains(out, "high") {
-		t.Fatalf("narrow row must keep state, provider and effort and cut the model:\n%s", out)
-	}
-	if strings.Contains(strings.Split(out, "\n")[2], "gpt-5.1-codex-max-extra-long-name") {
-		t.Fatalf("model not truncated in row:\n%s", out)
+	if !strings.Contains(out, "HOLD") || !strings.Contains(out, "Codex") || strings.Contains(out, "MODEL") {
+		t.Fatalf("a 100 column list keeps state and app and drops the model:\n%s", out)
 	}
 }
 
-func TestArrowKeysMoveAcrossPanesAndInFilterMode(t *testing.T) {
+func TestArrowKeysMoveThroughTheListAndInFilterMode(t *testing.T) {
 	m, _, _ := newModel(t, sample(), Theme{NoColor: true}, 100, 28)
-	for i := 0; i < 4; i++ {
-		drive(m, key("down"))
+	for _, step := range []struct{ key, want string }{{"down", "T2"}, {"down", "T5"}, {"down", "T6"}, {"down", "T3"}, {"up", "T6"}} {
+		drive(m, key(step.key))
+		if got, _ := m.selected(); got.ID != step.want {
+			t.Fatalf("after %s selected %s, want %s", step.key, got.ID, step.want)
+		}
 	}
-	if got, _ := m.selected(); got.ID != "T5" || m.focus != paneQueue {
-		t.Fatalf("down past the last agent must enter the queue, got %s focus %d", got.ID, m.focus)
-	}
-	drive(m, key("up"))
-	if got, _ := m.selected(); got.ID != "T4" || m.focus != paneAgents {
-		t.Fatalf("up must return to the agents, got %s focus %d", got.ID, m.focus)
-	}
-	drive(m, key("3"))
-	drive(m, key("down"))
-	if got, _ := m.selected(); got.ID != "T1" || m.focus != paneAgents {
-		t.Fatalf("down on Health must select the first row, got %s focus %d", got.ID, m.focus)
-	}
+	m.sel = ""
 	drive(m, key("/"))
 	drive(m, key("down"))
 	if got, _ := m.selected(); got.ID != "T2" {
@@ -670,16 +670,16 @@ func TestArrowKeysMoveAcrossPanesAndInFilterMode(t *testing.T) {
 	}
 }
 
-func TestVersionShownInFooterAndNeverWraps(t *testing.T) {
+func TestVersionShownInHeaderAndNeverWraps(t *testing.T) {
 	for _, c := range []struct{ ver, want string }{{"0.3.0", "acp v0.3.0"}, {"v0.3.0", "acp v0.3.0"}, {"dev", "acp dev"}, {"", "acp dev"}} {
 		for _, th := range []Theme{{NoColor: true}, {NoColor: true, ASCII: true}} {
 			s := sample()
 			s.Version = c.ver
 			m, _, _ := newModel(t, s, th, 100, 28)
 			lines := strings.Split(m.Render(), "\n")
-			last := lines[len(lines)-1]
-			if !strings.Contains(last, c.want) || strings.ContainsRune(m.Render(), '\x1b') {
-				t.Fatalf("%q: footer lacks %q: %q", c.ver, c.want, last)
+			top := lines[0]
+			if !strings.Contains(top, c.want) || strings.ContainsRune(m.Render(), '\x1b') {
+				t.Fatalf("%q: header lacks %q: %q", c.ver, c.want, top)
 			}
 		}
 	}
@@ -696,64 +696,44 @@ func TestVersionShownInFooterAndNeverWraps(t *testing.T) {
 				t.Fatalf("%v overflow: %q", sz, l)
 			}
 		}
-		if !strings.Contains(m.Render(), "acp v0.3.0") {
+		if sz[0] >= 70 && !strings.Contains(m.Render(), "acp v0.3.0") {
 			t.Fatalf("%v lost the version:\n%s", sz, m.Render())
 		}
 	}
 }
 
-func TestTerminalTicketsStayInTheAgentsPaneAfterLiveOnes(t *testing.T) {
+func TestFinishedTicketsComeAfterLiveOnes(t *testing.T) {
 	s := sample()
+	s.Native = nil
 	s.Tickets = append(s.Tickets,
 		Ticket{ID: "T7", State: "dropped", Name: "Dropped one", Role: "implementer"},
 		Ticket{ID: "T8", State: "uncertain", Name: "Lost process", Role: "implementer", Provider: "Claude"})
 	m, _, _ := newModel(t, s, Theme{NoColor: true}, 100, 40)
 	var ids []string
-	for _, r := range m.list(paneAgents) {
+	for _, r := range m.list() {
 		ids = append(ids, r.ID)
 	}
-	if got := strings.Join(ids, " "); got != "T1 T2 T8 T3 T4 T7" {
-		t.Fatalf("agents rows %s, want live tickets then finished ones", got)
-	}
-	ids = nil
-	for _, r := range m.list(paneQueue) {
-		ids = append(ids, r.ID)
-	}
-	if got := strings.Join(ids, " "); got != "T5 T6" {
-		t.Fatalf("queue rows %s, want T5 T6", got)
+	if got := strings.Join(ids, " "); got != "T1 T2 T5 T6 T8 T3 T4 T7" {
+		t.Fatalf("rows %s, want live tickets then finished ones", got)
 	}
 	drive(m, key("/"))
 	for _, r := range "dropped" {
 		drive(m, key(string(r)))
 	}
-	if l := m.list(paneAgents); len(l) != 1 || l[0].ID != "T7" {
+	if l := m.list(); len(l) != 1 || l[0].ID != "T7" {
 		t.Fatalf("filter must reach finished tickets: %+v", l)
 	}
 }
 
-func TestHealthListsEveryProviderOnItsOwnLine(t *testing.T) {
+func TestConfigListsEveryProvidersQuota(t *testing.T) {
 	s := sample()
 	s.Quota = []QuotaEntry{{Provider: "agy"}, {Provider: "claude", Percent: 31, Known: true}, {Provider: "codex", Off: true}}
 	m, _, _ := newModel(t, s, Theme{NoColor: true}, 100, 28)
+	drive(m, key("4"))
 	out := m.Render()
-	for _, want := range []string{"agy Unknown", "claude 31%", "codex off"} {
-		n := 0
-		for _, l := range strings.Split(out, "\n") {
-			if strings.Contains(l, want) {
-				n++
-				if strings.Contains(l, "claude 31%") && strings.Contains(l, "agy Unknown") {
-					t.Fatalf("providers share a line:\n%s", out)
-				}
-			}
-		}
-		if n != 1 {
-			t.Fatalf("%q appears %d times:\n%s", want, n, out)
-		}
-	}
-	m, _, _ = newModel(t, s, Theme{NoColor: true}, 40, 12)
-	for _, l := range strings.Split(m.Render(), "\n") {
-		if strWidth(l) > 40 {
-			t.Fatalf("overflow: %q", l)
+	for _, want := range []string{"agy        not recorded", "claude     31%", "codex      off"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("%q missing:\n%s", want, out)
 		}
 	}
 }
@@ -773,7 +753,12 @@ func TestStageMeterAgentsSummaryElapsedAndHelpLegend(t *testing.T) {
 	}
 	m, _, _ := newModel(t, sample(), Theme{NoColor: true}, 140, 40)
 	out := m.Render()
-	for _, want := range []string{"1 RUN · 1 HOLD", "HOLD [##---] blocked", "Started  45s ago", "Updated  10s ago", "3m"} {
+	if !strings.Contains(out, "3m") {
+		t.Fatalf("list lacks the elapsed time:\n%s", out)
+	}
+	drive(m, key("enter"))
+	out = m.Render()
+	for _, want := range []string{"HOLD [##---] blocked", "Started  45s ago", "Updated  10s ago"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("missing %q:\n%s", want, out)
 		}

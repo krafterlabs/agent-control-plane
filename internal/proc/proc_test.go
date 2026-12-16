@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"runtime"
 	"slices"
 	"testing"
 	"time"
@@ -99,5 +100,19 @@ func TestParseProcArgs(t *testing.T) {
 		if _, err := parseProcArgs(b); err == nil {
 			t.Errorf("%s: accepted a malformed record", name)
 		}
+	}
+}
+
+func TestCwdIsThisDirectoryOrUnknown(t *testing.T) {
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := wd
+	if runtime.GOOS != "linux" {
+		want = ""
+	}
+	if got := Cwd(os.Getpid()); got != want {
+		t.Fatalf("Cwd = %q, want %q", got, want)
 	}
 }

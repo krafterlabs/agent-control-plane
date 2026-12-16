@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -15,57 +16,79 @@ func (m *Model) View() tea.View {
 func (m *Model) Render() string {
 	w, h := max(m.w, 1), max(m.h, 1)
 	f := Layout(w, h, m.detail)
+	if f.Mode == ModeTiny {
+		return m.frame(m.tinyBody(w, f.BodyH), f.BodyH, w, nil)
+	}
 	var body []string
 	switch {
-	case f.Mode == ModeTiny:
-		body = m.tinyBody(w, f.BodyH)
-	case m.view != "":
+	case m.view != VIEW_AGENTS:
 		body = m.altView(w, f.BodyH)
-	case f.Mode == ModeNarrow:
-		if m.detail {
-			body = m.theme.box(w, f.BodyH, m.detailTitle(), m.detailLines(w-2, f.BodyH-2), true)
-		} else {
-			body = m.paneBox(m.focus, w, f.BodyH)
-		}
+	case f.List.W == 0:
+		body = m.theme.box(w, f.BodyH, m.detailTitle(), m.detailLines(w-2, f.BodyH-2), true)
+	case f.Detail.W == 0:
+		body = m.listBox(w, f.BodyH)
 	default:
-		m.growHealth(&f)
-		left := m.paneBox(paneAgents, f.Agents.W, f.Agents.H)
-		if f.Queue.H > 0 {
-			left = append(left, m.paneBox(paneQueue, f.Queue.W, f.Queue.H)...)
-		}
-		left = append(left, m.paneBox(paneHealth, f.Health.W, f.Health.H)...)
-		right := m.theme.box(f.Detail.W, f.Detail.H, m.detailTitle(), m.detailLines(f.Detail.W-2, f.Detail.H-2), false)
-		body = joinH(left, right, f.Agents.W, f.Detail.W)
+		right := m.theme.box(f.Detail.W, f.Detail.H, m.detailTitle(), m.detailLines(f.Detail.W-2, f.Detail.H-2), true)
+		body = joinH(m.listBox(f.List.W, f.List.H), right, f.List.W, f.Detail.W)
 	}
-	for len(body) < f.BodyH {
+	return m.frame(body, f.BodyH, w, []string{m.viewBar(w), m.statusLine(w)})
+}
+
+func (m *Model) frame(body []string, bodyH, w int, chrome []string) string {
+	for len(body) < bodyH {
 		body = append(body, "")
 	}
-	body = body[:f.BodyH]
+	body = body[:bodyH]
 	switch {
 	case m.modal != nil:
 		body = overlay(body, m.modalBox(), w)
+	case m.picker != nil:
+		body = overlay(body, m.pickerBox(), w)
 	case m.help:
 		body = overlay(body, m.helpBox(), w)
 	}
-	lines := make([]string, 0, h)
-	for _, l := range body {
+	var all []string
+	if len(chrome) == 2 {
+		all = append(append([]string{chrome[0]}, body...), chrome[1])
+	} else {
+		all = body
+	}
+	lines := make([]string, 0, len(all)+1)
+	for _, l := range all {
 		lines = append(lines, fit(l, w, ""))
 	}
 	lines = append(lines, m.footer(w))
 	return strings.Join(lines, "\n")
 }
 
-var paneTitles = [3]string{"[1] Agents", "[2] Queue", "[3] Health"}
+func (m *Model) viewBar(w int) string {
+	var parts []string
+	for i, v := range VIEWS {
+		s := fmt.Sprintf("%d %s", i+1, v.title)
+		if v.key == m.view {
+			s = m.theme.Paint("FOCUS", "["+s+"]")
+		} else {
+			s = " " + s + " "
+		}
+		parts = append(parts, s)
+	}
+	left := " " + strings.Join(parts, " ")
+	right := m.versionLabel()
+	if gap := w - strWidth(left) - strWidth(right) - 1; gap > 0 {
+		left += strings.Repeat(" ", gap) + right
+	}
+	return fit(left, w, m.theme.glyphs().ell)
+}
 
 func (m *Model) tinyBody(w, h int) []string {
 	out := []string{" " + m.versionLabel()}
 	if !m.have {
 		out = append(out, " loading...")
-	} else if t, ok := m.selected(); ok {
-		word, tok := Label(t.State)
-		out = append(out, " > "+m.theme.Paint(tok, word)+" "+t.ID+" "+t.Name)
-		if h > 2 && t.Reason != "" {
-			out = append(out, " "+t.Reason)
+	} else if r, ok := m.selected(); ok {
+		word, tok := Label(r.State)
+		out = append(out, " > "+m.theme.Paint(tok, word)+" "+r.ID+" "+r.Name)
+		if h > 2 && r.Reason != "" {
+			out = append(out, " "+r.Reason)
 		}
 	} else {
 		out = append(out, " no tickets")
@@ -81,17 +104,4 @@ func (m *Model) dot() string {
 		return "-"
 	}
 	return "·"
-}
-
-func (m *Model) growHealth(f *Frame) {
-	need := len(m.healthLines(f.Health.W-2, 1<<30)) - (f.Health.H - 2)
-	for _, h := range []*int{&f.Queue.H, &f.Agents.H} {
-		if need <= 0 || *h == 0 {
-			continue
-		}
-		take := min(need, max(*h-4, 0))
-		*h -= take
-		f.Health.H += take
-		need -= take
-	}
 }

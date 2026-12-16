@@ -64,3 +64,11 @@ func pids() ([]int, error) {
 	}
 	return out, nil
 }
+
+func cwd(pid int) string {
+	d, err := os.Readlink(fmt.Sprintf("/proc/%d/cwd", pid))
+	if err != nil {
+		return ""
+	}
+	return d
+}

@@ -20,18 +20,29 @@ func (m *Model) hintItems() (head, tail []string) {
 		return []string{"type to filter", "Enter keep", "Esc clear"}, nil
 	case m.modal != nil:
 		return []string{"Enter confirm", "Esc cancel"}, nil
+	case m.picker != nil:
+		return []string{"o orchestrator", "d driver", "n no role", "Esc cancel"}, nil
 	case m.help:
 		return nil, []string{"? close"}
 	}
-	sel := "↑↓ select"
+	tail = []string{"? help", "q quit"}
+	ud := "↑↓ select"
 	if m.theme.ASCII {
-		sel = "Up/Down select"
+		ud = "Up/Down select"
 	}
-	head = []string{"Tab pane", sel, "[ ] tab", "r refresh", "/ filter"}
-	if m.focus != paneHealth {
-		head = []string{"Tab pane", sel, "x drop", "f fail", "[ ] tab", "r refresh", "/ filter"}
+	switch {
+	case m.view != VIEW_AGENTS:
+		return []string{"Esc back", "PgDn scroll"}, tail
+	case m.detail:
+		return []string{"Esc close", "[ ] tab", "PgDn scroll", ud}, tail
 	}
-	return head, []string{"? help", "q quit"}
+	head = []string{"Enter details", "/ filter", ud}
+	if r, ok := m.selected(); ok && r.session {
+		head = append(head, "R role")
+	} else if ok && !terminalState(r.State) {
+		head = append(head, "x drop", "f fail")
+	}
+	return append(head, "r refresh"), tail
 }
 
 func (m *Model) hints(avail int) string {
@@ -72,16 +83,7 @@ func (m *Model) footer(w int) string {
 	case m.refreshErr != nil:
 		right = m.theme.Paint("STALE", "STALE") + " refresh failed " + m.age()
 	case m.have:
-		ver := m.versionLabel()
-		for _, r := range []string{ver + " " + m.dot() + " " + m.snap.Host + " " + m.dot() + " " + m.age(), ver + " " + m.dot() + " " + m.age()} {
-			right = r
-			if strWidth(r)+17 <= w {
-				break
-			}
-		}
-		if strWidth(right)+17 > w {
-			right = ver
-		}
+		right = m.snap.Host + " " + m.dot() + " " + m.age()
 	}
 	left := " " + m.hints(w-strWidth(right)-4)
 	gap := max(w-strWidth(left)-strWidth(right)-1, 1)

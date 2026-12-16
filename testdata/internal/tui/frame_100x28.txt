@@ -1,28 +1,28 @@
-┌─ [1] Agents (4) ─────────────────┐┌─ T1 Verify release ──────────────────────────────────────────┐
-│ 1 RUN · 1 HOLD · 1 FAIL · 1 DONE ││ [Status] Output Deps Log                                     │
-│> HOLD  Verify re… Codex/gpt-… 45s││                                                              │
-│  RUN   Update do… Claude/son… 12s││ State    HOLD [##---] blocked                                │
-│  DONE  Review config       Cursor││ Reason   permission request · 45s                            │
-│  FAIL  Lint fixtures       Gemini││ Role     reviewer                                            │
-│                                  ││ Provider Codex                                               │
-│                                  ││ Model    gpt-5.1-codex-max-extra-long-name                   │
-│                                  ││ Effort   high                                                │
-│                                  ││ Profile  review                                              │
-│                                  ││ Owner    orch                                                │
-│                                  ││ Scope    handoffs/**                                         │
-└──────────────────────────────────┘│ Attempt  att-1 · generation 2                                │
-┌─ [2] Queue (2) ──────────────────┐│ Started  45s ago                                             │
-│  WAIT  Package build           3m││ Updated  10s ago                                             │
-│  WAIT  Update fixtures           ││ Native   1 running · 1 done · 0 stale (provider hook events) │
-│                                  ││                                                              │
-│                                  ││                                                              │
-│                                  ││                                                              │
-│                                  ││                                                              │
-│                                  ││                                                              │
-└──────────────────────────────────┘│                                                              │
-┌─ [3] Health ─────────────────────┐│                                                              │
-│ tmux · 2s ago                    ││                                                              │
-│ 1 RUN · 2 WAIT · 1 HOLD · 1 FAIL ││                                                              │
-│ 1 DONE                           ││                                                              │
-└──────────────────────────────────┘└──────────────────────────────────────────────────────────────┘
- Tab pane  ↑↓ select  x drop  f fail  [ ] tab  r refresh  ? help  q quit    acp dev · tmux · 2s ago 
+ [1 Agents]  2 Graph   3 Setup   4 Config                                                   acp dev 
+┌─ Agents ─────────────────────────────────────────────────────────────────────────────────────────┐
+│  Active 4   Done 1   Dropped 0   Failed 1  [All 6]                                               │
+│  STATUS  AGENT                                                                 APP          AGE  │
+│> HOLD   Verify release                                                         Codex        45s  │
+│  └─ 1 sub-agent finished                                                                         │
+│  RUN    Update docs                                                            Claude       12s  │
+│  WAIT   Package build                                                                       3m   │
+│  WAIT   Update fixtures                                                                          │
+│  DONE   Review config                                                          Cursor            │
+│  FAIL   Lint fixtures                                                          Gemini            │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+                                                                                                    
+ Enter details  / filter  ↑↓ select  x drop  f fail  r refresh  ? help  q quit        tmux · 2s ago 

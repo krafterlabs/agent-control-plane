@@ -22,3 +22,8 @@ type Scanner interface {
 	Proc
 	Pids() ([]int, error)
 }
+
+type Running struct {
+	PID        int
+	Birth, App string
+}

@@ -14,12 +14,12 @@ func TestGraphAndConfigViews(t *testing.T) {
 
 	drive(m, key("g"))
 	gOut := m.Render()
-	if !strings.Contains(gOut, "Graph") || !strings.Contains(gOut, "Layer 0") || !strings.Contains(gOut, "Layer 1") || !strings.Contains(gOut, "<- T1") {
+	if !strings.Contains(gOut, "Graph") || !strings.Contains(gOut, "Verify release") || !strings.Contains(gOut, "└─ WAIT  Package build") {
 		t.Fatalf("graph view mismatch:\n%s", gOut)
 	}
 	drive(m, key("c"))
 	cOut := m.Render()
-	if !strings.Contains(cOut, "Config") || !strings.Contains(cOut, "implementer") || !strings.Contains(cOut, "balanced") || !strings.Contains(cOut, "v0.4.0") {
+	if !strings.Contains(cOut, "Config") || !strings.Contains(cOut, "implementer") || !strings.Contains(cOut, "balanced") {
 		t.Fatalf("config view mismatch:\n%s", cOut)
 	}
 	drive(m, key("esc"))

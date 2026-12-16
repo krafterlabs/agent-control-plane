@@ -46,11 +46,17 @@ func cleanSnapshot(s Snapshot) Snapshot {
 	}
 	out.Sessions = make([]Session, len(s.Sessions))
 	for i, x := range s.Sessions {
-		out.Sessions[i] = Session{ID: clean(x.ID, false), Role: clean(x.Role, false), Ticket: clean(x.Ticket, false), State: clean(x.State, false)}
+		out.Sessions[i] = Session{ID: clean(x.ID, false), Role: clean(x.Role, false), Ticket: clean(x.Ticket, false), State: clean(x.State, false),
+			App: clean(x.App, false), Dir: clean(x.Dir, false), PID: x.PID, Birth: clean(x.Birth, false)}
 	}
 	out.Native = make([]SubSummary, len(s.Native))
 	for i, n := range s.Native {
 		n.Parent, n.Source = clean(n.Parent, false), clean(n.Source, false)
+		subs := make([]Sub, len(n.Subs))
+		for j, s := range n.Subs {
+			subs[j] = Sub{ID: clean(s.ID, false), State: clean(s.State, false), Since: s.Since}
+		}
+		n.Subs = subs
 		out.Native[i] = n
 	}
 	out.Routes = make([]RouteEntry, len(s.Routes))
@@ -70,6 +76,10 @@ func cleanSnapshot(s Snapshot) Snapshot {
 	for i, v := range s.Versions {
 		v.Name, v.Version = clean(v.Name, false), clean(v.Version, false)
 		out.Versions[i] = v
+	}
+	out.Apps = make([]AppStatus, len(s.Apps))
+	for i, a := range s.Apps {
+		out.Apps[i] = AppStatus{Name: clean(a.Name, false), Found: a.Found, Roles: clean(a.Roles, false), Skills: clean(a.Skills, false), Hooks: clean(a.Hooks, false)}
 	}
 	return out
 }

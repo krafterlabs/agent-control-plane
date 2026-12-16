@@ -7,4 +7,4 @@
                                         
                                         
                                         
- ? help  q quit acp dev · tmux · 2s ago 
+ ? help  q quit           tmux · 2s ago 

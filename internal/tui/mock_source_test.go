@@ -107,3 +107,17 @@ func (mr *MockActionsMockRecorder) Close(ctx, r any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Close", reflect.TypeOf((*MockActions)(nil).Close), ctx, r)
 }
+
+// SetRole mocks base method.
+func (m *MockActions) SetRole(ctx context.Context, r RoleRequest) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetRole", ctx, r)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetRole indicates an expected call of SetRole.
+func (mr *MockActionsMockRecorder) SetRole(ctx, r any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetRole", reflect.TypeOf((*MockActions)(nil).SetRole), ctx, r)
+}

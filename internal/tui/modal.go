@@ -28,17 +28,17 @@ func prefix(ls []string) []string {
 
 func (m *Model) helpBox() []string {
 	lines := []string{
-		"Tab / Shift-Tab  next / previous pane",
-		"1 2 3            jump to pane",
-		"Up Down j k      select",
-		"Enter            open detail (narrow screens)",
-		"[ ]              previous / next detail tab",
-		"/                filter   Esc clears",
-		"a                show / hide finished tickets",
-		"x f              drop / fail selected (asks first)",
-		"g c              graph / config view",
-		"r                refresh now",
-		"?                this help   q quit",
+		"1 2 3 4   Agents, Graph, Setup, Config   (Tab cycles)",
+		"Up Down   select an agent or ticket",
+		"Left Right  Active, Done, Dropped, Failed, All",
+		"Enter     open details   Esc closes them",
+		"[ ]       Status, Output, Deps, Log in the details",
+		"PgUp PgDn scroll details and long screens",
+		"/         filter by name, app, role, folder or state",
+		"a         jump between Active and All",
+		"R         give the selected agent a role, or remove it",
+		"x f       drop / fail the selected ticket (asks first)",
+		"r         refresh now   ?  this help   q  quit",
 		"",
 		"Colors:",
 		"  " + m.theme.Paint("RUN", "RUN") + " running / ok    " + m.theme.Paint("WAIT", "WAIT") + " queued / warn",
@@ -52,4 +52,23 @@ func (m *Model) helpBox() []string {
 		w = max(w, strWidth(l))
 	}
 	return m.theme.box(min(w+4, max(m.w-2, 10)), len(lines)+2, "Keys", prefix(lines), true)
+}
+
+func (m *Model) pickerBox() []string {
+	s := *m.picker
+	lines := []string{
+		m.kv("Agent", sessionName(s)),
+		m.kv("Now", orDash(s.Role)),
+		"",
+		m.theme.Key("o") + "  orchestrator   plans work and launches other agents",
+		m.theme.Key("d") + "  driver         does a task it is given and reports back",
+		m.theme.Key("n") + "  no role        remove it from ACP",
+		"",
+		"Esc cancel",
+	}
+	w := 0
+	for _, l := range lines {
+		w = max(w, strWidth(l))
+	}
+	return m.theme.box(min(w+4, max(m.w-2, 10)), len(lines)+2, "Role for "+appName(s.App), prefix(lines), true)
 }

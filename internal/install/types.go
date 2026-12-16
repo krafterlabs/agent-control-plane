@@ -54,6 +54,10 @@ type InstalledInfo struct {
 	Stale      bool
 }
 
+type AppInfo struct {
+	Name, Roles, Skills, Hooks string
+}
+
 type Action struct {
 	Op     string
 	Rel    string

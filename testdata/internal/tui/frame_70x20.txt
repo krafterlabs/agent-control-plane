@@ -1,20 +1,20 @@
-┌─ [1] Agents (4) ─────────┐┌─ T1 Verify release ────────────────────┐
-│ 1 RUN · 1 HOLD · 1 FAIL …││ [Status] Output Deps Log               │
-│> HOLD  Verify release 45s││                                        │
-│  RUN   Update docs    12s││ State    HOLD [##---] blocked          │
-│  DONE  Review config     ││ Reason   permission request · 45s      │
-│  FAIL  Lint fixtures     ││ Role     reviewer                      │
-│                          ││ Provider Codex                         │
-│                          ││ Model    gpt-5.1-codex-max-extra-long-…│
-└──────────────────────────┘│ Effort   high                          │
-┌─ [2] Queue (2) ──────────┐│ Profile  review                        │
-│  WAIT  Package build   3m││ Owner    orch                          │
-│  WAIT  Update fixtures   ││ Scope    handoffs/**                   │
-│                          ││ Attempt  att-1 · generation 2          │
-└──────────────────────────┘│ Started  45s ago                       │
-┌─ [3] Health ─────────────┐│ Updated  10s ago                       │
-│ tmux · 2s ago            ││ Native   1 running · 1 done · 0 stale …│
-│ 1 RUN · 2 WAIT · 1 HOLD  ││                                        │
-│ 1 FAIL · 1 DONE          ││                                        │
-└──────────────────────────┘└────────────────────────────────────────┘
- Tab pane  ↑↓ select  x drop  ? help  q quit  acp dev · tmux · 2s ago 
+ [1 Agents]  2 Graph   3 Setup   4 Config                     acp dev 
+┌─ Agents ───────────────────────────────────────────────────────────┐
+│  Active 4   Done 1   Dropped 0   Failed 1  [All 6]                 │
+│  STATUS  AGENT                                                AGE  │
+│> HOLD   Verify release                                        45s  │
+│  └─ 1 sub-agent finished                                           │
+│  RUN    Update docs                                           12s  │
+│  WAIT   Package build                                         3m   │
+│  WAIT   Update fixtures                                            │
+│  DONE   Review config                                              │
+│  FAIL   Lint fixtures                                              │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+│                                                                    │
+└────────────────────────────────────────────────────────────────────┘
+                                                                      
+ Enter details  / filter  ↑↓ select  ? help  q quit     tmux · 2s ago 

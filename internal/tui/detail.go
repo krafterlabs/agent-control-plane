@@ -6,39 +6,79 @@ import (
 	"strings"
 	"time"
 
+	"github.com/charmbracelet/x/ansi"
+
 	"acp/internal/constants"
 )
 
 func (m *Model) detailTitle() string {
-	if t, ok := m.selected(); ok {
-		n := t.Name
-		if n == "" {
-			n = t.Role
-		}
-		return t.ID + " " + n
+	r, ok := m.selected()
+	switch {
+	case !ok:
+		return "Detail"
+	case r.session:
+		return appName(r.Provider) + " " + sessionName(r.sess)
+	case r.Name == "":
+		return r.ID + " " + r.Role
 	}
-	return "Detail"
+	return r.ID + " " + r.Name
 }
 
 func (m *Model) detailLines(w, h int) []string {
-	t, ok := m.selected()
+	r, ok := m.selected()
 	if !ok {
-		msg := " Select a ticket"
-		if !m.have {
-			msg = " loading..."
-		} else if len(m.snap.Tickets) == 0 {
-			msg = " No tickets yet. Launch work with: acp launch ROLE --text ..."
-		}
-		return []string{m.theme.Muted(msg)}
+		return []string{m.theme.Muted(" Nothing selected. Esc goes back.")}
 	}
-	lines := []string{m.tabBar(), ""}
-	for _, l := range strings.Split(m.tabText(t), "\n") {
-		lines = append(lines, " "+l)
+	var lines []string
+	text := m.sessionText(r.sess)
+	if !r.session {
+		lines = []string{m.tabBar(), ""}
+		text = m.tabText(r.Ticket)
+	} else {
+		lines = []string{""}
 	}
-	if len(lines) > h {
-		lines = lines[:h]
+	var body []string
+	for _, l := range strings.Split(ansi.Wrap(text, max(w-2, 1), ""), "\n") {
+		body = append(body, " "+l)
 	}
-	return lines
+	room := max(h-len(lines), 1)
+	m.scroll = min(m.scroll, max(len(body)-room, 0))
+	body = body[m.scroll:]
+	if len(body) > room {
+		body = body[:room]
+	}
+	return append(lines, body...)
+}
+
+func (m *Model) sessionText(s Session) string {
+	role := s.Role
+	if role == "" {
+		role = "no role"
+	}
+	word, tok := Label(s.State)
+	ls := []string{
+		m.kv("Status", m.theme.Paint(tok, word)),
+		m.kv("App", orDash(appName(s.App))),
+		m.kv("Role", role),
+		m.kv("Folder", orDash(s.Dir)),
+	}
+	if s.PID > 0 {
+		ls = append(ls, m.kv("PID", fmt.Sprint(s.PID)))
+	}
+	ls = append(ls, m.kv("ACP id", s.ID))
+	if n, ok := subsByParent(m.snap.Native)[s.ID]; ok {
+		ls = append(ls, m.kv("Subs", fmt.Sprintf("%d running, %d finished, %d silent", running(n), n.Done, n.Stale)))
+	}
+	switch {
+	case s.State != "live":
+		ls = append(ls, "", "This agent is no longer running.")
+	case s.PID == 0:
+	case s.Role == "":
+		ls = append(ls, "", "This agent is running but ACP has given it no role.", "Press R to make it an orchestrator or a driver.")
+	default:
+		ls = append(ls, "", "Press R to change or remove its role.")
+	}
+	return strings.Join(ls, "\n")
 }
 
 func (m *Model) kv(k, v string) string { return m.theme.Muted(fmt.Sprintf("%-8s", k)) + " " + v }
@@ -55,7 +95,7 @@ func (m *Model) tabText(t Ticket) string {
 			m.kv("State", m.theme.Paint(tok, word)+" "+m.theme.Paint(tok, stageMeter(t.State))+" "+t.State),
 			m.kv("Reason", reason),
 			m.kv("Role", orDash(t.Role)),
-			m.kv("Provider", orDash(t.Provider)),
+			m.kv("App", orDash(appName(t.Provider))),
 			m.kv("Model", orDash(t.Model)),
 			m.kv("Effort", orDash(t.Effort)),
 			m.kv("Profile", orDash(t.Profile)),
@@ -68,26 +108,23 @@ func (m *Model) tabText(t Ticket) string {
 		if t.Activity.State != "" {
 			ls = append(ls[:2], append([]string{m.kv("Activity", m.activityLine(t))}, ls[2:]...)...)
 		}
-		for _, n := range m.snap.Native {
-			if n.Parent == constants.SESSION_RUN_PREFIX+t.ID {
-				nativeLine := fmt.Sprintf("%s %s %s %s %s (%s)",
-					m.theme.Paint("RUN", fmt.Sprintf("%d running", n.Running)), m.dot(),
-					m.theme.Paint("DONE", fmt.Sprintf("%d done", n.Done)), m.dot(),
-					m.theme.Paint("STALE", fmt.Sprintf("%d stale", n.Stale)), n.Source)
-				ls = append(ls, m.kv("Native", nativeLine))
-			}
+		if n, ok := subsByParent(m.snap.Native)[constants.SESSION_RUN_PREFIX+t.ID]; ok {
+			ls = append(ls, m.kv("Subs", fmt.Sprintf("%s %s %s %s %s",
+				m.theme.Paint("RUN", fmt.Sprintf("%d running", running(n))), m.dot(),
+				m.theme.Paint("DONE", fmt.Sprintf("%d finished", n.Done)), m.dot(),
+				m.theme.Paint("STALE", fmt.Sprintf("%d silent", n.Stale)))))
 		}
 		return strings.Join(ls, "\n")
 	case "Output":
 		if e, ok := m.loadErr[t.ID]; ok {
-			return "Unknown: " + e
+			return "Could not load: " + e
 		}
 		d, ok := m.loaded[t.ID]
 		if !ok {
 			return "loading..."
 		}
 		if d.OutputErr != "" {
-			return "Unknown: " + d.OutputErr
+			return noOutput(t, d)
 		}
 		if strings.TrimSpace(d.Output) == "" {
 			return "(no output yet)"
@@ -121,7 +158,7 @@ func (m *Model) tabText(t Ticket) string {
 		return strings.Join(ls, "\n")
 	default:
 		if e, ok := m.loadErr[t.ID]; ok {
-			return "Unknown: " + e
+			return "Could not load: " + e
 		}
 		d, ok := m.loaded[t.ID]
 		if !ok {
@@ -159,6 +196,38 @@ func (m *Model) depTree(ids []string, depth int, seen map[string]bool) []string 
 		out = append(out, m.depTree(found.Deps, depth+1, seen)...)
 	}
 	return out
+}
+
+func noOutput(t Ticket, d Detail) string {
+	var head string
+	switch {
+	case terminalState(t.State):
+		head = "This worker has exited, so there is no live terminal to show."
+	case t.State == "queued":
+		head = "This ticket has not started yet, so there is no terminal to show."
+	default:
+		return "Could not read this worker's terminal: " + d.OutputErr
+	}
+	var reports []string
+	for _, l := range d.Log {
+		if _, rest, ok := strings.Cut(l, " report "); ok {
+			reports = append(reports, rest)
+		}
+	}
+	if len(reports) > 0 {
+		head += "\n\nIts report:\n" + strings.Join(reports, "\n\n")
+	}
+	return head
+}
+
+func running(n SubSummary) int {
+	c := 0
+	for _, s := range n.Subs {
+		if s.State == "running" {
+			c++
+		}
+	}
+	return c
 }
 
 func orDash(s string) string {
