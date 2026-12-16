@@ -20,7 +20,7 @@ Needs Linux or macOS (amd64 or arm64), tmux 3.2 or newer (`brew install tmux` or
 curl -fsSL https://raw.githubusercontent.com/krafterlabs/agent-control-plane/master/install.sh | sh
 ```
 
-The script downloads the archive and `checksums.txt` in parallel, verifies the checksum, installs `acp` to `~/.local/bin` and never runs `acp setup`. Set `ACP_VERSION=v0.5.0` to pin a version or `ACP_INSTALL_DIR` to install elsewhere. Make sure `~/.local/bin` is on your `PATH`.
+The script downloads the archive and `checksums.txt` in parallel, verifies the checksum, installs `acp` to `~/.local/bin` and never runs `acp setup`. Set `ACP_VERSION=v0.5.1` to pin a version or `ACP_INSTALL_DIR` to install elsewhere. Make sure `~/.local/bin` is on your `PATH`.
 
 ## First run
 

@@ -1,6 +1,6 @@
 # TODO
 
-What is left, by who can unblock it. Updated 2026-12-16 (0.5.0 release: #3, #4, #5). Finished work is in [CHANGELOG.md](../CHANGELOG.md); decisions are in [ADR.md](ADR.md); structure is in [HLD.md](HLD.md). 0.3.0 is the first release of the clean history; this file lists what is done in it and what remains.
+What is left, by who can unblock it. Updated 2026-12-16 (0.5.0 release: #3, #4, #5; 0.5.1: #6). Finished work is in [CHANGELOG.md](../CHANGELOG.md); decisions are in [ADR.md](ADR.md); structure is in [HLD.md](HLD.md). 0.3.0 is the first release of the clean history; this file lists what is done in it and what remains.
 
 ## Done in 0.3.0
 
@@ -45,11 +45,11 @@ Open, by who unblocks them:
 
 For the next agent or person (Gemini, Claude or a human). Read [AGENTS.md](../AGENTS.md) first; it is the source of truth for rules.
 
-State: the repository `krafterlabs/agent-control-plane` exists and `master` is protected by an active ruleset (pull request, `ci-ok`, bot approval, squash only). 0.5.0 (the 0.5 review, activity, `launch --wait`, `acp send`, coverage) is the latest release, published by the release workflow on the merge of its pull request. Work goes through a pull request from a branch whose name is not a version tag. Merge with `gh pr merge N --squash --delete-branch --author-email <noreply address>` so no personal address enters the history; never use `--admin`.
+State: the repository `krafterlabs/agent-control-plane` exists and `master` is protected by an active ruleset (pull request, `ci-ok`, bot approval, squash only). 0.5.0 (the 0.5 review, activity, `launch --wait`, `acp send`, coverage) was published by the release workflow on the merge of its pull request; 0.5.1 (review fixes to `acp send` and the release workflow) is published the same way when #6 merges. Work goes through a pull request from a branch whose name is not a version tag. Merge with `gh pr merge N --squash --delete-branch --author-email <noreply address>` so no personal address enters the history; never use `--admin`.
 
 Do next:
 
-1. A release is cut by merging a pull request that adds a new `## [X.Y.Z] - date` section to `CHANGELOG.md` (ADR 0041). After the 0.5.0 pull request merges, watch the release workflow tag `v0.5.0` and publish (GoReleaser, attestation, `install.sh` and `uninstall.sh` assets), then run `acp update --check` and `acp version` from the installed binary.
+1. A release is cut by merging a pull request that adds a new `## [X.Y.Z] - date` section to `CHANGELOG.md` (ADR 0041). After the 0.5.1 pull request merges, watch the release workflow tag `v0.5.1` and publish (GoReleaser, attestation, `install.sh` and `uninstall.sh` assets), then run `acp update --check` and `acp version` from the installed binary.
 2. Open pull requests for the items under Remaining and the owner decisions in "0.4.0 review", one concern per PR.
 
 Gotchas:
