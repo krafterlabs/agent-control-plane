@@ -224,6 +224,7 @@ func cmdStatus(ctx context.Context, args []string, io IO) (int, error) {
 					printJSON(io, ticketRow(t))
 				} else {
 					fmt.Fprintf(io.Out, "%s %s %s\n", t.ID, t.State, utils.Safe(t.Reason))
+					printActivity(ctx, a, io, t)
 				}
 				if t.State == task.Queued {
 					return ExitQueued, nil
@@ -249,6 +250,25 @@ func cmdStatus(ctx context.Context, args []string, io IO) (int, error) {
 		fmt.Fprintf(io.Out, "%-10s %s %-9s %-12s %s\n", t.ID, stateWord(th, string(t.State), 5), t.State, utils.Safe(t.Brief.Role), utils.Safe(t.Reason))
 	}
 	return ExitOK, nil
+}
+
+func printActivity(ctx context.Context, a *app.App, io IO, t task.Ticket) {
+	acts, err := collectActivity(ctx, a, []task.Ticket{t})
+	act := acts[t.ID]
+	if err != nil || act.State == "" || act.State == constants.ACTIVITY_UNKNOWN {
+		return
+	}
+	note := ""
+	if act.Heuristic {
+		note = " (a guess from its screen)"
+	}
+	fmt.Fprintf(io.Out, "activity: %s%s\n", act.State, note)
+	if act.State != constants.ACTIVITY_WAITING_INPUT || io.Getenv(constants.ENV_ACP_TICKET) != "" {
+		return
+	}
+	if screen := workerScreen(ctx, a, t.ID); screen != "" {
+		fmt.Fprintf(io.Out, "the worker's screen:\n%s\n", screen)
+	}
 }
 
 func ticketArg(fs interface {

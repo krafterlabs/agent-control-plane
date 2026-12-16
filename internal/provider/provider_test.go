@@ -163,3 +163,12 @@ func TestForeignNames(t *testing.T) {
 		t.Fatalf("a generic command such as sh must not be matched by name: %v", got)
 	}
 }
+
+func TestPrimerKeepsAWorkerOffApprovalPrompts(t *testing.T) {
+	p := Primer(ticket("claude", "balanced"))
+	for _, want := range []string{"one command per call", "no `;`, `&&` or `|`", "do not read environment variables", "may stop for a human to approve"} {
+		if !strings.Contains(p, want) {
+			t.Errorf("primer lacks %q:\n%s", want, p)
+		}
+	}
+}

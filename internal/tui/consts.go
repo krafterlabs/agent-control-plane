@@ -28,7 +28,7 @@ const (
 	SUB_ID_WIDTH           = 8
 	GRAPH_GAP              = 6
 	GRAPH_BOX_MIN          = 24
-	GRAPH_BOX_MAX          = 36
+	GRAPH_BOX_MAX          = 42
 	GRAPH_PAN              = 12
 )
 

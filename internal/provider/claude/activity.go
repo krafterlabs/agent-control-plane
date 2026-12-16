@@ -12,7 +12,7 @@ func PaneHint(text string) string {
 		lines = lines[len(lines)-paneTailLines:]
 	}
 	for _, l := range lines {
-		if strings.Contains(l, navigateFooter) || numberedChoice.MatchString(l) {
+		if strings.Contains(l, navigateFooter) || strings.HasPrefix(strings.TrimSpace(l), confirmFooter) || numberedChoice.MatchString(l) {
 			return constants.ACTIVITY_WAITING_INPUT
 		}
 	}

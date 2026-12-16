@@ -32,7 +32,8 @@ Done (tests first):
 
 Open, by who unblocks them:
 
-- [ ] **Owner:** run `acp setup -g` again so Claude gets the turn hooks, then launch one real Claude worker and check `acp state --json` shows `working` then `idle` from `source: hook`. Nobody has seen these hooks fire in a logged-in worker; there is no Claude login in the build environment.
+- [x] Verified 2026-12-16 on a logged-in Claude 2.1.349, in an isolated `ACP_HOME` and tmux socket: an orchestrator launched an implementer with `--wait`, the worker wrote its file and reported, and the orchestrator closed the ticket with no human input (34s). A worker needing an unapproved command reported `waiting_input` from `source: hook` and `--wait` returned its prompt (16s).
+- [ ] Still unseen on a real worker: `working` then `idle` from `source: hook`, and Gemini (`agy`) or Cursor as workers.
 - [ ] **Needs a logged-in Claude:** capture the idle prompt, a working spinner and the folder-trust dialog as fixtures before any pane hint may say `idle` or `working`.
 - [ ] **Unverified providers show `unknown`:** Gemini, Codex and Cursor turn hooks and screens, and generic commands. Each needs its CLI installed here and real captures.
 - [x] `acp send TICKET MESSAGE`: stored per attempt, delivered only at a hook-verified idle turn, one per turn, as a bracketed paste whose text never reaches argv; never retried ([ADR 0040](ADR.md#0040-acp-send-delivers-at-an-idle-turn)).

@@ -223,9 +223,10 @@ type forest struct {
 type columns struct{ id, name, role, app, model, age int }
 
 type graphNode struct {
-	row   row
-	kids  []*graphNode
-	again bool
+	row          row
+	kids         []*graphNode
+	again        bool
+	who, outcome string
 }
 
 type connectors struct{ tl, tr, bl, br, single, first, middle, last, rail string }

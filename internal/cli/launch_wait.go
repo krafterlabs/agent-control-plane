@@ -3,11 +3,14 @@ package cli
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"acp/internal/app"
+	"acp/internal/constants"
 	"acp/internal/store"
 	"acp/internal/task"
+	"acp/internal/types"
 	"acp/internal/utils"
 )
 
@@ -15,9 +18,11 @@ func launchWait(ctx context.Context, a *app.App, io IO, start task.Ticket, timeo
 	if !asJSON {
 		fmt.Fprintf(io.Out, "ticket %s %s receipt %s; waiting up to %s\n", start.ID, start.State, start.Receipt, timeout)
 	}
-	deadline := time.Now().Add(timeout)
+	began := time.Now()
+	deadline := began.Add(timeout)
 	cur := start
-	for !waitOver(cur.State) && time.Now().Before(deadline) {
+	blocked, streak := false, 0
+	for !waitOver(cur.State) && !blocked && time.Now().Before(deadline) {
 		select {
 		case <-ctx.Done():
 			return ExitError, ctx.Err()
@@ -37,6 +42,23 @@ func launchWait(ctx context.Context, a *app.App, io IO, start task.Ticket, timeo
 			return ExitError, err
 		}
 		cur = next
+		if !waitOver(cur.State) {
+			acts, err := collectActivity(ctx, a, []task.Ticket{cur})
+			if err != nil {
+				return ExitError, err
+			}
+			act := acts[cur.ID]
+			if act.State == constants.ACTIVITY_WAITING_INPUT {
+				streak++
+			} else {
+				streak = 0
+			}
+			blocked = blockedOnInput(act, began, streak)
+		}
+	}
+	screen := ""
+	if blocked {
+		screen = workerScreen(ctx, a, cur.ID)
 	}
 	evidence := ""
 	if cur.State == task.Reported || cur.State == task.Closed {
@@ -46,10 +68,17 @@ func launchWait(ctx context.Context, a *app.App, io IO, start task.Ticket, timeo
 		}
 		evidence = ev
 	}
-	timedOut := !waitOver(cur.State)
+	timedOut := !waitOver(cur.State) && !blocked
 	if asJSON {
-		printJSON(io, map[string]any{"ticket": cur.ID, "state": cur.State, "reason": cur.Reason, "evidence": evidence, "timed_out": timedOut})
+		out := map[string]any{"ticket": cur.ID, "state": cur.State, "reason": cur.Reason, "evidence": evidence, "timed_out": timedOut}
+		if blocked {
+			out["waiting_input"], out["screen"] = true, screen
+		}
+		printJSON(io, out)
 	} else {
+		if screen != "" {
+			fmt.Fprintf(io.Out, "the worker's screen:\n%s\n", screen)
+		}
 		fmt.Fprintf(io.Out, "ticket %s %s\n", cur.ID, cur.State)
 		if cur.Reason != "" {
 			fmt.Fprintf(io.Out, "reason: %s\n", utils.Safe(cur.Reason))
@@ -62,6 +91,8 @@ func launchWait(ctx context.Context, a *app.App, io IO, start task.Ticket, timeo
 		}
 	}
 	switch {
+	case blocked:
+		return ExitError, fmt.Errorf("ticket %s is waiting for input; it keeps running. Answer it in the worker's terminal and wait again with the same command plus --receipt %s, or end it with acp close %s --failed --reason TEXT", cur.ID, start.Receipt, cur.ID)
 	case timedOut && cur.State == task.Queued:
 		return ExitQueued, fmt.Errorf("timed out after %s; ticket %s is still queued", timeout, cur.ID)
 	case timedOut:
@@ -70,6 +101,30 @@ func launchWait(ctx context.Context, a *app.App, io IO, start task.Ticket, timeo
 		return ExitOK, nil
 	}
 	return ExitError, fmt.Errorf("ticket %s ended %s", cur.ID, cur.State)
+}
+
+func blockedOnInput(act types.Activity, began time.Time, streak int) bool {
+	if act.State != constants.ACTIVITY_WAITING_INPUT {
+		return false
+	}
+	if act.Heuristic {
+		return streak >= constants.LAUNCH_WAIT_GUESS_POLLS
+	}
+	return !act.Since.Before(began.Truncate(time.Second))
+}
+
+func workerScreen(ctx context.Context, a *app.App, id string) string {
+	text, err := a.Sess.Read(ctx, task.SessionID(id), constants.ACTIVITY_PANE_LINES)
+	if err != nil {
+		return ""
+	}
+	var out []string
+	for _, l := range strings.Split(text, "\n") {
+		if l = strings.TrimRight(utils.Safe(l), " "); l != "" {
+			out = append(out, "  "+l)
+		}
+	}
+	return strings.Join(out[max(len(out)-constants.LAUNCH_WAIT_SCREEN_LINES, 0):], "\n")
 }
 
 func waitOver(s task.State) bool {
