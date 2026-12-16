@@ -80,7 +80,7 @@ func TestAgentRows(t *testing.T) {
 			want:     []string{"ext-1"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			got := drawn(agentRows(c.tickets, c.sessions, c.query, Theme{}.glyphs()))
+			got := drawn(agentRows(c.tickets, c.sessions, c.query, Theme{}.glyphs(), true))
 			if !reflect.DeepEqual(got, c.want) {
 				t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(c.want, "\n"))
 			}
@@ -91,7 +91,7 @@ func TestAgentRows(t *testing.T) {
 func TestAgentRowsASCII(t *testing.T) {
 	got := drawn(agentRows(
 		[]Ticket{{ID: "T1", State: "running", Owner: "ext-1"}, {ID: "T2", State: "running", Owner: "run-T1"}, {ID: "T3", State: "running", Owner: "ext-1"}},
-		[]Session{{ID: "ext-1", State: "live"}, {ID: "run-T1", Ticket: "T1"}}, "", Theme{ASCII: true}.glyphs()))
+		[]Session{{ID: "ext-1", State: "live"}, {ID: "run-T1", Ticket: "T1"}}, "", Theme{ASCII: true}.glyphs(), true))
 	want := []string{"ext-1", "  |- T1", "  |  `- T2", "  `- T3"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q, want %q", got, want)
@@ -247,5 +247,58 @@ func TestFilterMatchesTheStateWordOnScreen(t *testing.T) {
 	}
 	if matches(Ticket{ID: "T1", State: "running"}, "done") {
 		t.Error("a running ticket matched the DONE filter")
+	}
+}
+
+func TestFinishedTicketsAreHiddenUntilAskedFor(t *testing.T) {
+	s := Snapshot{At: t0, Host: "tmux", Sessions: []Session{
+		{ID: "ext-old", Role: "orchestrator", State: "ended"},
+		{ID: "ext-now", Role: "orchestrator", State: "live"},
+	}, Tickets: []Ticket{
+		{ID: "T1", State: "dropped", Name: "was-dropped", Owner: "ext-old"},
+		{ID: "T2", State: "running", Name: "is-running", Owner: "ext-now"},
+		{ID: "T3", State: "closed", Name: "was-closed", Owner: "ext-now"},
+		{ID: "T4", State: "failed", Name: "was-failed", Owner: "ext-now"},
+	}}
+	m, _, _ := newModel(t, s, Theme{NoColor: true}, 160, 40)
+	m.showAll, m.agentsOK = false, false
+	check := func(when string, shown, hidden []string) {
+		t.Helper()
+		pane := strings.Split(m.Render(), "[2] Queue")[0]
+		for _, w := range shown {
+			if !strings.Contains(pane, w) {
+				t.Errorf("%s: %q missing:\n%s", when, w, pane)
+			}
+		}
+		for _, w := range hidden {
+			if strings.Contains(pane, w) {
+				t.Errorf("%s: %q should be hidden:\n%s", when, w, pane)
+			}
+		}
+	}
+	finished := []string{"was-dropped", "was-closed", "was-failed", "ext-old"}
+	check("default", []string{"is-running", "ext-now", "Agents (1)", "a show finished"}, finished)
+	drive(m, key("a"))
+	check("after a", append(finished, "is-running", "Agents (4)"), []string{"a show finished"})
+	drive(m, key("a"))
+	check("after a again", []string{"is-running"}, finished)
+	drive(m, key("/"))
+	m.filter.SetValue("done")
+	check("filtering", []string{"was-closed"}, []string{"was-dropped", "was-failed"})
+}
+
+func TestOnlyFinishedTicketsSaysHowToSeeThem(t *testing.T) {
+	s := Snapshot{At: t0, Host: "tmux", Tickets: []Ticket{{ID: "T1", State: "closed"}, {ID: "T2", State: "dropped"}}}
+	m, _, _ := newModel(t, s, Theme{NoColor: true}, 160, 40)
+	m.showAll, m.agentsOK = false, false
+	pane := strings.Split(m.Render(), "[2] Queue")[0]
+	if !strings.Contains(pane, "nothing active") || !strings.Contains(pane, "a show finished (2)") {
+		t.Errorf("empty pane does not point to the finished tickets:\n%s", pane)
+	}
+}
+
+func TestNewModelHidesFinishedTickets(t *testing.T) {
+	if New(nil, nil, Theme{}).showAll {
+		t.Error("finished tickets must be hidden until a is pressed")
 	}
 }

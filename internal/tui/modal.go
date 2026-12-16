@@ -34,6 +34,7 @@ func (m *Model) helpBox() []string {
 		"Enter            open detail (narrow screens)",
 		"[ ]              previous / next detail tab",
 		"/                filter   Esc clears",
+		"a                show / hide finished tickets",
 		"x f              drop / fail selected (asks first)",
 		"g c              graph / config view",
 		"r                refresh now",

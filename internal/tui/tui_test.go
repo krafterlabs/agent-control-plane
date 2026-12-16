@@ -49,6 +49,7 @@ func newModel(t testing.TB, snap Snapshot, th Theme, w, h int) (*Model, *fakeSrc
 	src, act := &fakeSrc{snap: snap, detail: map[string]Detail{}}, NewMockActions(gomock.NewController(t))
 	m := New(src, act, th)
 	m.Interval = 0
+	m.showAll = true
 	m.now = func() time.Time { return t0.Add(2 * time.Second) }
 	m.Update(tea.WindowSizeMsg{Width: w, Height: h})
 	m.Update(SnapshotMsg{Snap: snap})
