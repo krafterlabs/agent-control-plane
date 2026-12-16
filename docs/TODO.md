@@ -127,10 +127,11 @@ Not fixed, with the reason and who unblocks it:
 - [ ] Pin third-party actions to commit SHAs (GitHub hardening guide). Resolving the SHAs needs read access to the action repositories, outside this session's scope. Owner, or an agent with that access.
 - [ ] A worker that double-forks so its parent becomes a session subreaper (`systemd --user`) might enroll that process as orchestrator. Heuristic identity limit (ADR 0015); needs a probe on a desktop Linux session. Owner.
 - [ ] `govulncheck` could not reach `vuln.go.dev` from this environment. Owner or CI (add a `govulncheck` step if wanted).
-- [ ] `TestStringKeysAreConstants` matches every equal literal, so the `acp state --json` field `advisor` and the stored native-event kind now use `constants.HOOK_EVENT_ADVISOR`; renaming the hook event would rename both. Give them their own constants if they ever need to differ. Any agent (Nice).
+- [x] The `acp state --json` field `advisor` and the stored native-event kind have their own constants (`STATE_FIELD_ADVISOR`, `NATIVE_KIND_ADVISOR`), so renaming `constants.HOOK_EVENT_ADVISOR` renames neither [`TestAdvisorKindAndFieldKeepTheirValues`].
 - [ ] `uninstall.sh` refuses a relative `ACP_HOME` ("must be absolute") while `acp` makes it absolute. Refusing is safe (nothing is deleted); align if it bites. The XDG half is moot since ADR 0044: `XDG_*` only locates an old install, and both `acp` and `uninstall.sh` ignore a relative value. Any agent (Nice).
 - [ ] staticcheck ST1012 wants `ErrFoo` names; AGENTS.md mandates `ERR_*`. Kept AGENTS.md; noted as a proposed rule decision in the pull request.
-- [ ] Per-package coverage under 77% (total is 85.7% and CI enforces the 77% floor on the total, ADR 0039): `internal/app` (19%, covered through `cli` and `cmd/acp`) and `internal/buildinfo` (67%). Any agent.
+- [x] `internal/app` unit coverage raised to 85.9% [`internal/app/providers_test.go`].
+- [ ] Per-package coverage under 77% (total is 85.7% and CI enforces the 77% floor on the total, ADR 0039): `internal/buildinfo` (67%). Any agent.
 - [ ] Split backlog from `TestSizeReport`: 20 functions over 60 lines (largest `cmdSetup`, `cmdDoctor`, `Apply`, `cmdLaunch`). Split by job only when touched.
 
 Owner actions (repository settings; not run by agents):
@@ -219,7 +220,7 @@ The repository exists and a ruleset is active (checked 2026-12-16). Confirm `scr
 
 ## Small cleanups
 
-- [ ] Coverage is 77% or more in every package with logic (see the per-package item under "0.5 review"); `internal/app` is covered only through `cli` and `cmd/acp`, and the interactive `cmdTUI` loop needs a real terminal.
+- [ ] Coverage is 77% or more in every package with logic (see the per-package item under "0.5 review"); `internal/app` is at 85.9% from its own unit tests, and the interactive `cmdTUI` loop needs a real terminal.
 
 ## CLI review
 

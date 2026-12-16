@@ -55,7 +55,7 @@ acp tui               # open the dashboard
 | `acp state [--json]` / `acp tick` | Snapshot (human or JSON), one scheduler pass |
 | `acp version [--json]` | Version and build info |
 | `acp update [--check]` | Check for or install a newer release |
-| `acp completion bash\|zsh\|fish` | Print shell completions |
+| `acp completion bash\|zsh\|fish` | Install shell completions (prints the script when piped or with `--print`) |
 
 The full per-command reference is in [docs/HLD.md](docs/HLD.md#cli-reference).
 
@@ -107,7 +107,7 @@ Tests sit beside the code they test; all test data (fixtures, goldens, PTY captu
 
 Coverage: CI measures statement coverage in the race stage, fails below the 77% floor set in `codecov.yml` (generated code excluded), and, after each merge to `master`, uploads the profile to [Codecov](https://codecov.io/gh/krafterlabs/agent-control-plane) ([ADR 0039](docs/ADR.md#0039-coverage-floor-and-codecov)).
 
-Enable shell completion with `source <(acp completion bash)` (or `zsh`, `fish`).
+Enable shell completion with `acp completion zsh` (or `bash`, `fish`), then open a new shell. In a terminal this installs it; piped or with `--print` it prints the script, so `source <(acp completion zsh)` also works. `uninstall.sh` removes it.
 
 ## Docs
 

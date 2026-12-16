@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+unset ZDOTDIR XDG_CONFIG_HOME XDG_STATE_HOME ACP_HOME ACP_INSTALL_HOME ACP_INSTALL_DIR
 
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/.." && pwd)
@@ -488,5 +489,55 @@ if grep -q "SubagentStart" "$real_home/.claude/settings.json"; then
 	fail "real uninstall left acp SubagentStart hook in claude settings"
 fi
 [ -e "$real_home/.local/state/acp/install/go/manifest.json" ] || fail "real uninstall changed the old-layout state"
+
+cp_dir="$tmp/completion"
+cp_home="$cp_dir/home"
+cp_fish="$cp_home/.config/fish/completions/acp.fish"
+mkdir -p "$cp_home/.acp/completions" "$cp_home/.local/state/acp/completions" "$cp_home/.config/fish/completions" "$cp_home/zdot" "$cp_home/dotfiles" "$cp_dir/fakebin"
+make_fake_acp "$cp_home/.local/bin/acp" "$cp_dir/acp.log" 0
+make_fake_tmux "$cp_dir/fakebin/tmux" "$cp_dir/tmux.log" 1
+cp_block='# >>> acp completion >>>
+anything
+# <<< acp completion <<<'
+printf 'before  \n%s\nafter without newline' "$cp_block" >"$cp_home/dotfiles/zshrc"
+ln -s "$cp_home/dotfiles/zshrc" "$cp_home/.zshrc"
+printf 'before  \nafter without newline' >"$cp_dir/zshrc.want"
+printf '%s\nz\n' "$cp_block" >"$cp_home/zdot/.zshrc"
+printf 'z\n' >"$cp_dir/zdot.want"
+printf '%s\n' "$cp_block" >"$cp_home/.bashrc"
+printf 'no block here' >"$cp_home/.profile"
+printf 'no block here' >"$cp_dir/profile.want"
+printf 'keep\n# >>> acp completion >>>\nunterminated\n' >"$cp_home/.bash_login"
+cp "$cp_home/.bash_login" "$cp_dir/login.want"
+printf '# installed by acp completion; removed by uninstall.sh\nx\n' >"$cp_fish"
+: >"$cp_home/.acp/completions/acp.zsh"
+: >"$cp_home/.acp/completions/mine"
+: >"$cp_home/.local/state/acp/completions/acp.bash"
+
+cp_run() {
+	PATH="$cp_dir/fakebin:$PATH" HOME="$cp_home" ZDOTDIR="$cp_home/zdot" sh "$uninstaller" "$@" </dev/null
+}
+
+cp_out=$(cp_run --dry-run) || fail "completion dry-run failed"
+case "$cp_out" in *"shell completions"*) ;; *) fail "dry-run plan does not mention completions" ;; esac
+grep -q "acp completion >>>" "$cp_home/.bashrc" || fail "dry-run edited .bashrc"
+[ -e "$cp_fish" ] || fail "dry-run removed the fish completion"
+
+cp_run --yes >/dev/null || fail "completion uninstall failed"
+[ -L "$cp_home/.zshrc" ] || fail "uninstall replaced the symlinked .zshrc"
+cmp "$cp_dir/zshrc.want" "$cp_home/dotfiles/zshrc" || fail "uninstall changed .zshrc beyond the block"
+cmp "$cp_dir/zdot.want" "$cp_home/zdot/.zshrc" || fail "uninstall did not clean ZDOTDIR/.zshrc"
+[ -f "$cp_home/.bashrc" ] && [ ! -s "$cp_home/.bashrc" ] || fail "uninstall did not empty a block-only .bashrc"
+cmp "$cp_dir/profile.want" "$cp_home/.profile" || fail "uninstall touched an rc without a block"
+cmp "$cp_dir/login.want" "$cp_home/.bash_login" || fail "uninstall touched an rc with an unterminated block"
+[ ! -e "$cp_fish" ] || fail "uninstall left the fish completion"
+[ ! -e "$cp_home/.acp/completions/acp.zsh" ] || fail "uninstall left acp.zsh"
+[ -e "$cp_home/.acp/completions/mine" ] || fail "uninstall removed a foreign file from completions/"
+[ ! -e "$cp_home/.local/state/acp/completions" ] || fail "uninstall left the old-layout completions dir"
+
+printf 'mine\n' >"$cp_fish"
+make_fake_acp "$cp_home/.local/bin/acp" "$cp_dir/acp.log" 0
+cp_run --yes >/dev/null || fail "second completion uninstall failed"
+[ -e "$cp_fish" ] || fail "uninstall removed a fish completion acp did not write"
 
 printf 'ok: uninstall script checks passed\n'

@@ -27,7 +27,7 @@ var commandTable = []helpEntry{
 	{"state", "Session and tools", "", "Show control-plane state and agent activity (human or --json)", "acp state [--json]", "acp state --json"},
 	{"tick", "Session and tools", "", "Run one scheduler pass (reconcile, admit, deliver messages)", "acp tick", "acp tick"},
 	{"version", "Session and tools", "", "Print the version", "acp version [--json]", "acp version --json"},
-	{"completion", "Session and tools", " SHELL", "Print shell completions (bash, zsh or fish)", "acp completion bash|zsh|fish", "acp completion zsh"},
+	{"completion", "Session and tools", " SHELL", "Install shell completions for bash, zsh or fish (prints the script when piped or with --print)", "acp completion [--print] bash|zsh|fish", "acp completion zsh"},
 	{"update", "Session and tools", "", "Check for or install a newer acp release", "acp update [--check] [--force] [--json]", "acp update --check"},
 	{"config", "Session and tools", "", "Show, validate, edit or update config.yml", "acp config [show|path|validate|init|set KEY VAL|edit]", "acp config set retention_days 30"},
 	{"roles", "Session and tools", "", "List, add or edit agent roles", "acp roles [list|path|add NAME|edit NAME]", "acp roles list"},

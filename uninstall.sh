@@ -154,6 +154,7 @@ fi
 printf '  tmux:     tmux -L acp kill-server (if running)\n'
 printf '  remove:   %s\n' "$bin_path"
 printf '  remove:   %s/.acp.prev and %s/.acp.* (if present)\n' "$bin_dir" "$bin_dir"
+printf '  remove:   shell completions installed by acp completion, and their block in shell rc files\n'
 plan_word=keep
 [ "$purge" -eq 0 ] || plan_word=remove
 printf '  %-10s%s (ACP data)\n' "$plan_word:" "$root_dir"
@@ -283,6 +284,43 @@ else
 			;;
 		esac
 	done
+fi
+
+remove_completion_block() {
+	rc_file=$1
+	[ -f "$rc_file" ] || return 0
+	b=$(grep -n -x -F '# >>> acp completion >>>' "$rc_file" | head -n 1 | cut -d: -f1)
+	[ -n "$b" ] || return 0
+	e=$(grep -n -x -F '# <<< acp completion <<<' "$rc_file" | cut -d: -f1 | awk -v b="$b" '$1 > b { print; exit }')
+	[ -n "$e" ] || return 0
+	rc_tmp=$(mktemp) || {
+		add_failure "could not edit $rc_file"
+		return 0
+	}
+	if {
+		{ [ "$b" -eq 1 ] || head -n "$((b - 1))" "$rc_file"; } &&
+			tail -n "+$((e + 1))" "$rc_file"
+	} >"$rc_tmp" && cat "$rc_tmp" >"$rc_file"; then
+		rm -f -- "$rc_tmp"
+		printf 'uninstall: removed completion block from %s\n' "$rc_file"
+	else
+		printf 'uninstall: could not edit %s (new content left in %s)\n' "$rc_file" "$rc_tmp" >&2
+		add_failure "could not edit $rc_file"
+	fi
+}
+
+for rc_path in "$home_dir/.zshrc" "${ZDOTDIR:-$home_dir}/.zshrc" "$home_dir/.bashrc" "$home_dir/.bash_profile" "$home_dir/.bash_login" "$home_dir/.profile"; do
+	remove_completion_block "$rc_path"
+done
+for d in "$root_dir" "$old_state"; do
+	[ -n "$d" ] && [ -d "$d/completions" ] && [ ! -L "$d/completions" ] || continue
+	rm -f -- "$d/completions/acp.zsh" "$d/completions/acp.bash"
+	rmdir -- "$d/completions" 2>/dev/null || true
+done
+fish_file="$(xdg_base "${XDG_CONFIG_HOME:-}" "$home_dir/.config")/fish/completions/acp.fish"
+if [ -f "$fish_file" ] && [ "$(head -n 1 "$fish_file")" = '# installed by acp completion; removed by uninstall.sh' ]; then
+	rm -f -- "$fish_file"
+	printf 'uninstall: removed fish completion: %s\n' "$fish_file"
 fi
 
 safe_rm_rf() {

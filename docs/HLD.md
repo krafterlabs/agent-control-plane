@@ -258,7 +258,7 @@ Flags may appear before or after positional arguments on commands that use the f
 | `acp config` | | Show, validate, initialize, set, or edit `config.yml` | Operator |
 | `acp roles` | | List, add, or edit agent roles | Operator |
 | `acp graph` | | Print ticket dependency graph (`text`, `--layers`, `--mermaid`, `--dot`, `--json`) | Anyone |
-| `acp completion` | | Print shell completions (`bash`, `zsh`, `fish`) | Anyone |
+| `acp completion` | | Install or print shell completions (`bash`, `zsh`, `fish`) | Anyone |
 | `acp update` | | Check for or install a newer `acp` release | Operator |
 | `acp setup` | | Preview, install, or roll back agents, skills, and hooks for every host (`-g`) | Operator |
 | `acp state` | | Print a human summary or schema v1 JSON snapshot of control-plane state | Anyone (operator, orchestrator, driver) |
@@ -519,7 +519,7 @@ Print a human-readable control-plane summary, or a machine-readable JSON snapsho
 - `acp config [show|path|validate|init|set KEY VALUE|edit]`: manage `config.yml` with strict validation before atomic `0600` writes. `show --effective` prints the merged ruleset with real key names. `set` splits KEY on `.`, or on `::` when present (`models::gpt-5.1`), and rewrites the file without comments. `edit` keeps a rejected edit and prints its path.
 - `acp roles [list|path|add NAME|edit NAME]`: manage built-in and custom Markdown roles (`~/.acp/roles/`).
 - `acp graph [--mermaid | --dot | --json | --layers]`: render ticket dependency layers and edges; ticket text is stripped of control characters (ADR 0034).
-- `acp completion bash|zsh|fish`: print shell completion scripts.
+- `acp completion [--print] bash|zsh|fish`: on a terminal, install the completion script (ADR 0045); piped or with `--print`, print it.
 - `acp update [--check] [--force] [--json]`: verify SHA-256 and atomically replace `acp` from GitHub Releases (backing up to `.acp.prev`). `ACP_UPDATE_LATEST_URL` and `ACP_UPDATE_BASE_URL` must be https or loopback http.
 
 ### `acp hook`

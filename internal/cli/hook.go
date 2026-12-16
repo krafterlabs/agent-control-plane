@@ -20,7 +20,7 @@ func cmdHook(ctx context.Context, args []string, io_ IO) (int, error) {
 	if _, ok := constants.HOOK_ACTIVITY[event]; ok {
 		return activityHook(ctx, event, io_)
 	}
-	kind := map[string]string{constants.HOOK_EVENT_SUBAGENT_START: "start", constants.HOOK_EVENT_SUBAGENT_STOP: "stop", constants.HOOK_EVENT_ADVISOR: constants.HOOK_EVENT_ADVISOR}[event]
+	kind := map[string]string{constants.HOOK_EVENT_SUBAGENT_START: "start", constants.HOOK_EVENT_SUBAGENT_STOP: "stop", constants.HOOK_EVENT_ADVISOR: constants.NATIVE_KIND_ADVISOR}[event]
 	if kind == "" {
 		return ExitUsage, usageError{"unknown hook event " + event}
 	}
@@ -51,7 +51,7 @@ func cmdHook(ctx context.Context, args []string, io_ IO) (int, error) {
 	if sub == "" {
 		sub = payload.Subagent
 	}
-	if payload.SessionID == "" || (kind != constants.HOOK_EVENT_ADVISOR && sub == "") {
+	if payload.SessionID == "" || (kind != constants.NATIVE_KIND_ADVISOR && sub == "") {
 		return soft(fmt.Errorf("payload lacks a stable identity (session_id/agent_id); event ignored"))
 	}
 	evid := payload.EventID
