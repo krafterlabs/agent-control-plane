@@ -34,4 +34,13 @@ done
 grep -q 'cancel-in-progress' "$ci" || fail "superseded runs must be cancelled"
 awk '/^  ci-ok:/{c=1} c && /^    if: always\(\)/{ok=1} END{exit !ok}' "$ci" || fail "ci-ok must always report, the ruleset requires it"
 
+grep -q 'uses: codecov/codecov-action@v7' "$ci" || fail "coverage must upload with codecov/codecov-action@v7"
+awk '/uses: codecov\/codecov-action/{c=1} c && /^      - /{if(seen) exit} c{seen=1; print}' "$ci" >"${TMPDIR:-/tmp}/acp-codecov.$$"
+grep -q 'use_oidc: true' "${TMPDIR:-/tmp}/acp-codecov.$$" || fail "codecov upload must use OIDC, not a stored token"
+grep -q 'fail_ci_if_error: false' "${TMPDIR:-/tmp}/acp-codecov.$$" || fail "a Codecov outage must never fail ci-ok"
+rm -f "${TMPDIR:-/tmp}/acp-codecov.$$"
+grep -q 'id-token: write' "$ci" || fail "the test job needs id-token: write for the OIDC upload"
+step_if cover >/dev/null
+[ -z "$(step_if cover)" ] || fail "the coverage floor must run on every pull request"
+grep -q '^      - name: cover$' "$ci" || fail "ci.yml must run the cover stage"
 echo "ok: ci cost rules hold"

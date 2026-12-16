@@ -59,8 +59,8 @@ hooks:
 
 cover:
 	@mkdir -p bin
-	$(GO) test -count=1 -coverprofile=bin/cover.out ./...
-	$(GO) tool cover -func=bin/cover.out | tail -n 1
+	$(GO) test -count=1 -covermode=atomic -coverprofile=bin/cover.out ./...
+	sh scripts/cover-check.sh bin/cover.out
 
 test-scripts:
 	sh scripts/no-python.sh
@@ -69,6 +69,7 @@ test-scripts:
 	sh scripts/test-hooks.sh
 	sh scripts/test-verify.sh
 	sh scripts/test-ci.sh
+	sh scripts/test-cover-check.sh
 	sh scripts/test-truncation.sh
 	@if command -v shellcheck >/dev/null 2>&1; then shellcheck -s sh install.sh uninstall.sh scripts/*.sh; else echo "shellcheck not installed; skipped"; fi
 

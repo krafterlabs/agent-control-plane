@@ -15,6 +15,7 @@ Work on tickets:
   report [TICKET]        Report work done with verification evidence (TICKET defaults to $ACP_TICKET)
   close [TICKET]         Accept, fail or drop a ticket (orchestrator; TICKET defaults to $ACP_TICKET)
   rework [TICKET]        Requeue a closed, failed or stale ticket (orchestrator; TICKET defaults to $ACP_TICKET)
+  send TICKET MESSAGE    Send one line to a running worker at its next idle turn (orchestrator, ticket owner)
 
 Providers:
   quota                  Show or record provider quota readings

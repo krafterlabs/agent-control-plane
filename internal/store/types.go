@@ -42,4 +42,10 @@ type ActivityRow struct {
 	TS                            time.Time
 }
 
+type MessageRow struct {
+	ID                                           int64
+	Ticket, Attempt, Sender, Text, State, Reason string
+	Created, Updated                             time.Time
+}
+
 type scanner interface{ Scan(...any) error }

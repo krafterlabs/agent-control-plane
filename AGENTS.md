@@ -48,7 +48,7 @@ Migrated so far: `internal/buildinfo`, `internal/graph`, `internal/update`, `int
 - Modular code: one job per file and one responsibility per package. One file per CLI command, one per dashboard pane or tab, one per provider adapter. A function does I/O or decides, never both: decisions are pure functions over `types` values; callers are thin. **Reviewer judgment.** Soft ceilings: files over 400 lines and functions over 60 lines are listed by `TestSizeReport` as a split backlog and never fail the build.
 - Do not move packages without a concrete reason; `docs/HLD.md` documents this layout. **Reviewer judgment.**
 
-Commands: `make test` (gofmt, vet, check-generated, race tests), `make generate`, `make check-generated`, `make bench`, `make bench-baseline`, `make bench-compare`, `make verify` (every stage CI runs, with timings; `make ci` is an alias; `scripts/verify.sh fast` is the quick subset), `make hooks`, `make ship`, `make cover`, `make dist` (snapshot build into `dist/`), `make test-scripts`, `make setup DRY_RUN=1`. Releases cover Ubuntu and macOS (amd64 and arm64) and are built by GoReleaser when a `v*` tag is pushed.
+Commands: `make test` (gofmt, vet, check-generated, race tests), `make generate`, `make check-generated`, `make bench`, `make bench-baseline`, `make bench-compare`, `make verify` (every stage CI runs, with timings; `make ci` is an alias; `scripts/verify.sh fast` is the quick subset), `make hooks`, `make ship`, `make cover` (fails below the coverage floor in `codecov.yml`), `make dist` (snapshot build into `dist/`), `make test-scripts`, `make setup DRY_RUN=1`. Releases cover Ubuntu and macOS (amd64 and arm64) and are built by GoReleaser when a `v*` tag is pushed.
 
 ## 3. Naming, declaration order and files
 
@@ -97,7 +97,7 @@ SOLID, YAGNI, KISS and DRY all apply. "Try" in a request means DRY. When they co
 
 - Brief text never goes in argv or the environment. The scheduler writes it to `<state>/briefs/<ticket>.md` (file 0600, dir 0700) and passes `ACP_BRIEF_FILE`. Argv carries only a fixed pointer, placed after `--`. **Checked by:** `TestBriefTextNeverReachesArgv`, `TestBriefTravelsInAPrivateFileNotArgvOrEnv`, `TestLargeBriefLaunchesThroughTmux`.
 - Text from tickets, reports and terminals is untrusted: strip escape sequences and control characters on ingestion (`tui` `clean*`, CLI `safe()`). **Checked by:** `internal/tui` and `internal/cli` tests.
-- Roles are enforced: only an orchestrator launches, closes or reworks; a managed worker cannot enroll as orchestrator; acceptance is owner-only. **Checked by:** `internal/cli` and `cmd/acp` e2e tests.
+- Roles are enforced: only an orchestrator launches, closes, reworks or sends messages; a managed worker cannot enroll as orchestrator; acceptance is owner-only. **Checked by:** `internal/cli` and `cmd/acp` e2e tests.
 - The ledger and its `-wal`/`-shm` files are mode 0600. **Checked by:** `internal/store` tests.
 - A Running ticket whose terminal vanished becomes Blocked, never auto-relaunched. Rework never frees the scope of a live (Running, Reported, Uncertain) process. **Checked by:** `internal/scheduler` tests.
 - `acp setup -g` (and `make setup`) writes to the real home. Agents never run them unless the owner asks in the current session; use `--home` or `make setup DRY_RUN=1` with a scratch `ACP_INSTALL_HOME`. Without `-g` or `--home`, `acp setup --apply` refuses, and `-g` writes only to the resolved home. **Checked by:** `TestSetupRefusesLiveHomeWithoutGlobalFlag`, `TestSetupGlobalWritesOnlyTheResolvedHome`, `TestSetupRefusesLiveHome`.

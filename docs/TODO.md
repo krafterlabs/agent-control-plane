@@ -26,14 +26,18 @@ Done (tests first):
 - [x] `acp launch --wait [--timeout D]`, covered by unit tests in `internal/cli/launch_wait_test.go` (the end-to-end tests first written for it were removed, ADR 0037).
 - [x] All test data moved to the root `testdata/`, mirroring package paths, with archtest guards ([ADR 0037](ADR.md#0037-test-data-lives-in-the-root-testdata-folder)).
 - [x] Lean pull-request CI: drafts skipped, `cmd-race` only after merge, bookkeeping jobs on 1-core `ubuntu-slim` (the test job stays on 2 cores) ([ADR 0038](ADR.md#0038-lean-pull-request-ci)).
+- [x] Coverage floor (77%, from `codecov.yml`) in CI and Codecov upload over OIDC; faster dashboard and e2e tests; two redundant e2e tests removed ([ADR 0039](ADR.md#0039-coverage-floor-and-codecov)).
+- [ ] **Owner:** install the Codecov GitHub App on this repository (https://github.com/apps/codecov, choose only `agent-control-plane`). No secret is needed: the upload uses OIDC.
+- [ ] Parallel e2e tests: with `t.Parallel` in the rig, `TestFullFlowWithGenericProvider` failed two of three passes (worker never reported; once "terminal lost: not observed after launch"). Find out whether load alone explains it or whether reconcile can block a live worker, then parallelize (10 s instead of 31 s).
 
 Open, by who unblocks them:
 
 - [ ] **Owner:** run `acp setup -g` again so Claude gets the turn hooks, then launch one real Claude worker and check `acp state --json` shows `working` then `idle` from `source: hook`. Nobody has seen these hooks fire in a logged-in worker; there is no Claude login in the build environment.
 - [ ] **Needs a logged-in Claude:** capture the idle prompt, a working spinner and the folder-trust dialog as fixtures before any pane hint may say `idle` or `working`.
 - [ ] **Unverified providers show `unknown`:** Gemini, Codex and Cursor turn hooks and screens, and generic commands. Each needs its CLI installed here and real captures.
-- [ ] **`acp send TICKET MESSAGE` (deferred, owner: whoever closes the two items above):** needs an `idle` reading proven on real workers. CAO needed bracketed paste, submit confirmation, per-terminal locks and a dialog guard to deliver safely (`docs/inbox-delivery.md`); without a daemon, delivery would also need a trigger (the `Stop` hook or `acp tick`).
-- [ ] **herdr backend (blocked on a real herdr):** herdr is not installable in the build environment (its site is not reachable). CAO's backend starts agents by typing a command into a pane shell (`herdr pane run`), which breaks the argv rule (ADR 0016); verify a herdr way to start an argv array with a custom environment first, then turn `internal/terminal/tmux/tmux_test.go` into a contract test shared by both adapters.
+- [x] `acp send TICKET MESSAGE`: stored per attempt, delivered only at a hook-verified idle turn, one per turn, as a bracketed paste whose text never reaches argv; never retried ([ADR 0040](ADR.md#0040-acp-send-delivers-at-an-idle-turn)).
+- [ ] **Needs a logged-in Claude:** confirm a pasted message is submitted (the Enter after 200 ms is not swallowed) and that `UserPromptSubmit` fires for it.
+- [ ] **herdr backend (blocked on a real herdr):** herdr is not installable in the build environment (its site is not reachable). CAO's backend starts agents by typing a command into a pane shell (`herdr pane run`), which breaks the argv rule (ADR 0016); verify a herdr way to start an argv array with a custom environment first, then make the adapter pass `internal/terminal/terminaltest.Contract`, which the fake and tmux hosts already run (ADR 0040).
 - [ ] **MCP front (rejected for now):** no evidence that agents fail or waste tokens with the CLI and the `acp-driver` skill. Revisit with transcripts that show it.
 - [ ] `waiting_input` stays until the next turn event after a permission is granted, and an interrupted turn stays `working` (`Interrupt` and `StopFailure` hooks are newer than some installed Claude versions).
 

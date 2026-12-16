@@ -1,0 +1,16 @@
+coverage:
+  status:
+    project:
+      default:
+        target: 77%
+        threshold: 1%
+    patch:
+      default:
+        informational: true
+ignore:
+  - "internal/terminal/terminalmock"
+  - "**/wire_gen.go"
+  - "testdata"
+comment:
+  layout: "diff, flags, files"
+  require_changes: true

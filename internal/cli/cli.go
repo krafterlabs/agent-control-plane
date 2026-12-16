@@ -55,6 +55,8 @@ func Run(args []string, io IO) int {
 		code, err = cmdReport(ctx, rest, io)
 	case "close":
 		code, err = cmdClose(ctx, rest, io)
+	case "send":
+		code, err = cmdSend(ctx, rest, io)
 	case "state":
 		code, err = cmdState(ctx, rest, io)
 	case "doctor":
@@ -212,7 +214,7 @@ func cmdRole(ctx context.Context, args []string, io IO) (int, error) {
 
 func capabilities(role string) []string {
 	if role == "orchestrator" {
-		return []string{"launch", "status", "report", "close", "rework"}
+		return []string{"launch", "status", "report", "close", "rework", "send"}
 	}
 	return []string{"status", "report"}
 }

@@ -35,3 +35,8 @@ type SubmitRequest struct {
 	Owner   string
 	Receipt string
 }
+
+type claim struct {
+	msg  store.MessageRow
+	sess store.Session
+}

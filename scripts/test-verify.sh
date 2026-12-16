@@ -45,7 +45,7 @@ grep -q 'unknown stage' "$tmp/err" || fail "unknown stage message missing"
 
 unset VERIFY_TABLE
 list=$(sh "$root/scripts/verify.sh" list 2>&1) || fail "list failed"
-for s in fmt vet check-generated tidy build unit race cmd-race scripts no-python goreleaser-check goreleaser-snapshot; do
+for s in fmt vet check-generated tidy build unit race cover cmd-race scripts no-python goreleaser-check goreleaser-snapshot; do
 	printf '%s\n' "$list" | grep -q "^$s " || fail "default stage $s missing from the table"
 done
 
