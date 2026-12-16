@@ -1,14 +1,14 @@
  [1 Agents]  2 Graph   3 Setup   4 Config                                                   acp dev 
 ┌─ Agents ─────────────────────────────────────────────────────────────────────────────────────────┐
 │  Active 4   Done 1   Dropped 0   Failed 1  [All 6]                                               │
-│  STATUS  AGENT                                                                 APP          AGE  │
-│> HOLD   Verify release                                                         Codex        45s  │
+│  ID           STATUS  AGENT                                                    APP          AGE  │
+│> T1           HOLD   Verify release                                            Codex        45s  │
 │  └─ 1 sub-agent finished                                                                         │
-│  RUN    Update docs                                                            Claude       12s  │
-│  WAIT   Package build                                                                       3m   │
-│  WAIT   Update fixtures                                                                          │
-│  DONE   Review config                                                          Cursor            │
-│  FAIL   Lint fixtures                                                          Gemini            │
+│  T2           RUN    Update docs                                               Claude       12s  │
+│  T5           WAIT   Package build                                                          3m   │
+│  T6           WAIT   Update fixtures                                                             │
+│  T3           DONE   Review config                                             Cursor            │
+│  T4           FAIL   Lint fixtures                                             Gemini            │
 │                                                                                                  │
 │                                                                                                  │
 │                                                                                                  │

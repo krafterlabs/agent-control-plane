@@ -157,7 +157,7 @@ func TestNestedRowKeepsProviderAndElapsed(t *testing.T) {
 
 func TestAgentsCountAndSummaryLeaveSessionsOut(t *testing.T) {
 	m, _, _ := newModel(t, treeSample(), Theme{NoColor: true}, 140, 40)
-	if out := m.Render(); !strings.Contains(out, "[All 5]") {
+	if out := m.Render(); !strings.Contains(out, "[All 3]") {
 		t.Errorf("sessions were counted as tickets:\n%s", out)
 	}
 }
@@ -278,9 +278,9 @@ func TestFinishedTicketsAreHiddenUntilAskedFor(t *testing.T) {
 		}
 	}
 	finished := []string{"was-dropped", "was-closed", "was-failed", "ext-old"}
-	check("default", []string{"is-running", "ext-now", "[Active 2]"}, finished)
+	check("default", []string{"is-running", "ext-now", "[Active 1]", "1 agent running"}, finished)
 	drive(m, key("a"))
-	check("after a", append(finished, "is-running", "[All 6]"), nil)
+	check("after a", append(finished, "is-running", "[All 4]"), nil)
 	drive(m, key("a"))
 	check("after a again", []string{"is-running"}, finished)
 	drive(m, key("/"))

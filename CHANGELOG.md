@@ -4,6 +4,17 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-16
+
+### Changed
+- The dashboard's Graph screen is a real graph: boxes left to right, from the agent to its tickets to what runs after them, with an arrow for every dependency. Scroll it with the arrow keys.
+- Ticket IDs have their own column in the agent list, and agents are identified by process id. A ticket's owner is shown as the agent's name instead of a session id, ages read `9h ago`, and long values in the details wrap under their value.
+- Ticket counts add up: Active, Done, Dropped and Failed sum to All. Running agents are counted separately.
+- The status line no longer asks you to record a quota.
+
+### Fixed
+- The dashboard asked tmux for its session list twice on every refresh.
+
 ## [0.6.0] - 2026-12-16
 
 ### Changed

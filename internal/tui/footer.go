@@ -31,6 +31,12 @@ func (m *Model) hintItems() (head, tail []string) {
 		ud = "Up/Down select"
 	}
 	switch {
+	case m.view == VIEW_GRAPH:
+		pan := "←→↑↓ scroll"
+		if m.theme.ASCII {
+			pan = "arrows scroll"
+		}
+		return []string{"Esc back", pan}, tail
 	case m.view != VIEW_AGENTS:
 		return []string{"Esc back", "PgDn scroll"}, tail
 	case m.detail:

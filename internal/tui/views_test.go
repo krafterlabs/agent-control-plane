@@ -14,7 +14,7 @@ func TestGraphAndConfigViews(t *testing.T) {
 
 	drive(m, key("g"))
 	gOut := m.Render()
-	if !strings.Contains(gOut, "Graph") || !strings.Contains(gOut, "Verify release") || !strings.Contains(gOut, "└─ WAIT  Package build") {
+	if !strings.Contains(gOut, "Graph") || !strings.Contains(gOut, "Verify release") || !strings.Contains(gOut, "Package build") {
 		t.Fatalf("graph view mismatch:\n%s", gOut)
 	}
 	drive(m, key("c"))

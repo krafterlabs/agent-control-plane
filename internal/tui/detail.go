@@ -17,7 +17,7 @@ func (m *Model) detailTitle() string {
 	case !ok:
 		return "Detail"
 	case r.session:
-		return appName(r.Provider) + " " + sessionName(r.sess)
+		return sessionLabel(r.sess) + " " + sessionName(r.sess)
 	case r.Name == "":
 		return r.ID + " " + r.Role
 	}
@@ -38,8 +38,12 @@ func (m *Model) detailLines(w, h int) []string {
 		lines = []string{""}
 	}
 	var body []string
-	for _, l := range strings.Split(ansi.Wrap(text, max(w-2, 1), ""), "\n") {
-		body = append(body, " "+l)
+	keyed := r.session || detailTabs[m.tab] == "Status"
+	for _, l := range strings.Split(text, "\n") {
+		keyed = keyed && l != ""
+		for _, x := range wrapLine(l, max(w-2, 1), keyed) {
+			body = append(body, " "+x)
+		}
 	}
 	room := max(h-len(lines), 1)
 	m.scroll = min(m.scroll, max(len(body)-room, 0))
@@ -48,6 +52,21 @@ func (m *Model) detailLines(w, h int) []string {
 		body = body[:room]
 	}
 	return append(lines, body...)
+}
+
+func (m *Model) ownerLabel(owner string) string {
+	for _, s := range m.snap.Sessions {
+		if s.ID != owner {
+			continue
+		}
+		for _, t := range m.snap.Tickets {
+			if t.ID == s.Ticket && t.Name != "" {
+				return t.Name + " (" + t.ID + ")"
+			}
+		}
+		return sessionName(s) + " (" + sessionLabel(s) + ")"
+	}
+	return orDash(owner)
 }
 
 func (m *Model) sessionText(s Session) string {
@@ -99,7 +118,7 @@ func (m *Model) tabText(t Ticket) string {
 			m.kv("Model", orDash(t.Model)),
 			m.kv("Effort", orDash(t.Effort)),
 			m.kv("Profile", orDash(t.Profile)),
-			m.kv("Owner", orDash(t.Owner)),
+			m.kv("Owner", m.ownerLabel(t.Owner)),
 			m.kv("Scope", orDash(t.Scope)),
 			m.kv("Attempt", orDash(t.Attempt)+fmt.Sprintf(" %s generation %d", m.dot(), t.Generation)),
 			m.kv("Started", relOrDash(t.StartedAt, m.snap.At)),
@@ -198,6 +217,22 @@ func (m *Model) depTree(ids []string, depth int, seen map[string]bool) []string 
 	return out
 }
 
+func wrapLine(l string, w int, keyed bool) []string {
+	const indent = 9
+	if !keyed || w <= indent+8 || strWidth(l) <= w {
+		return strings.Split(ansi.Wrap(l, w, ""), "\n")
+	}
+	out := strings.Split(ansi.Wrap(ansi.Cut(l, indent, strWidth(l)), w-indent, ""), "\n")
+	for i := range out {
+		if i == 0 {
+			out[i] = ansi.Cut(l, 0, indent) + out[i]
+		} else {
+			out[i] = strings.Repeat(" ", indent) + out[i]
+		}
+	}
+	return out
+}
+
 func noOutput(t Ticket, d Detail) string {
 	var head string
 	switch {
@@ -244,5 +279,5 @@ func relOrDash(ts, ref time.Time) string {
 	if ref.IsZero() {
 		return ts.UTC().Format("15:04:05 UTC")
 	}
-	return fmt.Sprintf("%s ago", max(ref.Sub(ts), 0).Round(time.Second))
+	return shortDur(max(ref.Sub(ts), 0)) + " ago"
 }

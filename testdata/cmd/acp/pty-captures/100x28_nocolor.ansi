@@ -1,10 +1,10 @@
  [1 Agents]  2 Graph   3 Setup   4 Config                                                   acp dev
 ┌─ Agents ─────────────────────────────────────────────────────────────────────────────────────────┐
-│ [Active 2]  Done 0   Dropped 0   Failed 0   All 3                                                │
-│  STATUS  AGENT                                                                 APP          AGE  │
-│  ended  ext-860692-10096750  orchestrator                                                        │
-│> ├─ WAIT   Update docs                                                         custom       6s   │
-│  └─ WAIT   Package build                                                                    6s   │
+│ [Active 2]  Done 0   Dropped 0   Failed 0   All 2                                                │
+│  ID           STATUS  AGENT                                                    APP          AGE  │
+│  pid 886435   ended  agent  orchestrator                                                         │
+│> Tc7f7a3cee8  ├─ WAIT   Update docs                                            custom       5s   │
+│  T5b97c0032a  └─ WAIT   Package build                                                       5s   │
 │                                                                                                  │
 │                                                                                                  │
 │                                                                                                  │
@@ -24,5 +24,5 @@
 │                                                                                                  │
 │                                                                                                  │
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
- quota not recorded (acp quota record claude 47)
+
  Enter details  / filter  ↑↓ select  x drop  f fail  r refresh  ? help  q quit        tmux · 0s ago

@@ -98,7 +98,7 @@ func TestSubAgentsNestUnderTheirParent(t *testing.T) {
 
 func TestStatusFiltersAreVisibleAndSwitchWithArrows(t *testing.T) {
 	_, out := screen(t, 180, 40)
-	wants(t, out, []string{"Active 4", "Done 1", "Dropped 1", "Failed 1", "All 7", "build-login", "write-docs"}, []string{"old-fix", "bad-idea", "broken-job"})
+	wants(t, out, []string{"Active 2", "Done 1", "Dropped 1", "Failed 1", "All 5", "build-login", "write-docs"}, []string{"old-fix", "bad-idea", "broken-job"})
 	_, out = screen(t, 180, 40, "right")
 	wants(t, out, []string{"old-fix"}, []string{"build-login", "bad-idea"})
 	_, out = screen(t, 180, 40, "right", "right")
@@ -111,7 +111,7 @@ func TestStatusFiltersAreVisibleAndSwitchWithArrows(t *testing.T) {
 
 func TestGraphNestsATicketUnderWhatItWaitsFor(t *testing.T) {
 	_, out := screen(t, 160, 40, "2")
-	wants(t, out, []string{"build-login", "└─ WAIT  write-docs"}, []string{"Layer 0"})
+	wants(t, out, []string{"build-login", "write-docs", "─▶"}, []string{"Layer 0"})
 }
 
 func TestSetupSaysPerAppWhetherACPIsInjected(t *testing.T) {
@@ -194,11 +194,11 @@ func TestLongDetailTextWrapsAndScrolls(t *testing.T) {
 	wants(t, m.Render(), []string{"lastline"}, []string{"tailword"})
 }
 
-func TestQuotaIsOneLineNotAColumnOfUnknowns(t *testing.T) {
+func TestQuotaAppearsOnlyOnceRecorded(t *testing.T) {
 	s := uxSnap()
 	s.Quota = []QuotaEntry{{Provider: "agy"}, {Provider: "claude"}, {Provider: "codex"}}
 	m, _, _ := newModel(t, s, Theme{NoColor: true}, 160, 40)
-	wants(t, m.Render(), []string{"quota not recorded"}, []string{"Unknown"})
+	wants(t, m.Render(), nil, []string{"Unknown", "quota not recorded"})
 	s.Quota[1].Known, s.Quota[1].Percent = true, 47
 	drive(m, SnapshotMsg{Snap: s})
 	wants(t, m.Render(), []string{"claude 47%"}, []string{"Unknown"})
@@ -212,11 +212,11 @@ func TestNothingRendersATab(t *testing.T) {
 	}
 }
 
-func TestActiveCountIncludesLiveAgents(t *testing.T) {
+func TestLiveAgentsAreCountedApartFromTickets(t *testing.T) {
 	s := uxSnap()
 	s.Tickets = nil
 	m, _, _ := newModel(t, s, Theme{NoColor: true}, 180, 40)
-	wants(t, m.Render(), []string{"Active 2", "All 2"}, nil)
+	wants(t, m.Render(), []string{"Active 0", "All 0", "2 agents running"}, nil)
 }
 
 func TestUnknownActivityIsNotShownOnTheRow(t *testing.T) {

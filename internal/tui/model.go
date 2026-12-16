@@ -36,7 +36,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.refreshErr = nil
-		m.snap, m.have, m.rowsOK = cleanSnapshot(msg.Snap), true, false
+		m.snap, m.have, m.rowsOK, m.graph = cleanSnapshot(msg.Snap), true, false, nil
 		m.normalizeSelection()
 		return m, m.loadSelected()
 	case DetailMsg:
@@ -171,7 +171,7 @@ func (m *Model) setBucket(step int) {
 }
 
 func (m *Model) show(view string) {
-	m.view, m.scroll, m.detail = view, 0, false
+	m.view, m.scroll, m.hscroll, m.detail = view, 0, 0, false
 }
 
 func (m *Model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
@@ -254,20 +254,30 @@ func (m *Model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		m.scroll = max(m.scroll+step, 0)
 		m.Render()
-	case "up", "k":
-		m.move(-1)
-		return m, m.loadSelected()
-	case "down", "j":
-		m.move(1)
+	case "up", "k", "down", "j":
+		step := 1
+		if k == "up" || k == "k" {
+			step = -1
+		}
+		if m.view != VIEW_AGENTS {
+			m.scroll = max(m.scroll+step, 0)
+			m.Render()
+			return m, nil
+		}
+		m.move(step)
 		return m, m.loadSelected()
 	case "left", "h", "right", "l":
-		if m.view == VIEW_AGENTS {
-			step := 1
-			if k == "left" || k == "h" {
-				step = -1
-			}
+		step := 1
+		if k == "left" || k == "h" {
+			step = -1
+		}
+		switch m.view {
+		case VIEW_AGENTS:
 			m.setBucket(step)
 			return m, m.loadSelected()
+		case VIEW_GRAPH:
+			m.hscroll = max(m.hscroll+step*GRAPH_PAN, 0)
+			m.Render()
 		}
 	case "enter":
 		if _, ok := m.selected(); ok && m.view == VIEW_AGENTS {

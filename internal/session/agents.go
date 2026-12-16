@@ -9,13 +9,11 @@ import (
 	"strings"
 
 	"acp/internal/store"
+	"acp/internal/terminal"
 )
 
-func (m *Manager) Agents(ctx context.Context, p Scanner, names map[string][]string) ([]Running, error) {
-	managed, err := m.managedBirths(ctx)
-	if err != nil {
-		return nil, err
-	}
+func (m *Manager) Agents(p Scanner, names map[string][]string, obs []terminal.Observation) ([]Running, error) {
+	managed := births(obs)
 	pids, err := p.Pids()
 	if err != nil {
 		return nil, err
@@ -89,11 +87,15 @@ func (m *Manager) managedBirths(ctx context.Context) (map[string]bool, error) {
 	if err != nil {
 		return nil, err
 	}
+	return births(obs), nil
+}
+
+func births(obs []terminal.Observation) map[string]bool {
 	out := map[string]bool{}
 	for _, o := range obs {
 		out[o.Birth] = true
 	}
-	return out, nil
+	return out
 }
 
 func insideAny(p Proc, pid int, found map[int]string) bool {

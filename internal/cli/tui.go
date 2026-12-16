@@ -97,8 +97,8 @@ func (d dashSource) Snapshot(ctx context.Context) (tui.Snapshot, error) {
 		snap.Degraded = strings.TrimPrefix(snap.Degraded+"; terminal inventory unavailable", "; ")
 	}
 	snap.Sessions = dashSessions(session.ProcFS{}, obs, ierr, sessions, ts)
-	if d.scan != nil {
-		if running, err := d.a.Sess.Agents(ctx, d.scan, agentNames(d.a)); err == nil {
+	if d.scan != nil && ierr == nil {
+		if running, err := d.a.Sess.Agents(d.scan, agentNames(d.a), obs); err == nil {
 			births := map[string]string{}
 			for _, s := range sessions {
 				births[s.ID] = s.Birth
