@@ -262,3 +262,19 @@ func TestGraphKeepsFewTicketsInOneColumn(t *testing.T) {
 		t.Fatalf("3 tickets drew %d rows, want one stacked column of %d", got, 3*GRAPH_BOX_HEIGHT)
 	}
 }
+
+func TestGridBoxesKnowTheirColumnForSelectionAndScrolling(t *testing.T) {
+	m, _, _ := newModel(t, manyIndependent(8), Theme{NoColor: true}, 150, 40)
+	m.graphLines(148)
+	g, i := m.graphFix()
+	lefts := map[int]bool{}
+	for _, k := range g.roots[i].nodes[0].kids {
+		lefts[k.left] = true
+		if k.top%GRAPH_BOX_HEIGHT != 0 {
+			t.Fatalf("%s starts on row %d, not on a box boundary", k.row.ID, k.top)
+		}
+	}
+	if len(lefts) != 3 {
+		t.Fatalf("8 boxes sit at %d distinct columns, want 3: %v", len(lefts), lefts)
+	}
+}

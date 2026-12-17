@@ -455,3 +455,14 @@ The arrow keys select a box, the view scrolls to keep it on screen, and Enter op
 Why: with every ticket in one picture, a second orchestrator's tickets were interleaved with the first's and finished work pushed live work off screen. The only way to see what happened in a box was to leave the graph.
 
 Consequence: the report text is not loaded for the graph; the Output tab shows it for ended workers. A dependency across orchestrators is visible only as text.
+
+## 0050 Graph columns, ID prefixes and the READY state
+
+Status: Accepted. Refines 0049.
+
+Decision: when a graph node has four or more childless children, they are drawn in a grid (at most four columns, fitted to the width left at that depth, boxes 34 columns wide) instead of one stacked column; only the first box of each grid row carries the arrow. A ticket argument accepts the start of an ID when exactly one ticket matches; the exact ID always wins and an empty argument matches nothing. `reported` has its own word and color (READY) because it is the state that needs the owner, and dropped tickets use a muted color.
+
+Why: eight independent tickets took eight stacked boxes, pushing dependency edges off screen. Ticket IDs are 10 random hex characters (40 bits, so a collision is not a practical risk), but nobody types them in full. A reported ticket looked like a queued one.
+
+Consequence: ID format and storage are unchanged, so old ledgers load. The arrow keys walk the grid in reading order. `acp graph` text output is still ordered by ID within a layer.
+
