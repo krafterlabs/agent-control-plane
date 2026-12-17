@@ -433,3 +433,13 @@ Decision: there is no manual quota input. ACP reads what each tool already knows
 `acp quota`, `acp tick`, `acp launch` and the dashboard (in the background) refresh. Each command runs at most once per 10 minutes across processes (a stamp file in `~/.acp/quota`), from that directory, with a 20 second timeout; a failure keeps the previous reading. A reading is stamped with the tool's own time and expires at the window's reset time. A provider's ceiling compares against the higher of its two windows.
 
 Consequence: this narrows the "no default network calls" rule from 0023: ACP makes no request itself and reads no credentials, but it starts the two tools above, which do. None of these formats is a documented interface; a change shows up as a missing or ageing reading, never as an error. The Codex reader is tested against fixtures only. Rows written by the old `acp quota record` are not read.
+
+## 0048 max_sessions counts only ACP workers
+
+Status: Accepted.
+
+Decision: a provider's `max_sessions` is compared with the tickets ACP holds for it (reserved, running, reported, uncertain, blocked). Agent sessions the operator opened by hand are not counted.
+
+Why: counting every `claude` process on the machine meant that a few open terminal windows kept every ticket queued indefinitely.
+
+Consequence: load on the whole account is not limited by this number. That is what `quota_ceiling_pct` (0047) is for.

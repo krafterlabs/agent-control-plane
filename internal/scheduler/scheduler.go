@@ -1,7 +1,6 @@
 package scheduler
 
 import (
-	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"time"
@@ -46,17 +45,4 @@ func countByProvider(ts []task.Ticket) map[string]int {
 		m[t.Provider]++
 	}
 	return m
-}
-
-func (s *Scheduler) foreign(ctx context.Context) map[string]int {
-	if s.Foreign == nil {
-		return nil
-	}
-	return s.Foreign(ctx)
-}
-
-func addCounts(dst, src map[string]int) {
-	for k, v := range src {
-		dst[k] += v
-	}
 }

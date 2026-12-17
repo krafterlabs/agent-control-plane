@@ -215,7 +215,6 @@ The repository exists and a ruleset is active (checked 2026-12-16). Confirm `scr
 - [ ] Gemini, Cursor and Codex: agent, skill and hook file formats follow vendor docs (see docs/HLD.md, hosts and roles) and are tested for validity and rollback only; none of those CLIs is installed here. Gemini launch flags (`--approval-mode`, `--prompt-interactive`) are provisional too.
 - [ ] Gemini has no documented subagent hook, so ACP records no native subagent events for it. Codex agent files cannot enforce read-only; Cursor's hook timeout unit and `cursor-agent` hook parity are unconfirmed.
 - [ ] Cursor already has `cursor-*.md` agent files under `~/.cursor/agents` on this machine (not written by this ACP); check for name clashes before the real-home `make setup`.
-- [ ] Foreign-capacity process scan is covered by unit tests with fake process tables only; it has not been exercised against real Claude or Gemini sessions or on macOS.
 
 ## Blocked on tools that are not available here
 
@@ -229,7 +228,6 @@ The repository exists and a ruleset is active (checked 2026-12-16). Confirm `scr
 
 - External agent identity is heuristic ([ADR 0015](ADR.md#0015-identity-from-process-evidence-roles)).
 - Brief text shows in the vendor CLI's process list while a worker runs ([ADR 0016](ADR.md#0016-provider-adapters-build-argv-safely)).
-- Foreign capacity matches the `claude`, `gemini` and `codex` executables by name, so a renamed wrapper or a generic-command provider is not counted.
 
 ## Small cleanups
 

@@ -10,6 +10,13 @@ import (
 	"acp/internal/terminal"
 )
 
+type scanProc struct {
+	fakeProc
+	pids []int
+}
+
+func (s scanProc) Pids() ([]int, error) { return s.pids, nil }
+
 var agentNames = map[string][]string{"claude": {"claude"}, "gemini": {"gemini"}}
 
 func agentProcs(workerBirth string) scanProc {
@@ -19,7 +26,7 @@ func agentProcs(workerBirth string) scanProc {
 			birth:  map[int]string{10: "10:1", 11: "11:1", 20: workerBirth, 30: "30:1", 40: "40:1", 50: "50:1", 90: "90:1"},
 			cmd: map[int][]string{
 				10: {"claude"}, 11: {"claude", "helper"}, 20: {"claude"}, 30: {"claude"},
-				40: {"node", "/opt/bin/gemini"}, 50: {"vim"}, 90: {"acp", "tui"},
+				40: {"node", "/opt/bin/gemini"}, 50: {"vim", "claude.txt"}, 90: {"acp", "tui"},
 			},
 		},
 		pids: []int{10, 11, 20, 30, 40, 50, 90},

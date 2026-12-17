@@ -4,6 +4,14 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-17
+
+### Added
+- The dashboard shows when each usage window resets, for Claude, Codex and Antigravity.
+
+### Fixed
+- Tickets no longer sit in `WAIT` because you have Claude, Codex or Gemini windows open yourself. `max_sessions` now counts only the workers ACP launched, and a full provider says `waiting for a free slot (3/3 claude workers running)`.
+
 ## [0.7.0] - 2026-12-17
 
 ### Added

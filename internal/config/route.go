@@ -46,7 +46,7 @@ func (r *Ruleset) Route(in RouteInput) (Explanation, error) {
 		case unlaunchable != "":
 			c.Skip = "cannot launch: " + unlaunchable
 		case in.Live[prof.Provider] >= prov.MaxSessions:
-			c.Skip = fmt.Sprintf("provider %s at session cap %d", prof.Provider, prov.MaxSessions)
+			c.Skip = fmt.Sprintf("waiting for a free slot (%d/%d %s workers running)", in.Live[prof.Provider], prov.MaxSessions, prof.Provider)
 		default:
 			if used, known := in.Quota[prof.Provider]; !known {
 				c.Note = "quota Unknown"

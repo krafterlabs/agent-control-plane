@@ -29,7 +29,6 @@ func (s *Scheduler) Tick(ctx context.Context) ([]task.Ticket, error) {
 
 func (s *Scheduler) reserve(ctx context.Context) ([]task.Ticket, error) {
 	var out []task.Ticket
-	foreign := s.foreign(ctx)
 	err := s.Store.Tx(ctx, func(tx *store.Tx) error {
 		out = nil
 		all, err := tx.List()
@@ -59,7 +58,6 @@ func (s *Scheduler) reserve(ctx context.Context) ([]task.Ticket, error) {
 			return a.ID < b.ID
 		})
 		live := countByProvider(held)
-		addCounts(live, foreign)
 		quota, err := s.quotaIn(tx)
 		if err != nil {
 			return err

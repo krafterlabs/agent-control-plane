@@ -3,6 +3,7 @@ package scheduler
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"acp/internal/config"
@@ -15,13 +16,11 @@ func (s *Scheduler) Preview(ctx context.Context, b task.Brief, optedIn map[strin
 		return config.Explanation{}, err
 	}
 	live := map[string]int{}
-	foreign := s.foreign(ctx)
 	var quota map[string]int
 	if s.Store != nil {
 		err := s.Store.View(ctx, func(tx *store.Tx) error {
 			held, err := tx.List(holding...)
 			live = countByProvider(held)
-			addCounts(live, foreign)
 			if err != nil {
 				return err
 			}
@@ -82,6 +81,9 @@ func (s *Scheduler) Submit(ctx context.Context, r SubmitRequest) (task.Ticket, b
 }
 
 func skipSummary(e config.Explanation) string {
+	if len(e.Candidates) > 0 && !slices.ContainsFunc(e.Candidates, func(c config.Candidate) bool { return c.Skip != e.Candidates[0].Skip }) {
+		return e.Candidates[0].Skip
+	}
 	var parts []string
 	for _, c := range e.Candidates {
 		parts = append(parts, c.Profile+": "+c.Skip)

@@ -1,7 +1,6 @@
 package scheduler
 
 import (
-	"context"
 	"time"
 
 	"acp/internal/config"
@@ -26,8 +25,6 @@ type Scheduler struct {
 	Grace time.Duration
 
 	Launchable func(profile string) string
-
-	Foreign func(ctx context.Context) map[string]int
 }
 
 type SubmitRequest struct {
