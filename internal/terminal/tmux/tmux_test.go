@@ -28,7 +28,11 @@ func newHost(t *testing.T) *Host {
 	t.Setenv("TMUX", "/nonexistent/outer,1,0")
 	h := New(fmt.Sprintf("acp-test-%d-%d", os.Getpid(), time.Now().UnixNano()))
 	h.Bin = bin
-	t.Cleanup(func() { h.Shutdown(context.Background()) })
+	t.Cleanup(func() {
+		stop := New(h.Socket)
+		stop.Bin = bin
+		stop.Shutdown(context.Background())
+	})
 	return h
 }
 
