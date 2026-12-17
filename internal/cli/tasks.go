@@ -219,8 +219,16 @@ func cmdStatus(ctx context.Context, args []string, io IO) (int, error) {
 		}
 	}
 	if fs.NArg() == 1 {
+		ids := make([]string, 0, len(ts))
 		for _, t := range ts {
-			if t.ID == fs.Arg(0) {
+			ids = append(ids, t.ID)
+		}
+		want, err := matchTicket(fs.Arg(0), ids)
+		if err != nil {
+			return ExitError, err
+		}
+		for _, t := range ts {
+			if t.ID == want {
 				if *asJSON {
 					printJSON(io, ticketRow(t))
 				} else {
@@ -233,7 +241,7 @@ func cmdStatus(ctx context.Context, args []string, io IO) (int, error) {
 				return ExitOK, nil
 			}
 		}
-		return ExitError, fmt.Errorf("no ticket %q", fs.Arg(0))
+		return ExitError, fmt.Errorf("no ticket %q", want)
 	}
 	rows := []map[string]any{}
 	for _, t := range ts {
@@ -307,6 +315,9 @@ func cmdReport(ctx context.Context, args []string, io IO) (int, error) {
 	if err != nil {
 		return ExitError, err
 	}
+	if id, err = resolveTicket(ctx, a, id); err != nil {
+		return ExitError, err
+	}
 	if err := a.Sched.Report(ctx, id, who, *ev); err != nil {
 		return ExitError, err
 	}
@@ -342,6 +353,9 @@ func cmdClose(ctx context.Context, args []string, io IO) (int, error) {
 	defer a.Close()
 	who, err := orchestrator(ctx, a, io)
 	if err != nil {
+		return ExitError, err
+	}
+	if id, err = resolveTicket(ctx, a, id); err != nil {
 		return ExitError, err
 	}
 	if err := a.Sched.Close(ctx, id, who, d, *reason); err != nil {

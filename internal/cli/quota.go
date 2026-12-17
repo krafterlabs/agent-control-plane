@@ -77,6 +77,9 @@ func cmdRework(ctx context.Context, args []string, io IO) (int, error) {
 	if err != nil {
 		return ExitError, err
 	}
+	if id, err = resolveTicket(ctx, a, id); err != nil {
+		return ExitError, err
+	}
 	if err := a.Sched.Rework(ctx, id, who); err != nil {
 		return ExitError, err
 	}

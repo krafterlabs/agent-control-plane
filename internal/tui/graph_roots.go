@@ -270,6 +270,6 @@ func (r graphRoot) first() string {
 func placeGraph(n *graphNode, top, left, bw int) {
 	n.top, n.left = top, left
 	for _, k := range n.kids {
-		placeGraph(k, top+k.rel, left+bw+GRAPH_GAP, bw)
+		placeGraph(k, top+k.rel, left+bw+GRAPH_GAP+k.col*(bw+GRAPH_GRID_GAP), bw)
 	}
 }

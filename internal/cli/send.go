@@ -30,6 +30,9 @@ func cmdSend(ctx context.Context, args []string, io IO) (int, error) {
 	if err != nil {
 		return ExitError, err
 	}
+	if id, err = resolveTicket(ctx, a, id); err != nil {
+		return ExitError, err
+	}
 	mid, err := a.Sched.Message(ctx, id, who, text)
 	if err != nil {
 		return ExitError, err
