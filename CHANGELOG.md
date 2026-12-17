@@ -4,10 +4,10 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
-### Changed
-- An agent's Status tab (Agents and Graph screens) now says what it was asked to do (the brief, first 1200 characters), what it reported, and how long a finished ticket took. The terminal is still read only once per selection.
+## [0.9.0] - 2026-12-17
 
 ### Changed
+- An agent's Status tab (Agents and Graph screens) now says what it was asked to do (the brief, first 1200 characters), what it reported, and how long a finished ticket took. The terminal is still read only once per selection.
 - The Graph screen lays independent tickets out in columns that fill the width, so a whole orchestrator fits on one screen and its dependency chains are visible without scrolling. Boxes narrow to 34 columns only when a grid is drawn.
 - Tickets are named, not numbered. New ticket IDs are UUIDv7 and stay internal: the dashboard, `acp status`, `graph` and the messages from `launch`, `close`, `report`, `rework` and `send` show the ticket's name. Every ticket command and `launch --after` accepts the name (or the full ID); `--json` still carries the ID. Names are lower-case slugs and are made unique (`parser`, `parser-2`); with no `--name` the role is used. Old `T…` tickets keep working.
 - `acp role` with no argument says whether this terminal is enrolled and as what. `acp close` on an unknown ticket says `no ticket "x"`.
