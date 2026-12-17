@@ -14,8 +14,12 @@ func TestGraphAndConfigViews(t *testing.T) {
 
 	drive(m, key("g"))
 	gOut := m.Render()
-	if !strings.Contains(gOut, "Graph") || !strings.Contains(gOut, "Verify release") || !strings.Contains(gOut, "Package build") {
+	if !strings.Contains(gOut, "Graph 1/2") || !strings.Contains(gOut, "Verify release") {
 		t.Fatalf("graph view mismatch:\n%s", gOut)
+	}
+	drive(m, key("]"))
+	if gOut = m.Render(); !strings.Contains(gOut, "no orchestrator") || !strings.Contains(gOut, "Package build") {
+		t.Fatalf("second graph mismatch:\n%s", gOut)
 	}
 	drive(m, key("c"))
 	cOut := m.Render()

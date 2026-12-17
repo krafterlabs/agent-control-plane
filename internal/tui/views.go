@@ -11,15 +11,24 @@ func (m *Model) altView(w, h int) []string {
 	var lines []string
 	switch m.view {
 	case VIEW_GRAPH:
-		title, lines = "Graph: who owns what, and what runs after what", m.graphLines(w-2)
+		lines = m.graphLines(w - 2)
+		title = m.graphTitle()
 	case VIEW_SETUP:
 		title, lines = "Setup: is ACP injected into each app?", m.setupLines()
 	default:
 		title, lines = "Config", m.configLines()
 	}
 	inner := max(h-2, 1)
-	m.scroll = min(m.scroll, max(len(lines)-inner, 0))
-	lines = lines[m.scroll:]
+	if m.view == VIEW_GRAPH && m.gfollow {
+		m.followGraph(inner, w-2)
+		m.gfollow = false
+	}
+	scroll := &m.scroll
+	if m.view == VIEW_GRAPH {
+		scroll = &m.gscroll
+	}
+	*scroll = min(*scroll, max(len(lines)-inner, 0))
+	lines = lines[*scroll:]
 	if len(lines) > inner {
 		lines = lines[:inner]
 	}

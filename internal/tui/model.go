@@ -36,7 +36,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.refreshErr = nil
-		m.snap, m.have, m.rowsOK, m.graph = cleanSnapshot(msg.Snap), true, false, nil
+		m.snap, m.have, m.rowsOK, m.graph, m.gm = cleanSnapshot(msg.Snap), true, false, nil, nil
 		m.normalizeSelection()
 		return m, m.loadSelected()
 	case DetailMsg:
@@ -130,6 +130,9 @@ func (m *Model) index() int {
 }
 
 func (m *Model) selected() (row, bool) {
+	if m.view == VIEW_GRAPH {
+		return m.graphRow()
+	}
 	if i := m.index(); i >= 0 {
 		return m.list()[i], true
 	}
@@ -137,6 +140,9 @@ func (m *Model) selected() (row, bool) {
 }
 
 func (m *Model) normalizeSelection() {
+	if m.view == VIEW_GRAPH {
+		return
+	}
 	if r, ok := m.selected(); ok {
 		m.sel = r.key
 	} else {
@@ -171,7 +177,19 @@ func (m *Model) setBucket(step int) {
 }
 
 func (m *Model) show(view string) {
-	m.view, m.scroll, m.hscroll, m.detail = view, 0, 0, false
+	if view == VIEW_GRAPH && m.view == VIEW_AGENTS {
+		if r, ok := m.selected(); ok {
+			if g, _ := m.graphFix(); g != nil {
+				for _, root := range g.roots {
+					if root.find(r.key) != nil {
+						m.gsel = r.key
+					}
+				}
+			}
+		}
+	}
+	m.view, m.scroll, m.gscroll, m.hscroll, m.detail = view, 0, 0, 0, false
+	m.gfollow = view == VIEW_GRAPH
 }
 
 func (m *Model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
@@ -192,16 +210,21 @@ func (m *Model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.filter.Blur()
 			m.filter.SetValue("")
 		case "up", "down":
+			step := 1
 			if k == "up" {
-				m.move(-1)
+				step = -1
+			}
+			if m.view == VIEW_GRAPH {
+				m.graphMove(step)
 			} else {
-				m.move(1)
+				m.move(step)
 			}
 			return m, m.loadSelected()
 		default:
 			var cmd tea.Cmd
 			m.filter, cmd = m.filter.Update(msg)
 			m.normalizeSelection()
+			m.graphSearch()
 			return m, cmd
 		}
 		m.normalizeSelection()
@@ -217,6 +240,11 @@ func (m *Model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		switch {
 		case m.help:
 			m.help = false
+		case m.view == VIEW_GRAPH && m.detail:
+			m.detail, m.scroll = false, 0
+		case m.view == VIEW_GRAPH && m.filter.Value() != "":
+			m.filter.SetValue("")
+			m.graphChanged()
 		case m.view != VIEW_AGENTS:
 			m.show(VIEW_AGENTS)
 		case m.detail:
@@ -252,12 +280,20 @@ func (m *Model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		if k == "pgup" {
 			step = -step
 		}
-		m.scroll = max(m.scroll+step, 0)
+		if m.view == VIEW_GRAPH && !m.detail {
+			m.gscroll = max(m.gscroll+step, 0)
+		} else {
+			m.scroll = max(m.scroll+step, 0)
+		}
 		m.Render()
 	case "up", "k", "down", "j":
 		step := 1
 		if k == "up" || k == "k" {
 			step = -1
+		}
+		if m.view == VIEW_GRAPH {
+			m.graphMove(step)
+			return m, m.loadSelected()
 		}
 		if m.view != VIEW_AGENTS {
 			m.scroll = max(m.scroll+step, 0)
@@ -280,11 +316,19 @@ func (m *Model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.Render()
 		}
 	case "enter":
-		if _, ok := m.selected(); ok && m.view == VIEW_AGENTS {
+		if _, ok := m.selected(); ok && (m.view == VIEW_AGENTS || m.view == VIEW_GRAPH) {
 			m.detail, m.scroll = true, 0
 		}
 		return m, m.loadSelected()
 	case "[", "]":
+		if m.view == VIEW_GRAPH && !m.detail {
+			if k == "[" {
+				m.graphSwitch(-1)
+			} else {
+				m.graphSwitch(1)
+			}
+			return m, nil
+		}
 		step := 1
 		if k == "[" {
 			step = len(detailTabs) - 1
@@ -294,7 +338,9 @@ func (m *Model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "r":
 		return m, m.refresh()
 	case "/":
-		m.show(VIEW_AGENTS)
+		if m.view != VIEW_GRAPH {
+			m.show(VIEW_AGENTS)
+		}
 		m.filtering = true
 		return m, m.filter.Focus()
 	case "a":

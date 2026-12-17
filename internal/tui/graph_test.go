@@ -28,7 +28,7 @@ func graphText(t *testing.T, s Snapshot) string {
 
 func TestGraphDrawsBoxesLeftToRightWithEveryArrow(t *testing.T) {
 	want := strings.TrimPrefix(`
-╭─ pid 597066 ───────────────────────────╮      ╭─ Taaa ─────────────────────────────────╮      ╭─ Tccc ─────────────────────────────────╮      ╭─ Tddd ─────────────────────────────────╮
+╭─ > pid 597066 ─────────────────────────╮      ╭─ Taaa ─────────────────────────────────╮      ╭─ Tccc ─────────────────────────────────╮      ╭─ Tddd ─────────────────────────────────╮
 │ live   shop                            │─────▶│ DONE   schema                          │──┬──▶│ RUN    ui                              │─────▶│ WAIT   release                         │
 │ orchestrator · Claude Code             │      │                                        │  │   │                                        │      │                                        │
 │ 4 tickets, 1 running                   │      │                                        │  │   │                                        │      │ waits for ui                           │
@@ -45,7 +45,7 @@ func TestGraphDrawsBoxesLeftToRightWithEveryArrow(t *testing.T) {
 
 func TestGraphExpandsASharedTicketOnce(t *testing.T) {
 	s := diamond()
-	s.Tickets = append(s.Tickets, Ticket{ID: "Teee", Name: "announce", State: "queued", Deps: []string{"Tddd"}, Layer: 3})
+	s.Tickets = append(s.Tickets, Ticket{ID: "Teee", Name: "announce", State: "queued", Owner: "ext-597066-6703603", Deps: []string{"Tddd"}, Layer: 3})
 	if n := strings.Count(graphText(t, s), "announce"); n != 1 {
 		t.Fatalf("a ticket behind a shared prerequisite was drawn %d times", n)
 	}
@@ -80,7 +80,7 @@ func TestGraphScrollsSidewaysAndDown(t *testing.T) {
 	for i := 0; i < 12; i++ {
 		drive(m, key("right"))
 	}
-	wants(t, m.Render(), []string{"release"}, []string{"shop"})
+	wants(t, m.Render(), []string{"release"}, []string{"orchestrator · Claude Code"})
 
 	tall := diamond()
 	for i := 0; i < 6; i++ {
@@ -92,8 +92,9 @@ func TestGraphScrollsSidewaysAndDown(t *testing.T) {
 	for i := 0; i < 6; i++ {
 		drive(m, key("down"))
 	}
-	if m.scroll == 0 || m.sel != sel {
-		t.Fatalf("down on the graph must scroll it and leave the hidden list alone: scroll %d sel %q", m.scroll, m.sel)
+	m.Render()
+	if m.gscroll == 0 || m.sel != sel {
+		t.Fatalf("down on the graph must select further boxes, scroll to them and leave the Agents selection alone: scroll %d sel %q", m.gscroll, m.sel)
 	}
 }
 

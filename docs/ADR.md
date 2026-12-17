@@ -417,7 +417,7 @@ Using the dashboard showed the three-pane layout did not answer the questions it
 - The operator gives such an agent a role with `R`. This is a second way to create a session besides `acp role`, so it keeps the same limits: only `orchestrator` or `driver`; the pid must still have the start time that was listed; it must be a known agent binary; neither it nor the dashboard process may be inside a managed worker (`session.Manager.Assign`). Removing a role deletes the session rows for that process; its tickets stay and show at the top level.
 - Setup reads the installed files per host (`install.Layout.Apps`) and only reports. It never writes; it names the command to run.
 - Accepted limits: the process scan runs on each snapshot (`ACP_AGENT_SCAN=off` disables it, which the PTY tests use); the working folder of a process is read on Linux only; a sub-agent is shown as running only if its start hook fired.
-- The Graph screen draws boxes left to right: owning agent, then tickets, then their dependents. A ticket with several prerequisites is drawn after each of them, expanded once and marked `(also above)` afterwards, so no edge is dropped and no subtree is duplicated. Layers still come from `graph.Build` (ADR 0034).
+- The Graph screen draws boxes left to right: owning agent, then tickets, then their dependents (one orchestrator at a time since 0049). A ticket with several prerequisites is drawn after each of them, expanded once and marked `(also above)` afterwards, so no edge is dropped and no subtree is duplicated. Layers still come from `graph.Build` (ADR 0034).
 
 ## 0047 Quota is read from each agent tool
 
@@ -443,3 +443,15 @@ Decision: a provider's `max_sessions` is compared with the tickets ACP holds for
 Why: counting every `claude` process on the machine meant that a few open terminal windows kept every ticket queued indefinitely.
 
 Consequence: load on the whole account is not limited by this number. That is what `quota_ceiling_pct` (0047) is for.
+
+## 0049 The Graph screen shows one orchestrator at a time
+
+Status: Accepted. Refines 0046.
+
+Decision: the Graph screen draws the tickets of one orchestrator, chosen with `[` and `]` (the title reads `Graph 2/3: pid 200 blog`). An orchestrator is the session that owns a ticket, directly or through a worker (`run-<ticket>`); tickets with no owner form a last entry, `no orchestrator`. A prerequisite that belongs to another orchestrator is not drawn as an edge in this graph; the box still says `waits for <name>`.
+
+The arrow keys select a box, the view scrolls to keep it on screen, and Enter opens the same details as the Agents screen beside the graph (Esc closes them). `/` searches every orchestrator by id, name, role, app, model, reason, scope and state, and selects the first match. The graph has its own selection, so a finished ticket that the Agents filter hides can still be opened.
+
+Why: with every ticket in one picture, a second orchestrator's tickets were interleaved with the first's and finished work pushed live work off screen. The only way to see what happened in a box was to leave the graph.
+
+Consequence: the report text is not loaded for the graph; the Output tab shows it for ended workers. A dependency across orchestrators is visible only as text.
