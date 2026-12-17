@@ -6,7 +6,7 @@ import (
 )
 
 var Hosts = []Host{
-	{Name: "claude", Dir: ".claude", Ext: ".md", SkillsDir: ".claude/skills", HooksFile: ".claude/settings.json",
+	{Name: "claude", Dir: ".claude", Ext: ".md", SkillsDir: ".claude/skills", PluginsDir: ".claude/skills", HooksFile: ".claude/settings.json",
 		Hooks: AssetHookSet("claude"), Render: renderClaude},
 	{Name: "gemini", Dir: ".gemini", Ext: ".md", SkillsDir: ".agents/skills", Render: renderGemini},
 	{Name: "cursor", Dir: ".cursor", Ext: ".md", SkillsDir: ".agents/skills", HooksFile: ".cursor/hooks.json",

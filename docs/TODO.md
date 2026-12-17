@@ -134,3 +134,14 @@ The repository exists, a ruleset is active and releases are cut by merging a CHA
 
 Done in 0.3.0: grouped top-level help with descriptions and aliases, per-command help blocks for every command (`-h` and `help X`, exit 0), unknown commands point to `acp help`, and `hook` is documented. Still open, from reviewing `internal/cli` against [ADR 0025](ADR.md#0025-cli-registry-and-in-process-tests):
 
+## ACP band (0.11.0)
+
+Done: the band, `/acp-band`, `/acp` and the `acp setup -g` install ([ADR 0054](ADR.md#0054-the-acp-band-ships-with-setup-as-a-claude-code-plugin)).
+
+Open:
+
+- [ ] Run `acp setup -g` on a real Mac and confirm Claude Code loads the band there; it was checked on Linux only, from a scratch home.
+- [ ] Click `ACP TUI` in the Claude desktop app and in a terminal outside tmux (checked with simulated clicks inside tmux only).
+- [ ] The band calls `acp` from `PATH`; make it fall back to `~/.local/bin/acp`.
+- [ ] Run `claude plugin test` on the plugin in CI (needs a Claude Code install there).
+- [ ] The band cannot see the terminal width, so it does not shrink on narrow terminals.
