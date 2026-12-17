@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -349,5 +350,30 @@ func TestRoleWithoutAnArgumentSaysWhoYouAre(t *testing.T) {
 	}
 	if code, _, _ := h.run("role", "root"); code != ExitUsage {
 		t.Fatalf("an unknown role must stay a usage error, got %d", code)
+	}
+}
+
+func TestStatusAlignsColumnsForLongNames(t *testing.T) {
+	h := newHarness(t)
+	if code, _, errs := h.run("role", "orchestrator"); code != ExitOK {
+		t.Fatalf("role: %d %q", code, errs)
+	}
+	long := "worker-permissions-review-with-a-long-name"
+	for i, name := range []string{"short", long} {
+		path := fmt.Sprintf("p%d.go", i)
+		if code, out, errs := h.run("launch", "implementer", "--name", name, "--paths", path, "--text", "x"); code != ExitOK && code != ExitQueued {
+			t.Fatalf("launch: %d %q %q", code, out, errs)
+		}
+	}
+	_, out, _ := h.run("status")
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("status lines %q", out)
+	}
+	col := func(line string) int {
+		return strings.Index(line, "implementer")
+	}
+	if col(lines[0]) != col(lines[1]) || col(lines[0]) < 0 {
+		t.Fatalf("role column not aligned:\n%s", out)
 	}
 }
