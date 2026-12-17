@@ -2,6 +2,7 @@ import type { Engine } from 'claude-code'
 
 import type { Snapshot } from '../../types'
 import { nearest } from '../band/severity'
+import { acpArgv } from './argv'
 import { ceilings, countClaude, countRunning, readings } from './parse'
 
 const TIMEOUT_MS = 1500
@@ -20,7 +21,7 @@ async function run($: Engine, argv: string[]): Promise<string | null> {
 }
 
 async function acp($: Engine, argv: string[]): Promise<string | null> {
-  return run($, ['acp', ...argv])
+  return run($, acpArgv(argv))
 }
 
 export async function poll($: Engine, previous: Snapshot | null): Promise<Snapshot> {

@@ -44,9 +44,9 @@ acp tui               # open the dashboard
 
 - Left: agents running now, counted the way the dashboard counts them. `acp state --json` reports it as `running_agents`.
 - Middle: the two providers closest to their `quota_ceiling_pct`. `△` marks 7/10 of the ceiling and `▲` the ceiling; the entry dims with `~` when the reading is over a minute old.
-- Right: `ACP TUI` opens the dashboard (a new tmux window inside tmux, otherwise it takes over the terminal until you quit). `/acp` does the same.
+- Right: `ACP TUI` opens the dashboard (a new tmux window inside tmux, else the Claude Code terminal until you quit, else a new Terminal window on macOS). `/acp` does the same.
 - On by default. `/acp-band on|off|fold` changes it and Claude Code remembers the choice; the `enabled` plugin option sets the starting value. Off makes no `acp` calls.
-- It calls `acp` from `PATH` every 5 seconds; make sure `~/.local/bin` is on the `PATH` Claude Code runs with. If `acp` is missing the band says `ACP offline`.
+- It calls `acp` every 5 seconds with `~/.local/bin` added to the `PATH`. If `acp` is missing the band says `ACP offline`.
 - It is updated by running `acp setup -g` again after upgrading `acp`, and removed by `acp setup -g --rollback`. Claude Code may write a `types/` folder into it when it loads the plugin; ACP leaves that alone.
 
 ## Commands

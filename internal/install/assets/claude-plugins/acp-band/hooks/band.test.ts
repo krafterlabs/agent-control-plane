@@ -1,5 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
+import { acpArgv, macTerminalArgv, tmuxArgv } from './acp/argv'
 import { countClaude, countRunning, ceilings, readings } from './acp/parse'
 import { isStale, levelOf, nearest } from './band/severity'
 
@@ -75,4 +76,13 @@ test('claude processes: top-level ones only, by basename', () => {
   expect(countClaude(ps)).toBe(2)
   expect(countClaude('')).toBe(0)
   expect(countClaude(' 11945 11935 claude\n')).toBe(1)
+})
+
+test('acp runs with ~/.local/bin on PATH and its args passed as words', () => {
+  const argv = acpArgv(['state', '--json'])
+  expect(argv.slice(0, 2)).toEqual(['sh', '-c'])
+  expect(argv[2]).toContain('$HOME/.local/bin')
+  expect(argv.slice(3)).toEqual(['acp', 'state', '--json'])
+  expect(tmuxArgv().at(-1)).toContain('exec acp tui')
+  expect(macTerminalArgv()[0]).toBe('osascript')
 })

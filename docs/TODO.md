@@ -142,6 +142,5 @@ Open:
 
 - [ ] Run `acp setup -g` on a real Mac and confirm Claude Code loads the band there; it was checked on Linux only, from a scratch home.
 - [ ] Click `ACP TUI` in the Claude desktop app and in a terminal outside tmux (checked with simulated clicks inside tmux only).
-- [ ] The band calls `acp` from `PATH`; make it fall back to `~/.local/bin/acp`.
 - [ ] Run `claude plugin test` on the plugin in CI (needs a Claude Code install there).
 - [ ] The band cannot see the terminal width, so it does not shrink on narrow terminals.
