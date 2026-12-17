@@ -4,10 +4,15 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-17
+
 ### Changed
 - The dashboard Graph screen shows one orchestrator at a time instead of every ticket together. `[` and `]` switch between orchestrators; tickets with no orchestrator have their own entry.
 - Boxes on the graph can be selected with the arrow keys. Enter opens the full details of any box (status, terminal output, dependencies and event log), including finished and dropped ones. `/` searches every orchestrator and jumps to the match.
 - A running worker's box also says whether it is busy or idle.
+
+### Fixed
+- The usage limits are always on the line above the key hints, named `limits`. A provider with no reading yet says `no reading` instead of disappearing.
 
 ## [0.7.1] - 2026-12-17
 

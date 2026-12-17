@@ -198,7 +198,7 @@ func TestQuotaAppearsOnlyOnceRecorded(t *testing.T) {
 	s := uxSnap()
 	s.Quota = []QuotaEntry{{Provider: "agy"}, {Provider: "claude"}, {Provider: "codex"}}
 	m, _, _ := newModel(t, s, Theme{NoColor: true}, 160, 40)
-	wants(t, m.Render(), nil, []string{"Unknown", "quota not recorded"})
+	wants(t, m.Render(), []string{"agy no reading"}, []string{"Unknown", "quota not recorded"})
 	s.Quota[1].Known, s.Quota[1].Percent = true, 47
 	drive(m, SnapshotMsg{Snap: s})
 	wants(t, m.Render(), []string{"claude 47%"}, []string{"Unknown"})
