@@ -838,3 +838,21 @@ func TestAnOldQuotaReadingSaysHowOldItIs(t *testing.T) {
 		}
 	}
 }
+
+func TestQuotaShowsWhenEachWindowResets(t *testing.T) {
+	s := sample()
+	s.At = t0
+	for _, p := range []string{"claude", "codex", "agy"} {
+		s.Quota = append(s.Quota, QuotaEntry{Provider: p, Percent: 58, Known: true, Windows: []QuotaWindow{
+			{Label: "5h", Percent: 41, Resets: t0.Add(34 * time.Minute)}, {Label: "week", Percent: 58, Resets: t0.Add(4 * 24 * time.Hour)}}})
+	}
+	m, _, _ := newModel(t, s, Theme{NoColor: true}, 260, 40)
+	if out := m.Render(); !strings.Contains(out, "5h 41% (34m) week 58% (4d)") {
+		t.Errorf("the quota line has no reset times:\n%s", out)
+	}
+	drive(m, key("4"))
+	out := m.Render()
+	if got := strings.Count(out, "5h 41% resets in 34m  week 58% resets in 4d"); got != 3 {
+		t.Errorf("want reset times for claude, codex and agy, got %d:\n%s", got, out)
+	}
+}

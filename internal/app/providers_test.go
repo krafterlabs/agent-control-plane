@@ -128,7 +128,7 @@ func TestProvideSchedulerWiresItsParts(t *testing.T) {
 	if s.Store != st || s.Host != host || s.Rules != rules || s.BriefDir != filepath.Join(p.State, "briefs") {
 		t.Fatalf("scheduler not wired to its inputs: %+v", s)
 	}
-	if s.Argv == nil || s.Launchable == nil || s.Foreign == nil {
+	if s.Argv == nil || s.Launchable == nil {
 		t.Fatal("scheduler is missing a provider function")
 	}
 	mgr := ProvideSessions(st, host)

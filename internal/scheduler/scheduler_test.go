@@ -758,24 +758,41 @@ func TestTickSweepsBriefFilesOfEndedTickets(t *testing.T) {
 	}
 }
 
-func TestForeignSessionsCountAgainstCap(t *testing.T) {
+func TestTheCapCountsOnlyWorkersACPLaunched(t *testing.T) {
 	e := newEnv(t)
-	e.s.Rules.Providers["claude"] = config.Provider{Adapter: "claude", MaxSessions: 2}
-	e.s.Foreign = func(context.Context) map[string]int { return map[string]int{"claude": 2} }
-	tk := submit(t, e, brief("implementer", task.PriorityNormal, "a/**"), "o")
-	e.s.Tick(ctx)
-	if e.host.Launches != 0 {
-		t.Fatalf("launched %d with foreign sessions at the cap", e.host.Launches)
+	for name, p := range e.s.Rules.Providers {
+		p.MaxSessions = 2
+		e.s.Rules.Providers[name] = p
 	}
+	first := submit(t, e, brief("implementer", task.PriorityNormal, "a/**"), "o")
+	submit(t, e, brief("implementer", task.PriorityNormal, "b/**"), "o")
+	e.s.Tick(ctx)
+	if e.host.Launches != 2 {
+		t.Fatalf("launched %d with no ACP workers running and a cap of 2", e.host.Launches)
+	}
+	e.s.Store.Tx(ctx, func(tx *store.Tx) error {
+		all, _ := tx.List()
+		for _, x := range all {
+			if x.Provider != "claude" {
+				t.Fatalf("setup expects both on claude, got %s", x.Provider)
+			}
+		}
+		return nil
+	})
+	third := submit(t, e, brief("implementer", task.PriorityNormal, "c/**"), "o")
+	e.s.Tick(ctx)
 	var got task.Ticket
-	e.s.Store.View(ctx, func(tx *store.Tx) error { got, _ = tx.Get(tk.ID); return nil })
-	if got.State != task.Queued || !strings.Contains(got.Reason, "session cap") {
+	e.s.Store.View(ctx, func(tx *store.Tx) error { got, _ = tx.Get(third.ID); return nil })
+	if got.State != task.Queued || !strings.Contains(got.Reason, "waiting for a free slot (2/2 claude workers running)") {
 		t.Fatalf("state %s reason %q", got.State, got.Reason)
 	}
-	e.s.Foreign = func(context.Context) map[string]int { return map[string]int{"claude": 1} }
+	e.s.Store.Tx(ctx, func(tx *store.Tx) error {
+		cur, _ := tx.Get(first.ID)
+		return tx.Move(first.ID, cur.State, task.Dropped, "x")
+	})
 	e.s.Tick(ctx)
-	if e.host.Launches != 1 {
-		t.Fatalf("launches %d after a foreign session left", e.host.Launches)
+	if e.host.Launches != 3 {
+		t.Fatalf("launches %d after a slot freed", e.host.Launches)
 	}
 }
 

@@ -167,6 +167,7 @@ type QuotaEntry struct {
 type QuotaWindow struct {
 	Label   string
 	Percent int
+	Resets  time.Time
 }
 
 //go:generate go tool mockgen -source=types.go -destination=mock_source_test.go -package=tui

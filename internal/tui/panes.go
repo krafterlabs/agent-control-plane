@@ -251,7 +251,15 @@ func (m *Model) quotaWindows(q QuotaEntry, sep string) string {
 	}
 	var out []string
 	for _, w := range q.Windows {
-		out = append(out, w.Label+" "+pct(w.Percent))
+		part := w.Label + " " + pct(w.Percent)
+		if left := w.Resets.Sub(m.snap.At); !w.Resets.IsZero() && !m.snap.At.IsZero() && left > 0 {
+			if sep == " " {
+				part += m.theme.Muted(" (" + shortDur(left) + ")")
+			} else {
+				part += m.theme.Muted(" resets in " + shortDur(left))
+			}
+		}
+		out = append(out, part)
 	}
 	line := strings.Join(out, sep)
 	if !q.RecordedAt.IsZero() && m.snap.At.Sub(q.RecordedAt) > QUOTA_OLD_AFTER {

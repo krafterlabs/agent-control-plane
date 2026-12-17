@@ -33,7 +33,7 @@ func cleanSnapshot(s Snapshot) Snapshot {
 		q.Provider = clean(q.Provider, false)
 		windows := make([]QuotaWindow, len(q.Windows))
 		for i, w := range q.Windows {
-			windows[i] = QuotaWindow{Label: clean(w.Label, false), Percent: w.Percent}
+			windows[i] = QuotaWindow{Label: clean(w.Label, false), Percent: w.Percent, Resets: w.Resets}
 		}
 		q.Windows = windows
 		out.Quota = append(out.Quota, q)

@@ -67,17 +67,8 @@ func ProvideStore(ctx context.Context, p Paths, opt Options) (*store.Store, func
 
 func ProvideScheduler(st *store.Store, host terminal.Host, rules *config.Ruleset, p Paths) *scheduler.Scheduler {
 	briefs := filepath.Join(p.State, "briefs")
-	mgr := &session.Manager{Store: st, Host: host}
-	names := provider.ForeignNames(rules)
 	return &scheduler.Scheduler{
 		Store: st, Host: host, Rules: rules, BriefDir: briefs,
-		Foreign: func(ctx context.Context) map[string]int {
-			n, err := mgr.Foreign(ctx, session.ProcFS{}, names)
-			if err != nil {
-				return nil
-			}
-			return n
-		},
 		Argv:       provider.Argv(rules, briefs),
 		Launchable: provider.Launchable(rules),
 	}

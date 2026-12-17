@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -103,6 +104,38 @@ func insideAny(p Proc, pid int, found map[int]string) bool {
 		if _, ok := found[a]; ok {
 			return true
 		}
+	}
+	return false
+}
+
+func providerOf(argv []string, names map[string][]string) string {
+	if len(argv) == 0 {
+		return ""
+	}
+	exe := filepath.Base(argv[0])
+	if interpreters[exe] && len(argv) > 1 {
+		exe = filepath.Base(argv[1])
+	}
+	for provider, list := range names {
+		for _, n := range list {
+			if strings.EqualFold(exe, n) {
+				return provider
+			}
+		}
+	}
+	return ""
+}
+
+func underManaged(p Proc, pid int, managed map[string]bool) bool {
+	for i := 0; i < 64 && pid > 1; i++ {
+		if b, err := p.Birth(pid); err == nil && managed[b] {
+			return true
+		}
+		pp, err := p.Parent(pid)
+		if err != nil {
+			return false
+		}
+		pid = pp
 	}
 	return false
 }

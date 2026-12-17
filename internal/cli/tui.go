@@ -194,7 +194,7 @@ func (d dashSource) quotaEntries(ctx context.Context) []tui.QuotaEntry {
 				if t, ok := oldest[r.Provider]; !ok || r.RecordedAt.Before(t) {
 					oldest[r.Provider] = r.RecordedAt
 				}
-				windows[r.Provider] = append(windows[r.Provider], tui.QuotaWindow{Label: constants.QUOTA_POOL_LABELS[r.Pool], Percent: r.Percent})
+				windows[r.Provider] = append(windows[r.Provider], tui.QuotaWindow{Label: constants.QUOTA_POOL_LABELS[r.Pool], Percent: r.Percent, Resets: r.ExpiresAt})
 			}
 			return err
 		})
