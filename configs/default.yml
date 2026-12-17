@@ -1,3 +1,4 @@
+---
 version: 1
 retention_days: 90
 scoring:
@@ -13,7 +14,8 @@ providers:
   codex: {adapter: codex, max_sessions: 2, quota_ceiling_pct: 90}
 profiles:
   fast: {provider: claude, model: haiku, effort: low, access: read_only}
-  balanced: {provider: claude, model: sonnet, effort: medium, access: scoped_write}
+  balanced:
+    {provider: claude, model: sonnet, effort: medium, access: scoped_write}
   deep: {provider: claude, model: opus, effort: medium, access: scoped_write}
   review: {provider: claude, model: opus, effort: medium, access: read_only}
 routes:
