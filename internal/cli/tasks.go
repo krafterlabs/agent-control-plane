@@ -258,8 +258,12 @@ func cmdStatus(ctx context.Context, args []string, io IO) (int, error) {
 		fmt.Fprintln(io.Out, "no tickets")
 	}
 	th := io.theme()
+	width := 0
 	for _, t := range ts {
-		fmt.Fprintf(io.Out, "%-24s %s %-9s %-12s %s\n", utils.Safe(t.Label()), stateWord(th, string(t.State), 5), t.State, utils.Safe(t.Brief.Role), utils.Safe(t.Reason))
+		width = max(width, len([]rune(utils.Safe(t.Label()))))
+	}
+	for _, t := range ts {
+		fmt.Fprintf(io.Out, "%-*s %s %-9s %-12s %s\n", width, utils.Safe(t.Label()), stateWord(th, string(t.State), 5), t.State, utils.Safe(t.Brief.Role), utils.Safe(t.Reason))
 	}
 	return ExitOK, nil
 }
