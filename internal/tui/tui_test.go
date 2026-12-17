@@ -504,8 +504,23 @@ func TestStatusLineShowsRecordedQuotaOnly(t *testing.T) {
 	s.Quota = []QuotaEntry{{Provider: "claude", Percent: 54, Known: true, Windows: []QuotaWindow{{Label: "5h", Percent: 41}, {Label: "week", Percent: 54}}}, {Provider: "codex"}, {Provider: "bad\x1b[2J", Percent: 5, Known: true, Windows: []QuotaWindow{{Label: "5h\x1b[2J", Percent: 5}}}}
 	m, _, _ := newModel(t, s, Theme{NoColor: true}, 140, 40)
 	out := m.Render()
-	if !strings.Contains(out, "claude 5h 41% week 54%") || strings.Contains(out, "codex Unknown") || strings.ContainsRune(out, '\x1b') {
-		t.Errorf("quota line:\n%s", out)
+	if !strings.Contains(out, "limits claude 5h 41% week 54%") || !strings.Contains(out, "codex no reading") || strings.Contains(out, "Unknown") || strings.ContainsRune(out, '\x1b') {
+		t.Errorf("limits line:\n%s", out)
+	}
+}
+
+func TestLimitsStayOnTheBottomLineEvenWithoutAReading(t *testing.T) {
+	s := sample()
+	s.Quota = []QuotaEntry{{Provider: "claude"}, {Provider: "codex"}, {Provider: "gemini", Off: true}}
+	for _, sz := range [][2]int{{140, 40}, {100, 28}, {70, 20}} {
+		m, _, _ := newModel(t, s, Theme{NoColor: true}, sz[0], sz[1])
+		lines := strings.Split(m.Render(), "\n")
+		if got := lines[len(lines)-2]; !strings.Contains(got, "limits claude no reading") {
+			t.Errorf("%v: the line above the key hints is %q", sz, got)
+		}
+		if strings.Contains(m.Render(), "gemini") {
+			t.Errorf("%v: a provider that is off has no limits to show", sz)
+		}
 	}
 }
 
