@@ -56,7 +56,7 @@ flowchart TD
 - **terminal** defines the `Host` contract with a tmux backend and an in-memory fake used by scheduler, CLI and the existing end-to-end tests.
 - **provider** turns a ticket into a vendor command line (Claude, Gemini, generic) and runs flag canaries, so brief text never reaches argv and vendor flag drift is detected. It also holds the per-adapter pane hint (`PaneHint`), which cleans and caps pane text and today only recognises Claude input dialogs.
 - **monitor** summarizes native subagents and the advisor from hook events, and decides each live ticket's activity (hook reading for the current attempt, else a labelled pane hint, else `unknown`); observation is never counted as managed work and never moves a ticket.
-- **install** writes agents, the driver skill and subagent hooks for each host with a manifest, generations and rollback.
+- **install** writes agents, the driver skill and subagent hooks for each host with a manifest, generations and rollback. For the `claude` host it also writes the `acp-band` plugin from `assets/claude-plugins/` into `~/.claude/skills/acp-band` as plain files, never merged into `settings.json` (ADR 0054).
 
 ## A ticket from launch to close
 
@@ -148,6 +148,7 @@ Still planned: a command registry in `cli` that also drives dispatch (ADR 0025; 
 | Hooks file | `~/.claude/settings.json` | none | `~/.cursor/hooks.json` | `~/.codex/hooks.json` |
 | Hook events | `SubagentStart`, `SubagentStop`, `UserPromptSubmit`, `Stop`, `PermissionRequest` | none (no documented subagent hook) | `subagentStart`, `subagentStop` | `SubagentStart`, `SubagentStop` |
 
+- Claude Code only: the `acp-band` plugin (`~/.claude/skills/acp-band/`), a band above the prompt. Its source is in `internal/install/assets/claude-plugins/acp-band/`; its `*.test.ts` files stay in the repo and are not installed. It reads `acp state --json` (`running_agents`) and `acp quota status --json` and runs `acp tui` ([ADR 0054](ADR.md#0054-the-acp-band-ships-with-setup-as-a-claude-code-plugin)).
 - Hook entries are merged, never replaced: foreign hooks are kept and rollback restores them. Hook commands call `$HOME/.local/bin/acp`, not `acp` from `PATH`.
 - Codex agent files cannot enforce read-only, so reviewer and explorer carry a read-only instruction there. Cursor enforces `readonly: true`.
 - `acp hook` never stores the `user_email` Cursor sends on stdin.

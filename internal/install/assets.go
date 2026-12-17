@@ -6,7 +6,7 @@ import (
 	"sort"
 )
 
-//go:embed assets
+//go:embed all:assets
 var assetFS embed.FS
 
 func skillFiles() (map[string][]byte, error) {

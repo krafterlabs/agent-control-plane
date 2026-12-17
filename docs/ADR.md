@@ -486,3 +486,25 @@ Why: a 10 character random hex ID could not be read, remembered or typed; a UUID
 
 Consequence: no migration. Old `T…` tickets keep their IDs and their possibly repeated or empty names (an empty name shows the role). The attempt ID is no longer shown on the Status tab. Anything that parsed the human output of `status` or `launch` for an ID must read `--json`.
 
+
+## 0053 `acp state --json` reports the running agents
+
+Status: Accepted.
+
+Decision: `acp state --json` has a `running_agents` number: the live sessions that have no ticket, enrolled or found by the process scan, the count the dashboard shows as "N agents running". The dashboard and `acp state` build their session list through one function (`agentSessions`).
+
+Why: a status bar or script had no way to ask how many agents are running; `terminals` only lists tmux panes and `counts` only tickets.
+
+Consequence: the field is new, so `schema` stays 1. A script that needs the number from an older `acp` has to count agent processes itself, as the band does as a fallback.
+
+## 0054 The ACP band ships with setup as a Claude Code plugin
+
+Status: Accepted.
+
+Decision: `acp setup` installs a Claude Code plugin, `acp-band`, for the `claude` host only, from `internal/install/assets/claude-plugins/acp-band/` into `~/.claude/skills/acp-band/`. Claude Code loads a plugin from its skills folder by itself, so no `settings.json` entry is needed. The files are written as plain managed files: no version stamp, never merged as hooks, and the `*.test.ts(x)` files are left out. The embed uses `all:assets` because the plugin needs the dot folder `.claude-plugin`.
+
+The band draws one row above the prompt: running agents on the left, the two providers nearest their `quota_ceiling_pct` in the middle, an `ACP TUI` button on the right. It reads `acp state --json` and `acp quota status --json` every 5 seconds, caches the answer so drawing never waits, and keeps the last values when a call fails or takes over 1.5 seconds. `/acp-band on|off|fold` is remembered by Claude Code; the plugin option `enabled` (default on) sets the start value.
+
+Why: the band only helps if it is there without a manual copy, and `acp setup` already owns installing things into `~/.claude` with rollback and drift checks.
+
+Consequence: updating the band means running `acp setup -g` after an upgrade; there is no separate updater. The band calls `acp` from `PATH`, while hook commands use `$HOME/.local/bin/acp`. Claude Code writes a `types/` folder into the plugin when it loads it; ACP does not own those files and rollback leaves them. Other hosts get no band. The band's checks are `claude plugin validate` and `claude plugin test`, which are not part of CI.

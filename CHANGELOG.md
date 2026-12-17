@@ -4,6 +4,11 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-17
+
+### Added
+- A band above the Claude Code prompt, installed by `acp setup -g` as the plugin `~/.claude/skills/acp-band`. It shows the running agents, the two providers nearest their quota ceiling and an `ACP TUI` button. On by default; `/acp-band on|off|fold` changes it. `acp setup -g --rollback` removes it.
+
 ## [0.10.0] - 2026-12-17
 
 ### Added

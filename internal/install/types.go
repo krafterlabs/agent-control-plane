@@ -12,13 +12,14 @@ type Role struct {
 }
 
 type Host struct {
-	Name      string
-	Dir       string
-	Ext       string
-	SkillsDir string
-	HooksFile string
-	Hooks     map[string]string
-	Render    func(Role) []byte
+	Name       string
+	Dir        string
+	Ext        string
+	SkillsDir  string
+	PluginsDir string
+	HooksFile  string
+	Hooks      map[string]string
+	Render     func(Role) []byte
 }
 
 type Options struct {
