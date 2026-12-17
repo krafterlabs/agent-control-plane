@@ -3,48 +3,48 @@ package cli
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"acp/internal/app"
 	"acp/internal/store"
+	"acp/internal/task"
 )
 
-func resolveTicket(ctx context.Context, a *app.App, id string) (string, error) {
+func resolveTicket(ctx context.Context, a *app.App, ref string) (task.Ticket, error) {
 	if a.Store == nil {
-		return id, nil
+		return task.Ticket{ID: ref}, nil
 	}
-	var ids []string
-	err := a.Store.View(ctx, func(tx *store.Tx) error {
-		ts, err := tx.List()
-		for _, t := range ts {
-			ids = append(ids, t.ID)
-		}
-		return err
-	})
+	var ts []task.Ticket
+	err := a.Store.View(ctx, func(tx *store.Tx) (err error) { ts, err = tx.List(); return })
 	if err != nil {
-		return "", err
+		return task.Ticket{}, err
 	}
-	return matchTicket(id, ids)
+	return matchTicket(ref, ts)
 }
 
-func matchTicket(id string, ids []string) (string, error) {
-	var hits []string
-	for _, c := range ids {
-		if c == id {
-			return c, nil
+func matchTicket(ref string, ts []task.Ticket) (task.Ticket, error) {
+	var named []task.Ticket
+	for _, t := range ts {
+		if t.ID == ref {
+			return t, nil
 		}
-		if id != "" && strings.HasPrefix(c, id) {
-			hits = append(hits, c)
+		if ref != "" && t.Brief.Name == ref {
+			named = append(named, t)
 		}
 	}
-	switch len(hits) {
+	switch len(named) {
 	case 0:
-		return "", fmt.Errorf("no ticket %q", id)
+		return task.Ticket{}, fmt.Errorf("no ticket %q", ref)
 	case 1:
-		return hits[0], nil
+		return named[0], nil
 	}
-	if len(hits) > 4 {
-		hits = append(hits[:4], "...")
+	var live []task.Ticket
+	for _, t := range named {
+		if !t.State.Terminal() {
+			live = append(live, t)
+		}
 	}
-	return "", fmt.Errorf("%q matches %d tickets (%s); type more of the ID", id, len(hits), strings.Join(hits, ", "))
+	if len(live) == 1 {
+		return live[0], nil
+	}
+	return task.Ticket{}, fmt.Errorf("%d tickets are named %q; use one of the ids from `acp status --json`", len(named), ref)
 }

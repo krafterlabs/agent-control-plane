@@ -9,7 +9,8 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ### Changed
 - The Graph screen lays independent tickets out in columns that fill the width, so a whole orchestrator fits on one screen and its dependency chains are visible without scrolling. Boxes narrow to 34 columns only when a grid is drawn.
-- `acp status`, `report`, `close`, `rework` and `send` accept the start of a ticket ID when it is unique (`acp close T0cdb`). An ambiguous start names how many tickets match; a full ID always wins.
+- Tickets are named, not numbered. New ticket IDs are UUIDv7 and stay internal: the dashboard, `acp status`, `graph` and the messages from `launch`, `close`, `report`, `rework` and `send` show the ticket's name. Every ticket command and `launch --after` accepts the name (or the full ID); `--json` still carries the ID. Names are lower-case slugs and are made unique (`parser`, `parser-2`); with no `--name` the role is used. Old `T…` tickets keep working.
+- `acp role` with no argument says whether this terminal is enrolled and as what. `acp close` on an unknown ticket says `no ticket "x"`.
 - A reported ticket (waiting for its owner to review and close it) shows as READY in its own color instead of WAIT. Dropped tickets are a calm gray.
 
 ## [0.8.0] - 2026-12-17

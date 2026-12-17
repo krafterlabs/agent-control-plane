@@ -220,11 +220,11 @@ func TestFinishedTicketDetailOpensFromTheTree(t *testing.T) {
 	for _, k := range []string{"down", "down", "down", "enter"} {
 		drive(m, key(k))
 	}
-	if out := m.Render(); !strings.Contains(out, "T1 remove-act") || !strings.Contains(out, "DROP [#####] dropped") {
+	if out := m.Render(); !strings.Contains(out, "remove-act") || !strings.Contains(out, "DROP [#####] dropped") {
 		t.Errorf("detail of the dropped ticket missing:\n%s", out)
 	}
 	drive(m, key("x"))
-	if m.modal != nil || m.notice != "T1 is already dropped" {
+	if m.modal != nil || m.notice != "remove-act is already dropped" {
 		t.Errorf("modal %v notice %q", m.modal, m.notice)
 	}
 }

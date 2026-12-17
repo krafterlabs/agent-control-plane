@@ -309,12 +309,12 @@ func (m *Model) graphBox(n *graphNode, bw int) []string {
 	g := m.theme.glyphs()
 	c := m.theme.connectors()
 	inner := bw - 2
-	id, name := n.row.ID, n.row.Name
+	id, name := n.row.Role, n.row.Label()
+	if id == "" {
+		id = "ticket"
+	}
 	if n.row.session {
 		id, name = sessionLabel(n.row.sess), sessionName(n.row.sess)
-	}
-	if name == "" {
-		name = n.row.Role
 	}
 	if n.again {
 		name += "  (also above)"

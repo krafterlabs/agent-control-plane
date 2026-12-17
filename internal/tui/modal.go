@@ -5,7 +5,7 @@ import "fmt"
 func (m *Model) modalBox() []string {
 	md := m.modal
 	lines := []string{
-		m.kv("Target", md.req.ID+" "+md.name),
+		m.kv("Target", md.name),
 		m.kv("Action", md.verb+" (disposition: "+md.req.Disposition+")"),
 		md.reason.View(),
 	}

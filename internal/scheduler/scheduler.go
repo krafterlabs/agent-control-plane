@@ -3,6 +3,7 @@ package scheduler
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"fmt"
 	"time"
 
 	"acp/internal/store"
@@ -23,6 +24,21 @@ func (s *Scheduler) id(prefix string) string {
 	b := make([]byte, 5)
 	rand.Read(b)
 	return prefix + hex.EncodeToString(b)
+}
+
+func (s *Scheduler) ticketID() string {
+	if s.NewID != nil {
+		return "T" + s.NewID()
+	}
+	var b [16]byte
+	rand.Read(b[:])
+	ms := uint64(s.now().UnixMilli())
+	for i := 0; i < 6; i++ {
+		b[i] = byte(ms >> (8 * (5 - i)))
+	}
+	b[6] = b[6]&0x0f | 0x70
+	b[8] = b[8]&0x3f | 0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:])
 }
 
 func (s *Scheduler) grace() time.Duration {

@@ -28,12 +28,12 @@ func graphText(t *testing.T, s Snapshot) string {
 
 func TestGraphDrawsBoxesLeftToRightWithEveryArrow(t *testing.T) {
 	want := strings.TrimPrefix(`
-╭─ > pid 597066 ─────────────────────────╮      ╭─ Taaa ─────────────────────────────────╮      ╭─ Tccc ─────────────────────────────────╮      ╭─ Tddd ─────────────────────────────────╮
+╭─ > pid 597066 ─────────────────────────╮      ╭─ ticket ───────────────────────────────╮      ╭─ ticket ───────────────────────────────╮      ╭─ ticket ───────────────────────────────╮
 │ live   shop                            │─────▶│ DONE   schema                          │──┬──▶│ RUN    ui                              │─────▶│ WAIT   release                         │
 │ orchestrator · Claude Code             │      │                                        │  │   │                                        │      │                                        │
 │ 4 tickets, 1 running                   │      │                                        │  │   │                                        │      │ waits for ui                           │
 ╰────────────────────────────────────────╯      ╰────────────────────────────────────────╯  │   ╰────────────────────────────────────────╯      ╰────────────────────────────────────────╯
-                                                                                            │   ╭─ Tbbb ─────────────────────────────────╮      ╭─ Tddd ─────────────────────────────────╮
+                                                                                            │   ╭─ ticket ───────────────────────────────╮      ╭─ ticket ───────────────────────────────╮
                                                                                             └──▶│ DONE   api                             │─────▶│ WAIT   release  (also above)           │
                                                                                                 │                                        │      │                                        │
                                                                                                 │                                        │      │ waits for ui                           │
@@ -129,9 +129,9 @@ func TestBucketCountsAddUp(t *testing.T) {
 	wants(t, m.Render(), []string{"Active 2", "Done 1", "Dropped 1", "Failed 1", "All 5", "2 agents running"}, nil)
 }
 
-func TestListShowsIDsInTheirOwnColumn(t *testing.T) {
+func TestListShowsAgentsNotTicketIDs(t *testing.T) {
 	_, out := screen(t, 180, 40)
-	wants(t, out, []string{"ID", "Trun", "Twait", "pid 41", "pid 77"}, []string{"ext-1", "pid-77"})
+	wants(t, out, []string{"SESSION", "pid 41", "pid 77", "build-login"}, []string{"ext-1", "pid-77", "Trun", "Twait"})
 }
 
 func TestOwnerIsShownAsAnAgentNotASessionID(t *testing.T) {

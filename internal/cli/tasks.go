@@ -53,7 +53,7 @@ func cmdLaunch(ctx context.Context, args []string, io IO) (int, error) {
 	text := fs.String("text", "", "brief text")
 	paths := fs.String("paths", "", "comma-separated write scope (omit for unbounded)")
 	readOnly := fs.Bool("read-only", false, "request no writes")
-	after := fs.String("after", "", "comma-separated prerequisite ticket IDs")
+	after := fs.String("after", "", "comma-separated prerequisite tickets (names)")
 	name := fs.String("name", "", "short task name")
 	cwd := fs.String("cwd", "", "working directory")
 	receipt := fs.String("receipt", "", "reuse a receipt to retry safely")
@@ -116,6 +116,13 @@ func cmdLaunch(ctx context.Context, args []string, io IO) (int, error) {
 		return ExitError, err
 	}
 	defer a.Close()
+	for i, ref := range br.After {
+		pre, err := resolveTicket(ctx, a, ref)
+		if err != nil {
+			return ExitError, err
+		}
+		br.After[i] = pre.ID
+	}
 
 	if *preview {
 		ex, err := a.Sched.Preview(ctx, br, opted)
@@ -157,7 +164,7 @@ func cmdLaunch(ctx context.Context, args []string, io IO) (int, error) {
 	if *asJSON {
 		printJSON(io, rec)
 	} else {
-		fmt.Fprintf(io.Out, "ticket %s %s receipt %s\n", cur.ID, cur.State, cur.Receipt)
+		fmt.Fprintf(io.Out, "ticket %s %s receipt %s\n", cur.Label(), cur.State, cur.Receipt)
 		if cur.Reason != "" {
 			fmt.Fprintf(io.Out, "reason: %s\n", utils.Safe(cur.Reason))
 		}
@@ -219,20 +226,16 @@ func cmdStatus(ctx context.Context, args []string, io IO) (int, error) {
 		}
 	}
 	if fs.NArg() == 1 {
-		ids := make([]string, 0, len(ts))
-		for _, t := range ts {
-			ids = append(ids, t.ID)
-		}
-		want, err := matchTicket(fs.Arg(0), ids)
+		wantT, err := matchTicket(fs.Arg(0), ts)
 		if err != nil {
 			return ExitError, err
 		}
 		for _, t := range ts {
-			if t.ID == want {
+			if t.ID == wantT.ID {
 				if *asJSON {
 					printJSON(io, ticketRow(t))
 				} else {
-					fmt.Fprintf(io.Out, "%s %s %s\n", t.ID, t.State, utils.Safe(t.Reason))
+					fmt.Fprintf(io.Out, "%s %s %s\n", t.Label(), t.State, utils.Safe(t.Reason))
 					printActivity(ctx, a, io, t)
 				}
 				if t.State == task.Queued {
@@ -241,7 +244,7 @@ func cmdStatus(ctx context.Context, args []string, io IO) (int, error) {
 				return ExitOK, nil
 			}
 		}
-		return ExitError, fmt.Errorf("no ticket %q", want)
+		return ExitError, fmt.Errorf("no ticket %q", fs.Arg(0))
 	}
 	rows := []map[string]any{}
 	for _, t := range ts {
@@ -256,7 +259,7 @@ func cmdStatus(ctx context.Context, args []string, io IO) (int, error) {
 	}
 	th := io.theme()
 	for _, t := range ts {
-		fmt.Fprintf(io.Out, "%-10s %s %-9s %-12s %s\n", t.ID, stateWord(th, string(t.State), 5), t.State, utils.Safe(t.Brief.Role), utils.Safe(t.Reason))
+		fmt.Fprintf(io.Out, "%-24s %s %-9s %-12s %s\n", utils.Safe(t.Label()), stateWord(th, string(t.State), 5), t.State, utils.Safe(t.Brief.Role), utils.Safe(t.Reason))
 	}
 	return ExitOK, nil
 }
@@ -315,13 +318,15 @@ func cmdReport(ctx context.Context, args []string, io IO) (int, error) {
 	if err != nil {
 		return ExitError, err
 	}
-	if id, err = resolveTicket(ctx, a, id); err != nil {
+	tk, err := resolveTicket(ctx, a, id)
+	if err != nil {
 		return ExitError, err
 	}
+	id = tk.ID
 	if err := a.Sched.Report(ctx, id, who, *ev); err != nil {
 		return ExitError, err
 	}
-	fmt.Fprintf(io.Out, "reported %s\n", id)
+	fmt.Fprintf(io.Out, "reported %s\n", tk.Label())
 	return ExitOK, nil
 }
 
@@ -355,9 +360,11 @@ func cmdClose(ctx context.Context, args []string, io IO) (int, error) {
 	if err != nil {
 		return ExitError, err
 	}
-	if id, err = resolveTicket(ctx, a, id); err != nil {
+	tk, err := resolveTicket(ctx, a, id)
+	if err != nil {
 		return ExitError, err
 	}
+	id = tk.ID
 	if err := a.Sched.Close(ctx, id, who, d, *reason); err != nil {
 		return ExitError, err
 	}
@@ -365,6 +372,6 @@ func cmdClose(ctx context.Context, args []string, io IO) (int, error) {
 	if _, err := a.Sched.Tick(ctx); err != nil {
 		return ExitError, err
 	}
-	fmt.Fprintf(io.Out, "closed %s as %s\n", id, d)
+	fmt.Fprintf(io.Out, "closed %s as %s\n", tk.Label(), d)
 	return ExitOK, nil
 }

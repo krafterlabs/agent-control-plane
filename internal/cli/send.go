@@ -30,9 +30,11 @@ func cmdSend(ctx context.Context, args []string, io IO) (int, error) {
 	if err != nil {
 		return ExitError, err
 	}
-	if id, err = resolveTicket(ctx, a, id); err != nil {
+	tk, err := resolveTicket(ctx, a, id)
+	if err != nil {
 		return ExitError, err
 	}
+	id = tk.ID
 	mid, err := a.Sched.Message(ctx, id, who, text)
 	if err != nil {
 		return ExitError, err
@@ -50,11 +52,11 @@ func cmdSend(ctx context.Context, args []string, io IO) (int, error) {
 	}
 	switch state {
 	case constants.MESSAGE_PENDING:
-		fmt.Fprintf(io.Out, "queued message %d for %s; it is delivered at the worker's next idle turn (acp tick, acp launch --wait or another send)\n", mid, id)
+		fmt.Fprintf(io.Out, "queued message %d for %s; it is delivered at the worker's next idle turn (acp tick, acp launch --wait or another send)\n", mid, tk.Label())
 	case constants.MESSAGE_FAILED:
-		fmt.Fprintf(io.Out, "message %d for %s failed: %s\n", mid, id, utils.Safe(reason))
+		fmt.Fprintf(io.Out, "message %d for %s failed: %s\n", mid, tk.Label(), utils.Safe(reason))
 	default:
-		fmt.Fprintf(io.Out, "message %d %s to %s\n", mid, state, id)
+		fmt.Fprintf(io.Out, "message %d %s to %s\n", mid, state, tk.Label())
 	}
 	return ExitOK, nil
 }

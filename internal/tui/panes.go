@@ -23,7 +23,7 @@ func (m *Model) listBox(w, h int) []string {
 		}
 	default:
 		c := columnsFor(w - 2)
-		lines = append(lines, m.theme.Muted(c.line(m.theme.glyphs().ell, " ", "ID", "STATUS  AGENT", "ROLE", "APP", "MODEL", "AGE")))
+		lines = append(lines, m.theme.Muted(c.line(m.theme.glyphs().ell, " ", "SESSION", "STATUS  AGENT", "ROLE", "APP", "MODEL", "AGE")))
 		room := max(inner-len(lines), 1)
 		idx := m.index()
 		off := 0
@@ -142,7 +142,7 @@ func (m *Model) rowLine(r row, c columns, current bool) string {
 	word, tok := Label(r.State)
 	name := r.prefix + m.theme.Paint(tok, pad(word, 5)) + "  "
 	role, age := orDash(r.Role), ticketElapsed(r.Ticket, m.snap.At)
-	id := r.ID
+	id := ""
 	if r.session {
 		id = sessionLabel(r.sess)
 		name += sessionName(r.sess)
@@ -150,11 +150,7 @@ func (m *Model) rowLine(r row, c columns, current bool) string {
 			role = "no role"
 		}
 	} else {
-		label := r.Name
-		if label == "" {
-			label = r.ID
-		}
-		name += label
+		name += r.Label()
 		if aw, at := ActivityLabel(r.Activity); aw != "" && r.Activity.State != constants.ACTIVITY_UNKNOWN {
 			name += "  " + m.theme.Paint(at, aw)
 		}

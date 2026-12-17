@@ -26,7 +26,7 @@ func TestBuildAndRenderers(t *testing.T) {
 	if g.Nodes[1].Blocked || !g.Nodes[2].Blocked {
 		t.Fatalf("blocked flags wrong: T2=%v T3=%v", g.Nodes[1].Blocked, g.Nodes[2].Blocked)
 	}
-	if txt := RenderText(g); !strings.Contains(txt, "L2  T3") || !strings.Contains(txt, "<- T2") {
+	if txt := RenderText(g); !strings.Contains(txt, "L2  ") || strings.Contains(txt, "T3") || !strings.Contains(txt, "<- ") {
 		t.Fatalf("text:\n%s", txt)
 	}
 	if lay := RenderLayers(g); !strings.Contains(lay, "Layer 0:") || !strings.Contains(lay, "Layer 2:") {

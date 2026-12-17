@@ -90,7 +90,7 @@ func (m *Model) tinyBody(w, h int) []string {
 		out = append(out, " loading...")
 	} else if r, ok := m.selected(); ok {
 		word, tok := Label(r.State)
-		out = append(out, " > "+m.theme.Paint(tok, word)+" "+r.ID+" "+r.Name)
+		out = append(out, " > "+m.theme.Paint(tok, word)+" "+r.Label())
 		if h > 2 && r.Reason != "" {
 			out = append(out, " "+r.Reason)
 		}

@@ -269,7 +269,7 @@ func TestGuardedAction(t *testing.T) {
 	m, _, act := newModel(t, sample(), Theme{NoColor: true}, 100, 28)
 	drive(m, key("x"))
 	out := m.Render()
-	if !strings.Contains(out, "Confirm") || !strings.Contains(out, "T1") || !strings.Contains(out, "Drop") {
+	if !strings.Contains(out, "Confirm") || !strings.Contains(out, "Verify release") || strings.Contains(out, "T1 ") || !strings.Contains(out, "Drop") {
 		t.Fatalf("modal missing target/action:\n%s", out)
 	}
 	drive(m, key("enter"))

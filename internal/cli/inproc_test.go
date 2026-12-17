@@ -90,7 +90,6 @@ func TestRunDispatch(t *testing.T) {
 		{"no args prints usage", nil, ExitOK, "Usage: acp <command>", ""},
 		{"help", []string{"help"}, ExitOK, "Usage: acp <command>", ""},
 		{"unknown command", []string{"bogus"}, ExitUsage, "", "unknown command"},
-		{"role needs value", []string{"role"}, ExitUsage, "", "usage: acp role"},
 		{"role rejects other", []string{"role", "root"}, ExitUsage, "", "usage: acp role"},
 		{"state human ok", []string{"state"}, ExitOK, "host:", ""},
 		{"bad flag", []string{"status", "--nope"}, ExitUsage, "", "flag provided but not defined"},
@@ -224,7 +223,7 @@ func TestSubmitStatusReportClose(t *testing.T) {
 	}
 
 	code, out, _ = h.run("status")
-	if !strings.Contains(out, rec.Ticket) || strings.Contains(out, "\x1b") {
+	if !strings.HasPrefix(out, "n ") || strings.Contains(out, rec.Ticket) || strings.Contains(out, "\x1b") {
 		t.Fatalf("status %d %q", code, out)
 	}
 	code, out, _ = h.run("status", "--json")
@@ -232,7 +231,7 @@ func TestSubmitStatusReportClose(t *testing.T) {
 		t.Fatalf("status json %d %q", code, out)
 	}
 	code, out, _ = h.run("status", rec.Ticket)
-	if !strings.HasPrefix(out, rec.Ticket) {
+	if !strings.HasPrefix(out, "n ") {
 		t.Fatalf("status one %d %q", code, out)
 	}
 	if code, _, errs := h.run("status", "NOPE"); code != ExitError || !strings.Contains(errs, "no ticket") {
@@ -250,7 +249,7 @@ func TestSubmitStatusReportClose(t *testing.T) {
 	}
 
 	code, out, errs = h.run("close", rec.Ticket, "--dropped", "--reason", "test")
-	if code != ExitOK || !strings.Contains(out, "closed "+rec.Ticket) {
+	if code != ExitOK || out != "closed n as dropped\n" {
 		t.Fatalf("close %d %q %q", code, out, errs)
 	}
 	code, out, _ = h.run("status", rec.Ticket)
@@ -334,5 +333,21 @@ func writeConfig(t *testing.T, home, body string) {
 	t.Helper()
 	if err := os.WriteFile(filepath.Join(home, "config.yml"), []byte(body), 0o644); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestRoleWithoutAnArgumentSaysWhoYouAre(t *testing.T) {
+	h := newHarness(t)
+	code, out, errs := h.run("role")
+	if code != ExitOK || !strings.Contains(out, "not enrolled") || !strings.Contains(out, "acp role orchestrator") {
+		t.Fatalf("before enrolling: %d %q %q", code, out, errs)
+	}
+	h.run("role", "orchestrator")
+	code, out, _ = h.run("role")
+	if code != ExitOK || !strings.Contains(out, "enrolled as orchestrator") {
+		t.Fatalf("after enrolling: %d %q", code, out)
+	}
+	if code, _, _ := h.run("role", "root"); code != ExitUsage {
+		t.Fatalf("an unknown role must stay a usage error, got %d", code)
 	}
 }

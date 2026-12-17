@@ -336,7 +336,7 @@ Record work completion and verification evidence for a ticket owned by the calli
 - **Who may run it**: the worker (`driver`) owning the active session for `TICKET`.
 - **Example**:
   ```
-  acp report T1234 --evidence "go test -race ./internal/cli/... passed"
+  acp report parser --evidence "go test -race ./internal/cli/... passed"
   ```
 
 ### `acp close`
@@ -353,7 +353,7 @@ Accept, fail, or drop a ticket as its owning orchestrator and run one scheduler 
 - **Who may run it**: enrolled `orchestrator` that owns the ticket.
 - **Example**:
   ```
-  acp close T1234 --failed --reason "unit tests failed on race check"
+  acp close parser --failed --reason "unit tests failed on race check"
   ```
 
 ### `acp send`
@@ -369,7 +369,7 @@ Queue one line of text for a running worker and deliver it at the worker's next 
 - **Who may run it**: enrolled `orchestrator` that owns the ticket.
 - **Example**:
   ```
-  acp send T1234 use the v2 client, not v1
+  acp send parser use the v2 client, not v1
   ```
 
 ### `acp rework`
@@ -383,7 +383,7 @@ Bump a ticket's generation, requeue it for another attempt, mark or block depend
 - **Who may run it**: enrolled `orchestrator` that owns the ticket.
 - **Example**:
   ```
-  acp rework T1234
+  acp rework parser
   ```
 
 ### `acp quota` (alias `acp quota status`)
