@@ -64,3 +64,18 @@ func TestClipTextKeepsWholeRunes(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+func TestRunningAgentsCountsLiveSessionsWithoutATicket(t *testing.T) {
+	in := []tui.Session{
+		{ID: "a", State: "live"},
+		{ID: "b", State: "live", Ticket: "T1"},
+		{ID: "c", State: "ended"},
+		{ID: "d", State: "live", PID: 7},
+	}
+	if got := runningAgents(in); got != 2 {
+		t.Fatalf("got %d want 2", got)
+	}
+	if runningAgents(nil) != 0 {
+		t.Fatal("none must be 0")
+	}
+}

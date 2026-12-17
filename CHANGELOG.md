@@ -4,6 +4,11 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-17
+
+### Added
+- `acp state --json` reports `running_agents`: the number of agents the dashboard shows as running (live sessions with no ticket, enrolled or found by the process scan). Tools that read the state, such as a status bar, can show the same count as the dashboard.
+
 ## [0.9.1] - 2026-12-17
 
 ### Fixed

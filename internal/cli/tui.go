@@ -14,8 +14,6 @@ import (
 	"acp/internal/constants"
 	"acp/internal/graph"
 	"acp/internal/monitor"
-	"acp/internal/proc"
-	"acp/internal/session"
 	"acp/internal/store"
 	"acp/internal/task"
 	"acp/internal/tui"
@@ -100,16 +98,7 @@ func (d dashSource) Snapshot(ctx context.Context) (tui.Snapshot, error) {
 	if ierr != nil {
 		snap.Degraded = strings.TrimPrefix(snap.Degraded+"; terminal inventory unavailable", "; ")
 	}
-	snap.Sessions = dashSessions(session.ProcFS{}, obs, ierr, sessions, ts)
-	if d.scan != nil && ierr == nil {
-		if running, err := d.a.Sess.Agents(d.scan, agentNames(d.a), obs); err == nil {
-			births := map[string]string{}
-			for _, s := range sessions {
-				births[s.ID] = s.Birth
-			}
-			snap.Sessions = withRunningAgents(snap.Sessions, births, running, proc.Cwd)
-		}
-	}
+	snap.Sessions = agentSessions(d.a, d.scan, obs, ierr, sessions, ts)
 	snap.Native = subSummaries(monitor.Summarize(native, time.Now(), 10*time.Minute))
 	snap.Apps = d.appStatuses()
 	snap.Quota = d.quotaEntries(ctx)

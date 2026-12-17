@@ -150,6 +150,9 @@ func TestStateWithoutLedger(t *testing.T) {
 	if len(st["tickets"].([]any)) != 0 {
 		t.Fatal("expected no tickets")
 	}
+	if n, ok := st["running_agents"].(float64); !ok || n != 0 {
+		t.Fatalf("running_agents %v", st["running_agents"])
+	}
 }
 
 func TestRoleEnforcement(t *testing.T) {

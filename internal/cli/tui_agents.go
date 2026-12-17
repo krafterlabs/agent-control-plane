@@ -10,8 +10,12 @@ import (
 	"acp/internal/constants"
 	"acp/internal/install"
 	"acp/internal/monitor"
+	"acp/internal/proc"
 	"acp/internal/provider"
 	"acp/internal/session"
+	"acp/internal/store"
+	"acp/internal/task"
+	"acp/internal/terminal"
 	"acp/internal/tui"
 )
 
@@ -98,4 +102,30 @@ func withRunningAgents(ss []tui.Session, births map[string]string, running []ses
 		}
 	}
 	return out
+}
+
+func agentSessions(a *app.App, scan session.Scanner, obs []terminal.Observation, obsErr error, ss []store.Session, ts []task.Ticket) []tui.Session {
+	out := dashSessions(session.ProcFS{}, obs, obsErr, ss, ts)
+	if scan == nil || obsErr != nil {
+		return out
+	}
+	running, err := a.Sess.Agents(scan, agentNames(a), obs)
+	if err != nil {
+		return out
+	}
+	births := map[string]string{}
+	for _, s := range ss {
+		births[s.ID] = s.Birth
+	}
+	return withRunningAgents(out, births, running, proc.Cwd)
+}
+
+func runningAgents(ss []tui.Session) int {
+	n := 0
+	for _, s := range ss {
+		if s.Ticket == "" && s.State == "live" {
+			n++
+		}
+	}
+	return n
 }
