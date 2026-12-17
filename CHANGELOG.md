@@ -4,6 +4,8 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-17
+
 ### Fixed
 - `acp status` sizes the name column to the longest name, so long ticket names no longer push the state, role and reason columns out of line.
 
