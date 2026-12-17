@@ -203,7 +203,7 @@ func (m *Model) statusLine(w int) string {
 		parts = append(parts, m.theme.Paint("HOLD", "HOLD")+" "+m.snap.Degraded)
 	}
 	if q := m.quotaParts(); len(q) > 0 {
-		parts = append(parts, "quota "+strings.Join(q, " "+m.dot()+" "))
+		parts = append(parts, "limits "+strings.Join(q, " "+m.dot()+" "))
 	}
 	if u := m.usageParts(); len(u) > 0 {
 		parts = append(parts, "usage "+strings.Join(u, " "+m.dot()+" "))
@@ -236,10 +236,13 @@ func (m *Model) usageParts() []string {
 func (m *Model) quotaParts() []string {
 	var out []string
 	for _, q := range m.snap.Quota {
-		if q.Off || !q.Known {
-			continue
+		switch {
+		case q.Off:
+		case !q.Known:
+			out = append(out, q.Provider+" "+m.theme.Muted("no reading"))
+		default:
+			out = append(out, q.Provider+" "+m.quotaWindows(q, " "))
 		}
-		out = append(out, q.Provider+" "+m.quotaWindows(q, " "))
 	}
 	return out
 }
