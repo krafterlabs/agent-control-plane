@@ -5,6 +5,9 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 ## [Unreleased]
 
 ### Changed
+- An agent's Status tab (Agents and Graph screens) now says what it was asked to do (the brief, first 1200 characters), what it reported, and how long a finished ticket took. The terminal is still read only once per selection.
+
+### Changed
 - The Graph screen lays independent tickets out in columns that fill the width, so a whole orchestrator fits on one screen and its dependency chains are visible without scrolling. Boxes narrow to 34 columns only when a grid is drawn.
 - `acp status`, `report`, `close`, `rework` and `send` accept the start of a ticket ID when it is unique (`acp close T0cdb`). An ambiguous start names how many tickets match; a full ID always wins.
 - A reported ticket (waiting for its owner to review and close it) shows as READY in its own color instead of WAIT. Dropped tickets are a calm gray.

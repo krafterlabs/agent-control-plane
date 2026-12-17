@@ -466,3 +466,13 @@ Why: eight independent tickets took eight stacked boxes, pushing dependency edge
 
 Consequence: ID format and storage are unchanged, so old ledgers load. The arrow keys walk the grid in reading order. `acp graph` text output is still ordered by ID within a layer.
 
+## 0051 The Status tab shows the task and the report
+
+Status: Accepted. Refines 0046.
+
+Decision: opening an agent loads its detail on the Status tab as well, once per ticket (not on every refresh). The detail carries the brief text (capped at 1200 characters) and the last `report` event, and the Status tab shows them under Task and Report, plus Took (updated minus started) for finished tickets.
+
+Why: the tab listed state, model and scope but not what the agent was asked or what it said, so finding out meant reading the ledger by hand.
+
+Consequence: the detail load also reads the worker terminal once, as the Output tab does; the 2 second refresh does not repeat it on the Status tab.
+

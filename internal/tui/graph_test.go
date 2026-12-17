@@ -278,3 +278,35 @@ func TestGridBoxesKnowTheirColumnForSelectionAndScrolling(t *testing.T) {
 		t.Fatalf("8 boxes sit at %d distinct columns, want 3: %v", len(lefts), lefts)
 	}
 }
+
+func TestStatusTabSaysWhatWasAskedAndWhatCameBack(t *testing.T) {
+	s := diamond()
+	s.Tickets[0].StartedAt = t0.Add(-9 * time.Minute)
+	s.Tickets[0].UpdatedAt = t0.Add(-2 * time.Minute)
+	m, _, _ := newModel(t, s, Theme{NoColor: true}, 150, 40)
+	m.loaded = map[string]Detail{"Taaa": cleanDetail(Detail{Task: "Add the schema\x1b[31m for orders", Report: "tests pass; 3 files changed"})}
+	got := m.tabText(s.Tickets[0])
+	for _, want := range []string{"Took", "7m", "Task", "Add the schema for orders", "Report", "tests pass; 3 files changed"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("Status tab lacks %q:\n%s", want, got)
+		}
+	}
+	m.loaded = map[string]Detail{}
+	if got := m.tabText(s.Tickets[0]); strings.Contains(got, "Report") {
+		t.Fatalf("a ticket whose detail has not loaded must not show an empty Report:\n%s", got)
+	}
+}
+
+func TestStatusTabLoadsTheDetailOnceWithoutRereadingTheTerminal(t *testing.T) {
+	m, _, _ := newModel(t, diamond(), Theme{NoColor: true}, 150, 40)
+	m.view, m.detail, m.tab = VIEW_AGENTS, true, 0
+	m.rowsOK = false
+	if m.loadSelected() == nil {
+		t.Fatal("opening the Status tab must load the task and report")
+	}
+	r, _ := m.selected()
+	m.loaded[r.ID] = Detail{Task: "x"}
+	if m.loadSelected() != nil {
+		t.Fatal("the Status tab must not reload on every refresh; each load reads the terminal")
+	}
+}

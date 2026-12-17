@@ -90,7 +90,7 @@ func cleanSnapshot(s Snapshot) Snapshot {
 }
 
 func cleanDetail(d Detail) Detail {
-	out := Detail{Output: clean(d.Output, true), OutputErr: clean(d.OutputErr, false)}
+	out := Detail{Output: clean(d.Output, true), OutputErr: clean(d.OutputErr, false), Task: clean(d.Task, true), Report: clean(d.Report, true)}
 	for _, l := range d.Log {
 		out.Log = append(out.Log, clean(l, false))
 	}

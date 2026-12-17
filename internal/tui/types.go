@@ -156,6 +156,8 @@ type VersionEntry struct {
 type Detail struct {
 	Output    string
 	OutputErr string
+	Task      string
+	Report    string
 	Log       []string
 }
 
