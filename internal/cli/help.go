@@ -16,7 +16,7 @@ var commandTable = []helpEntry{
 	{"setup", "Start here", " -g", "Install agents, skills and hooks for every host (--plan to preview, --rollback to undo)", "acp setup -g [--plan|--rollback]  |  acp setup --home DIR --plan|--apply|--rollback", "acp setup -g --plan"},
 	{"tui", "Start here", "", "Open the dashboard", "acp tui [--ascii]", "acp tui"},
 	{"launch", "Work on tickets", "", "Submit a ticket or preview its routing; --wait blocks until it is reported (alias: pick)", "acp launch [--preview | --wait [--timeout D]] ROLE[/KIND] [PRIORITY] (--brief FILE | --text TEXT) [flags]", "acp launch --wait --timeout 20m implementer --paths 'internal/cli/**' --text \"Add flag tests\""},
-	{"status", "Work on tickets", " [TICKET]", "Show one ticket or the queue (alias: queue)", "acp status [TICKET] [--json]", "acp status --json"},
+	{"status", "Work on tickets", " [TICKET]", "Show one ticket or the queue (alias: queue)", "acp status [TICKET] [--json]; TICKET may be the start of an ID", "acp status --json"},
 	{"graph", "Work on tickets", "", "Show the ticket dependency graph", "acp graph [--mermaid | --dot | --json | --layers]", "acp graph --layers"},
 	{"report", "Work on tickets", " [TICKET]", "Report work done with verification evidence (TICKET defaults to $ACP_TICKET)", "acp report [TICKET] --evidence TEXT", "acp report T1234 --evidence \"go test ./... passed\""},
 	{"close", "Work on tickets", " [TICKET]", "Accept, fail or drop a ticket (orchestrator; TICKET defaults to $ACP_TICKET)", "acp close [TICKET] [--failed|--dropped --reason TEXT]", "acp close T1234 --failed --reason \"tests failed\""},
