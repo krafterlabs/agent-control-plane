@@ -26,11 +26,15 @@ func (m *Model) graphLines(w int) []string {
 		depth = max(depth, n.depth())
 	}
 	bw := min(max((w-(depth-1)*GRAPH_GAP)/depth, GRAPH_BOX_MIN), GRAPH_BOX_MAX)
+	m.gw = w
+	if hasGrid(roots) {
+		bw = min(bw, GRAPH_BOX_GRID)
+	}
 	m.gbw = bw
 	var out []string
 	for _, n := range roots {
 		top := len(out)
-		out = append(out, m.drawNode(n, bw)...)
+		out = append(out, m.drawNode(n, bw, 0)...)
 		placeGraph(n, top, 0, bw)
 	}
 	m.graph, m.graphW, m.graphMax = out, w, 0
@@ -203,17 +207,32 @@ func (n *graphNode) depth() int {
 	return d + 1
 }
 
-func (m *Model) drawNode(n *graphNode, bw int) []string {
+func (m *Model) drawNode(n *graphNode, bw, level int) []string {
 	box := m.graphBox(n, bw)
 	if len(n.kids) == 0 {
 		return box
 	}
 	var right []string
 	arrows := map[int]int{}
-	for i, k := range n.kids {
-		arrows[len(right)+1] = i
+	cols := 1
+	if leafKids(n) >= GRAPH_GRID_MIN {
+		cols = min(max((m.gw-(level+1)*(bw+GRAPH_GAP)+GRAPH_GRID_GAP)/(bw+GRAPH_GRID_GAP), 1), GRAPH_GRID_MAX)
+	}
+	for i := 0; i < len(n.kids); {
+		arrows[len(right)+1] = len(arrows)
+		k := n.kids[i]
 		k.rel = len(right)
-		right = append(right, m.drawNode(k, bw)...)
+		if cols > 1 && len(k.kids) == 0 {
+			j := i
+			for j < len(n.kids) && j-i < cols && len(n.kids[j].kids) == 0 {
+				j++
+			}
+			right = append(right, m.drawGridRow(n.kids[i:j], bw, level, len(right))...)
+			i = j
+			continue
+		}
+		right = append(right, m.drawNode(k, bw, level+1)...)
+		i++
 	}
 	last := 0
 	for row := range arrows {
@@ -229,7 +248,7 @@ func (m *Model) drawNode(n *graphNode, bw int) []string {
 		link := strings.Repeat(" ", GRAPH_GAP)
 		i, isArrow := arrows[row]
 		switch {
-		case isArrow && len(n.kids) == 1:
+		case isArrow && len(arrows) == 1:
 			link = c.single
 		case isArrow && i == 0:
 			link = c.first
@@ -247,6 +266,43 @@ func (m *Model) drawNode(n *graphNode, bw int) []string {
 		out[row] = strings.TrimRight(left+m.theme.Muted(link)+tail, " ")
 	}
 	return out
+}
+
+func (m *Model) drawGridRow(leaves []*graphNode, bw, level, top int) []string {
+	var rows []string
+	for j, k := range leaves {
+		k.rel, k.col = top, j
+		box := m.drawNode(k, bw, level+1)
+		for r, l := range box {
+			if r == len(rows) {
+				rows = append(rows, "")
+			}
+			if j > 0 {
+				rows[r] += strings.Repeat(" ", GRAPH_GRID_GAP)
+			}
+			rows[r] += l
+		}
+	}
+	return rows
+}
+
+func leafKids(n *graphNode) int {
+	c := 0
+	for _, k := range n.kids {
+		if len(k.kids) == 0 {
+			c++
+		}
+	}
+	return c
+}
+
+func hasGrid(nodes []*graphNode) bool {
+	for _, n := range nodes {
+		if leafKids(n) >= GRAPH_GRID_MIN || hasGrid(n.kids) {
+			return true
+		}
+	}
+	return false
 }
 
 func (m *Model) graphBox(n *graphNode, bw int) []string {

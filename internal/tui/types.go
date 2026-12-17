@@ -50,6 +50,7 @@ type Model struct {
 	gm        *graphModel
 	gsel      string
 	gbw       int
+	gw        int
 	gfollow   bool
 	gscroll   int
 	sel       string
@@ -242,6 +243,7 @@ type graphNode struct {
 	again          bool
 	who, outcome   string
 	rel, top, left int
+	col            int
 }
 
 type graphRoot struct {

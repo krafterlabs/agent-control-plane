@@ -227,3 +227,38 @@ func TestGraphPrefersTheReasonOverWaitingUnlessQueued(t *testing.T) {
 		}
 	}
 }
+
+func manyIndependent(n int) Snapshot {
+	s := Snapshot{At: t0, Host: "tmux",
+		Sessions: []Session{{ID: "ext-1-1", Role: "orchestrator", State: "live", App: "claude", Dir: "/w/shop", PID: 1}}}
+	for i := 0; i < n; i++ {
+		s.Tickets = append(s.Tickets, Ticket{ID: fmt.Sprintf("T%02d", i), Name: fmt.Sprintf("job-%02d", i), State: "closed", Owner: "ext-1-1"})
+	}
+	return s
+}
+
+func TestGraphWrapsIndependentTicketsIntoColumns(t *testing.T) {
+	m, _, _ := newModel(t, manyIndependent(8), Theme{NoColor: true}, 150, 40)
+	lines := m.graphLines(148)
+	if len(lines) > 3*GRAPH_BOX_HEIGHT {
+		t.Fatalf("8 independent tickets took %d rows; they should fill the width in columns", len(lines))
+	}
+	out := strings.Join(lines, "\n")
+	for i := 0; i < 8; i++ {
+		if !strings.Contains(out, fmt.Sprintf("job-%02d", i)) {
+			t.Fatalf("job-%02d is missing:\n%s", i, out)
+		}
+	}
+	for _, l := range lines {
+		if strWidth(l) > 148 {
+			t.Fatalf("a row is %d wide, over the 148 available:\n%s", strWidth(l), l)
+		}
+	}
+}
+
+func TestGraphKeepsFewTicketsInOneColumn(t *testing.T) {
+	m, _, _ := newModel(t, manyIndependent(3), Theme{NoColor: true}, 150, 40)
+	if got := len(m.graphLines(148)); got != 3*GRAPH_BOX_HEIGHT {
+		t.Fatalf("3 tickets drew %d rows, want one stacked column of %d", got, 3*GRAPH_BOX_HEIGHT)
+	}
+}
