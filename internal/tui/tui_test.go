@@ -585,7 +585,7 @@ func TestSessionWordsAreColoredByMeaning(t *testing.T) {
 
 func TestEveryTicketStateHasItsOwnLabel(t *testing.T) {
 	for state, want := range map[string]string{
-		"queued": "WAIT", "reserved": "WAIT", "running": "RUN", "reported": "WAIT", "closed": "DONE",
+		"queued": "WAIT", "reserved": "WAIT", "running": "RUN", "reported": "READY", "closed": "DONE",
 		"blocked": "HOLD", "uncertain": "HOLD", "failed": "FAIL", "dropped": "DROP", "stale": "STALE",
 	} {
 		if _, ok := stateLabels[state]; !ok {

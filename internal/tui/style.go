@@ -64,7 +64,7 @@ var stateLabels = map[string]struct{ word, token string }{
 	"closed":    {"DONE", "DONE"},
 	"queued":    {"WAIT", "WAIT"},
 	"reserved":  {"WAIT", "WAIT"},
-	"reported":  {"WAIT", "WAIT"},
+	"reported":  {"READY", "READY"},
 	"blocked":   {"HOLD", "HOLD"},
 	"uncertain": {"HOLD", "HOLD"},
 	"failed":    {"FAIL", "FAIL"},
@@ -81,7 +81,8 @@ var palette = map[string]pair{
 	"WAIT":  {"#FDE68A", "#854D0E"},
 	"HOLD":  {"#FDBA74", "#9A3412"},
 	"FAIL":  {"#FDA4AF", "#9F1239"},
-	"DROP":  {"#C4B5FD", "#5B21B6"},
+	"DROP":  {"#A8A29E", "#57534E"},
+	"READY": {"#F0ABFC", "#A21CAF"},
 	"STALE": {"#CBD5E1", "#475569"},
 	"FOCUS": {"#93C5FD", "#1D4ED8"},
 }
