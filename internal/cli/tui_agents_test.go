@@ -55,3 +55,12 @@ func TestAgentScannerIsOffUnderTheFakeBackend(t *testing.T) {
 		t.Error("ACP_AGENT_SCAN=off still scans")
 	}
 }
+
+func TestClipTextKeepsWholeRunes(t *testing.T) {
+	if got := clipText("héllo wörld", 5); got != "héllo…" {
+		t.Fatalf("got %q", got)
+	}
+	if got := clipText("short", 5); got != "short" {
+		t.Fatalf("got %q", got)
+	}
+}

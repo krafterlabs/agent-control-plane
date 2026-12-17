@@ -133,6 +133,18 @@ func (d dashSource) Detail(ctx context.Context, id string) (tui.Detail, error) {
 		evs, err := tx.Events(id)
 		for _, e := range evs {
 			det.Log = append(det.Log, fmt.Sprintf("%d %s %s", e.Seq, e.Kind, e.Detail))
+			if e.Kind == "report" {
+				det.Report = e.Detail
+			}
+		}
+		if err != nil {
+			return err
+		}
+		ts, err := tx.List()
+		for _, t := range ts {
+			if t.ID == id {
+				det.Task = clipText(t.Brief.Text, constants.DETAIL_TASK_MAX)
+			}
 		}
 		return err
 	})
@@ -242,4 +254,12 @@ func (d dashSource) installedEntries() []tui.InstalledEntry {
 		status += " (stale)"
 	}
 	return []tui.InstalledEntry{{Host: "all", Version: st.Version, Status: status}}
+}
+
+func clipText(s string, max int) string {
+	r := []rune(s)
+	if len(r) <= max {
+		return s
+	}
+	return string(r[:max]) + "…"
 }

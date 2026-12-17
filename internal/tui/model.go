@@ -396,10 +396,13 @@ func (m *Model) pickerKey(k string) (tea.Model, tea.Cmd) {
 }
 
 func (m *Model) loadSelected() tea.Cmd {
-	if !m.detail || m.tab == 0 || m.tab == 2 {
+	if !m.detail || m.tab == 2 {
 		return nil
 	}
 	if r, ok := m.selected(); ok && !r.session {
+		if _, have := m.loaded[r.ID]; m.tab == 0 && have {
+			return nil
+		}
 		return m.loadDetail(r.ID)
 	}
 	return nil

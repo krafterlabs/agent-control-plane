@@ -133,6 +133,16 @@ func (m *Model) tabText(t Ticket) string {
 				m.theme.Paint("DONE", fmt.Sprintf("%d finished", n.Done)), m.dot(),
 				m.theme.Paint("STALE", fmt.Sprintf("%d silent", n.Stale)))))
 		}
+		if terminalState(t.State) && !t.StartedAt.IsZero() && t.UpdatedAt.After(t.StartedAt) {
+			ls = append(ls, m.kv("Took", shortDur(t.UpdatedAt.Sub(t.StartedAt))))
+		}
+		if d, ok := m.loaded[t.ID]; ok {
+			for _, sec := range []struct{ title, body string }{{"Task", d.Task}, {"Report", d.Report}} {
+				if strings.TrimSpace(sec.body) != "" {
+					ls = append(ls, "", m.theme.Muted(sec.title), strings.TrimSpace(sec.body))
+				}
+			}
+		}
 		return strings.Join(ls, "\n")
 	case "Output":
 		if e, ok := m.loadErr[t.ID]; ok {
