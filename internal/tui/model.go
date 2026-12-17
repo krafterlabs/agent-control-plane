@@ -420,7 +420,7 @@ func (m *Model) openModal(k string) {
 	t := r.Ticket
 	switch t.State {
 	case "closed", "failed", "dropped":
-		m.notice = t.ID + " is already " + t.State
+		m.notice = t.Label() + " is already " + t.State
 		return
 	}
 	disp, verb := "dropped", "Drop"

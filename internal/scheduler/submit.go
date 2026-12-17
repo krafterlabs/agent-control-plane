@@ -63,7 +63,8 @@ func (s *Scheduler) Submit(ctx context.Context, r SubmitRequest) (task.Ticket, b
 				g[t.ID] = append(g[t.ID], d.On)
 			}
 		}
-		tk := task.Ticket{ID: s.id("T"), Brief: r.Brief, Owner: r.Owner, Receipt: r.Receipt}
+		tk := task.Ticket{ID: s.ticketID(), Brief: r.Brief, Owner: r.Owner, Receipt: r.Receipt}
+		tk.Brief.Name = uniqueName(r.Brief.Name, r.Brief.Role, all)
 		for _, a := range r.Brief.After {
 			p, ok := byID[a]
 			if !ok {
@@ -89,4 +90,41 @@ func skipSummary(e config.Explanation) string {
 		parts = append(parts, c.Profile+": "+c.Skip)
 	}
 	return "no eligible candidate (" + strings.Join(parts, "; ") + ")"
+}
+
+func uniqueName(name, role string, all []task.Ticket) string {
+	base := slug(name)
+	if base == "" {
+		base = slug(role)
+	}
+	if base == "" {
+		base = "ticket"
+	}
+	taken := map[string]bool{}
+	for _, t := range all {
+		taken[t.Brief.Name] = true
+	}
+	out := base
+	for n := 2; taken[out]; n++ {
+		out = fmt.Sprintf("%s-%d", base, n)
+	}
+	return out
+}
+
+func slug(s string) string {
+	var b strings.Builder
+	dash := false
+	for _, r := range strings.ToLower(s) {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9', r == '.', r == '_':
+			if dash && b.Len() > 0 {
+				b.WriteByte('-')
+			}
+			dash = false
+			b.WriteRune(r)
+		default:
+			dash = true
+		}
+	}
+	return b.String()
 }

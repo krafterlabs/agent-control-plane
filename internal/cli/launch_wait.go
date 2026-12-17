@@ -16,7 +16,7 @@ import (
 
 func launchWait(ctx context.Context, a *app.App, io IO, start task.Ticket, timeout time.Duration, asJSON bool) (int, error) {
 	if !asJSON {
-		fmt.Fprintf(io.Out, "ticket %s %s receipt %s; waiting up to %s\n", start.ID, start.State, start.Receipt, timeout)
+		fmt.Fprintf(io.Out, "ticket %s %s receipt %s; waiting up to %s\n", start.Label(), start.State, start.Receipt, timeout)
 	}
 	began := time.Now()
 	deadline := began.Add(timeout)
@@ -79,7 +79,7 @@ func launchWait(ctx context.Context, a *app.App, io IO, start task.Ticket, timeo
 		if screen != "" {
 			fmt.Fprintf(io.Out, "the worker's screen:\n%s\n", screen)
 		}
-		fmt.Fprintf(io.Out, "ticket %s %s\n", cur.ID, cur.State)
+		fmt.Fprintf(io.Out, "ticket %s %s\n", cur.Label(), cur.State)
 		if cur.Reason != "" {
 			fmt.Fprintf(io.Out, "reason: %s\n", utils.Safe(cur.Reason))
 		}
@@ -87,20 +87,20 @@ func launchWait(ctx context.Context, a *app.App, io IO, start task.Ticket, timeo
 			fmt.Fprintf(io.Out, "report: %s\n", utils.Safe(evidence))
 		}
 		if cur.State == task.Reported {
-			fmt.Fprintf(io.Out, "next: acp close %s (or --failed --reason TEXT)\n", cur.ID)
+			fmt.Fprintf(io.Out, "next: acp close %s (or --failed --reason TEXT)\n", cur.Label())
 		}
 	}
 	switch {
 	case blocked:
-		return ExitError, fmt.Errorf("ticket %s is waiting for input; it keeps running. Answer it in the worker's terminal and wait again with the same command plus --receipt %s, or end it with acp close %s --failed --reason TEXT", cur.ID, start.Receipt, cur.ID)
+		return ExitError, fmt.Errorf("ticket %s is waiting for input; it keeps running. Answer it in the worker's terminal and wait again with the same command plus --receipt %s, or end it with acp close %s --failed --reason TEXT", cur.Label(), start.Receipt, cur.Label())
 	case timedOut && cur.State == task.Queued:
-		return ExitQueued, fmt.Errorf("timed out after %s; ticket %s is still queued", timeout, cur.ID)
+		return ExitQueued, fmt.Errorf("timed out after %s; ticket %s is still queued", timeout, cur.Label())
 	case timedOut:
-		return ExitError, fmt.Errorf("timed out after %s; ticket %s is %s (it keeps running; check it with acp status %s)", timeout, cur.ID, cur.State, cur.ID)
+		return ExitError, fmt.Errorf("timed out after %s; ticket %s is %s (it keeps running; check it with acp status %s)", timeout, cur.Label(), cur.State, cur.Label())
 	case cur.State == task.Reported || cur.State == task.Closed:
 		return ExitOK, nil
 	}
-	return ExitError, fmt.Errorf("ticket %s ended %s", cur.ID, cur.State)
+	return ExitError, fmt.Errorf("ticket %s ended %s", cur.Label(), cur.State)
 }
 
 func blockedOnInput(act types.Activity, began time.Time, streak int) bool {

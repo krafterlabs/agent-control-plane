@@ -77,15 +77,17 @@ func cmdRework(ctx context.Context, args []string, io IO) (int, error) {
 	if err != nil {
 		return ExitError, err
 	}
-	if id, err = resolveTicket(ctx, a, id); err != nil {
+	tk, err := resolveTicket(ctx, a, id)
+	if err != nil {
 		return ExitError, err
 	}
+	id = tk.ID
 	if err := a.Sched.Rework(ctx, id, who); err != nil {
 		return ExitError, err
 	}
 	if _, err := a.Sched.Tick(ctx); err != nil {
 		return ExitError, err
 	}
-	fmt.Fprintf(io.Out, "reworking %s; dependents were invalidated\n", id)
+	fmt.Fprintf(io.Out, "reworking %s; dependents were invalidated\n", tk.Label())
 	return ExitOK, nil
 }

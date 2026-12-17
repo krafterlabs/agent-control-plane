@@ -476,3 +476,13 @@ Why: the tab listed state, model and scope but not what the agent was asked or w
 
 Consequence: the detail load also reads the worker terminal once, as the Output tab does; the 2 second refresh does not repeat it on the Status tab.
 
+## 0052 Ticket IDs are internal; tickets are addressed by name
+
+Status: Accepted. Supersedes the ID-prefix part of 0050.
+
+Decision: a new ticket gets a UUIDv7 as its ID (48-bit millisecond time, version 7, random rest), so IDs sort by creation time. People never type or see it. The ticket's name is the handle: `--name` is reduced to a lower-case slug (`Fix Bug!` becomes `fix-bug`), a repeated name gets `-2`, `-3`, and no name uses the role. `status`, `report`, `close`, `rework`, `send` and `launch --after` resolve an exact ID first, then a name; two tickets with one name resolve to the only live one, otherwise the command says how many match. The dashboard (list, graph titles, detail title, drop modal), `acp status`, `acp graph` text and the command messages show names; the graph box title is the role. `--json` keeps the ID, and `ACP_TICKET` still carries it to workers.
+
+Why: a 10 character random hex ID could not be read, remembered or typed; a UUID prefix is useless because the first 48 bits are a timestamp. Names are already what every row shows.
+
+Consequence: no migration. Old `T…` tickets keep their IDs and their possibly repeated or empty names (an empty name shows the role). The attempt ID is no longer shown on the Status tab. Anything that parsed the human output of `status` or `launch` for an ID must read `--json`.
+

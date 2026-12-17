@@ -27,7 +27,7 @@ func TestGraphCommand(t *testing.T) {
 	json.Unmarshal([]byte(out1), &r1)
 	h.run("launch", "reviewer", "--name", "Second", "--after", r1.Ticket, "--text", "b", "--json")
 
-	if code, out, _ := h.run("graph"); code != ExitOK || !strings.Contains(out, r1.Ticket) {
+	if code, out, _ := h.run("graph"); code != ExitOK || !strings.Contains(out, "first") || strings.Contains(out, r1.Ticket) {
 		t.Fatalf("text graph: %d %q", code, out)
 	}
 	if code, out, _ := h.run("graph", "--layers"); code != ExitOK || !strings.Contains(out, "Layer 0:") || !strings.Contains(out, "Layer 1:") {

@@ -3,8 +3,8 @@
 │ [Active 2]  Done 0   Dropped 0   Failed 0   All 2			│
 │  STATUS  AGENT                                                AGE  │
 │  ended  agent  orchestrator                                        │
-│> ├─ WAIT   Update docs                                        6s   │
-│  └─ WAIT   Package build                                      6s   │
+│> ├─ READY  update-docs                                        6s   │
+│  └─ WAIT   package-build                                      6s   │
 │                                                                    │
 │                                                                    │
 │                                                                    │
@@ -16,5 +16,5 @@
 │                                                                    │
 │                                                                    │
 └────────────────────────────────────────────────────────────────────┘
-
+ limits claude no reading · codex no reading · custom no reading
  Enter details  / filter  ↑↓ select  ? help  q quit	tmux · 0s ago

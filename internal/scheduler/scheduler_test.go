@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -867,5 +868,36 @@ func TestReconcileDoesNotBlockATicketLaunchedAfterItsInventory(t *testing.T) {
 	}
 	if got := get(t, e, tk.ID); got.State != task.Blocked {
 		t.Fatalf("after grace a lost terminal must block, got %s", got.State)
+	}
+}
+
+func TestTicketIDsAreTimeOrderedUUIDv7(t *testing.T) {
+	e := newEnv(t)
+	e.s.NewID = nil
+	var ids []string
+	for i := 0; i < 3; i++ {
+		*e.clk = e.clk.Add(time.Second)
+		ids = append(ids, submit(t, e, brief("implementer", task.PriorityNormal, fmt.Sprintf("p%d/**", i)), "o").ID)
+	}
+	for _, id := range ids {
+		if len(id) != 36 || id[14] != '7' || !strings.ContainsRune("89ab", rune(id[19])) {
+			t.Fatalf("%q is not a UUIDv7", id)
+		}
+	}
+	if !sort.StringsAreSorted(ids) {
+		t.Fatalf("IDs do not sort by creation time: %v", ids)
+	}
+}
+
+func TestNamesAreSlugsAndStayUnique(t *testing.T) {
+	e := newEnv(t)
+	for i, c := range []struct{ in, want string }{
+		{"Fix Bug!", "fix-bug"}, {"fix bug", "fix-bug-2"}, {"fix-bug", "fix-bug-3"}, {"", "implementer"}, {"", "implementer-2"},
+	} {
+		b := brief("implementer", task.PriorityNormal, fmt.Sprintf("q%d/**", i))
+		b.Name = c.in
+		if got := submit(t, e, b, "o").Brief.Name; got != c.want {
+			t.Fatalf("name %q became %q, want %q", c.in, got, c.want)
+		}
 	}
 }

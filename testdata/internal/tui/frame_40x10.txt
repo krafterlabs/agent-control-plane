@@ -1,5 +1,5 @@
  acp dev                                
- > HOLD T1 Verify release               
+ > HOLD Verify release                  
  permission request · 45s               
                                         
                                         

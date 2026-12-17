@@ -64,7 +64,7 @@ func TestDashboardPTYCaptures(t *testing.T) {
 				time.Sleep(300 * time.Millisecond)
 				plain := tmuxRun(t, sock, "capture-pane", "-p", "-t", "dash")
 				ansi := tmuxRun(t, sock, "capture-pane", "-p", "-e", "-t", "dash")
-				if sz[1] >= 12 && (!strings.Contains(plain, "Update docs") || !strings.Contains(plain, "WAIT")) {
+				if sz[1] >= 12 && (!strings.Contains(plain, "update-docs") || !strings.Contains(plain, "WAIT")) {
 					t.Fatalf("expected seeded rows:\n%s", plain)
 				}
 				hasColor := strings.Contains(ansi, "\x1b[38") || strings.Contains(ansi, "\x1b[3")
@@ -119,14 +119,14 @@ func TestDashboardResizeAndRefresh(t *testing.T) {
 	t.Cleanup(func() { exec.Command("tmux", "-L", sock, "kill-server").Run() })
 	cmdline := fmt.Sprintf("env ACP_AGENT_SCAN=off ACP_HOME=%s ACP_TMUX_SOCKET=%s NO_COLOR=1 TERM=xterm-256color %s tui; echo EXIT=$?; sleep 30", r.home, r.sock(), r.bin)
 	tmuxRun(t, sock, "new-session", "-d", "-s", "dash", "-x", "140", "-y", "40", "sh", "-c", cmdline)
-	waitFor(t, sock, "First task")
+	waitFor(t, sock, "first-task")
 	tmuxRun(t, sock, "send-keys", "-t", "dash", "Enter")
 	waitFor(t, sock, "[Status]")
 	tmuxRun(t, sock, "send-keys", "-t", "dash", "-H", "1b")
 	time.Sleep(500 * time.Millisecond)
 
 	r.agent(`"$ACP_BIN" role orchestrator`, `"$ACP_BIN" launch implementer --name 'Late arrival' --text two --paths 'b/**' --json`)
-	waitFor(t, sock, "Late arrival")
+	waitFor(t, sock, "late-arrival")
 	tmuxRun(t, sock, "send-keys", "-t", "dash", "Enter")
 	waitFor(t, sock, "[Status]")
 
@@ -174,7 +174,7 @@ func TestDashboardArrowKeysPTY(t *testing.T) {
 			t.Cleanup(func() { exec.Command("tmux", "-L", sock, "kill-server").Run() })
 			cmdline := fmt.Sprintf("env ACP_AGENT_SCAN=off ACP_HOME=%s ACP_TMUX_SOCKET=%s NO_COLOR=1 TERM=xterm-256color %s tui; echo EXIT=$?; sleep 30", r.home, r.sock(), r.bin)
 			tmuxRun(t, sock, "new-session", "-d", "-s", "dash", "-x", "100", "-y", "28", "sh", "-c", cmdline)
-			waitFor(t, sock, "Second task")
+			waitFor(t, sock, "second-task")
 			selected := func() string {
 				for _, l := range strings.Split(tmuxRun(t, sock, "capture-pane", "-p", "-t", "dash"), "\n") {
 					if strings.Contains(l, "│>") {
@@ -213,10 +213,10 @@ func TestDashboardArrowReachesQueuePTY(t *testing.T) {
 	t.Cleanup(func() { exec.Command("tmux", "-L", sock, "kill-server").Run() })
 	cmdline := fmt.Sprintf("env ACP_AGENT_SCAN=off ACP_HOME=%s ACP_TMUX_SOCKET=%s NO_COLOR=1 TERM=xterm-256color %s tui; echo EXIT=$?; sleep 30", r.home, r.sock(), r.bin)
 	tmuxRun(t, sock, "new-session", "-d", "-s", "dash", "-x", "100", "-y", "28", "sh", "-c", cmdline)
-	waitFor(t, sock, "Queue row")
+	waitFor(t, sock, "queue-row")
 	tmuxRun(t, sock, "send-keys", "-t", "dash", "-H", "1b", "5b", "42")
 	selected := ""
-	for i := 0; i < 30 && !strings.Contains(selected, "Queue row"); i++ {
+	for i := 0; i < 30 && !strings.Contains(selected, "queue-row"); i++ {
 		time.Sleep(100 * time.Millisecond)
 		for _, l := range strings.Split(tmuxRun(t, sock, "capture-pane", "-p", "-t", "dash"), "\n") {
 			if strings.Contains(l, "│>") {
@@ -224,7 +224,7 @@ func TestDashboardArrowReachesQueuePTY(t *testing.T) {
 			}
 		}
 	}
-	if !strings.Contains(selected, "Queue row") || strings.Contains(selected, "Agent row") {
+	if !strings.Contains(selected, "queue-row") || strings.Contains(selected, "agent-row") {
 		t.Fatalf("down arrow did not reach the queued ticket: %q", selected)
 	}
 	tmuxRun(t, sock, "send-keys", "-t", "dash", "q")

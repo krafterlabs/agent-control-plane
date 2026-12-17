@@ -1,14 +1,14 @@
  [1 Agents]  2 Graph   3 Setup   4 Config                                                                                           acp dev 
 ┌─ Agents ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 │  Active 4   Done 1   Dropped 0   Failed 1  [All 6]                                                                                       │
-│  ID           STATUS  AGENT                                                              ROLE          APP          MODEL           AGE  │
-│> T1           HOLD   Verify release                                                      reviewer      Codex        gpt-5.1-codex…  45s  │
+│  SESSION      STATUS  AGENT                                                              ROLE          APP          MODEL           AGE  │
+│>              HOLD   Verify release                                                      reviewer      Codex        gpt-5.1-codex…  45s  │
 │  └─ 1 sub-agent finished                                                                                                                 │
-│  T2           RUN    Update docs                                                         writer        Claude       sonnet medium   12s  │
-│  T5           WAIT   Package build                                                       implementer                                3m   │
-│  T6           WAIT   Update fixtures                                                     implementer                                     │
-│  T3           DONE   Review config                                                       reviewer      Cursor                            │
-│  T4           FAIL   Lint fixtures                                                       implementer   Gemini                            │
+│               RUN    Update docs                                                         writer        Claude       sonnet medium   12s  │
+│               WAIT   Package build                                                       implementer                                3m   │
+│               WAIT   Update fixtures                                                     implementer                                     │
+│               DONE   Review config                                                       reviewer      Cursor                            │
+│               FAIL   Lint fixtures                                                       implementer   Gemini                            │
 │                                                                                                                                          │
 │                                                                                                                                          │
 │                                                                                                                                          │

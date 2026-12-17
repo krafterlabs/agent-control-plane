@@ -11,6 +11,7 @@ import (
 
 	"acp/internal/app"
 	"acp/internal/session"
+	"acp/internal/store"
 )
 
 func DefaultIO() IO {
@@ -198,8 +199,11 @@ func cmdRole(ctx context.Context, args []string, io IO) (int, error) {
 	if err := parse(fs, io, args); err != nil {
 		return ExitUsage, err
 	}
+	if fs.NArg() == 0 {
+		return showRole(ctx, io, *asJSON)
+	}
 	if fs.NArg() != 1 || (fs.Arg(0) != "driver" && fs.Arg(0) != "orchestrator") {
-		return ExitUsage, usageError{"usage: acp role driver|orchestrator"}
+		return ExitUsage, usageError{"usage: acp role [driver|orchestrator]"}
 	}
 	a, err := app.Open(ctx, io.Getenv, app.Options{})
 	if err != nil {
@@ -274,4 +278,34 @@ func isNegativeNumber(s string) bool {
 		}
 	}
 	return true
+}
+
+func showRole(ctx context.Context, io IO, asJSON bool) (int, error) {
+	a, err := app.Open(ctx, io.Getenv, app.Options{NoCreate: true})
+	if err != nil {
+		return ExitError, err
+	}
+	defer a.Close()
+	var s store.Session
+	if a.Store != nil {
+		s, err = a.Sess.Caller(ctx, io.Proc, io.Pid)
+	}
+	switch {
+	case a.Store == nil || errors.Is(err, session.ErrUnknownCaller):
+		if asJSON {
+			printJSON(io, map[string]any{"role": ""})
+		} else {
+			fmt.Fprintln(io.Out, "not enrolled; run acp role driver (to do work) or acp role orchestrator (to delegate)")
+		}
+		return ExitOK, nil
+	case err != nil:
+		return ExitError, err
+	}
+	caps := capabilities(s.Role)
+	if asJSON {
+		printJSON(io, map[string]any{"session": s.ID, "role": s.Role, "capabilities": caps})
+		return ExitOK, nil
+	}
+	fmt.Fprintf(io.Out, "enrolled as %s\ncapabilities: %s\n", s.Role, strings.Join(caps, ", "))
+	return ExitOK, nil
 }

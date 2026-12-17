@@ -110,15 +110,12 @@ func RenderText(g types.Graph) string {
 	if len(g.Nodes) == 0 {
 		return "no tickets\n"
 	}
+	byID := nodesByID(g)
 	var b strings.Builder
 	for _, n := range g.Nodes {
-		label := n.Name
-		if label == "" {
-			label = n.Role
-		}
-		line := fmt.Sprintf("L%d  %-10s %-10s %s", n.Layer, n.ID, n.State, label)
+		line := fmt.Sprintf("L%d  %-24s %-10s %s", n.Layer, nodeLabel(n), n.State, n.Role)
 		if len(n.Deps) > 0 {
-			line += "  <- " + strings.Join(n.Deps, ", ")
+			line += "  <- " + depLabels(n.Deps, byID)
 		}
 		if n.Blocked && len(n.Deps) > 0 {
 			line += " (blocked)"
@@ -132,22 +129,15 @@ func RenderLayers(g types.Graph) string {
 	if len(g.Nodes) == 0 {
 		return "no tickets\n"
 	}
-	byID := make(map[string]types.GraphNode, len(g.Nodes))
-	for _, n := range g.Nodes {
-		byID[n.ID] = n
-	}
+	byID := nodesByID(g)
 	var b strings.Builder
 	for i, ids := range g.Layers {
 		fmt.Fprintf(&b, "Layer %d:\n", i)
 		for _, id := range ids {
 			n := byID[id]
-			label := n.Name
-			if label == "" {
-				label = n.Role
-			}
-			line := fmt.Sprintf("  %-10s %-10s %s", n.ID, n.State, label)
+			line := fmt.Sprintf("  %-24s %-10s %s", nodeLabel(n), n.State, n.Role)
 			if len(n.Deps) > 0 {
-				line += "  <- " + strings.Join(n.Deps, ", ")
+				line += "  <- " + depLabels(n.Deps, byID)
 			}
 			b.WriteString(line + "\n")
 		}
@@ -212,3 +202,33 @@ func dotEscape(s string) string {
 }
 
 func dotQuote(s string) string { return `"` + dotEscape(s) + `"` }
+
+func nodesByID(g types.Graph) map[string]types.GraphNode {
+	byID := make(map[string]types.GraphNode, len(g.Nodes))
+	for _, n := range g.Nodes {
+		byID[n.ID] = n
+	}
+	return byID
+}
+
+func nodeLabel(n types.GraphNode) string {
+	switch {
+	case n.Name != "":
+		return n.Name
+	case n.Role != "":
+		return n.Role
+	}
+	return n.ID
+}
+
+func depLabels(ids []string, byID map[string]types.GraphNode) string {
+	out := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if n, ok := byID[id]; ok {
+			out = append(out, nodeLabel(n))
+		} else {
+			out = append(out, id)
+		}
+	}
+	return strings.Join(out, ", ")
+}

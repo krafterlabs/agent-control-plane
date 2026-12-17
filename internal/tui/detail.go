@@ -18,10 +18,8 @@ func (m *Model) detailTitle() string {
 		return "Detail"
 	case r.session:
 		return sessionLabel(r.sess) + " " + sessionName(r.sess)
-	case r.Name == "":
-		return r.ID + " " + r.Role
 	}
-	return r.ID + " " + r.Name
+	return r.Label()
 }
 
 func (m *Model) detailLines(w, h int) []string {
@@ -120,7 +118,7 @@ func (m *Model) tabText(t Ticket) string {
 			m.kv("Profile", orDash(t.Profile)),
 			m.kv("Owner", m.ownerLabel(t.Owner)),
 			m.kv("Scope", orDash(t.Scope)),
-			m.kv("Attempt", orDash(t.Attempt)+fmt.Sprintf(" %s generation %d", m.dot(), t.Generation)),
+			m.kv("Attempt", fmt.Sprintf("generation %d", t.Generation)),
 			m.kv("Started", relOrDash(t.StartedAt, m.snap.At)),
 			m.kv("Updated", relOrDash(t.UpdatedAt, m.snap.At)),
 		}

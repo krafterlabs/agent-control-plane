@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"strings"
 	"testing"
 	"time"
 
@@ -62,14 +61,14 @@ func TestWorkThatWaitsOnAnotherOrchestratorsTicketStaysInItsOwnGraph(t *testing.
 
 func TestArrowKeysSelectBoxesAndEnterOpensAFinishedTicket(t *testing.T) {
 	m := graphScreen(t, twoRoots(), 200, 40)
-	wants(t, m.Render(), []string{"> Ta2"}, []string{"> Ta1"})
+	selectedIs(t, m, "Ta2")
 	drive(m, key("up"))
-	wants(t, m.Render(), []string{"> Ta1"}, []string{"> Ta2"})
+	selectedIs(t, m, "Ta1")
 	drive(m, key("enter"))
 	if !m.detail || m.view != VIEW_GRAPH {
 		t.Fatalf("enter must open details on the graph screen: detail %v view %q", m.detail, m.view)
 	}
-	if got := m.detailTitle(); got != "Ta1 schema" {
+	if got := m.detailTitle(); got != "schema" {
 		t.Fatalf("the Active filter hides finished tickets on Agents, but the graph must show the one that was selected: %q", got)
 	}
 	drive(m, key("esc"))
@@ -87,10 +86,11 @@ func TestSearchJumpsToAnAgentUnderAnotherOrchestrator(t *testing.T) {
 	if m.view != VIEW_GRAPH {
 		t.Fatalf("search must stay on the graph, view %q", m.view)
 	}
-	wants(t, m.Render(), []string{"Graph 2/3", "> Tb2", "feed"}, []string{"schema"})
+	wants(t, m.Render(), []string{"Graph 2/3", "feed"}, []string{"schema"})
+	selectedIs(t, m, "Tb2")
 	drive(m, key("enter"))
 	drive(m, key("enter"))
-	if got := m.detailTitle(); got != "Tb2 feed" {
+	if got := m.detailTitle(); got != "feed" {
 		t.Fatalf("got %q", got)
 	}
 	drive(m, key("esc"))
@@ -123,7 +123,7 @@ func TestSelectionFollowsTheScreenAndSurvivesRefresh(t *testing.T) {
 	if m.gsel != sel {
 		t.Fatalf("a refresh moved the selection from %q to %q", sel, m.gsel)
 	}
-	wants(t, m.Render(), []string{"> " + strings.TrimPrefix(sel, "t:")}, nil)
+	wants(t, m.Render(), []string{"─ > "}, nil)
 }
 
 func TestGraphWithNoTicketsStillRenders(t *testing.T) {
@@ -132,4 +132,12 @@ func TestGraphWithNoTicketsStillRenders(t *testing.T) {
 	drive(m, key("]"))
 	drive(m, key("enter"))
 	wants(t, m.Render(), []string{"No tickets yet"}, nil)
+}
+
+func selectedIs(t *testing.T, m *Model, id string) {
+	t.Helper()
+	if m.gsel != ticketKey(id) {
+		t.Fatalf("selected %q, want %q", m.gsel, ticketKey(id))
+	}
+	wants(t, m.Render(), []string{"─ > "}, nil)
 }
