@@ -212,7 +212,7 @@ func matches(r row, query string) bool {
 		return true
 	}
 	t := r.Ticket
-	hay := strings.Join([]string{t.ID, t.Name, t.Role, t.Provider, appName(t.Provider), r.sess.Dir, t.State, stateLabels[t.State].word}, " ")
+	hay := strings.Join([]string{t.ID, t.Name, t.Role, t.Provider, appName(t.Provider), t.Model, t.Reason, t.Scope, r.sess.Dir, t.State, stateLabels[t.State].word}, " ")
 	return strings.Contains(strings.ToLower(hay), query)
 }
 

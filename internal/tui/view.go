@@ -19,17 +19,21 @@ func (m *Model) Render() string {
 	if f.Mode == ModeTiny {
 		return m.frame(m.tinyBody(w, f.BodyH), f.BodyH, w, nil)
 	}
+	left := m.listBox
+	if m.view == VIEW_GRAPH {
+		left = m.altView
+	}
 	var body []string
 	switch {
-	case m.view != VIEW_AGENTS:
+	case m.view != VIEW_AGENTS && m.view != VIEW_GRAPH:
 		body = m.altView(w, f.BodyH)
 	case f.List.W == 0:
 		body = m.theme.box(w, f.BodyH, m.detailTitle(), m.detailLines(w-2, f.BodyH-2), true)
 	case f.Detail.W == 0:
-		body = m.listBox(w, f.BodyH)
+		body = left(w, f.BodyH)
 	default:
 		right := m.theme.box(f.Detail.W, f.Detail.H, m.detailTitle(), m.detailLines(f.Detail.W-2, f.Detail.H-2), true)
-		body = joinH(m.listBox(f.List.W, f.List.H), right, f.List.W, f.Detail.W)
+		body = joinH(left(f.List.W, f.List.H), right, f.List.W, f.Detail.W)
 	}
 	return m.frame(body, f.BodyH, w, []string{m.viewBar(w), m.statusLine(w)})
 }

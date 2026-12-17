@@ -47,6 +47,11 @@ type Model struct {
 	graph     []string
 	graphW    int
 	graphMax  int
+	gm        *graphModel
+	gsel      string
+	gbw       int
+	gfollow   bool
+	gscroll   int
 	sel       string
 	bucket    string
 	tab       int
@@ -232,10 +237,19 @@ type forest struct {
 type columns struct{ id, name, role, app, model, age int }
 
 type graphNode struct {
-	row          row
-	kids         []*graphNode
-	again        bool
-	who, outcome string
+	row            row
+	kids           []*graphNode
+	again          bool
+	who, outcome   string
+	rel, top, left int
 }
+
+type graphRoot struct {
+	key, title string
+	nodes      []*graphNode
+	flat       []*graphNode
+}
+
+type graphModel struct{ roots []graphRoot }
 
 type connectors struct{ tl, tr, bl, br, single, first, middle, last, rail string }

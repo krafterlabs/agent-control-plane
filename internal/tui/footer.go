@@ -31,16 +31,12 @@ func (m *Model) hintItems() (head, tail []string) {
 		ud = "Up/Down select"
 	}
 	switch {
-	case m.view == VIEW_GRAPH:
-		pan := "←→↑↓ scroll"
-		if m.theme.ASCII {
-			pan = "arrows scroll"
-		}
-		return []string{"Esc back", pan}, tail
-	case m.view != VIEW_AGENTS:
-		return []string{"Esc back", "PgDn scroll"}, tail
 	case m.detail:
 		return []string{"Esc close", "[ ] tab", "PgDn scroll", ud}, tail
+	case m.view == VIEW_GRAPH:
+		return []string{"Enter details", ud, "[ ] orchestrator", "/ search", "Esc back"}, tail
+	case m.view != VIEW_AGENTS:
+		return []string{"Esc back", "PgDn scroll"}, tail
 	}
 	head = []string{"Enter details", "/ filter", ud}
 	if r, ok := m.selected(); ok && r.session {

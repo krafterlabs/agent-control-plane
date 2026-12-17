@@ -31,12 +31,14 @@ func prefix(ls []string) []string {
 func (m *Model) helpBox() []string {
 	lines := []string{
 		"1 2 3 4   Agents, Graph, Setup, Config   (Tab cycles)",
-		"Up Down   select an agent or ticket",
+		"Up Down   select an agent or ticket (on Graph: a box)",
 		"Left Right  Active, Done, Dropped, Failed, All",
 		"Enter     open details   Esc closes them",
-		"[ ]       Status, Output, Deps, Log in the details",
+		"[ ]       Status, Output, Deps, Log in the details;",
+		"          on Graph: the previous or next orchestrator",
 		"PgUp PgDn scroll details and long screens",
-		"/         filter by name, app, role, folder or state",
+		"/         filter by name, app, role, folder or state;",
+		"          on Graph it jumps to any agent in any orchestrator",
 		"a         jump between Active and All",
 		"R         give the selected agent a role, or remove it",
 		"x f       drop / fail the selected ticket (asks first)",

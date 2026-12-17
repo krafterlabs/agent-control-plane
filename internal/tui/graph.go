@@ -19,16 +19,19 @@ func (m *Model) graphLines(w int) []string {
 	if m.graph != nil && m.graphW == w {
 		return m.graph
 	}
-	roots := graphTree(m.snap)
-	describeGraph(roots, m.snap)
+	g, i := m.graphFix()
+	roots := g.roots[i].nodes
 	depth := 0
 	for _, n := range roots {
 		depth = max(depth, n.depth())
 	}
 	bw := min(max((w-(depth-1)*GRAPH_GAP)/depth, GRAPH_BOX_MIN), GRAPH_BOX_MAX)
+	m.gbw = bw
 	var out []string
 	for _, n := range roots {
+		top := len(out)
 		out = append(out, m.drawNode(n, bw)...)
+		placeGraph(n, top, 0, bw)
 	}
 	m.graph, m.graphW, m.graphMax = out, w, 0
 	for _, l := range out {
@@ -127,8 +130,14 @@ func describeGraph(nodes []*graphNode, s Snapshot) {
 				}
 			} else {
 				t := n.row.Ticket
+				if full, ok := byID[t.ID]; ok {
+					t.Deps = full.Deps
+				}
 				n.who = joinSet(t.Role, appName(t.Provider), t.Model)
 				n.outcome = ticketOutcome(t, byID, s.At)
+				if word, _ := ActivityLabel(t.Activity); t.State == "running" && word != "" && word != "input" {
+					n.outcome = joinSetWith(", ", n.outcome, word)
+				}
 			}
 			walk(n.kids)
 		}
@@ -170,14 +179,16 @@ func ticketOutcome(t Ticket, byID map[string]Ticket, at time.Time) string {
 	return t.Reason
 }
 
-func joinSet(parts ...string) string {
+func joinSet(parts ...string) string { return joinSetWith(" · ", parts...) }
+
+func joinSetWith(sep string, parts ...string) string {
 	var out []string
 	for _, p := range parts {
 		if p != "" {
 			out = append(out, p)
 		}
 	}
-	return strings.Join(out, " · ")
+	return strings.Join(out, sep)
 }
 
 func liveTicketsFirst(ts []Ticket) {
@@ -201,6 +212,7 @@ func (m *Model) drawNode(n *graphNode, bw int) []string {
 	arrows := map[int]int{}
 	for i, k := range n.kids {
 		arrows[len(right)+1] = i
+		k.rel = len(right)
 		right = append(right, m.drawNode(k, bw)...)
 	}
 	last := 0
@@ -251,20 +263,29 @@ func (m *Model) graphBox(n *graphNode, bw int) []string {
 	if n.again {
 		name += "  (also above)"
 	}
-	title := fit(" "+id+" ", min(strWidth(id)+2, inner-1), g.ell)
+	sel := !n.again && n.row.key == m.gsel
+	mark := ""
+	if sel {
+		mark = g.sel + " "
+	}
+	title := fit(" "+mark+id+" ", min(strWidth(mark)+strWidth(id)+2, inner-1), g.ell)
 	word, tok := Label(n.row.State)
 	who, outcome := n.who, n.outcome
 	if m.theme.ASCII {
 		who = strings.ReplaceAll(who, " · ", " | ")
 	}
-	line := func(s string) string { return m.theme.Muted(g.v) + fit(s, inner, g.ell) + m.theme.Muted(g.v) }
+	edge := m.theme.Muted
+	if sel {
+		edge = func(s string) string { return m.theme.Paint("FOCUS", s) }
+	}
+	line := func(s string) string { return edge(g.v) + fit(s, inner, g.ell) + edge(g.v) }
 	out := []string{
-		m.theme.Muted(c.tl+g.h) + title + m.theme.Muted(strings.Repeat(g.h, max(inner-1-strWidth(title), 0))+c.tr),
+		edge(c.tl+g.h) + title + edge(strings.Repeat(g.h, max(inner-1-strWidth(title), 0))+c.tr),
 		line(" " + m.theme.Paint(tok, pad(word, 5)) + "  " + name),
 		line(" " + m.theme.Muted(who)),
 		line(" " + m.theme.Muted(outcome)),
 	}
-	return append(out, m.theme.Muted(c.bl+strings.Repeat(g.h, inner)+c.br))
+	return append(out, edge(c.bl+strings.Repeat(g.h, inner)+c.br))
 }
 
 func (t Theme) connectors() connectors {

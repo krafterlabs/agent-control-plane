@@ -32,6 +32,8 @@ const (
 	GRAPH_BOX_MIN          = 24
 	GRAPH_BOX_MAX          = 42
 	GRAPH_PAN              = 12
+	GRAPH_BOX_HEIGHT       = 5
+	GRAPH_OWNER_DEPTH      = 16
 	QUOTA_OLD_AFTER        = 15 * time.Minute
 )
 

@@ -217,7 +217,7 @@ The Agents pane is a tree. Every enrolled session shows with its role and the wo
 
 Agents rows at least 44 columns wide show the worker's activity after the state word (`busy`, `idle`, `input`, `unknown`, with `~` for a pane-text guess); the Status tab shows it with its source.
 
-Keys: `Tab` and `Shift+Tab` pane, `1` `2` `3` jump to a pane, `↑↓` or `k` `j` select, `Enter` open the detail, `[` `]` tab, `/` filter, `g` dependency graph, `c` config view, `Esc` back, `x` drop, `f` fail, `r` refresh, `?` help and color legend, `q` quit. `View` reads no clock and does no I/O: the age shown comes from the last tick. The state word always shows, so color is never the only signal; `NO_COLOR` removes all color.
+Keys: `Tab` and `Shift+Tab` pane, `1` `2` `3` jump to a pane, `↑↓` or `k` `j` select, `Enter` open the detail, `[` `]` tab, `/` filter (on the Graph screen: jump to any agent), `g` dependency graph (`[` `]` switch orchestrator), `c` config view, `Esc` back, `x` drop, `f` fail, `r` refresh, `?` help and color legend, `q` quit. `View` reads no clock and does no I/O: the age shown comes from the last tick. The state word always shows, so color is never the only signal; `NO_COLOR` removes all color.
 
 ## Verify pipeline and merging
 
