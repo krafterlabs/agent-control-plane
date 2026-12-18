@@ -1,6 +1,9 @@
 package config
 
-import "acp/internal/task"
+import (
+	"acp/internal/task"
+	"acp/internal/types"
+)
 
 type RouteInput struct {
 	Role    string
@@ -38,9 +41,10 @@ type Ruleset struct {
 	Profiles      map[string]Profile             `mapstructure:"profiles"`
 	Routes        map[string]map[string][]string `mapstructure:"routes"`
 
-	Models map[string]string `mapstructure:"models"`
-	Native Native            `mapstructure:"native"`
-	Usage  UsageConfig       `mapstructure:"usage"`
+	Models  map[string]string           `mapstructure:"models"`
+	Native  Native                      `mapstructure:"native"`
+	Usage   UsageConfig                 `mapstructure:"usage"`
+	Pricing map[string]types.UsagePrice `mapstructure:"pricing"`
 }
 
 type UsageConfig struct {
