@@ -510,3 +510,23 @@ func TestDesiredOmitsClaudeEmbeddedSkillWhenAsked(t *testing.T) {
 		t.Fatal("trimmed desired should still include shared agent skills")
 	}
 }
+
+func TestOmittingTheClaudeSkillKeepsEveryOtherClaudeFile(t *testing.T) {
+	full, err := DesiredWithVersion([]byte("bin"), "v1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	trim, err := DesiredWithVersionOpts([]byte("bin"), "v1", DesiredOpts{OmitClaudeEmbeddedSkill: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept := map[string]bool{}
+	for _, it := range trim {
+		kept[it.Rel] = true
+	}
+	for _, it := range full {
+		if !kept[it.Rel] && !strings.HasPrefix(it.Rel, ".claude/skills/") {
+			t.Errorf("%s was dropped; only .claude/skills/ may be left out", it.Rel)
+		}
+	}
+}
