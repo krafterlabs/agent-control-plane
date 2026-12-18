@@ -4,6 +4,9 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
+### Changed
+- The `acp-driver` skill covers blocking `launch --wait`, `help --json`, the `--json` flags and running Grok through a generic provider.
+
 ## [0.11.0] - 2026-12-17
 
 ### Added
