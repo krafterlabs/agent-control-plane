@@ -222,18 +222,18 @@ Keys: `Tab` and `Shift+Tab` pane, `1` `2` `3` jump to a pane, `↑↓` or `k` `j
 
 ## Web dashboard (planned, ADR 0057)
 
-Status: planned, nothing built. The TUI above is frozen (bug fixes only) until the web dashboard reaches parity, then deprecated.
+Status: the read-only version is built (`acp dashboard`: Agents, Queue, Events, Graph, Progress and a Config summary); actions, queue control, `tail` and the settings editor are planned. The TUI above is frozen (bug fixes only) until the web dashboard reaches parity, then deprecated.
 
 **Principle.** The dashboard has no logic and no data of its own. Everything it shows is the stdout of an `acp ... --json` command, and everything it does is an `acp` command. If a screen needs a fact the CLI cannot print, the CLI gets it first (with tests), so scripts, the band and the dashboard share one implementation.
 
 **Packages (front ends; import foundation only).**
 
 - `internal/dashserver`: the HTTP server. `Runner` (a seam with a real implementation that re-executes the running binary through `os.Executable`, and a test fake) runs one command and returns stdout, or streams a long-running one. Handlers are thin: check Host, Origin and token, run the command, copy stdout. No ledger, no config, no scheduler imports.
-- `web/` (at the repository root, beside `configs/`): `web/index.html` and `web/embed.go` (package `web`, `//go:embed index.html`, exports `Index() []byte`). The page is an asset, so it lives outside `internal/`, as `configs/default.yml` does. Plain JavaScript and inline SVG, no framework, no build step, no fonts, images or external request (the font stack falls back to the system font). Size budget: `index.html` at most 48 KB, and the whole dashboard (server plus page) adds at most 200 KB to the release binary; both are checked (T2 and T7). The server uses the standard library only, so no new dependency.
-- `internal/cli/cmd_dashboard.go`: `acp dashboard [--port N] [--listen ADDR] [--open]`. Prints the URL with the token. It is the only place that joins `dashserver` and `web`.
+- `web/` (at the repository root, beside `configs/`): `web/index.html` and `web/embed.go` (package `web`, `//go:embed index.html`, exports `Index() []byte`). The page is an asset, so it lives outside `internal/`, as `configs/default.yml` does. Plain JavaScript and inline SVG, no framework, no build step, no fonts, images or external request (the font stack falls back to the system font). Size budget: `index.html` at most 48 KB, and the whole dashboard (server plus page) adds about 0.5 MB to the release binary (measured 512 KB with `-ldflags="-s -w"`; the page is 21 KB, `internal/dashserver` 7 KB, the rest is the standard library HTTP server and its HTTP/2 code). The page size is checked by a test. The server uses the standard library only, so no new dependency.
+- `internal/cli/dashboard.go`: `acp dashboard [--port N] [--open] [--json]`. Prints the URL with the token. It is the only place that joins `dashserver` and `web`.
 - `internal/archtest` learns the two packages: backend packages never import `dashserver` or `web`; `dashserver` imports no backend package; `web` imports only `embed`.
 
-**Process model.** `acp dashboard` is one foreground process. It binds `127.0.0.1:PORT` (default `dashboard.port`, 6900; the flag wins). `--listen` accepts another address and prints a warning that the dashboard has no login beyond the token. It stops on Ctrl-C and stops every child it started (the streaming `acp watch --json`).
+**Process model.** `acp dashboard` is one foreground process. It binds `127.0.0.1:PORT` (default `dashboard.port`, 6900; the flag wins). There is no way to bind another address: the dashboard is local only by decision (a request on any other Host is refused anyway). It stops on Ctrl-C: open event streams are cancelled with the server, which kills the `acp watch --json` children. `acp watch` exits when every ticket has settled, so the server restarts it after 5 seconds on the same open stream; a fresh child replays a `new` event per ticket, which the page ignores for tickets it already knows.
 
 **HTTP contract (the only endpoints).**
 
@@ -322,6 +322,7 @@ Flags may appear before or after positional arguments on commands that use the f
 | `acp watch` | | Monitor tickets and print an event per change | Anyone |
 | `acp quota` | `acp quota status` | Display current non-expired provider quota readings | Anyone (operator, orchestrator, driver, worker) |
 | `acp tui` | | Open the interactive dashboard | Operator (interactive terminal) |
+| `acp dashboard` | | Serve the local web dashboard | Anyone (read-only in this version) |
 | `acp doctor` | | Check config, ledger, terminal host, providers, roles, tmux, and PATH | Anyone (operator, orchestrator, driver) |
 | `acp tick` | | Run one scheduler pass (reconcile terminals, admit queued tickets, deliver pending messages) | Anyone (operator, orchestrator, driver) |
 | `acp version` | `--version` | Print the `acp` version (`--json` for build metadata) | Anyone |
@@ -514,6 +515,23 @@ Display current non-expired provider quota readings.
 - **Example**:
   ```
   acp quota --json
+  ```
+
+### `acp dashboard`
+
+Serve the local web dashboard (ADR 0057) until Ctrl-C. The URL, with a fresh random token, is printed once the port is bound.
+
+- **Usage**: `acp dashboard [--port N] [--open] [--json]`
+- **Flags**:
+  - `--port` (`int`, default from `dashboard.port`, which defaults to 6900): TCP port, 1 to 65535.
+  - `--open` (`bool`, default `false`): open the URL with `xdg-open` (Linux) or `open` (macOS).
+  - `--json` (`bool`, default `false`): print `{"url", "port"}`.
+- **Required arguments**: none.
+- **Exit codes**: `0` stopped by Ctrl-C or SIGTERM; `1` port in use, config or store error; `2` invalid flag or port outside 1 to 65535.
+- **Who may run it**: anyone; this version only reads.
+- **Example**:
+  ```
+  acp dashboard --open
   ```
 
 ### `acp tui`

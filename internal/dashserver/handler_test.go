@@ -1,0 +1,196 @@
+package dashserver
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"acp/internal/constants"
+	"acp/internal/types"
+)
+
+type fakeRun struct {
+	lastArgs []string
+	stdout   []byte
+	stderr   string
+	code     int
+	err      error
+}
+
+func (f *fakeRun) Run(ctx context.Context, args ...string) ([]byte, string, int, error) {
+	f.lastArgs = append([]string(nil), args...)
+	if f.err != nil {
+		return nil, "", 0, f.err
+	}
+	return f.stdout, f.stderr, f.code, nil
+}
+
+func (f *fakeRun) Stream(ctx context.Context, args ...string) (io.ReadCloser, error) {
+	return nil, io.EOF
+}
+
+func testCfg() types.DashConfig {
+	return types.DashConfig{Port: 6900, Token: "tok"}
+}
+
+func wantHostPort() string {
+	return constants.DASHBOARD_WANT_HOST_PREFIX + ":6900"
+}
+
+func TestHandlerIndex(t *testing.T) {
+	page := []byte("<html>dash</html>")
+	h := Handler(testCfg(), &fakeRun{}, page)
+	req := httptest.NewRequest(constants.DASHBOARD_METHOD_GET, constants.DASHBOARD_ROUTE_INDEX, nil)
+	req.Host = wantHostPort()
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !strings.EqualFold(rec.Header().Get("Content-Type"), constants.DASHBOARD_CONTENT_TYPE_HTML) {
+		t.Fatalf("index status/ctype: %d %q", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	if rec.Body.String() != string(page) {
+		t.Fatalf("body %q", rec.Body.Bytes())
+	}
+	for k, want := range map[string]string{
+		"Cache-Control": constants.DASHBOARD_CACHE_CONTROL_NO_STORE,
+		constants.DASHBOARD_HEADER_X_CONTENT_TYPE_OPTIONS:  constants.DASHBOARD_VALUE_NOSNIFF,
+		constants.DASHBOARD_HEADER_REFERRER_POLICY:         constants.DASHBOARD_VALUE_REFERRER_NONE,
+		constants.DASHBOARD_HEADER_X_FRAME_OPTIONS:         constants.DASHBOARD_VALUE_FRAME_DENY,
+		constants.DASHBOARD_HEADER_CONTENT_SECURITY_POLICY: constants.DASHBOARD_VALUE_CSP,
+	} {
+		if got := rec.Header().Get(k); got != want {
+			t.Fatalf("header %s = %q want %q", k, got, want)
+		}
+	}
+}
+
+func TestHandlerWantHostUsesThePort(t *testing.T) {
+	cfg := types.DashConfig{Port: 6900, Token: "tok"}
+	h := Handler(cfg, &fakeRun{}, []byte("x"))
+	req := httptest.NewRequest(constants.DASHBOARD_METHOD_GET, constants.DASHBOARD_ROUTE_INDEX, nil)
+	req.Host = wantHostPort()
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d with loopback host", rec.Code)
+	}
+	req2 := httptest.NewRequest(constants.DASHBOARD_METHOD_GET, constants.DASHBOARD_ROUTE_INDEX, nil)
+	req2.Host = "0.0.0.0:6900"
+	rec2 := httptest.NewRecorder()
+	h.ServeHTTP(rec2, req2)
+	if rec2.Code != http.StatusForbidden {
+		t.Fatalf("bind address must not widen host allowlist, status %d", rec2.Code)
+	}
+}
+
+func TestHandlerIndexBadHost403(t *testing.T) {
+	h := Handler(testCfg(), &fakeRun{}, []byte("x"))
+	req := httptest.NewRequest(constants.DASHBOARD_METHOD_GET, constants.DASHBOARD_ROUTE_INDEX, nil)
+	req.Host = "evil.example"
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("status %d", rec.Code)
+	}
+}
+
+func TestHandlerAPIStateGraph(t *testing.T) {
+	body := []byte(`{"schema":1}`)
+	run := &fakeRun{stdout: body}
+	h := Handler(testCfg(), run, nil)
+
+	for _, route := range []struct {
+		path string
+		want []string
+	}{
+		{constants.DASHBOARD_ROUTE_API_STATE, []string{constants.DASHBOARD_CMD_STATE, constants.DASHBOARD_FLAG_JSON}},
+		{constants.DASHBOARD_ROUTE_API_GRAPH, []string{constants.DASHBOARD_CMD_GRAPH, constants.DASHBOARD_FLAG_JSON}},
+	} {
+		t.Run(route.path, func(t *testing.T) {
+			run.lastArgs = nil
+			req := httptest.NewRequest(constants.DASHBOARD_METHOD_GET, route.path, nil)
+			req.Host = wantHostPort()
+			req.Header.Set(constants.DASHBOARD_HEADER_X_ACP_TOKEN, "tok")
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			if rec.Code != http.StatusOK || rec.Body.Bytes() == nil || !bytesEqual(rec.Body.Bytes(), body) {
+				t.Fatalf("status/body %d %q", rec.Code, rec.Body.Bytes())
+			}
+			if got := strings.Join(run.lastArgs, " "); got != strings.Join(route.want, " ") {
+				t.Fatalf("argv %v want %v", run.lastArgs, route.want)
+			}
+			if rec.Header().Get("Content-Type") != constants.DASHBOARD_CONTENT_TYPE_JSON {
+				t.Fatalf("ctype %q", rec.Header().Get("Content-Type"))
+			}
+		})
+	}
+}
+
+func bytesEqual(a, b []byte) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func TestHandlerAPIFail502(t *testing.T) {
+	run := &fakeRun{stderr: "boom\nmore", code: 2}
+	h := Handler(testCfg(), run, nil)
+	req := httptest.NewRequest(constants.DASHBOARD_METHOD_GET, constants.DASHBOARD_ROUTE_API_STATE, nil)
+	req.Host = wantHostPort()
+	req.Header.Set(constants.DASHBOARD_HEADER_X_ACP_TOKEN, "tok")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadGateway {
+		t.Fatalf("status %d", rec.Code)
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if payload["error"] != "boom" || int(payload["exit_code"].(float64)) != 2 {
+		t.Fatalf("payload %v", payload)
+	}
+}
+
+func TestHandlerAPI403Token(t *testing.T) {
+	h := Handler(testCfg(), &fakeRun{}, nil)
+	req := httptest.NewRequest(constants.DASHBOARD_METHOD_GET, constants.DASHBOARD_ROUTE_API_STATE, nil)
+	req.Host = wantHostPort()
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("status %d", rec.Code)
+	}
+}
+
+func TestHandlerAPI405(t *testing.T) {
+	h := Handler(testCfg(), &fakeRun{}, nil)
+	req := httptest.NewRequest(http.MethodPost, constants.DASHBOARD_ROUTE_API_STATE, nil)
+	req.Host = wantHostPort()
+	req.Header.Set(constants.DASHBOARD_HEADER_X_ACP_TOKEN, "tok")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusMethodNotAllowed || rec.Header().Get("Allow") != constants.DASHBOARD_METHOD_GET {
+		t.Fatalf("post %d Allow=%q", rec.Code, rec.Header().Get("Allow"))
+	}
+}
+
+func TestHandlerNotFound(t *testing.T) {
+	h := Handler(testCfg(), &fakeRun{}, nil)
+	req := httptest.NewRequest(constants.DASHBOARD_METHOD_GET, "/nope", nil)
+	req.Host = wantHostPort()
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("status %d", rec.Code)
+	}
+}
