@@ -1,6 +1,6 @@
 # ACP
 
-[![ci](https://github.com/krafterlabs/agent-control-plane/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/krafterlabs/agent-control-plane/actions/workflows/ci.yml) [![coverage](https://codecov.io/gh/krafterlabs/agent-control-plane/graph/badge.svg)](https://codecov.io/gh/krafterlabs/agent-control-plane)
+[![ci](https://github.com/krafterlabs/agent-control-plane/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/krafterlabs/agent-control-plane/actions/workflows/ci.yml)
 
 A local control plane for coding agents, as one Go binary. It routes scoped tasks to providers (Claude, Gemini, Cursor, Codex, generic commands), tracks ownership and write scopes in a SQLite ledger, runs workers in tmux, and shows a dashboard of every agent.
 
