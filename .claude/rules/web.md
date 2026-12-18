@@ -5,7 +5,7 @@ paths:
   - "internal/cli/dashboard.go"
 ---
 
-Rules are in `AGENTS.md` section 7 (dashboard security) and ADR 0057; this adds web-specific detail only.
+Rules are in `AGENTS.md` section 7 (dashboard security), ADR 0057 and ADR 0059; this adds web-specific detail only. Design reference: https://claude.ai/artifact/N8kvqwmgXVNongtvGUhRPX.
 
 - The server holds no rules and no data. A new screen or action first needs the `acp ... --json` command that provides it, with tests; the server only maps a fixed route to a fixed argv and copies stdout.
 - Every `/api` request passes `Allowed` (Host, Origin, token). Add new routes to the guard test table. Never add CORS headers, never bind another address, never return a token or a secret.
