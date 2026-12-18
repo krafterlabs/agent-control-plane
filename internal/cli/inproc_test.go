@@ -19,7 +19,7 @@ providers:
     max_sessions: 2
     command: ["sleep", "60"]
 profiles:
-  gen: {provider: custom, model: any, access: scoped_write}
+  gen: {provider: custom, model: any, access: scoped_write, weekly_ceiling_pct: 70}
 routes:
   implementer:
     small: [gen]

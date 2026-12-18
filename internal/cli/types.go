@@ -73,7 +73,9 @@ type stopSkip struct {
 }
 
 type snapshot struct {
-	byID map[string]watchItem
+	byID         map[string]watchItem
+	quotaTickets []watchQuotaTicket
+	quotaFlagged map[string]bool
 }
 
 type watchItem struct {
@@ -92,4 +94,12 @@ type watchEvent struct {
 	Kind   string
 	From   string
 	To     string
+}
+
+type watchQuotaTicket struct {
+	ID       string
+	Name     string
+	State    string
+	Profile  string
+	Provider string
 }

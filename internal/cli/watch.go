@@ -68,13 +68,29 @@ func watchRun(ctx context.Context, a *app.App, io IO, names []string, asJSON boo
 		if err != nil {
 			return ExitError, err
 		}
+		loaded.quotaFlagged = prev.quotaFlagged
+		if loaded.quotaFlagged == nil {
+			loaded.quotaFlagged = map[string]bool{}
+		}
 		cur := watchTrack(prev, loaded, watchNow())
+		now := watchNow()
 		var events []watchEvent
 		if first {
-			events = watchInitial(cur, watchNow())
+			events = watchInitial(cur, now)
 			first = false
 		} else {
-			events = diff(prev, cur, watchNow(), stall)
+			events = diff(prev, cur, now, stall)
+		}
+		if a.Store != nil {
+			readings, qerr := watchLoadQuotaReadings(ctx, a, now)
+			if qerr != nil {
+				return ExitError, qerr
+			}
+			var next map[string]bool
+			var qev []watchEvent
+			qev, next = quotaEvents(cur.quotaTickets, readings, a.Rules.Profiles, cur.quotaFlagged, now)
+			events = append(events, qev...)
+			cur.quotaFlagged = next
 		}
 		if err := writeWatch(io, events, asJSON); err != nil {
 			return ExitError, err
@@ -120,6 +136,9 @@ func loadWatch(ctx context.Context, a *app.App, names []string, prev snapshot) (
 	s := snapshot{byID: make(map[string]watchItem, len(picked))}
 	for _, t := range picked {
 		s.byID[t.ID] = watchFrom(t, acts[t.ID])
+		if watchQuotaLive(t.State) {
+			s.quotaTickets = append(s.quotaTickets, watchQuotaTicket{ID: t.ID, Name: t.Label(), State: string(t.State), Profile: t.Profile, Provider: t.Provider})
+		}
 	}
 	return s, nil
 }
@@ -159,7 +178,7 @@ func watchFrom(t task.Ticket, act types.Activity) watchItem {
 }
 
 func watchTrack(prev, loaded snapshot, now time.Time) snapshot {
-	out := snapshot{byID: make(map[string]watchItem, len(loaded.byID))}
+	out := snapshot{byID: make(map[string]watchItem, len(loaded.byID)), quotaTickets: loaded.quotaTickets, quotaFlagged: loaded.quotaFlagged}
 	for id, t := range loaded.byID {
 		p, seen := prev.byID[id]
 		if t.Activity == "" && seen {
@@ -189,6 +208,14 @@ func watchMark(cur snapshot, events []watchEvent) snapshot {
 		cur.byID[e.Ticket] = t
 	}
 	return cur
+}
+
+func watchLoadQuotaReadings(ctx context.Context, a *app.App, now time.Time) (map[string]int, error) {
+	var rows []store.QuotaRow
+	if err := a.Store.View(ctx, func(tx *store.Tx) (err error) { rows, err = tx.Quotas(now); return }); err != nil {
+		return nil, err
+	}
+	return store.PoolQuota(rows, constants.QUOTA_POOL_SEVEN_DAY), nil
 }
 
 func watchInitial(s snapshot, now time.Time) []watchEvent {

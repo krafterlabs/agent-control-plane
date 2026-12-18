@@ -40,6 +40,8 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 - `providers.<name>.quota_source: grok` reads the plan's weekly usage from `grok usage --json` (shown in `acp quota`, used by the weekly ceiling), so Grok providers that run through the generic adapter have a weekly figure.
 ### Added
 - With `--json` on the command line, failed `acp` commands print a machine-readable JSON error object on stderr after the usual text message.
+- `acp watch` emits a `quota` event when a live ticket's provider weekly reading reaches its profile `weekly_ceiling_pct`, once per crossing.
+- `profiles.<name>.weekly_ceiling_pct` holds new work for a model once its provider's weekly quota reaches it (default 70 on the Claude profiles; the provider ceiling stays 90). The route moves to the next model. Shown in `acp launch --preview` and as the queued reason.
 
 ## [0.11.0] - 2026-12-17
 
