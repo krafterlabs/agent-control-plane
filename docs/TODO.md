@@ -130,16 +130,9 @@ The repository exists, a ruleset is active and releases are cut by merging a CHA
 
 - [ ] Coverage is 77% or more in every package with logic (see the per-package item under "0.5 review"); `internal/app` is at 85.9% from its own unit tests, and the interactive `cmdTUI` loop needs a real terminal.
 
-## ACP band (0.11.0)
+## ACP band
 
-Done: the band, `/acp-band`, `/acp` and the `acp setup -g` install ([ADR 0054](ADR.md#0054-the-acp-band-ships-with-setup-as-a-claude-code-plugin)).
-
-Open:
-
-- [ ] Run `acp setup -g` on a real Mac and confirm Claude Code loads the band there; it was checked on Linux only, from a scratch home.
-- [ ] Click `ACP TUI` in the Claude desktop app and in a terminal outside tmux (checked with simulated clicks inside tmux only).
-- [ ] Run `claude plugin test` on the plugin in CI (needs a Claude Code install there).
-- [ ] The band cannot see the terminal width, so it does not shrink on narrow terminals.
+Moved to the `skills` repo as the plugin `acp-band` ([ADR 0058](ADR.md#0058-the-claude-code-band-moves-to-the-skills-repo)). Its open items (check on a real Mac, click `ACP TUI` outside tmux, `claude plugin test` in CI, narrow terminals) are tracked there.
 
 ## AI-native CLI (0.12.0)
 
