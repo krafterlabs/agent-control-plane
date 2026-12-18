@@ -61,6 +61,7 @@ func quotaStatus(ctx context.Context, io IO, asJSON bool) (int, error) {
 
 func cmdRework(ctx context.Context, args []string, io IO) (int, error) {
 	fs := newFlags("rework", io)
+	asJSON := fs.Bool("json", false, "JSON output")
 	if err := parse(fs, io, args); err != nil {
 		return ExitUsage, err
 	}
@@ -87,6 +88,14 @@ func cmdRework(ctx context.Context, args []string, io IO) (int, error) {
 	}
 	if _, err := a.Sched.Tick(ctx); err != nil {
 		return ExitError, err
+	}
+	if *asJSON {
+		cur, err := getTicket(ctx, a, id)
+		if err != nil {
+			return ExitError, err
+		}
+		printJSON(io, map[string]any{"ticket": id, "action": "rework", "state": string(cur.State)})
+		return ExitOK, nil
 	}
 	fmt.Fprintf(io.Out, "reworking %s; dependents were invalidated\n", tk.Label())
 	return ExitOK, nil

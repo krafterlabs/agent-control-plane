@@ -4,6 +4,12 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
+### Fixed
+- `acp rework` on a failed ticket no longer fails with "invalid state transition: failed -> stale"; it requeues the ticket.
+
+### Added
+- `--json` on `acp report`, `acp close` and `acp rework`: prints the ticket, the action and the resulting state.
+
 ## [0.11.0] - 2026-12-17
 
 ### Added

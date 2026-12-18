@@ -901,3 +901,18 @@ func TestNamesAreSlugsAndStayUnique(t *testing.T) {
 		}
 	}
 }
+
+func TestReworkRequeuesAFailedTicket(t *testing.T) {
+	e := newEnv(t)
+	a := submit(t, e, brief("implementer", task.PriorityNormal, "a/**"), "o")
+	e.s.Tick(ctx)
+	if err := e.s.Close(ctx, a.ID, "o", task.FailedD, "tests failed"); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.s.Rework(ctx, a.ID, "o"); err != nil {
+		t.Fatal(err)
+	}
+	if got := get(t, e, a.ID); got.State != task.Queued {
+		t.Fatalf("state %s", got.State)
+	}
+}

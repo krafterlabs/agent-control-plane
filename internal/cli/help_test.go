@@ -76,6 +76,15 @@ func TestHelpCommandEqualsDashHAndExitsZero(t *testing.T) {
 	}
 }
 
+func TestReportCloseReworkUsageIncludesJSON(t *testing.T) {
+	for _, name := range []string{"report", "close", "rework"} {
+		e, ok := helpEntryFor(name)
+		if !ok || !strings.Contains(e.Usage, "[--json]") {
+			t.Errorf("%s usage %q", name, e.Usage)
+		}
+	}
+}
+
 func TestHelpListsFlagsWithDefaults(t *testing.T) {
 	h := newHarness(t)
 	_, out, _ := h.run("launch", "-h")
