@@ -26,6 +26,7 @@ var (
 	dashboardServe      = dashserver.Serve
 	dashboardNewRunner  = dashserver.NewExecRunner
 	dashboardPage       = web.Index
+	dashboardAssets     = web.Assets
 	dashboardRand       = rand.Read
 	dashboardExecutable = os.Executable
 	dashboardOpen       = dashOpenBrowser
@@ -77,7 +78,7 @@ func cmdDashboard(ctx context.Context, args []string, io IO) (int, error) {
 	bind := constants.DASHBOARD_WANT_HOST_PREFIX
 	cfg := types.DashConfig{Port: port, Token: token}
 	runner := dashboardNewRunner(bin)
-	handler := dashserver.Handler(cfg, runner, dashboardPage())
+	handler := dashserver.Handler(cfg, runner, dashboardPage(), dashboardAssets())
 	addr := net.JoinHostPort(bind, strconv.Itoa(port))
 	runCtx, stop := dashboardContext()
 	defer stop()

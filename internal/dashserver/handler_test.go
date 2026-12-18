@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"acp/internal/constants"
 	"acp/internal/types"
@@ -41,9 +43,15 @@ func wantHostPort() string {
 	return constants.DASHBOARD_WANT_HOST_PREFIX + ":6900"
 }
 
+func testAssetsFS() fs.FS {
+	return fstest.MapFS{
+		"assets/x.js": &fstest.MapFile{Data: []byte("js-body")},
+	}
+}
+
 func TestHandlerIndex(t *testing.T) {
 	page := []byte("<html>dash</html>")
-	h := Handler(testCfg(), &fakeRun{}, page)
+	h := Handler(testCfg(), &fakeRun{}, page, nil)
 	req := httptest.NewRequest(constants.DASHBOARD_METHOD_GET, constants.DASHBOARD_ROUTE_INDEX, nil)
 	req.Host = wantHostPort()
 	rec := httptest.NewRecorder()
@@ -69,7 +77,7 @@ func TestHandlerIndex(t *testing.T) {
 
 func TestHandlerWantHostUsesThePort(t *testing.T) {
 	cfg := types.DashConfig{Port: 6900, Token: "tok"}
-	h := Handler(cfg, &fakeRun{}, []byte("x"))
+	h := Handler(cfg, &fakeRun{}, []byte("x"), nil)
 	req := httptest.NewRequest(constants.DASHBOARD_METHOD_GET, constants.DASHBOARD_ROUTE_INDEX, nil)
 	req.Host = wantHostPort()
 	rec := httptest.NewRecorder()
@@ -87,7 +95,7 @@ func TestHandlerWantHostUsesThePort(t *testing.T) {
 }
 
 func TestHandlerIndexBadHost403(t *testing.T) {
-	h := Handler(testCfg(), &fakeRun{}, []byte("x"))
+	h := Handler(testCfg(), &fakeRun{}, []byte("x"), nil)
 	req := httptest.NewRequest(constants.DASHBOARD_METHOD_GET, constants.DASHBOARD_ROUTE_INDEX, nil)
 	req.Host = "evil.example"
 	rec := httptest.NewRecorder()
@@ -100,7 +108,7 @@ func TestHandlerIndexBadHost403(t *testing.T) {
 func TestHandlerAPIStateGraph(t *testing.T) {
 	body := []byte(`{"schema":1}`)
 	run := &fakeRun{stdout: body}
-	h := Handler(testCfg(), run, nil)
+	h := Handler(testCfg(), run, nil, nil)
 
 	for _, route := range []struct {
 		path string
@@ -143,7 +151,7 @@ func bytesEqual(a, b []byte) bool {
 
 func TestHandlerAPIFail502(t *testing.T) {
 	run := &fakeRun{stderr: "boom\nmore", code: 2}
-	h := Handler(testCfg(), run, nil)
+	h := Handler(testCfg(), run, nil, nil)
 	req := httptest.NewRequest(constants.DASHBOARD_METHOD_GET, constants.DASHBOARD_ROUTE_API_STATE, nil)
 	req.Host = wantHostPort()
 	req.Header.Set(constants.DASHBOARD_HEADER_X_ACP_TOKEN, "tok")
@@ -162,7 +170,7 @@ func TestHandlerAPIFail502(t *testing.T) {
 }
 
 func TestHandlerAPI403Token(t *testing.T) {
-	h := Handler(testCfg(), &fakeRun{}, nil)
+	h := Handler(testCfg(), &fakeRun{}, nil, nil)
 	req := httptest.NewRequest(constants.DASHBOARD_METHOD_GET, constants.DASHBOARD_ROUTE_API_STATE, nil)
 	req.Host = wantHostPort()
 	rec := httptest.NewRecorder()
@@ -173,7 +181,7 @@ func TestHandlerAPI403Token(t *testing.T) {
 }
 
 func TestHandlerAPI405(t *testing.T) {
-	h := Handler(testCfg(), &fakeRun{}, nil)
+	h := Handler(testCfg(), &fakeRun{}, nil, nil)
 	req := httptest.NewRequest(http.MethodPost, constants.DASHBOARD_ROUTE_API_STATE, nil)
 	req.Host = wantHostPort()
 	req.Header.Set(constants.DASHBOARD_HEADER_X_ACP_TOKEN, "tok")
@@ -185,12 +193,99 @@ func TestHandlerAPI405(t *testing.T) {
 }
 
 func TestHandlerNotFound(t *testing.T) {
-	h := Handler(testCfg(), &fakeRun{}, nil)
+	h := Handler(testCfg(), &fakeRun{}, nil, nil)
 	req := httptest.NewRequest(constants.DASHBOARD_METHOD_GET, "/nope", nil)
 	req.Host = wantHostPort()
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status %d", rec.Code)
+	}
+}
+
+func TestHandlerAssets(t *testing.T) {
+	assets := testAssetsFS()
+	h := Handler(testCfg(), &fakeRun{}, nil, assets)
+	for _, tc := range []struct {
+		name   string
+		method string
+		path   string
+		host   string
+		want   int
+		ctype  string
+		cache  string
+		body   string
+		allow  string
+	}{
+		{
+			name:  "ok_js",
+			path:  "/assets/x.js",
+			host:  wantHostPort(),
+			want:  http.StatusOK,
+			ctype: constants.DASHBOARD_CONTENT_TYPE_JS,
+			cache: constants.DASHBOARD_CACHE_CONTROL_IMMUTABLE,
+			body:  "js-body",
+		},
+		{
+			name: "bad_host",
+			path: "/assets/x.js",
+			host: "evil.example",
+			want: http.StatusForbidden,
+		},
+		{
+			name: "missing",
+			path: "/assets/nope.js",
+			host: wantHostPort(),
+			want: http.StatusNotFound,
+		},
+		{
+			name: "dotdot",
+			path: "/assets/../index.html",
+			host: wantHostPort(),
+			want: http.StatusNotFound,
+		},
+		{
+			name: "dotdot_encoded",
+			path: "/assets/%2e%2e/x",
+			host: wantHostPort(),
+			want: http.StatusNotFound,
+		},
+		{
+			name:   "post",
+			method: http.MethodPost,
+			path:   "/assets/x.js",
+			host:   wantHostPort(),
+			want:   http.StatusMethodNotAllowed,
+			allow:  constants.DASHBOARD_METHOD_GET + ", " + constants.DASHBOARD_METHOD_HEAD,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			method := constants.DASHBOARD_METHOD_GET
+			if tc.method != "" {
+				method = tc.method
+			}
+			req := httptest.NewRequest(method, tc.path, nil)
+			req.Host = tc.host
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			if rec.Code != tc.want {
+				t.Fatalf("status %d want %d", rec.Code, tc.want)
+			}
+			if tc.ctype != "" && rec.Header().Get("Content-Type") != tc.ctype {
+				t.Fatalf("ctype %q", rec.Header().Get("Content-Type"))
+			}
+			if tc.cache != "" && rec.Header().Get("Cache-Control") != tc.cache {
+				t.Fatalf("cache %q", rec.Header().Get("Cache-Control"))
+			}
+			if tc.body != "" && rec.Body.String() != tc.body {
+				t.Fatalf("body %q", rec.Body.String())
+			}
+			if tc.allow != "" && rec.Header().Get("Allow") != tc.allow {
+				t.Fatalf("Allow %q", rec.Header().Get("Allow"))
+			}
+			if tc.want == http.StatusOK && rec.Header().Get(constants.DASHBOARD_HEADER_X_CONTENT_TYPE_OPTIONS) != constants.DASHBOARD_VALUE_NOSNIFF {
+				t.Fatalf("nosniff missing")
+			}
+		})
 	}
 }
