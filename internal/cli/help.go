@@ -18,6 +18,7 @@ var commandTable = []helpEntry{
 	{"tui", "Start here", "", "Open the dashboard", "acp tui [--ascii]", "acp tui"},
 	{"launch", "Work on tickets", "", "Submit a ticket or preview its routing; --wait blocks until it is reported (alias: pick)", "acp launch [--preview | --wait [--timeout D]] ROLE[/KIND] [PRIORITY] (--brief FILE | --text TEXT) [flags]", "acp launch --wait --timeout 20m implementer --paths 'internal/cli/**' --text \"Add flag tests\""},
 	{"status", "Work on tickets", " [TICKET]", "Show one ticket or the queue (alias: queue)", "acp status [TICKET] [--json]; TICKET is a ticket name", "acp status --json"},
+	{"watch", "Work on tickets", " [TICKET...]", "Poll state and activity until each watched ticket is finished or waiting on its owner", "acp watch [--json] [--interval 5s] [--stall 10m] [--timeout D] [TICKET...]", "acp watch --interval 5s --stall 10m"},
 	{"graph", "Work on tickets", "", "Show the ticket dependency graph", "acp graph [--mermaid | --dot | --json | --layers]", "acp graph --layers"},
 	{"report", "Work on tickets", " [TICKET]", "Report work done with verification evidence (TICKET defaults to $ACP_TICKET)", "acp report [--json] [TICKET] --evidence TEXT", "acp report parser --evidence \"go test ./... passed\""},
 	{"close", "Work on tickets", " [TICKET]", "Accept, fail or drop a ticket (orchestrator; TICKET defaults to $ACP_TICKET)", "acp close [--json] [TICKET] [--failed|--dropped --reason TEXT]", "acp close parser --failed --reason \"tests failed\""},

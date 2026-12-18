@@ -71,3 +71,25 @@ type stopSkip struct {
 	Ticket string `json:"ticket"`
 	Reason string `json:"reason"`
 }
+
+type snapshot struct {
+	byID map[string]watchItem
+}
+
+type watchItem struct {
+	ID       string
+	Name     string
+	State    string
+	Activity string
+	Since    time.Time
+	Stalled  bool
+}
+
+type watchEvent struct {
+	Time   time.Time
+	Ticket string
+	Name   string
+	Kind   string
+	From   string
+	To     string
+}
