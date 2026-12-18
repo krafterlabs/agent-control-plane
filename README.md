@@ -9,7 +9,7 @@ A local control plane for coding agents, as one Go binary. It routes scoped task
 - **Runs workers in tmux.** Brief text travels in a private 0600 file, never in argv or the environment.
 - **Enforces roles:** only an orchestrator launches, closes, reworks or messages a worker; only the worker running a ticket reports it; only the ticket's owner accepts it.
 - **Installs agents, the driver skill and subagent hooks** for every supported host with rollback (`acp setup -g`).
-- **Shows a band above the Claude Code prompt** with the running agents, the two providers nearest their quota ceiling and a button that opens the dashboard (installed by `acp setup -g`, see [The Claude Code band](#the-claude-code-band)).
+- **Has a band above the Claude Code prompt** (optional plugin) with the running agents, the two providers nearest their quota ceiling and a button that opens the dashboard (a separate plugin, see [The Claude Code band](#the-claude-code-band)).
 - **Shows what each worker is doing:** `working`, `idle`, `waiting_input` or `unknown`, from provider hooks, with a labelled guess from the pane when no hook has fired (`acp state`, dashboard).
 - **Shows the plan:** a dependency graph (`acp graph`, or `2` in the dashboard), a read-only config view (`4`) and opt-in local token usage.
 
@@ -46,18 +46,7 @@ acp tui               # open the dashboard
 
 ### The Claude Code band
 
-`acp setup -g` also installs `~/.claude/skills/acp-band`, a Claude Code plugin that Claude Code loads by itself. It draws one row above the prompt:
-
-```
-● 3 running   claude 82% ▲   codex 64%                        [ ACP TUI ]
-```
-
-- Left: agents running now, counted the way the dashboard counts them. `acp state --json` reports it as `running_agents`.
-- Middle: the two providers closest to their `quota_ceiling_pct`. `△` marks 7/10 of the ceiling and `▲` the ceiling; the entry dims with `~` when the reading is over a minute old.
-- Right: `ACP TUI` opens the dashboard (a new tmux window inside tmux, else the Claude Code terminal until you quit, else a new Terminal window on macOS). `/acp` does the same.
-- On by default. `/acp-band on|off|fold` changes it and Claude Code remembers the choice; the `enabled` plugin option sets the starting value. Off makes no `acp` calls.
-- It calls `acp` every 5 seconds with `~/.local/bin` added to the `PATH`. If `acp` is missing the band says `ACP offline`.
-- It is updated by running `acp setup -g` again after upgrading `acp`, and removed by `acp setup -g --rollback`. Claude Code may write a `types/` folder into it when it loads the plugin; ACP leaves that alone.
+The band above the Claude Code prompt is no longer part of ACP. It moved to the `skills` repo as the plugin `acp-band`; install it with `claude plugin marketplace add krafterlabs/skills` and `claude plugin install acp-band@skills`. It only calls `acp state --json`, `acp quota status --json` and `acp tui`, so it works with any recent `acp`. Running `acp setup -g` after this release removes the copy an older setup put in `~/.claude/skills/acp-band` (a copy you edited is left and reported as a conflict).
 
 ## Commands
 

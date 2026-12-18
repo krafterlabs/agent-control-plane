@@ -4,6 +4,9 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
+### Removed
+- The Claude Code band (`acp-band`) is no longer embedded in `acp` or installed by `acp setup -g`. It moved to the `skills` repo (`claude plugin marketplace add krafterlabs/skills`, then `claude plugin install acp-band@skills`). The next `acp setup -g` removes the copy an older setup installed, unless you edited it. See ADR 0058.
+
 ## [0.13.0] - 2026-12-18
 
 ### Added
