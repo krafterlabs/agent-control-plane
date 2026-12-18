@@ -67,8 +67,8 @@ func TestHandlerIndex(t *testing.T) {
 	}
 }
 
-func TestHandlerWantHostUsesPortNotBind(t *testing.T) {
-	cfg := types.DashConfig{Port: 6900, Token: "tok", Bind: "0.0.0.0"}
+func TestHandlerWantHostUsesThePort(t *testing.T) {
+	cfg := types.DashConfig{Port: 6900, Token: "tok"}
 	h := Handler(cfg, &fakeRun{}, []byte("x"))
 	req := httptest.NewRequest(constants.DASHBOARD_METHOD_GET, constants.DASHBOARD_ROUTE_INDEX, nil)
 	req.Host = wantHostPort()

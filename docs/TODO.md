@@ -197,7 +197,7 @@ Ticket specs (each becomes a brief with what, why, how, acceptance, out of scope
 - [ ] **T10 config-editor** (scope: `internal/dashserver/**`, `web/**`). `/api/config`, `/api/config/keys`, a form from the key list, Validate (runs `acp config validate` on a temporary copy) and Save through `acp config set`; add and edit routes, profiles, ceilings and pricing. Acceptance: invalid value shows all errors together and writes nothing; saving changes the ruleset generation shown in the header.
 - [ ] **T11 deprecate-tui-and-release** (scope: docs, `internal/cli/**`). Parity checklist (every TUI screen has its dashboard counterpart), `acp tui` prints a deprecation line, README, HLD, ADR status to Accepted, CHANGELOG, release 0.14.0 (0.13.0 is the read-only dashboard); removal of `internal/tui` is a later release the owner dates.
 
-Small follow-ups on the built version: `acp dashboard -h` shows `(default -1)` for `--port` next to `(default from config)`; `--listen ::1` prints a loopback URL that does not match an IPv6 bind (use an IPv4 address or `localhost`); the page keeps its state history only since it was opened (it has no store of its own by design); the Config screen shows the port and the ruleset generation only until T10.
+Small follow-ups on the built version: the page keeps its state history only since it was opened (it has no store of its own by design); the Config screen shows the port and the ruleset generation only until T10.
 
 Not in version 1: freezing a running worker's process (a stopped process keeps its scope lease and quota slot with no way to tell), remote or multi-user access, authentication beyond the per-run token, editing `config.yml` comments (writes are `config set`, which drops comments).
 

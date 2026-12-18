@@ -230,10 +230,10 @@ Status: the read-only version is built (`acp dashboard`: Agents, Queue, Events, 
 
 - `internal/dashserver`: the HTTP server. `Runner` (a seam with a real implementation that re-executes the running binary through `os.Executable`, and a test fake) runs one command and returns stdout, or streams a long-running one. Handlers are thin: check Host, Origin and token, run the command, copy stdout. No ledger, no config, no scheduler imports.
 - `web/` (at the repository root, beside `configs/`): `web/index.html` and `web/embed.go` (package `web`, `//go:embed index.html`, exports `Index() []byte`). The page is an asset, so it lives outside `internal/`, as `configs/default.yml` does. Plain JavaScript and inline SVG, no framework, no build step, no fonts, images or external request (the font stack falls back to the system font). Size budget: `index.html` at most 48 KB, and the whole dashboard (server plus page) adds about 0.5 MB to the release binary (measured 512 KB with `-ldflags="-s -w"`; the page is 21 KB, `internal/dashserver` 7 KB, the rest is the standard library HTTP server and its HTTP/2 code). The page size is checked by a test. The server uses the standard library only, so no new dependency.
-- `internal/cli/cmd_dashboard.go`: `acp dashboard [--port N] [--listen ADDR] [--open]`. Prints the URL with the token. It is the only place that joins `dashserver` and `web`.
+- `internal/cli/dashboard.go`: `acp dashboard [--port N] [--open] [--json]`. Prints the URL with the token. It is the only place that joins `dashserver` and `web`.
 - `internal/archtest` learns the two packages: backend packages never import `dashserver` or `web`; `dashserver` imports no backend package; `web` imports only `embed`.
 
-**Process model.** `acp dashboard` is one foreground process. It binds `127.0.0.1:PORT` (default `dashboard.port`, 6900; the flag wins). `--listen` accepts another address and prints a warning that the dashboard has no login beyond the token. It stops on Ctrl-C and stops every child it started (the streaming `acp watch --json`).
+**Process model.** `acp dashboard` is one foreground process. It binds `127.0.0.1:PORT` (default `dashboard.port`, 6900; the flag wins). There is no way to bind another address: the dashboard is local only by decision (a request on any other Host is refused anyway). It stops on Ctrl-C: open event streams are cancelled with the server, which kills the `acp watch --json` children. `acp watch` exits when every ticket has settled, so the server restarts it after 5 seconds on the same open stream; a fresh child replays a `new` event per ticket, which the page ignores for tickets it already knows.
 
 **HTTP contract (the only endpoints).**
 
@@ -521,12 +521,11 @@ Display current non-expired provider quota readings.
 
 Serve the local web dashboard (ADR 0057) until Ctrl-C. The URL, with a fresh random token, is printed once the port is bound.
 
-- **Usage**: `acp dashboard [--port N] [--listen ADDR] [--open] [--json]`
+- **Usage**: `acp dashboard [--port N] [--open] [--json]`
 - **Flags**:
   - `--port` (`int`, default from `dashboard.port`, which defaults to 6900): TCP port, 1 to 65535.
-  - `--listen` (`string`, default `127.0.0.1`): bind address; a non-loopback address prints a warning, because the only protection is the token.
   - `--open` (`bool`, default `false`): open the URL with `xdg-open` (Linux) or `open` (macOS).
-  - `--json` (`bool`, default `false`): print `{"url", "port", "listen"}`.
+  - `--json` (`bool`, default `false`): print `{"url", "port"}`.
 - **Required arguments**: none.
 - **Exit codes**: `0` stopped by Ctrl-C or SIGTERM; `1` port in use, config or store error; `2` invalid flag or port outside 1 to 65535.
 - **Who may run it**: anyone; this version only reads.
