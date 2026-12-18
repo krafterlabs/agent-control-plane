@@ -9,6 +9,10 @@ const (
 
 	DASHBOARD_PING_INTERVAL = 15 * time.Second
 
+	DASHBOARD_RESTART_DELAY = 5 * time.Second
+
+	DASHBOARD_SSE_SCANNER_MAX = 1 << 20
+
 	DASHBOARD_ROUTE_INDEX      = "/"
 	DASHBOARD_ROUTE_API_STATE  = "/api/state"
 	DASHBOARD_ROUTE_API_GRAPH  = "/api/graph"

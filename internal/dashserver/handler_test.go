@@ -67,6 +67,25 @@ func TestHandlerIndex(t *testing.T) {
 	}
 }
 
+func TestHandlerWantHostUsesPortNotBind(t *testing.T) {
+	cfg := types.DashConfig{Port: 6900, Token: "tok", Bind: "0.0.0.0"}
+	h := Handler(cfg, &fakeRun{}, []byte("x"))
+	req := httptest.NewRequest(constants.DASHBOARD_METHOD_GET, constants.DASHBOARD_ROUTE_INDEX, nil)
+	req.Host = wantHostPort()
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d with loopback host", rec.Code)
+	}
+	req2 := httptest.NewRequest(constants.DASHBOARD_METHOD_GET, constants.DASHBOARD_ROUTE_INDEX, nil)
+	req2.Host = "0.0.0.0:6900"
+	rec2 := httptest.NewRecorder()
+	h.ServeHTTP(rec2, req2)
+	if rec2.Code != http.StatusForbidden {
+		t.Fatalf("bind address must not widen host allowlist, status %d", rec2.Code)
+	}
+}
+
 func TestHandlerIndexBadHost403(t *testing.T) {
 	h := Handler(testCfg(), &fakeRun{}, []byte("x"))
 	req := httptest.NewRequest(constants.DASHBOARD_METHOD_GET, constants.DASHBOARD_ROUTE_INDEX, nil)
