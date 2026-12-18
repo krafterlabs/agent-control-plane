@@ -21,21 +21,7 @@ jobs:
     if: '!github.event.pull_request.draft'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    permissions:
-      contents: read
-      actions: read
     steps:
-      - name: fresh
-        if: github.event_name == 'schedule'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        id: fresh
-        run: |
-          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=schedule&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // ""')
-          if [ "$last" = "$GITHUB_SHA" ]; then
-            echo "skip=true" >>"$GITHUB_OUTPUT"
-            echo "master has not changed since the last successful nightly run"
-          fi
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -75,7 +61,6 @@ jobs:
               - 'Makefile'
               - '.github/workflows/ci.yml'
       - name: plan
-        if: steps.fresh.outputs.skip != 'true'
         id: plan
         env:
           CODE: ${{ steps.filter.outputs.code }}
@@ -89,30 +74,12 @@ jobs:
           out release "$RELEASE"
           out web "$WEB"
 
-      - id: go
-        uses: actions/setup-go@v7
+      - uses: actions/setup-go@v7
         if: steps.plan.outputs.code == 'true'
         with:
           go-version-file: go.mod
-          cache: false
-      - name: go-cache-paths
-        if: steps.plan.outputs.code == 'true'
-        id: paths
-        run: |
-          echo "mod=$(go env GOMODCACHE)" >>"$GITHUB_OUTPUT"
-          echo "build=$(go env GOCACHE)" >>"$GITHUB_OUTPUT"
-      - name: go-cache
-        if: steps.plan.outputs.code == 'true'
-        id: cache
-        uses: actions/cache/restore@v6
-        with:
-          path: |
-            ${{ steps.paths.outputs.mod }}
-            ${{ steps.paths.outputs.build }}
-          key: go-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.sum') }}-${{ hashFiles('**/*.go') }}
-          restore-keys: |
-            go-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.sum') }}-
-            go-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-
+          cache: true
+          cache-dependency-path: go.sum
       - name: tmux
         if: steps.plan.outputs.code == 'true'
         run: command -v tmux || { s=; [ "$(id -u)" = 0 ] || s=sudo; $s apt-get update -qq && $s apt-get install -y -qq tmux; }
@@ -122,18 +89,6 @@ jobs:
           stages="fmt vet check-generated tidy build vuln race cover scripts setup-dry-run"
           if [ "$GITHUB_EVENT_NAME" != pull_request ]; then stages="$stages cmd-race"; fi
           sh scripts/verify.sh $stages
-      - name: go-cache-save
-        if: >-
-          steps.plan.outputs.code == 'true' &&
-          github.ref == 'refs/heads/master' &&
-          github.event_name != 'pull_request' &&
-          steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
-        with:
-          path: |
-            ${{ steps.paths.outputs.mod }}
-            ${{ steps.paths.outputs.build }}
-          key: go-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.sum') }}-${{ hashFiles('**/*.go') }}
       - if: steps.plan.outputs.release == 'true'
         uses: goreleaser/goreleaser-action@v7
         with:

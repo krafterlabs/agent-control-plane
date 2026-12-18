@@ -61,11 +61,8 @@ grep -q "'!\*\*/\*.md'" "$ci" && fail "the go filter skips only named documentat
 grep -q "'!docs/\*\*'" "$ci" || fail "the go filter must skip docs/**"
 grep -q -e "- '\*\*'" "$ci" || fail "the go filter must start from every path and subtract documentation"
 
-grep -q 'cache: true' "$ci" "$rel" && fail "setup-go must not use its go.sum-keyed cache: it never refreshes the build cache"
-grep -q 'actions/cache/restore@v6' "$ci" || fail "ci must restore the Go caches"
-step_block go-cache-save | grep -q "github.event_name != 'pull_request'" || fail "only runs outside pull requests may save the Go cache"
-step_block go-cache-save | grep -q "refs/heads/master" || fail "only master may save the Go cache"
-grep -n 'key: go-' "$ci" | grep -q 'go-version' || fail "the Go cache key must include the Go version"
+grep -q 'cache: true' "$ci" || fail "setup-go's own cache is the Go cache; do not hand-build one"
+grep -q 'actions/cache' "$ci" && fail "use the caching built into setup-go and setup-node, not a hand-built actions/cache layer"
 grep -q 'cmd-race' "$ci" || fail "ci must run the cmd tests three times somewhere"
 step_block verify | grep -q 'GITHUB_EVENT_NAME" != pull_request' || fail "cmd-race must run only on the nightly and manual runs, not on pull requests"
 for s in fmt vet check-generated tidy build vuln race cover scripts setup-dry-run; do

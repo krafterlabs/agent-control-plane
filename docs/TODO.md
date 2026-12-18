@@ -5,7 +5,7 @@ What is left, by who can unblock it. Finished work is in [CHANGELOG.md](../CHANG
 ## Next up (2026-12-19)
 
 - [ ] **Merge the open pull request** "Release 0.14.1: fix setup skipping the Claude agent files; leaner CI (ADR 0063)". It fixes a bug shipped in 0.14.0 (with `claude` on `PATH`, `acp setup -g` wrote no `.claude/agents/acp-*.md`) and cuts 0.14.1. Until it merges, tell users on 0.14.0 to run `acp setup -g --no-marketplace` to get the agents.
-- [ ] **Check the CI savings** after the first nightly or manual run on `master` has saved the Go cache: compare a pull request run against run 50392133871 (5 jobs, about 6 billed minutes) and record the numbers in ADR 0063. A manual run: `gh workflow run ci.yml --ref master`.
+- [ ] **Check the CI savings** on the first pull request after this merges: compare its run against run 50392133871 (5 jobs, about 6 billed minutes) and record the numbers in ADR 0063.
 - [ ] **Same consolidation for the `skills` repository** (6 jobs, a two-version Python matrix for a suite that runs in under a second).
 - [ ] **Habit:** open pull requests as drafts (the `ci` job skips drafts), push once, then mark ready; many pushes were a large share of the minutes.
 - [ ] **Real Claude install:** run `acp setup -g --plan`, then `acp setup -g` on a machine with `claude`, and confirm `claude plugin list` shows `acp` and `krafterlabs-core` and that `/acp:acp-driver` loads. Only fakes have run so far.
