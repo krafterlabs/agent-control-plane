@@ -4,6 +4,9 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
+### Added
+- `acp setup --json`: prints the mode (plan, apply or rollback), the home and the changed paths.
+
 ## [0.11.0] - 2026-12-17
 
 ### Added

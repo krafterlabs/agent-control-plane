@@ -13,7 +13,7 @@ var helpGroups = []string{"Start here", "Work on tickets", "Providers", "Session
 
 var commandTable = []helpEntry{
 	{"doctor", "Start here", "", "Check ruleset, ledger, tmux, provider flags and PATH", "acp doctor [--json]", "acp doctor --json"},
-	{"setup", "Start here", " -g", "Install agents, skills and hooks for every host (--plan to preview, --rollback to undo)", "acp setup -g [--plan|--rollback]  |  acp setup --home DIR --plan|--apply|--rollback", "acp setup -g --plan"},
+	{"setup", "Start here", " -g", "Install agents, skills and hooks for every host (--plan to preview, --rollback to undo)", "acp setup -g [--plan|--rollback] [--json]  |  acp setup --home DIR --plan|--apply|--rollback [--json]", "acp setup -g --plan"},
 	{"tui", "Start here", "", "Open the dashboard", "acp tui [--ascii]", "acp tui"},
 	{"launch", "Work on tickets", "", "Submit a ticket or preview its routing; --wait blocks until it is reported (alias: pick)", "acp launch [--preview | --wait [--timeout D]] ROLE[/KIND] [PRIORITY] (--brief FILE | --text TEXT) [flags]", "acp launch --wait --timeout 20m implementer --paths 'internal/cli/**' --text \"Add flag tests\""},
 	{"status", "Work on tickets", " [TICKET]", "Show one ticket or the queue (alias: queue)", "acp status [TICKET] [--json]; TICKET is a ticket name", "acp status --json"},
