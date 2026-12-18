@@ -21,7 +21,7 @@ providers:
     command:
       - sh
       - -c
-      - exec timeout 30m grok --prompt-file "$ACP_BRIEF_FILE" --model grok-4.7 --max-turns 60 --permission-mode acceptEdits --allow Edit --allow Write --allow "Bash(acp:*)" --allow "Bash(go:*)" --allow "Bash(gofmt:*)" --allow "Bash(make:*)" --allow "Bash(command:*)" --allow "Bash(cat:*)" --allow "Bash(ls:*)" --allow "Bash(grep:*)" --allow "Bash(head:*)" --allow "Bash(tail:*)" --allow "Bash(wc:*)" --allow "Bash(test:*)" --allow "Bash(sh scripts/*)" --deny "Bash(git:*)"
+      - T=$(command -v timeout || command -v gtimeout); exec ${T:+$T 30m} grok --prompt-file "$ACP_BRIEF_FILE" --model grok-4.7 --max-turns 60 --permission-mode acceptEdits --allow Edit --allow Write --allow "Bash(acp:*)" --allow "Bash(go:*)" --allow "Bash(gofmt:*)" --allow "Bash(make:*)" --allow "Bash(command:*)" --allow "Bash(cat:*)" --allow "Bash(ls:*)" --allow "Bash(grep:*)" --allow "Bash(head:*)" --allow "Bash(tail:*)" --allow "Bash(wc:*)" --allow "Bash(test:*)" --allow "Bash(sh scripts/*)" --deny "Bash(git:*)"
   grok-write:
     adapter: generic
     quota_source: grok
@@ -29,7 +29,7 @@ providers:
     command:
       - sh
       - -c
-      - exec timeout 20m grok --prompt-file "$ACP_BRIEF_FILE" --model grok-4.6 --max-turns 40 --permission-mode acceptEdits --allow Edit --allow Write --allow "Bash(acp:*)" --allow "Bash(go:*)" --allow "Bash(gofmt:*)" --allow "Bash(make:*)" --allow "Bash(command:*)" --allow "Bash(cat:*)" --allow "Bash(ls:*)" --allow "Bash(grep:*)" --allow "Bash(head:*)" --allow "Bash(tail:*)" --allow "Bash(wc:*)" --allow "Bash(test:*)" --allow "Bash(sh scripts/*)" --deny "Bash(git:*)"
+      - T=$(command -v timeout || command -v gtimeout); exec ${T:+$T 20m} grok --prompt-file "$ACP_BRIEF_FILE" --model grok-4.6 --max-turns 40 --permission-mode acceptEdits --allow Edit --allow Write --allow "Bash(acp:*)" --allow "Bash(go:*)" --allow "Bash(gofmt:*)" --allow "Bash(make:*)" --allow "Bash(command:*)" --allow "Bash(cat:*)" --allow "Bash(ls:*)" --allow "Bash(grep:*)" --allow "Bash(head:*)" --allow "Bash(tail:*)" --allow "Bash(wc:*)" --allow "Bash(test:*)" --allow "Bash(sh scripts/*)" --deny "Bash(git:*)"
   grok-fast:
     adapter: generic
     quota_source: grok
@@ -37,7 +37,7 @@ providers:
     command:
       - sh
       - -c
-      - exec timeout 15m grok --prompt-file "$ACP_BRIEF_FILE" --model grok-4.5 --max-turns 30 --permission-mode acceptEdits --allow "Bash(acp:*)" --deny Edit --deny Write --deny "Bash(git:*)"
+      - T=$(command -v timeout || command -v gtimeout); exec ${T:+$T 15m} grok --prompt-file "$ACP_BRIEF_FILE" --model grok-4.5 --max-turns 30 --permission-mode acceptEdits --allow "Bash(acp:*)" --deny Edit --deny Write --deny "Bash(git:*)"
 profiles:
   fast: {provider: claude, model: haiku, effort: low, access: read_only, weekly_ceiling_pct: 70}
   balanced:
