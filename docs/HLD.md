@@ -240,6 +240,8 @@ Standard exit codes defined in `internal/cli`:
 - `2`: usage error on stderr (unknown command, missing or invalid positional arguments, invalid or mutually exclusive flags).
 - `3`: ticket is in `queued` state (returned by `launch` when the submitted ticket stays queued after `Tick`, and by `status TICKET` when the requested ticket is queued).
 
+When the command line includes `--json` (or `-json`) and the process exits with code `1` or `2`, stderr carries the usual `acp COMMAND: message` line and an additional JSON object on the next line (`error`, `exit_code`, `command`, `kind`).
+
 Flags may appear before or after positional arguments on commands that use the flag parser (`--` stops reordering), except `acp hook`, which does not parse flags.
 
 | Command | Aliases | Purpose | Who may run it |
