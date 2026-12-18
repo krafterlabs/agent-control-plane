@@ -36,7 +36,7 @@ func cmdWatch(ctx context.Context, args []string, io IO) (int, error) {
 	asJSON := fs.Bool("json", false, "one JSON object per line")
 	interval := fs.Duration("interval", constants.WATCH_INTERVAL_DEFAULT, "how often to read the ledger")
 	stall := fs.Duration("stall", constants.WATCH_STALL_DEFAULT, "report a running ticket that keeps one activity longer than this")
-	timeout := fs.Duration("timeout", 0, "exit 3 after this long while a ticket is still live")
+	timeout := fs.Duration("timeout", 0, "stop after this long while a ticket is still live")
 	if err := parse(fs, io, args); err != nil {
 		return ExitUsage, err
 	}
@@ -84,7 +84,11 @@ func watchRun(ctx context.Context, a *app.App, io IO, names []string, asJSON boo
 			return ExitOK, writeWatch(io, watchDone(cur, watchNow()), asJSON)
 		}
 		if timeoutSet && !watchNow().Before(deadline) {
-			return ExitQueued, fmt.Errorf("timed out after %s; a watched ticket is still live", timeout)
+			err := fmt.Errorf("timed out after %s; a watched ticket is still live", timeout)
+			if watchAnyQueuedOrReserved(cur) {
+				return ExitQueued, err
+			}
+			return ExitError, err
 		}
 		wait := interval
 		if timeoutSet {
@@ -214,8 +218,21 @@ func watchAllSettled(s snapshot) bool {
 
 func watchSettled(state string) bool {
 	switch task.State(state) {
-	case task.Closed, task.Dropped, task.Failed, task.Reported, task.Blocked:
+	case task.Closed, task.Dropped, task.Failed, task.Reported, task.Blocked, task.Stale:
 		return true
+	}
+	return false
+}
+
+func watchAnyQueuedOrReserved(s snapshot) bool {
+	for _, t := range s.byID {
+		if watchSettled(t.State) {
+			continue
+		}
+		switch task.State(t.State) {
+		case task.Queued, task.Reserved:
+			return true
+		}
 	}
 	return false
 }

@@ -13,12 +13,12 @@ import (
 )
 
 func TestWatchSettledStates(t *testing.T) {
-	for _, s := range []task.State{task.Closed, task.Dropped, task.Failed, task.Reported, task.Blocked} {
+	for _, s := range []task.State{task.Closed, task.Dropped, task.Failed, task.Reported, task.Blocked, task.Stale} {
 		if !watchSettled(string(s)) {
 			t.Fatalf("%s should end a watch", s)
 		}
 	}
-	for _, s := range []task.State{task.Running, task.Queued, task.Reserved, task.Uncertain, task.Stale} {
+	for _, s := range []task.State{task.Running, task.Queued, task.Reserved, task.Uncertain} {
 		if watchSettled(string(s)) {
 			t.Fatalf("%s should keep a watch running", s)
 		}
@@ -176,8 +176,45 @@ func TestWatchStallOnceThenTimeout(t *testing.T) {
 		after = len(ev)
 		return err
 	})
-	if code != ExitQueued || !strings.Contains(errs, "timed out") || strings.Contains(out, "done") || strings.Count(out, " stalled ") != 1 || after != before {
+	if code != ExitError || !strings.Contains(errs, "timed out") || strings.Contains(out, "done") || strings.Count(out, " stalled ") != 1 || after != before {
 		t.Fatalf("code %d events %d->%d err %q out %q", code, before, after, errs, out)
+	}
+}
+
+func TestWatchEndsWhenTicketBecomesStale(t *testing.T) {
+	h := newHarness(t)
+	h.run("role", "orchestrator")
+	tk := launchNamed(t, h, "parser")
+	st := ledger(t, h)
+	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	setWatchClock(t, &now, func(_ context.Context, d time.Duration) error {
+		return st.Tx(context.Background(), func(tx *store.Tx) error {
+			return tx.Move(tk.ID, task.Running, task.Stale, "dep broken")
+		})
+	})
+	code, out, errs := h.run("watch", "--interval", "1s", "parser")
+	if code != ExitOK || errs != "" || !strings.Contains(out, "parser state running -> stale") || !strings.Contains(out, "parser done stale") {
+		t.Fatalf("%d %q %q", code, out, errs)
+	}
+}
+
+func TestWatchTimeoutOnQueuedExitsQueued(t *testing.T) {
+	h := newHarness(t)
+	h.run("role", "orchestrator")
+	_, first, _ := h.run("launch", "--json", "implementer", "--paths", "a", "--text", "first")
+	var rec struct{ Ticket string }
+	json.Unmarshal([]byte(first), &rec)
+	if code, _, errs := h.run("launch", "--json", "--name", "waiter", "--after", rec.Ticket, "implementer", "--paths", "b", "--text", "second"); code != ExitQueued {
+		t.Fatalf("launch waiter: %d %q", code, errs)
+	}
+	now := time.Now()
+	setWatchClock(t, &now, func(_ context.Context, d time.Duration) error {
+		now = now.Add(d)
+		return nil
+	})
+	code, out, errs := h.run("watch", "--interval", "1ms", "--timeout", "50ms", "waiter")
+	if code != ExitQueued || !strings.Contains(errs, "timed out") {
+		t.Fatalf("%d %q %q", code, out, errs)
 	}
 }
 
