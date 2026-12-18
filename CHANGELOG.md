@@ -4,13 +4,15 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-19
+
 ### Added
 - For Claude, `acp setup -g` installs the `acp` plugin (the `acp-driver` skill) from the `krafterlabs` marketplace and stops writing its own copy of the skill when `claude` is on `PATH`; it falls back to the embedded skill if the install fails (ADR 0062).
 - Cursor rules in `.cursor/rules/` (one always-on project rule and one per area, each pointing to `AGENTS.md` and the shared `.claude/rules/` file) and Claude rules for documentation and CI (`.claude/rules/docs.md`, `ci.md`).
 - `acp setup -g` installs the Krafterlabs plugins from the `krafterlabs/skills` plugin marketplace through the `claude` command (`claude plugin marketplace add`, then `claude plugin install krafterlabs-core@krafterlabs`). It warns and exits 0 if `claude` is missing or offline, `--plan` shows the commands, `--no-marketplace` skips them and `--rollback` uninstalls the plugin (ADR 0060).
 
 ### Changed
-- The dashboard page is now a Vite app in `web/` (React, TypeScript, Tailwind CSS, shadcn/ui and React Flow); its build output `web/dist` is committed and embedded, and the server serves it under `/assets/` with a stricter Content-Security-Policy (`script-src 'self'`). `make web` builds it and `make web-check` fails on a stale `web/dist`. This step is the scaffold with a placeholder page; the screens come next (ADR 0059).
+- The dashboard is built with Vite in `web/` (React, TypeScript, Tailwind CSS, shadcn/ui and React Flow are set up, with tests); its build output `web/dist` is committed and embedded, and the server serves it under `/assets/` with a stricter Content-Security-Policy (no inline script). The page you see is still the 0.13.0 dashboard, moved to `web/index.html` with its script in `assets/legacy.js`; the React rebuild replaces it in a later release (ADR 0059). `make web` builds, `make web-check` fails on a stale build, and a `web` CI job runs both.
 
 ### Fixed
 - CI no longer starts a `coverage` workflow that the organization's allowed-actions list rejected on every push (ADR 0061). The coverage floor is still enforced on every pull request, and `scripts/test-ci.sh` now fails if a workflow uses an action that is not allowed.

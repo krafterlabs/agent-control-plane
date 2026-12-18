@@ -24,7 +24,7 @@ Design reference (interactive, sample data only): https://claude.ai/artifact/N8k
 - [ ] **C6 polish-release**: keyboard and screen reader pass, reduced motion, contrast check of both themes, docs (README, HLD, ADR size number), release 0.14.0.
 Order: C0, then C1, then C2 and C3, then C4 and C5 in parallel, then C6.
 
-Done: C0 stack spike and C1 scaffold (placeholder page; `acp dashboard` on `master` shows it until C4 and C5 land, the released 0.13.0 dashboard is complete). Do not cut a release before C4 and C5 are merged.
+Done: C0 stack spike and C1 scaffold. Until C4 and C5 land, `acp dashboard` serves the 0.13.0 page (`web/index.html` and `web/public/assets/legacy.js`); the React scaffold in `web/src` is not served yet. When C4 and C5 replace it, delete both legacy files.
 
 ## Local web dashboard (ADR 0057)
 
