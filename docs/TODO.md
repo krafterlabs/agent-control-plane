@@ -145,3 +145,11 @@ Open:
 - [ ] The band calls `acp` from `PATH`; make it fall back to `~/.local/bin/acp`.
 - [ ] Run `claude plugin test` on the plugin in CI (needs a Claude Code install there).
 - [ ] The band cannot see the terminal width, so it does not shrink on narrow terminals.
+
+## Cost per agent (ADR 0055, proposed)
+
+- [ ] Claude reader: sum `message.usage` per session from the project transcripts and join it to the ticket by session ID. Any agent.
+- [ ] `pricing:` table in config (per model, per million tokens) with validation and a refreshed route golden; pure `Cost(usage, price)` function. Any agent.
+- [ ] `COST` column on the Agents screen, `acp status` and `acp state --json` (`tokens`, `cost`, `source`); `--` when unknown. Any agent.
+- [ ] Find a usage source for Grok and Cursor (their session files showed none). Needs a logged-in run with usage logging, or vendor docs.
+- [ ] Check the Codex rollout `token_count` fields for cost.
