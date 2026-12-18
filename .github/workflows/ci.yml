@@ -84,7 +84,7 @@ jobs:
       - name: build
         run: sh scripts/verify.sh build
       - name: govulncheck
-        run: go tool govulncheck ./...
+        run: sh scripts/verify.sh vuln
       - name: race
         run: sh scripts/verify.sh race
       - name: cover
