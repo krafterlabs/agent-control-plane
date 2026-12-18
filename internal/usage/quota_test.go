@@ -110,3 +110,29 @@ func TestCodexQuotaPicksTheNewestFileByModTime(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 }
+
+func TestGrokQuota(t *testing.T) {
+	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	resets := time.Date(2026, 12, 25, 8, 7, 54, 0, time.UTC)
+	ok := `{"status":"ok","plan":"Plus","period":"weekly","usedPercent":48.557,"resetsAt":"2026-12-25T08:07:54Z","partialFailure":null}`
+	got := GrokQuota([]byte(ok), now)
+	want := []types.UsageQuota{quota("seven_day", 49, now, resets)}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %+v want %+v", got, want)
+	}
+	for name, body := range map[string]string{
+		"not json":        `grok: usage service not running`,
+		"status not ok":   `{"status":"error","period":"weekly","usedPercent":10,"resetsAt":"2026-12-25T08:07:54Z"}`,
+		"other period":    `{"status":"ok","period":"daily","usedPercent":10,"resetsAt":"2026-12-25T08:07:54Z"}`,
+		"no reset":        `{"status":"ok","period":"weekly","usedPercent":10}`,
+		"percent missing": `{"status":"ok","period":"weekly","resetsAt":"2026-12-25T08:07:54Z"}`,
+		"partial failure": `{"status":"ok","period":"weekly","usedPercent":10,"resetsAt":"2026-12-25T08:07:54Z","partialFailure":"billing unavailable"}`,
+	} {
+		if got := GrokQuota([]byte(body), now); got != nil {
+			t.Errorf("%s: want no reading, got %+v", name, got)
+		}
+	}
+	if got := GrokQuota([]byte(`{"status":"ok","period":"weekly","usedPercent":140,"resetsAt":"2026-12-25T08:07:54Z"}`), now); len(got) != 1 || got[0].Percent != 100 {
+		t.Errorf("percent must be clamped to 100: %+v", got)
+	}
+}

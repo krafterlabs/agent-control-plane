@@ -124,3 +124,30 @@ func TestDashboardQuotaRefreshNeverBlocksOrOverlaps(t *testing.T) {
 	}
 	close(release)
 }
+
+func TestQuotaReadsGroksWeeklyFigureForAGenericProvider(t *testing.T) {
+	h := newHarness(t)
+	rules := strings.Replace(testRules, "providers:\n", "providers:\n  grok-impl: {adapter: generic, max_sessions: 2, quota_source: grok, command: [sh, -c, exit 0]}\n", 1)
+	if err := os.WriteFile(filepath.Join(h.home, "config.yml"), []byte(rules), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	h.env["HOME"] = t.TempDir()
+	var calls []string
+	old := quotaCommand
+	quotaCommand = func(_ context.Context, _ string, name string, args ...string) ([]byte, error) {
+		calls = append(calls, name+" "+strings.Join(args, " "))
+		reset := time.Now().Add(72 * time.Hour).UTC().Format(time.RFC3339)
+		return []byte(`{"status":"ok","plan":"Plus","period":"weekly","usedPercent":48.5,"resetsAt":"` + reset + `","partialFailure":null}`), nil
+	}
+	t.Cleanup(func() { quotaCommand = old })
+	if code, _, errs := h.run("role", "orchestrator"); code != ExitOK {
+		t.Fatal(errs)
+	}
+	_, out, _ := h.run("quota")
+	if !strings.Contains(out, "grok-impl") || !strings.Contains(out, "49%") {
+		t.Fatalf("acp quota lacks the grok weekly figure:\n%s", out)
+	}
+	if len(calls) != 1 || calls[0] != "grok usage --json" {
+		t.Fatalf("calls %v", calls)
+	}
+}

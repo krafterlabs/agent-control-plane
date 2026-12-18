@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"acp/configs"
+	"acp/internal/constants"
 	"github.com/go-viper/mapstructure/v2"
 	"github.com/spf13/viper"
 	"gopkg.in/yaml.v3"
@@ -117,6 +118,9 @@ func (r *Ruleset) Validate() error {
 		}
 		if p.Adapter == "generic" && len(p.Command) == 0 {
 			add("providers.%s: generic adapter requires command", n)
+		}
+		if p.QuotaSource != "" && p.QuotaSource != constants.QUOTA_ADAPTER_GROK {
+			add("providers.%s.quota_source %q must be empty or %q", n, p.QuotaSource, constants.QUOTA_ADAPTER_GROK)
 		}
 		if p.QuotaCeilingPct < 0 || p.QuotaCeilingPct > 100 {
 			add("providers.%s.quota_ceiling_pct %d outside 0..100", n, p.QuotaCeilingPct)

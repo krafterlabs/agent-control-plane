@@ -102,6 +102,24 @@ func CodexQuota(codexHome string) []types.UsageQuota {
 	return nil
 }
 
+func GrokQuota(output []byte, now time.Time) []types.UsageQuota {
+	var doc struct {
+		Status         string   `json:"status"`
+		Period         string   `json:"period"`
+		UsedPercent    *float64 `json:"usedPercent"`
+		ResetsAt       string   `json:"resetsAt"`
+		PartialFailure any      `json:"partialFailure"`
+	}
+	if json.Unmarshal(output, &doc) != nil || doc.Status != "ok" || doc.Period != "weekly" || doc.UsedPercent == nil || doc.PartialFailure != nil {
+		return nil
+	}
+	resets, err := time.Parse(time.RFC3339, doc.ResetsAt)
+	if err != nil {
+		return nil
+	}
+	return []types.UsageQuota{{Pool: constants.QUOTA_POOL_SEVEN_DAY, Percent: usedPercent(*doc.UsedPercent), At: now.UTC(), Resets: resets.UTC()}}
+}
+
 func usedPercent(v float64) int {
 	return int(math.Ceil(min(max(v, 0), 100) - 1e-9))
 }

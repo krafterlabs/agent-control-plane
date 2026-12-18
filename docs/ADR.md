@@ -428,7 +428,8 @@ Decision: there is no manual quota input. ACP reads what each tool already knows
 - Claude Code: `cachedUsageUtilization` in `~/.claude.json` (or `$CLAUDE_CONFIG_DIR`). Claude refreshes it rarely, so a reading older than 10 minutes is refreshed by running `claude -p /usage --output-format json --no-session-persistence`, which makes no model call.
 - Codex: `rate_limits` on the newest `token_count` event in `$CODEX_HOME/sessions/**/rollout-*.jsonl`. File read only.
 - Antigravity (provider adapter `gemini`, off by default): nothing is on disk, so `agy -p /quota --output-format json`.
-- Cursor: no local data or usage command is known, so there is no reading.
+- Grok: `grok usage --json` prints the plan's weekly figure (`usedPercent`, `resetsAt`, `period: weekly`); it is stored in the `seven_day` pool. Grok runs under the generic adapter, so a provider opts in with `quota_source: grok`; a reading with a partial failure or any other period is ignored. `grok usage SESSION_ID` also prints tokens and model for one session (used later for cost, 0055).
+- Cursor: no local data or usage command is known, so there is no reading. `cursor-agent` has no usage command (checked 2026-12-18).
 
 `acp quota`, `acp tick`, `acp launch` and the dashboard (in the background) refresh. Each command runs at most once per 10 minutes across processes (a stamp file in `~/.acp/quota`), from that directory, with a 20 second timeout; a failure keeps the previous reading. A reading is stamped with the tool's own time and expires at the window's reset time. A provider's ceiling compares against the higher of its two windows.
 

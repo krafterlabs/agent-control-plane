@@ -32,10 +32,14 @@ func refreshQuota(ctx context.Context, a *app.App, getenv func(string) string) {
 		if !p.IsEnabled() {
 			continue
 		}
-		if _, done := read[p.Adapter]; !done {
-			read[p.Adapter] = readQuota(ctx, a.Paths.State, home, p.Adapter, getenv)
+		source := p.Adapter
+		if p.QuotaSource != "" {
+			source = p.QuotaSource
 		}
-		storeQuota(ctx, a.Store, n, read[p.Adapter])
+		if _, done := read[source]; !done {
+			read[source] = readQuota(ctx, a.Paths.State, home, source, getenv)
+		}
+		storeQuota(ctx, a.Store, n, read[source])
 	}
 }
 
@@ -67,6 +71,10 @@ func readQuota(ctx context.Context, state, home, adapter string, getenv func(str
 			}
 		}
 		return got
+	case constants.QUOTA_ADAPTER_GROK:
+		if out, ran := runQuotaCommand(ctx, state, adapter, "grok", "usage", "--json"); ran {
+			return usage.GrokQuota(out, time.Now())
+		}
 	case constants.QUOTA_ADAPTER_GEMINI:
 		if _, err := os.Stat(filepath.Join(home, ".gemini", "antigravity-cli")); err != nil {
 			return nil

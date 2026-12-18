@@ -161,3 +161,11 @@ Goal: an AI agent can set up, drive and orchestrate ACP with no TTY and no promp
 - [ ] `COST` column on the Agents screen, `acp status` and `acp state --json` (`tokens`, `cost`, `source`); `--` when unknown. Any agent.
 - [ ] Find a usage source for Grok and Cursor (their session files showed none). Needs a logged-in run with usage logging, or vendor docs.
 - [ ] Check the Codex rollout `token_count` fields for cost.
+## Weekly limits for every agent (planned 2026-12-18)
+
+- [x] Grok weekly reading: `grok usage --json`, enabled per provider with `quota_source: grok` (done, unreleased).
+- [ ] Set `quota_source: grok` on the Grok providers in `configs/example.yml` once the Grok example PRs (#33, #36) are merged. Any agent.
+- [ ] Cursor: no usage command in `cursor-agent`; needs a login to look for another source. Owner (login), then any agent.
+- [ ] Gemini CLI (not installed here) and Codex: confirm the readings on a real account. Needs the CLIs.
+- [ ] Estimate for providers with no reading (ledger counts over 7 days against an operator `weekly_budget`), labelled as an estimate. Waiting on the owner's answer: may an estimate hold work, or only warn?
+- [ ] Show the source (`tool` or `estimate`) and reset time in `acp quota --json` and `acp state --json`.

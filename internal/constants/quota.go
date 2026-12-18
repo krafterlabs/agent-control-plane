@@ -17,6 +17,7 @@ var QUOTA_POOL_LABELS = map[string]string{
 const (
 	QUOTA_ADAPTER_CODEX   = "codex"
 	QUOTA_ADAPTER_GEMINI  = "gemini"
+	QUOTA_ADAPTER_GROK    = "grok"
 	QUOTA_COMMAND_EVERY   = 10 * time.Minute
 	QUOTA_COMMAND_TIMEOUT = 20 * time.Second
 	QUOTA_DASHBOARD_EVERY = time.Minute
