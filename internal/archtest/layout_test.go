@@ -14,7 +14,10 @@ const MODULE_PREFIX = "acp/"
 
 var SCREAMING_SNAKE = regexp.MustCompile(`^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$`)
 
-var RESIDUAL_SERVICE_TYPES = map[string]bool{}
+var RESIDUAL_SERVICE_TYPES = map[string]bool{
+	"internal/dashserver.execRunner": true,
+	"internal/dashserver.streamProc": true,
+}
 
 var SIBLING_TEST_EXEMPT = map[string]bool{"main.go": true, "wire.go": true, "wire_gen.go": true, "aliases.go": true}
 
@@ -226,12 +229,17 @@ func importProblem(dir, p string) string {
 			return "tui imports foundation packages only"
 		}
 		return ""
+	case "internal/dashserver":
+		if !foundation(target) {
+			return "dashserver imports foundation packages only"
+		}
+		return ""
 	}
 	if (target == "internal/terminal/tmux" || target == "internal/terminal/fake") && dir != "internal/app" {
 		return "concrete terminal adapters are imported only by internal/app and tests"
 	}
 	frontEnd := dir == "internal/cli" || dir == "internal/app" || strings.HasPrefix(dir, "cmd/") || dir == "internal/archtest"
-	if !frontEnd && (target == "internal/cli" || target == "internal/tui" || target == "internal/app") {
+	if !frontEnd && (target == "internal/cli" || target == "internal/tui" || target == "internal/app" || target == "internal/dashserver") {
 		return "backend packages never import cli, tui or app"
 	}
 	return ""
@@ -269,6 +277,8 @@ func TestImportProblemRules(t *testing.T) {
 		{"internal/utils", "acp/internal/task", true},
 		{"internal/tui", "acp/internal/constants", false},
 		{"internal/tui", "acp/internal/store", true},
+		{"internal/dashserver", "acp/internal/constants", false},
+		{"internal/dashserver", "acp/internal/store", true},
 		{"internal/scheduler", "acp/internal/cli", true},
 		{"internal/scheduler", "acp/internal/terminal/tmux", true},
 		{"internal/app", "acp/internal/terminal/tmux", false},
