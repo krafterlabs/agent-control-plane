@@ -65,6 +65,8 @@ func Run(args []string, io IO) int {
 		code, err = cmdClose(ctx, rest, io)
 	case "send":
 		code, err = cmdSend(ctx, rest, io)
+	case "stop":
+		code, err = cmdStop(ctx, rest, io)
 	case "state":
 		code, err = cmdState(ctx, rest, io)
 	case "doctor":

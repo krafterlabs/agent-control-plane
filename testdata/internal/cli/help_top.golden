@@ -16,6 +16,7 @@ Work on tickets:
   close [TICKET]         Accept, fail or drop a ticket (orchestrator; TICKET defaults to $ACP_TICKET)
   rework [TICKET]        Requeue a closed, failed or stale ticket (orchestrator; TICKET defaults to $ACP_TICKET)
   send TICKET MESSAGE    Send one line to a running worker at its next idle turn (orchestrator, ticket owner)
+  stop (--all|TICKET...) Force-stop queued or live tickets you own: kills the worker and drops the ticket (orchestrator)
 
 Providers:
   quota                  Show how much of each provider's quota is used (read automatically)

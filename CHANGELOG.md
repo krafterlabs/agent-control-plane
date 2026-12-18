@@ -4,6 +4,9 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
+### Added
+- `acp stop --reason TEXT` drops live tickets the orchestrator owns and kills their recorded terminal. Pass ticket names, or `--all` for every live ticket that orchestrator owns (running, reported, blocked, uncertain).
+
 ## [0.11.0] - 2026-12-17
 
 ### Added
