@@ -26,22 +26,18 @@ internal/session/    process-evidence identity and caller enrollment
 internal/terminal/   Host implementations: fake/ (in-memory), tmux/, terminalmock/ (generated)
 internal/provider/   adapters: claude, gemini, generic; canaries
 internal/monitor/    native subagent summaries and advisor view
-<<<<<<< HEAD
-internal/install/    manifest, generations, hooks, rollback, embedded assets (the Claude Code band lives in the `skills` repo, ADR 0058)
-internal/tui/        Bubble Tea v2 dashboard (front end)
-=======
-internal/install/    manifest, generations, hooks, rollback, embedded assets (assets/claude-plugins/ holds the Claude Code band plugin; its TypeScript tests run with `claude plugin test`)
+internal/install/    manifest, generations, hooks, rollback, embedded assets (no plugin code; the Claude Code band comes from the skills marketplace, ADR 0060)
 internal/tui/        Bubble Tea v2 dashboard (front end; frozen, see ADR 0057)
 internal/dashserver/ web dashboard HTTP server; runs `acp ... --json`, no backend imports (front end)
-web/                 the dashboard page (index.html) and embed.go (package web)
->>>>>>> origin/master
+web/                 the dashboard app: Vite, React, shadcn/ui in src/, committed build in dist/, embed.go (package web)
 internal/cli/        commands; the only package that prints for users (front end)
 internal/app/        composition root (wire)
 internal/archtest/   repository-wide convention checks
 scripts/             verify.sh, cover-check.sh, release-version.sh, no-python.sh, apply-ruleset.sh, apply-settings.sh, test-*.sh (POSIX sh; test-truncation.sh checks install.sh and uninstall.sh run nothing when cut short)
 .githooks/           pre-commit, pre-push (enable with make hooks)
 .github/             workflows/ci.yml, workflows/coverage.yml, workflows/release.yml, dependabot.yml
-.claude/             rules/ (go, tests, tui) and skills/
+.claude/             rules/ (go, tests, tui, web, docs, ci) and skills/
+.cursor/rules/       the same rules as .mdc files for Cursor (each points to this file)
 docs/                ADR.md, HLD.md, TODO.md
 testdata/            all test data, at the path of the package that uses it (testdata/internal/tui/...)
 bin/bench/, dist/    generated and git-ignored

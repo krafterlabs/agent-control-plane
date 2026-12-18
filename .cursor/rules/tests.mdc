@@ -1,0 +1,7 @@
+---
+description: Test policy
+globs: **/*_test.go,testdata/**
+alwaysApply: false
+---
+
+Follow `AGENTS.md` and the shared rule file @.claude/rules/tests.md; it holds the detail for this area and is the single copy.

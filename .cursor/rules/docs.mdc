@@ -1,0 +1,7 @@
+---
+description: Documentation rules
+globs: docs/**,README.md,CHANGELOG.md,AGENTS.md
+alwaysApply: false
+---
+
+Follow `AGENTS.md` and the shared rule file @.claude/rules/docs.md; it holds the detail for this area and is the single copy.

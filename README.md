@@ -9,9 +9,9 @@ A local control plane for coding agents, as one Go binary. It routes scoped task
 - **Runs workers in tmux.** Brief text travels in a private 0600 file, never in argv or the environment.
 - **Enforces roles:** only an orchestrator launches, closes, reworks or messages a worker; only the worker running a ticket reports it; only the ticket's owner accepts it.
 - **Installs agents, the driver skill and subagent hooks** for every supported host with rollback (`acp setup -g`).
-- **Has a band above the Claude Code prompt** (optional plugin) with the running agents, the two providers nearest their quota ceiling and a button that opens the dashboard (a separate plugin, see [The Claude Code band](#the-claude-code-band)).
+- **Installs the Claude Code band** (running agents, quota) from the Krafterlabs plugin marketplace during `acp setup -g`.
 - **Shows what each worker is doing:** `working`, `idle`, `waiting_input` or `unknown`, from provider hooks, with a labelled guess from the pane when no hook has fired (`acp state`, dashboard).
-- **Shows the plan:** a dependency graph (`acp graph`, or `2` in the dashboard), a read-only config view (`4`) and opt-in local token usage.
+- **Shows the plan:** a dependency graph (`acp graph`), a read-only config view and opt-in local token usage.
 
 ## Quick start
 
@@ -21,17 +21,9 @@ acp doctor            # or: acp setup --plan
 acp tui
 ```
 
-`acp doctor` checks tmux, PATH and provider CLIs. `acp setup --plan` lists what setup would write and writes nothing.
-
 ## Install
 
-Needs Linux or macOS (amd64 or arm64), tmux 3.2 or newer (`brew install tmux` or `sudo apt install tmux`) and curl.
-
-```
-curl -fsSL https://raw.githubusercontent.com/krafterlabs/agent-control-plane/master/install.sh | sh
-```
-
-The script downloads the archive and `checksums.txt` in parallel, verifies the checksum, installs `acp` to `~/.local/bin` and never runs `acp setup`. Set `ACP_VERSION=v0.5.1` to pin a version or `ACP_INSTALL_DIR` to install elsewhere. Make sure `~/.local/bin` is on your `PATH`.
+Needs Linux or macOS (amd64 or arm64), tmux 3.2 or newer and curl. The command in Quick start downloads the archive, verifies its checksum and installs `acp` to `~/.local/bin`; it never runs `acp setup`. `ACP_VERSION=vX.Y.Z` pins a version and `ACP_INSTALL_DIR` changes the folder.
 
 ## First run
 
@@ -44,9 +36,9 @@ acp tui               # open the dashboard
 
 `acp setup -g` writes into your real home. Undo it with `acp setup -g --rollback`. Without `-g` or `--home DIR`, `--apply` refuses.
 
-### The Claude Code band and other plugins
+### Plugins
 
-ACP does not ship a band. The Krafterlabs plugins live in the [skills](https://github.com/krafterlabs/skills) marketplace (`krafterlabs`), and `acp setup -g` installs them for you when the `claude` command is on your `PATH`: it runs `claude plugin marketplace add krafterlabs/skills`, then `claude plugin install krafterlabs-core@krafterlabs`. `krafterlabs-core` is the band above the Claude Code prompt (running agents, quota, a link to the dashboard at `http://127.0.0.1:6900`). If `claude` is missing or offline, setup still succeeds, prints the two commands to run by hand and exits 0. `--plan` shows the commands as `would run: ...`, `--no-marketplace` skips them, and `acp setup -g --rollback` uninstalls the plugin. A copy of the old embedded band in `~/.claude/skills/acp-band` is removed by the next `acp setup -g`.
+`acp setup -g` also installs the Krafterlabs plugins from the [skills](https://github.com/krafterlabs/skills) marketplace when `claude` is on your `PATH`: `claude plugin marketplace add krafterlabs/skills`, then `claude plugin install krafterlabs-core@krafterlabs` (the band above the Claude Code prompt). If `claude` is missing or offline, setup still succeeds and prints the commands to run by hand. `--plan` shows them, `--no-marketplace` skips them, `--rollback` uninstalls (ADR 0060).
 
 ## Commands
 
@@ -77,83 +69,26 @@ The full per-command reference is in [docs/HLD.md](docs/HLD.md#cli-reference).
 
 ## Using ACP from an AI agent
 
-Enroll this process first:
+An agent takes part through the `acp-driver` skill that `acp setup -g` installs, and through `--json` on nearly every command. The short version:
 
 ```
-acp role driver
-acp role orchestrator
-acp role --json driver
-```
-
-`--json` prints `session`, `role` and `capabilities`. A managed worker may enroll as `driver` only. Only an orchestrator may launch (except `--preview`), close, rework or `send`. Only the worker session for a ticket may report it.
-
-Preview a route with no writes (`--preview` does not need an orchestrator):
-
-```
-acp launch --preview ROLE --text "..." --paths "a/**"
-acp launch --preview --json ROLE --text "..."
-```
-
-`--json` prints the routing `Explanation`. `--preview` and `--wait` are exclusive.
-
-Submit and wait for the worker's report:
-
-```
-acp launch --wait --timeout 20m ROLE --paths "a/**" --text "..."
-acp launch --wait --json --timeout 20m ROLE --paths "a/**" --text "..."
-```
-
-`--wait` blocks until the ticket is `reported`, `closed`, `failed`, `dropped`, `blocked` or `stale`, then prints the last report. `--json` is `ticket`, `state`, `reason`, `evidence`, `timed_out`. Default timeout is 30m; on timeout the worker keeps running. Exit 0 means reported or closed, 1 failed/dropped/blocked/stale or timed out, 3 still queued at the timeout. Without `--wait`, `--json` is `ticket`, `state`, `reason`, `receipt`, `created`, `provider`, `profile`; exit 3 means the ticket stayed queued after submit.
-
-Watch the queue:
-
-```
-acp status
-acp status TICKET
-acp status --json
-```
-
-`--json` is one ticket object (`id`, `state`, `reason`, `role`, `name`, `provider`, `profile`, `owner`, `attempt`, `generation`, `deps`, `scope`) or an array of those. Exit 3 means the named ticket is queued, not failed.
-
-The worker reports; the owning orchestrator closes or reworks:
-
-```
+acp role driver                      # a worker enrolls; an orchestrator runs `acp role orchestrator`
+acp launch --preview ROLE --text "..." --paths "a/**"      # read-only routing explanation
+acp launch --wait --timeout 20m ROLE --paths "a/**" --text "..."   # submit and block for the report
+acp status --json                    # exit 3 means queued, not failed
 acp report --evidence "what changed, which checks ran, what remains"
-acp close TICKET
-acp close TICKET --failed --reason "..."
-acp close TICKET --dropped --reason "..."
-acp rework TICKET
+acp close TICKET                     # or: --failed|--dropped --reason "..."; acp rework TICKET
 ```
 
-`TICKET` may be omitted when `$ACP_TICKET` is set. `report`, `close` and `rework` accept `--json`.
-
-Exit codes: 0 ok, 1 refused or failed, 2 bad usage, 3 ticket queued (`launch` after submit, or `status TICKET`). Do not retry blindly on 1; fix the command on 2; wait or run `acp status` on 3, and do not launch the same work again.
-
-`--json` is available on `role`, `launch` (including `--preview` and `--wait`), `status`, `state`, `doctor`, `quota`, `graph`, `version`, `send`, `report`, `close`, `rework`, `setup`, `stop` and `watch`; `acp help --json` lists every command with its usage and the exit codes. With `--json` on the command line, a failed command also prints one JSON error object on stderr (`error`, `exit_code`, `command`, `kind`). `acp stop` force-stops tickets you own; `acp watch` prints state, activity, stall and quota events until your tickets settle.
+Exit codes: 0 ok, 1 refused or failed (do not retry blindly), 2 bad usage, 3 queued. `acp help --json` lists every command with its usage; with `--json`, a failed command also prints one JSON error object on stderr. Only an orchestrator launches, closes, reworks or sends; only the worker running a ticket reports it; only the ticket's owner accepts it.
 
 ## Web dashboard
 
-`acp dashboard --open` serves a local page on `http://127.0.0.1:6900` (change it with `--port` or `dashboard.port`) and prints the URL with a per-run token. It shows the agents as a lane per ticket with state shown as a word and a shape, the queue with the reason each ticket waits, live events, the dependency graph, quota per provider and the running ruleset. It is read-only in this version and runs only on your machine: it binds to loopback, checks Host and Origin and needs the token. Everything it shows comes from `acp ... --json`, so it never disagrees with the CLI. The terminal dashboard (`acp tui`) is frozen until the web one has actions; see ADR 0057.
-
-## Terminal dashboard keys
-
-Four screens, named on the first line: **Agents** (who is running, under whom, with which app and role), **Graph** (which ticket waits for which), **Setup** (is ACP installed into each app) and **Config**.
-
-| Key | Does |
-|---|---|
-| `1` `2` `3` `4`, Tab | Switch screen |
-| ↑ ↓ | Select an agent or ticket |
-| ← → | Active, Done, Dropped, Failed, All |
-| Enter, Esc | Open and close details |
-| `[` `]` | Status, Output, Deps, Log in the details |
-| `/` | Filter by name, app, role, folder or state |
-| `R` | Give the selected agent a role (orchestrator, driver) or remove it |
-| `x` `f` | Drop or fail the selected ticket (asks first) |
-| `?`, `q` | Help, quit |
+`acp dashboard --open` serves a local page on `http://127.0.0.1:6900` (`--port` or `dashboard.port` changes it) and prints the URL with a per-run token. It is read-only and local: it binds to loopback, checks Host and Origin, needs the token, and shows only what `acp ... --json` returns. The page is being rebuilt as a React app (ADR 0059); the terminal dashboard (`acp tui`, press `?` for keys) is frozen until the web one has actions (ADR 0057).
 
 ## Configuration
 
-Everything ACP owns lives in `~/.acp/` (`$ACP_HOME` when set): `config.yml`, `roles/`, the ledger `acp.db`, `briefs/` and setup state in `install/`. Only the `acp` binary and the files `acp setup` writes into other tools' folders (`~/.claude`, `~/.codex`, ...) live elsewhere. An older install in `~/.config/acp` and `~/.local/state/acp` is copied into `~/.acp` by the first `acp` command that changes data (`tick`, `launch`, `role`, `tui`, ...; never by hooks or read-only commands such as `status`). The old folders are left as they were; delete them when you are happy. While any ticket is still open (reserved, running, reported, uncertain or blocked) the copy waits and `acp` keeps using the old folders. `config.yml` is at `~/.acp/config.yml`. No file means the embedded defaults (`configs/default.yml`). Loading is strict: unknown keys, wrong types and duplicate keys are errors, and the environment never becomes configuration. Example: [configs/example.yml](configs/example.yml).
+Everything ACP owns lives in `~/.acp/` (`$ACP_HOME` when set): `config.yml`, `roles/`, the ledger `acp.db`, `briefs/` and setup state. Files `acp setup` writes into other tools' folders (`~/.claude`, `~/.codex`, ...) are the only exception. An install from the old XDG folders is copied over by the first `acp` command that changes data, once no ticket is open. No `config.yml` means the embedded defaults (`configs/default.yml`). Loading is strict: unknown keys, wrong types and duplicate keys are errors, and the environment never becomes configuration. Example: [configs/example.yml](configs/example.yml).
 
 ```
 acp config init                              # write the defaults to config.yml
@@ -162,9 +97,7 @@ acp config set 'models::gpt-5.1' my-model    # use :: when a name contains a dot
 acp config edit                              # open $VISUAL or $EDITOR; invalid files are rejected
 ```
 
-`config set` rewrites the file, so YAML comments are lost; use `config edit` to keep them. Custom roles are Markdown files in `~/.acp/roles/` (`acp roles add`, format in [docs/HLD.md](docs/HLD.md#hosts-and-roles)).
-
-Usage is off by default. With `usage.enabled: true`, ACP reads local Claude and Gemini transcripts for the last 24 hours and shows token counts in the Config view; set `usage.providers.<name>.window_tokens` to see a percent. Nothing leaves the machine.
+`config set` drops YAML comments; `config edit` keeps them. Custom roles are Markdown files in `~/.acp/roles/` (`acp roles add`). Token usage is off by default (`usage.enabled: true`); it reads local transcripts and never leaves the machine.
 
 ## Update and uninstall
 
@@ -178,30 +111,27 @@ Add `--dry-run` to preview or `--purge` to also delete config and state, which a
 
 ## Releases
 
-Merging a pull request that adds a new `## [X.Y.Z] - date` section to `CHANGELOG.md` releases it: the release workflow tags `vX.Y.Z` on `master` and GoReleaser builds static archives for linux and darwin (amd64, arm64) with `checksums.txt` and provenance attestations, and publishes the GitHub release. A merge without a new CHANGELOG version releases nothing; pushing a `v*` tag by hand still works. `master` takes pull requests only; the `ci-ok` check must pass and the CI bot approves. See [docs/HLD.md](docs/HLD.md#verify-pipeline-and-merging).
+Merging a pull request that adds a new `## [X.Y.Z] - date` section to `CHANGELOG.md` releases it: GoReleaser builds static archives for linux and darwin (amd64, arm64) with checksums and provenance attestations. `master` takes pull requests only; the `ci-ok` check must pass and the CI bot approves. Details: [docs/HLD.md](docs/HLD.md#verify-pipeline-and-merging).
 
 ## Contributing
 
-Read [AGENTS.md](AGENTS.md) first, then:
+Read [AGENTS.md](AGENTS.md) first; it is the source of truth for every rule (Claude Code reads `CLAUDE.md` and `.claude/rules/`, Cursor reads `.cursor/rules/`, and both point back to it).
 
 ```
-make hooks    # enable the pre-commit and pre-push hooks
-make verify   # every stage CI runs, with timings (needs goreleaser on PATH); scripts/verify.sh fast is the quick subset
-make ship     # verify, then push the current branch (never master)
-make cover    # coverage profile in bin/cover.out; fails below the 77% floor in codecov.yml
+make hooks    # pre-commit and pre-push hooks
+make test     # gofmt, vet, generated files, race tests
+make verify   # every stage CI runs, with timings
+make cover    # coverage; fails below the floor in codecov.yml
 ```
 
-Tests sit beside the code they test; all test data (fixtures, goldens, PTY captures) lives in the root `testdata/` at the package path, for example `testdata/internal/tui/frame_*.txt`. New behavior gets unit tests, not end-to-end tests ([ADR 0037](docs/ADR.md#0037-test-data-lives-in-the-root-testdata-folder)).
-
-Coverage: CI measures statement coverage in the race stage, fails below the 77% floor set in `codecov.yml` (generated code excluded), and, after each merge to `master`, uploads the profile to [Codecov](https://codecov.io/gh/krafterlabs/agent-control-plane) ([ADR 0039](docs/ADR.md#0039-coverage-floor-and-codecov)).
-
-Enable shell completion with `acp completion zsh` (or `bash`, `fish`), then open a new shell. In a terminal this installs it; piped or with `--print` it prints the script, so `source <(acp completion zsh)` also works. `uninstall.sh` removes it.
+Tests sit beside the code; all test data lives in the root `testdata/`. New behavior gets unit tests, not end-to-end tests.
 
 ## Docs
 
+- [AGENTS.md](AGENTS.md): rules for every agent and human
 - [docs/ADR.md](docs/ADR.md): design decisions
-- [docs/HLD.md](docs/HLD.md): high-level design, hosts, security boundaries, CLI reference
-- [docs/TODO.md](docs/TODO.md): status, plan and open items
+- [docs/HLD.md](docs/HLD.md): structure, hosts, security boundaries, CLI reference
+- [docs/TODO.md](docs/TODO.md): what is open
 - [CHANGELOG.md](CHANGELOG.md): release history
 
 ## License
