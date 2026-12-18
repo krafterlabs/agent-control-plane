@@ -6,6 +6,7 @@ type RouteInput struct {
 	Role    string
 	Scores  task.Scores
 	Quota   map[string]int
+	Weekly  map[string]int
 	Live    map[string]int
 	OptedIn map[string]bool
 
@@ -68,11 +69,12 @@ type Provider struct {
 }
 
 type Profile struct {
-	Provider string `mapstructure:"provider"`
-	Model    string `mapstructure:"model"`
-	ModelRef string `mapstructure:"model_ref"`
-	Effort   string `mapstructure:"effort"`
-	Access   string `mapstructure:"access"`
+	Provider         string `mapstructure:"provider"`
+	Model            string `mapstructure:"model"`
+	ModelRef         string `mapstructure:"model_ref"`
+	Effort           string `mapstructure:"effort"`
+	Access           string `mapstructure:"access"`
+	WeeklyCeilingPct int    `mapstructure:"weekly_ceiling_pct"`
 }
 
 type Native struct {

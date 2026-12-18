@@ -35,6 +35,16 @@ func (t *Tx) Quotas(now time.Time) ([]QuotaRow, error) {
 	return out, rows.Err()
 }
 
+func PoolQuota(rows []QuotaRow, pool string) map[string]int {
+	m := map[string]int{}
+	for _, r := range rows {
+		if r.Pool == pool {
+			m[r.Provider] = r.Percent
+		}
+	}
+	return m
+}
+
 func MaxQuota(rows []QuotaRow) map[string]int {
 	m := map[string]int{}
 	for _, r := range rows {

@@ -58,7 +58,7 @@ func (s *Scheduler) reserve(ctx context.Context) ([]task.Ticket, error) {
 			return a.ID < b.ID
 		})
 		live := countByProvider(held)
-		quota, err := s.quotaIn(tx)
+		quota, weekly, err := s.quotaIn(tx)
 		if err != nil {
 			return err
 		}
@@ -93,7 +93,7 @@ func (s *Scheduler) reserve(ctx context.Context) ([]task.Ticket, error) {
 				}
 				continue
 			}
-			ex, err := s.Rules.Route(config.RouteInput{Role: t.Brief.Role, Scores: t.Brief.Scores, Quota: quota, Live: live, Launchable: s.Launchable})
+			ex, err := s.Rules.Route(config.RouteInput{Role: t.Brief.Role, Scores: t.Brief.Scores, Quota: quota, Weekly: weekly, Live: live, Launchable: s.Launchable})
 			if err != nil {
 				if t.Reason != err.Error() {
 					tx.SetReason(t.ID, err.Error())

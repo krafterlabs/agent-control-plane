@@ -35,11 +35,11 @@ providers:
       - -c
       - exec timeout 15m grok --prompt-file "$ACP_BRIEF_FILE" --model grok-4.5 --max-turns 30 --permission-mode acceptEdits --allow "Bash(acp:*)" --deny Edit --deny Write --deny "Bash(git:*)"
 profiles:
-  fast: {provider: claude, model: haiku, effort: low, access: read_only}
+  fast: {provider: claude, model: haiku, effort: low, access: read_only, weekly_ceiling_pct: 70}
   balanced:
-    {provider: claude, model: sonnet, effort: medium, access: scoped_write}
-  deep: {provider: claude, model: opus, effort: medium, access: scoped_write}
-  review: {provider: claude, model: opus, effort: medium, access: read_only}
+    {provider: claude, model: sonnet, effort: medium, access: scoped_write, weekly_ceiling_pct: 70}
+  deep: {provider: claude, model: opus, effort: medium, access: scoped_write, weekly_ceiling_pct: 70}
+  review: {provider: claude, model: opus, effort: medium, access: read_only, weekly_ceiling_pct: 70}
   grok-impl: {provider: grok-impl, model: grok-4.7, access: scoped_write}
   grok-write: {provider: grok-write, model: grok-4.6, access: scoped_write}
   grok-fast: {provider: grok-fast, model: grok-4.5, access: read_only}

@@ -34,6 +34,8 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 - `acp watch` prints ticket state and activity changes one line at a time until every watched ticket is finished or waiting on its owner.
 ### Added
 - Groundwork for per-agent cost (ADR 0055): `usage.ClaudeSession` reads one Claude session transcript (tokens by kind, model), and `usage.Cost` prices it. Nothing is shown yet.
+### Added
+- `profiles.<name>.weekly_ceiling_pct` holds new work for a model once its provider's weekly quota reaches it (default 70 on the Claude profiles; the provider ceiling stays 90). The route moves to the next model. Shown in `acp launch --preview` and as the queued reason.
 
 ## [0.11.0] - 2026-12-17
 
