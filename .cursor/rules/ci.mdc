@@ -1,0 +1,7 @@
+---
+description: CI and release rules
+globs: .github/**,scripts/**,Makefile,.githooks/**,codecov.yml
+alwaysApply: false
+---
+
+Follow `AGENTS.md` and the shared rule file @.claude/rules/ci.md; it holds the detail for this area and is the single copy.

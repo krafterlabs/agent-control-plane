@@ -1,0 +1,7 @@
+---
+description: Web dashboard rules
+globs: web/**,internal/dashserver/**,internal/cli/dashboard.go
+alwaysApply: false
+---
+
+Follow `AGENTS.md` and the shared rule file @.claude/rules/web.md; it holds the detail for this area and is the single copy.
