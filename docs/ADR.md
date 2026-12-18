@@ -513,7 +513,7 @@ Consequence: updating the band means running `acp setup -g` after an upgrade; th
 
 ## 0055 Cost per agent is read from the agent's own session
 
-Status: Proposed (2026-12-18). Reverses the "out of scope: cost in currency" line of 0023 and extends the usage collector of 0033.
+Status: Accepted, partly built (2026-12-18): the Claude and Grok session readers, the cost function and the `pricing:` table exist; the join from ticket to session and the COST column do not yet. Reverses the "out of scope: cost in currency" line of 0023 and extends the usage collector of 0033.
 
 Decision: the dashboard Agents screen, `acp status` and `acp state --json` show a `cost` for each running or finished agent. ACP never asks a model or the network; it reads what the agent tool already wrote about the session, as 0047 does for quota, and joins it to the ticket through the worker's session ID that ACP records at enrollment (0015).
 

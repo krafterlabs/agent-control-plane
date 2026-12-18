@@ -135,11 +135,11 @@ acp close TICKET --dropped --reason "..."
 acp rework TICKET
 ```
 
-`TICKET` may be omitted when `$ACP_TICKET` is set. `report`, `close` and `rework` have no `--json` flag today.
+`TICKET` may be omitted when `$ACP_TICKET` is set. `report`, `close` and `rework` accept `--json`.
 
 Exit codes: 0 ok, 1 refused or failed, 2 bad usage, 3 ticket queued (`launch` after submit, or `status TICKET`). Do not retry blindly on 1; fix the command on 2; wait or run `acp status` on 3, and do not launch the same work again.
 
-`--json` is available today on `role`, `launch` (including `--preview` and `--wait`) and `status` (also `state`, `doctor`, `quota`, `graph`, `version`, `send`). `help --json` and `--json` on `report`, `close` and `rework` arrive in the next release.
+`--json` is available on `role`, `launch` (including `--preview` and `--wait`), `status`, `state`, `doctor`, `quota`, `graph`, `version`, `send`, `report`, `close`, `rework`, `setup`, `stop` and `watch`; `acp help --json` lists every command with its usage and the exit codes. With `--json` on the command line, a failed command also prints one JSON error object on stderr (`error`, `exit_code`, `command`, `kind`). `acp stop` force-stops tickets you own; `acp watch` prints state, activity, stall and quota events until your tickets settle.
 
 ## Dashboard keys
 

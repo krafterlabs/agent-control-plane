@@ -4,6 +4,8 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-18
+
 ### Added
 - `acp help --json` prints every command (name, group, description, usage, example) and the exit codes as JSON, so an agent can discover the CLI without parsing help text.
 - `--json` on `acp report`, `acp close` and `acp rework`: prints the ticket, the action and the resulting state.
@@ -26,6 +28,9 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 - `acp help` says plainly that `role` sets the session role (driver or orchestrator) and `roles` lists the agent roles you can launch.
 
 ### Fixed
+- The example Grok providers set `quota_source: grok`, so `acp quota` and the weekly ceiling see Grok's weekly usage.
+- `acp stop` runs a tick afterwards, so dependents of a stopped ticket go stale and queued work takes the freed slot.
+- `acp watch` treats a stale ticket as settled, and with `--timeout` exits 3 only while a ticket is queued or reserved, otherwise 1.
 - `acp rework` on a failed ticket no longer fails with "invalid state transition: failed -> stale"; it requeues the ticket.
 
 ## [0.11.1] - 2026-12-17
