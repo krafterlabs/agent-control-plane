@@ -145,3 +145,5 @@ Open:
 - [ ] The band calls `acp` from `PATH`; make it fall back to `~/.local/bin/acp`.
 - [ ] Run `claude plugin test` on the plugin in CI (needs a Claude Code install there).
 - [ ] The band cannot see the terminal width, so it does not shrink on narrow terminals.
+
+- [ ] Grok prints "Hooks loaded with 3 errors": `~/.cursor/hooks.json` (written by `acp setup`) has `subagent_start` and `subagent_stop` entries that Grok skips because `[features] cursor_hook_entries` is off in `~/.grok/config.toml`. Harmless for workers; turning the feature on would let ACP see Grok subagents. Owner decision (user config, not changed by agents).

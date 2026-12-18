@@ -4,6 +4,9 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
+### Changed
+- `acp help` says plainly that `role` sets the session role (driver or orchestrator) and `roles` lists the agent roles you can launch.
+
 ## [0.11.0] - 2026-12-17
 
 ### Added

@@ -23,14 +23,14 @@ var commandTable = []helpEntry{
 	{"rework", "Work on tickets", " [TICKET]", "Requeue a closed, failed or stale ticket (orchestrator; TICKET defaults to $ACP_TICKET)", "acp rework [TICKET]", "acp rework parser"},
 	{"send", "Work on tickets", " TICKET MESSAGE", "Send one line to a running worker at its next idle turn (orchestrator, ticket owner)", "acp send [--json] TICKET MESSAGE", "acp send parser use the v2 client, not v1"},
 	{"quota", "Providers", "", "Show how much of each provider's quota is used (read automatically)", "acp quota [status] [--json]", "acp quota"},
-	{"role", "Session and tools", "", "Enroll this process as driver or orchestrator", "acp role [--json] driver|orchestrator", "acp role orchestrator"},
+	{"role", "Session and tools", "", "Enroll this process as a session role: driver (do a ticket) or orchestrator (launch and close)", "acp role [--json] driver|orchestrator", "acp role orchestrator"},
 	{"state", "Session and tools", "", "Show control-plane state and agent activity (human or --json)", "acp state [--json]", "acp state --json"},
 	{"tick", "Session and tools", "", "Run one scheduler pass (reconcile, admit, deliver messages)", "acp tick", "acp tick"},
 	{"version", "Session and tools", "", "Print the version", "acp version [--json]", "acp version --json"},
 	{"completion", "Session and tools", " SHELL", "Install shell completions for bash, zsh or fish (prints the script when piped or with --print)", "acp completion [--print] bash|zsh|fish", "acp completion zsh"},
 	{"update", "Session and tools", "", "Check for or install a newer acp release", "acp update [--check] [--force] [--json]", "acp update --check"},
 	{"config", "Session and tools", "", "Show, validate, edit or update config.yml", "acp config [show|path|validate|init|set KEY VAL|edit]", "acp config set retention_days 30"},
-	{"roles", "Session and tools", "", "List, add or edit agent roles", "acp roles [list|path|add NAME|edit NAME]", "acp roles list"},
+	{"roles", "Session and tools", "", "List, add or edit the agent roles you can launch (implementer, writer, ...)", "acp roles [list|path|add NAME|edit NAME]", "acp roles list"},
 	{"hook", "", "", "Ingest a host hook payload from stdin: subagents, advisor, or a worker's turn activity (called by installed hooks)", "acp hook PROVIDER subagent-start|subagent-stop|advisor|turn-start|turn-end|needs-input", "echo '{\"session_id\":\"s\",\"agent_id\":\"a\"}' | acp hook claude subagent-start"},
 }
 

@@ -40,4 +40,4 @@ ACP routes scoped tasks between coding agents. This skill is the one provider-ne
 
 ## Rules
 
-Never edit outside your scope. Never accept your own work. Say plainly when a capability is unavailable instead of guessing. Do not put secrets in briefs or evidence.
+Never edit outside your scope. Never accept your own work. Say plainly when a capability is unavailable instead of guessing. Do not put secrets in briefs or evidence. `acp role` sets what this session may do (driver or orchestrator); `acp roles` lists the agent roles you can launch.
