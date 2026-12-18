@@ -32,6 +32,8 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 - `acp stop --reason TEXT` drops live tickets the orchestrator owns and kills their recorded terminal. Pass ticket names, or `--all` for every live ticket that orchestrator owns (running, reported, blocked, uncertain).
 ### Added
 - `acp watch` prints ticket state and activity changes one line at a time until every watched ticket is finished or waiting on its owner.
+### Added
+- Groundwork for per-agent cost (ADR 0055): `usage.ClaudeSession` reads one Claude session transcript (tokens by kind, model), and `usage.Cost` prices it. Nothing is shown yet.
 
 ## [0.11.0] - 2026-12-17
 
