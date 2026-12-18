@@ -4,6 +4,9 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
+### Added
+- `configs/example.yml` has a `grok` provider (generic adapter, runs `grok` headless with the brief file) and a `grok` profile; route a role to the `grok` profile to use it. Checked with `acp launch --preview`; a full worker run is not verified yet.
+
 ## [0.11.0] - 2026-12-17
 
 ### Added
