@@ -20,6 +20,10 @@ import (
 
 func (p Provider) AtCeiling(used int) bool { return p.QuotaCeilingPct > 0 && used >= p.QuotaCeilingPct }
 
+func (p Profile) AtWeeklyCeiling(used int) bool {
+	return p.WeeklyCeilingPct > 0 && used >= p.WeeklyCeilingPct
+}
+
 func (p Provider) IsEnabled() bool { return p.Enabled == nil || *p.Enabled }
 
 func Defaults() (*Ruleset, error) {
@@ -129,6 +133,9 @@ func (r *Ruleset) Validate() error {
 		}
 		if !accesses[p.Access] {
 			add("profiles.%s.access %q must be read_only or scoped_write", n, p.Access)
+		}
+		if p.WeeklyCeilingPct < 0 || p.WeeklyCeilingPct > 100 {
+			add("profiles.%s.weekly_ceiling_pct %d outside 0..100", n, p.WeeklyCeilingPct)
 		}
 		if p.Effort != "" && ok {
 			if !efforts[prov.Adapter][p.Effort] {
