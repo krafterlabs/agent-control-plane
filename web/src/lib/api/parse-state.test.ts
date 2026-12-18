@@ -1,0 +1,38 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { parseState } from "./parse-state";
+import { TESTDATA } from "./testdata-path";
+
+describe("parseState", () => {
+  it("accepts the state fixture", () => {
+    const raw = JSON.parse(readFileSync(path.join(TESTDATA, "state.json"), "utf8"));
+    const { state, droppedRecords } = parseState(raw);
+    expect(droppedRecords).toBe(0);
+    expect(state).not.toBeNull();
+    expect(state?.tickets.length).toBe(8);
+    expect(state?.ruleset_generation).toBe("2026-12-18-a1b2c3");
+    expect(state?.summary.running).toBe(2);
+    expect(state?.summary.waitingOnYou).toBe(1);
+    expect(state?.summary.queued).toBe(2);
+    expect(state?.summary.blocked).toBe(1);
+  });
+
+  it("drops bad ticket records and keeps the rest", () => {
+    const raw = JSON.parse(readFileSync(path.join(TESTDATA, "state.json"), "utf8"));
+    raw.tickets.push({ id: 1 }, { id: "ok-extra", state: "queued" });
+    const { state, droppedRecords } = parseState(raw);
+    expect(droppedRecords).toBe(2);
+    expect(state?.tickets.some((t) => t.id === "session-join")).toBe(true);
+    expect(state?.tickets.some((t) => t.id === "ok-extra")).toBe(false);
+  });
+
+  it("ignores unknown extra fields", () => {
+    const raw = JSON.parse(readFileSync(path.join(TESTDATA, "state.json"), "utf8"));
+    raw.extra_field = { nested: true };
+    raw.tickets[0].future = "ignored";
+    const { state, droppedRecords } = parseState(raw);
+    expect(droppedRecords).toBe(0);
+    expect(state?.tickets[0]?.id).toBe("session-join");
+  });
+});
