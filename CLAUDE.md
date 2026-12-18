@@ -11,4 +11,4 @@
 - Go tools are user-local: start Bash calls with `export PATH=$HOME/.local/go/bin:$PATH`. The shell cwd resets between calls, so use absolute paths.
 - Do not write a Bash heredoc that contains `$(...)` into a Makefile; use the Write or Edit tool.
 - The user's email is private. Never put it in a module path, request or commit text.
-- Area rules load by path from `.claude/rules/` (go, tests, tui).
+- Area rules load by path from `.claude/rules/` (go, tests, tui, web).

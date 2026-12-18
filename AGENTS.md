@@ -42,7 +42,7 @@ testdata/            all test data, at the path of the package that uses it (tes
 bin/bench/, dist/    generated and git-ignored
 ```
 
-Migrated so far: `internal/buildinfo`, `internal/graph`, `internal/update`, `internal/usage` (ADR 0035). New packages are born migrated: add a `.migrated` file with the package.
+Migrated so far: `internal/buildinfo`, `internal/graph`, `internal/update`, `internal/usage` (ADR 0035), `internal/dashserver`, `web` (ADR 0057). New packages are born migrated: add a `.migrated` file with the package.
 
 - Layers: foundation (`constants`, `types`, `utils`), backend, front ends (`cli`, `tui`), composition (`app`). Foundation never imports upward: `types` imports the standard library only, `constants` imports `types`, `utils` imports `types` and `constants`. Backend never imports `cli`, `tui` or `app`. `tui` imports foundation only. Adapters (`terminal/tmux`, `terminal/fake`) are imported only by `app` and tests. **Checked by:** `internal/archtest` `TestImportDirections`.
 - Where things go: constants in `internal/constants/<domain>.go`, plain-data types and interfaces in `internal/types/<domain>.go`, helpers used by two or more packages in `internal/utils/<domain>.go`; a helper used by one package stays private beside its caller. **Checked by:** `TestConstantsLiveInConstantsPackage`, `TestTypesLiveInTypesPackage`.
@@ -101,6 +101,7 @@ SOLID, YAGNI, KISS and DRY all apply. "Try" in a request means DRY. When they co
 - Text from tickets, reports and terminals is untrusted: strip escape sequences and control characters on ingestion (`tui` `clean*`, CLI `safe()`). **Checked by:** `internal/tui` and `internal/cli` tests.
 - Roles are enforced: only an orchestrator launches, closes, reworks or sends messages; a managed worker cannot enroll as orchestrator; acceptance is owner-only. The operator can also give a running unmanaged agent a role from the dashboard, never a managed worker (ADR 0046). **Checked by:** `internal/cli` and `cmd/acp` e2e tests, `internal/session` `TestAssignRefuses`.
 - The ledger and its `-wal`/`-shm` files are mode 0600. **Checked by:** `internal/store` tests.
+- The web dashboard is local only and has no logic of its own: it binds `127.0.0.1`, needs the per-run token on every `/api` call, checks Host and Origin (DNS rebinding), sends a strict Content-Security-Policy, never opens the ledger and imports no backend package, and runs only `acp ... --json` with the worker environment names removed. The page inserts server text with `textContent`, never `innerHTML`, loads nothing from the network and stays under 48 KB. **Checked by:** `internal/dashserver` and `web` tests, `internal/archtest` `TestImportDirections`.
 - A Running ticket whose terminal vanished becomes Blocked, never auto-relaunched. Rework never frees the scope of a live (Running, Reported, Uncertain) process. **Checked by:** `internal/scheduler` tests.
 - `acp setup -g` (and `make setup`) writes to the real home. Agents never run them unless the owner asks in the current session; use `--home` or `make setup DRY_RUN=1` with a scratch `ACP_INSTALL_HOME`. Without `-g` or `--home`, `acp setup --apply` refuses, and `-g` writes only to the resolved home. **Checked by:** `TestSetupRefusesLiveHomeWithoutGlobalFlag`, `TestSetupGlobalWritesOnlyTheResolvedHome`, `TestSetupRefusesLiveHome`.
 
