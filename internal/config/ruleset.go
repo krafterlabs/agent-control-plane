@@ -103,6 +103,25 @@ func (r *Ruleset) Validate() error {
 			add("usage.providers.%s.window_tokens must be non-negative", n)
 		}
 	}
+	for _, n := range sortedKeys(r.Pricing) {
+		if n == "" {
+			add("pricing key must not be empty")
+			continue
+		}
+		pr := r.Pricing[n]
+		if pr.Input < 0 {
+			add("pricing.%s.input must not be negative", n)
+		}
+		if pr.Output < 0 {
+			add("pricing.%s.output must not be negative", n)
+		}
+		if pr.CacheWrite < 0 {
+			add("pricing.%s.cache_write must not be negative", n)
+		}
+		if pr.CacheRead < 0 {
+			add("pricing.%s.cache_read must not be negative", n)
+		}
+	}
 	for _, n := range sortedKeys(r.Providers) {
 		p := r.Providers[n]
 		if p.Adapter == "" {

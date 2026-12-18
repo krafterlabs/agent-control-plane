@@ -31,3 +31,6 @@ usage:
   providers:
     claude: {window_tokens: 0}
     gemini: {window_tokens: 0}
+# pricing: per-model rates in currency units per million tokens (operator-supplied).
+# pricing:
+#   claude-sonnet: {input: 3, output: 15, cache_write: 3.75, cache_read: 0.3}
