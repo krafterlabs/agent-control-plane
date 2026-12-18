@@ -1,0 +1,488 @@
+package cli
+
+import (
+	"bytes"
+	"context"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"strconv"
+	"strings"
+	"sync"
+	"syscall"
+	"testing"
+	"time"
+
+	"acp/internal/constants"
+	"acp/internal/dashserver"
+	"acp/internal/types"
+	"acp/web"
+)
+
+type dashTestRunner struct {
+	stdout []byte
+}
+
+func (d *dashTestRunner) Run(ctx context.Context, args ...string) ([]byte, string, int, error) {
+	return d.stdout, "", 0, nil
+}
+
+func (d *dashTestRunner) Stream(ctx context.Context, args ...string) (io.ReadCloser, error) {
+	return nil, io.EOF
+}
+
+type dashOpenerSpy struct {
+	mu      sync.Mutex
+	started []string
+}
+
+func (s *dashOpenerSpy) start(url string) error {
+	s.mu.Lock()
+	s.started = append(s.started, url)
+	s.mu.Unlock()
+	return nil
+}
+
+func (s *dashOpenerSpy) count() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.started)
+}
+
+func patchDashboard(t *testing.T, port int, runner types.Runner, token []byte) (func(), chan struct{}) {
+	t.Helper()
+	ready := make(chan struct{}, 1)
+	oldServe := dashboardServe
+	oldRunner := dashboardNewRunner
+	oldRand := dashboardRand
+	oldCtx := dashboardContext
+	ctx, cancel := context.WithCancel(context.Background())
+	dashboardServe = func(c context.Context, addr string, h http.Handler, onListen func(net.Addr)) error {
+		return dashserver.Serve(c, addr, h, func(a net.Addr) {
+			select {
+			case ready <- struct{}{}:
+			default:
+			}
+			if onListen != nil {
+				onListen(a)
+			}
+		})
+	}
+	dashboardNewRunner = func(string) types.Runner { return runner }
+	dashboardRand = func(b []byte) (int, error) {
+		copy(b, token)
+		return len(b), nil
+	}
+	dashboardContext = func() (context.Context, context.CancelFunc) { return ctx, cancel }
+	return func() {
+		cancel()
+		dashboardServe = oldServe
+		dashboardNewRunner = oldRunner
+		dashboardRand = oldRand
+		dashboardContext = oldCtx
+	}, ready
+}
+
+func TestDashboardServesPageAndState(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := ln.Addr().(*net.TCPAddr).Port
+	_ = ln.Close()
+	token := bytes.Repeat([]byte{0xab}, 16)
+	wantTok := hex.EncodeToString(token)
+	runner := &dashTestRunner{stdout: []byte(`{"ok":true}`)}
+	cleanup, ready := patchDashboard(t, port, runner, token)
+	h := newHarness(t)
+	done := make(chan waitResult, 1)
+	go func() {
+		code, out, errs := h.run("dashboard", "--port", strconv.Itoa(port))
+		done <- waitResult{code, out, errs}
+	}()
+	select {
+	case <-ready:
+	case <-time.After(3 * time.Second):
+		t.Fatal("server did not listen")
+	}
+	url := fmt.Sprintf("http://%s:%d/?t=%s", constants.DASHBOARD_WANT_HOST_PREFIX, port, wantTok)
+	resp, err := http.Get(fmt.Sprintf("http://%s:%d%s", constants.DASHBOARD_WANT_HOST_PREFIX, port, constants.DASHBOARD_ROUTE_INDEX))
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if !bytes.Equal(body, web.Index()) {
+		t.Fatalf("index bytes differ len %d vs %d", len(body), len(web.Index()))
+	}
+	req, _ := http.NewRequest(constants.DASHBOARD_METHOD_GET, fmt.Sprintf("http://%s:%d%s", constants.DASHBOARD_WANT_HOST_PREFIX, port, constants.DASHBOARD_ROUTE_API_STATE), nil)
+	req.Host = fmt.Sprintf("%s:%d", constants.DASHBOARD_WANT_HOST_PREFIX, port)
+	req.Header.Set(constants.DASHBOARD_HEADER_X_ACP_TOKEN, wantTok)
+	resp, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stateBody, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || string(stateBody) != `{"ok":true}` {
+		t.Fatalf("state %d %q", resp.StatusCode, stateBody)
+	}
+	req.Header.Del(constants.DASHBOARD_HEADER_X_ACP_TOKEN)
+	resp, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("want 403 got %d", resp.StatusCode)
+	}
+	cleanup()
+	r := <-done
+	if r.code != ExitOK || !strings.Contains(r.out, url) {
+		t.Fatalf("run %d out %q err %q", r.code, r.out, r.errs)
+	}
+}
+
+func TestDashboardNonLoopbackWarning(t *testing.T) {
+	ln, err := net.Listen("tcp", "0.0.0.0:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := ln.Addr().(*net.TCPAddr).Port
+	_ = ln.Close()
+	token := bytes.Repeat([]byte{0x02}, 16)
+	cleanup, ready := patchDashboard(t, port, &dashTestRunner{}, token)
+	h := newHarness(t)
+	done := make(chan waitResult, 1)
+	go func() {
+		code, out, errs := h.run("dashboard", "--port", strconv.Itoa(port), "--listen", "0.0.0.0")
+		done <- waitResult{code, out, errs}
+	}()
+	<-ready
+	cleanup()
+	r := <-done
+	warn := strings.ReplaceAll(constants.DASHBOARD_WARN_NON_LOOPBACK, "ADDR", "0.0.0.0")
+	if !strings.Contains(r.errs, warn) {
+		t.Fatalf("stderr %q", r.errs)
+	}
+}
+
+func TestDashboardBadPortUsage(t *testing.T) {
+	h := newHarness(t)
+	code, out, errs := h.run("dashboard", "--port", "0")
+	if code != ExitUsage || out != "" {
+		t.Fatalf("%d out %q err %q", code, out, errs)
+	}
+}
+
+func TestDashboardPortInUse(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := ln.Addr().(*net.TCPAddr).Port
+	defer ln.Close()
+	h := newHarness(t)
+	code, out, errs := h.run("dashboard", "--port", strconv.Itoa(port))
+	if code != ExitError || out != "" || !strings.Contains(errs, fmt.Sprintf("port %d is in use", port)) {
+		t.Fatalf("%d out %q err %q", code, out, errs)
+	}
+}
+
+func TestDashboardServeFailsBeforeListenEmptyStdout(t *testing.T) {
+	port := 49152
+	oldServe := dashboardServe
+	t.Cleanup(func() { dashboardServe = oldServe })
+	dashboardServe = func(context.Context, string, http.Handler, func(net.Addr)) error {
+		return &net.OpError{Err: syscall.EADDRINUSE}
+	}
+	h := newHarness(t)
+	code, out, errs := h.run("dashboard", "--port", strconv.Itoa(port))
+	if code != ExitError || out != "" || !strings.Contains(errs, fmt.Sprintf("port %d is in use", port)) {
+		t.Fatalf("%d out %q err %q", code, out, errs)
+	}
+}
+
+type dashSyncWriter struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (w *dashSyncWriter) Write(p []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.b.Write(p)
+}
+
+func (w *dashSyncWriter) String() string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.b.String()
+}
+
+func TestDashboardURLPrintedOnListen(t *testing.T) {
+	token := bytes.Repeat([]byte{0x11}, 16)
+	wantTok := hex.EncodeToString(token)
+	port := 49153
+	oldServe := dashboardServe
+	oldRand := dashboardRand
+	oldCtx := dashboardContext
+	ctx, cancel := context.WithCancel(context.Background())
+	listened := make(chan struct{})
+	dashboardServe = func(c context.Context, addr string, h http.Handler, onListen func(net.Addr)) error {
+		ln, err := net.Listen("tcp", addr)
+		if err != nil {
+			return err
+		}
+		if onListen == nil {
+			ln.Close()
+			t.Fatal("onListen nil")
+			return nil
+		}
+		onListen(ln.Addr())
+		close(listened)
+		<-c.Done()
+		ln.Close()
+		return nil
+	}
+	dashboardRand = func(b []byte) (int, error) {
+		copy(b, token)
+		return len(b), nil
+	}
+	dashboardContext = func() (context.Context, context.CancelFunc) { return ctx, cancel }
+	t.Cleanup(func() {
+		cancel()
+		dashboardServe = oldServe
+		dashboardRand = oldRand
+		dashboardContext = oldCtx
+	})
+	h := newHarness(t)
+	var out dashSyncWriter
+	var errb bytes.Buffer
+	io := IO{Out: &out, Err: &errb, In: strings.NewReader(""), Pid: h.pid, Proc: h.proc,
+		Getenv: func(k string) string { return h.env[k] }}
+	done := make(chan int, 1)
+	go func() { done <- Run([]string{"dashboard", "--port", strconv.Itoa(port)}, io) }()
+	select {
+	case <-listened:
+	case <-time.After(3 * time.Second):
+		t.Fatal("listen timeout")
+	}
+	got := strings.TrimSpace(out.String())
+	wantURL := fmt.Sprintf("http://%s:%d/?t=%s", constants.DASHBOARD_WANT_HOST_PREFIX, port, wantTok)
+	if got != wantURL {
+		t.Fatalf("before serve return out %q want %q", got, wantURL)
+	}
+	cancel()
+	if code := <-done; code != ExitOK {
+		t.Fatalf("code %d err %q", code, errb.String())
+	}
+	if strings.TrimSpace(out.String()) != wantURL {
+		t.Fatalf("final out %q", out.String())
+	}
+}
+
+func TestDashboardJSONPrintedOnListen(t *testing.T) {
+	token := bytes.Repeat([]byte{0x22}, 16)
+	wantTok := hex.EncodeToString(token)
+	port := 49154
+	oldServe := dashboardServe
+	oldRand := dashboardRand
+	oldCtx := dashboardContext
+	ctx, cancel := context.WithCancel(context.Background())
+	listened := make(chan struct{})
+	dashboardServe = func(c context.Context, addr string, h http.Handler, onListen func(net.Addr)) error {
+		ln, err := net.Listen("tcp", addr)
+		if err != nil {
+			return err
+		}
+		if onListen != nil {
+			onListen(ln.Addr())
+		}
+		close(listened)
+		<-c.Done()
+		ln.Close()
+		return nil
+	}
+	dashboardRand = func(b []byte) (int, error) {
+		copy(b, token)
+		return len(b), nil
+	}
+	dashboardContext = func() (context.Context, context.CancelFunc) { return ctx, cancel }
+	t.Cleanup(func() {
+		cancel()
+		dashboardServe = oldServe
+		dashboardRand = oldRand
+		dashboardContext = oldCtx
+	})
+	h := newHarness(t)
+	var out dashSyncWriter
+	io := IO{Out: &out, Err: io.Discard, In: strings.NewReader(""), Pid: h.pid, Proc: h.proc,
+		Getenv: func(k string) string { return h.env[k] }}
+	done := make(chan int, 1)
+	go func() { done <- Run([]string{"dashboard", "--json", "--port", strconv.Itoa(port)}, io) }()
+	<-listened
+	var got map[string]any
+	if json.Unmarshal([]byte(strings.TrimSpace(out.String())), &got) != nil {
+		t.Fatalf("out %q", out.String())
+	}
+	wantURL := fmt.Sprintf("http://%s:%d/?t=%s", constants.DASHBOARD_WANT_HOST_PREFIX, port, wantTok)
+	if got["url"] != wantURL || int(got["port"].(float64)) != port {
+		t.Fatalf("got %v", got)
+	}
+	cancel()
+	<-done
+}
+
+func TestDashboardOpenAfterURLOnListen(t *testing.T) {
+	spy := &dashOpenerSpy{}
+	oldOpen := dashboardOpen
+	dashboardOpen = func(url string, io IO) { _ = spy.start(url) }
+	t.Cleanup(func() { dashboardOpen = oldOpen })
+	token := bytes.Repeat([]byte{0x33}, 16)
+	port := 49155
+	oldServe := dashboardServe
+	oldRand := dashboardRand
+	oldRunner := dashboardNewRunner
+	oldCtx := dashboardContext
+	ctx, cancel := context.WithCancel(context.Background())
+	mayListen := make(chan struct{})
+	listened := make(chan struct{})
+	dashboardServe = func(c context.Context, addr string, h http.Handler, onListen func(net.Addr)) error {
+		ln, err := net.Listen("tcp", addr)
+		if err != nil {
+			return err
+		}
+		<-mayListen
+		if onListen != nil {
+			onListen(ln.Addr())
+		}
+		close(listened)
+		<-c.Done()
+		ln.Close()
+		return nil
+	}
+	dashboardNewRunner = func(string) types.Runner { return &dashTestRunner{} }
+	dashboardRand = func(b []byte) (int, error) {
+		copy(b, token)
+		return len(b), nil
+	}
+	dashboardContext = func() (context.Context, context.CancelFunc) { return ctx, cancel }
+	t.Cleanup(func() {
+		cancel()
+		dashboardServe = oldServe
+		dashboardRand = oldRand
+		dashboardNewRunner = oldRunner
+		dashboardContext = oldCtx
+	})
+	h := newHarness(t)
+	done := make(chan int, 1)
+	go func() {
+		done <- Run([]string{"dashboard", "--port", strconv.Itoa(port), "--open"}, IO{
+			Out: io.Discard, Err: io.Discard, In: strings.NewReader(""), Pid: h.pid, Proc: h.proc,
+			Getenv: func(k string) string { return h.env[k] },
+		})
+	}()
+	time.Sleep(20 * time.Millisecond)
+	if spy.count() != 0 {
+		t.Fatalf("open before listen count %d", spy.count())
+	}
+	close(mayListen)
+	select {
+	case <-listened:
+	case <-time.After(3 * time.Second):
+		t.Fatal("listen timeout")
+	}
+	if spy.count() != 1 {
+		t.Fatalf("openers %d", spy.count())
+	}
+	cancel()
+	<-done
+}
+
+func TestDashboardJSONOutput(t *testing.T) {
+	token := bytes.Repeat([]byte{0xcd}, 16)
+	wantTok := hex.EncodeToString(token)
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := ln.Addr().(*net.TCPAddr).Port
+	_ = ln.Close()
+	cleanup, ready := patchDashboard(t, port, &dashTestRunner{}, token)
+	h := newHarness(t)
+	done := make(chan waitResult, 1)
+	go func() {
+		code, out, errs := h.run("dashboard", "--json", "--port", strconv.Itoa(port))
+		done <- waitResult{code, out, errs}
+	}()
+	select {
+	case <-ready:
+	case <-time.After(3 * time.Second):
+		t.Fatal("listen timeout")
+	}
+	cleanup()
+	r := <-done
+	var got map[string]any
+	if r.code != ExitOK || json.Unmarshal([]byte(strings.TrimSpace(r.out)), &got) != nil {
+		t.Fatalf("%d %q %q", r.code, r.out, r.errs)
+	}
+	wantURL := fmt.Sprintf("http://%s:%d/?t=%s", constants.DASHBOARD_WANT_HOST_PREFIX, port, wantTok)
+	if got["url"] != wantURL || got["listen"] != constants.DASHBOARD_WANT_HOST_PREFIX {
+		t.Fatalf("got %v", got)
+	}
+	if int(got["port"].(float64)) != port {
+		t.Fatalf("port %v", got["port"])
+	}
+}
+
+func TestDashboardOpenOnlyWithFlag(t *testing.T) {
+	spy := &dashOpenerSpy{}
+	old := dashboardOpen
+	dashboardOpen = func(url string, io IO) { _ = spy.start(url) }
+	t.Cleanup(func() { dashboardOpen = old })
+	token := bytes.Repeat([]byte{0x01}, 16)
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := ln.Addr().(*net.TCPAddr).Port
+	_ = ln.Close()
+	cleanup, ready := patchDashboard(t, port, &dashTestRunner{}, token)
+	h := newHarness(t)
+	done := make(chan waitResult, 1)
+	go func() {
+		code, out, errs := h.run("dashboard", "--port", strconv.Itoa(port), "--open")
+		done <- waitResult{code, out, errs}
+	}()
+	<-ready
+	cleanup()
+	<-done
+	if spy.count() != 1 {
+		t.Fatalf("openers %d", spy.count())
+	}
+	spy.mu.Lock()
+	spy.started = nil
+	spy.mu.Unlock()
+	cleanup2, ready2 := patchDashboard(t, port, &dashTestRunner{}, token)
+	done2 := make(chan waitResult, 1)
+	go func() {
+		code, out, errs := h.run("dashboard", "--port", strconv.Itoa(port))
+		done2 <- waitResult{code, out, errs}
+	}()
+	<-ready2
+	cleanup2()
+	<-done2
+	if spy.count() != 0 {
+		t.Fatal("opener without --open")
+	}
+}
+
+func TestDashboardAddrInUseDetect(t *testing.T) {
+	if !dashAddrInUse(&net.OpError{Err: syscall.EADDRINUSE}) {
+		t.Fatal("eaddrinuse")
+	}
+}

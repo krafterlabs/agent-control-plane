@@ -95,6 +95,8 @@ func Run(args []string, io IO) int {
 		code, err = cmdSetup(ctx, rest, io)
 	case "tui":
 		code, err = cmdTUI(ctx, rest, io)
+	case "dashboard":
+		code, err = cmdDashboard(ctx, rest, io)
 	case "version", "--version":
 		code, err = cmdVersion(ctx, rest, io)
 	case "config":

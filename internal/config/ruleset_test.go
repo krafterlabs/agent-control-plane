@@ -17,8 +17,20 @@ func TestDefaultsValid(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if r.Dashboard.Port != 6900 {
+		t.Fatalf("dashboard port %d", r.Dashboard.Port)
+	}
 	if first, again := r.Generation(), r.Generation(); first != again || len(first) != 12 {
 		t.Fatal("generation unstable")
+	}
+}
+
+func TestDashboardPortValidation(t *testing.T) {
+	for _, yaml := range []string{"dashboard: {port: 0}\n", "dashboard: {port: 65536}\n"} {
+		_, err := Parse([]byte(yaml))
+		if err == nil || !strings.Contains(err.Error(), "dashboard.port") || !strings.Contains(err.Error(), "outside 1..65535") {
+			t.Fatalf("yaml %q err=%v", yaml, err)
+		}
 	}
 }
 

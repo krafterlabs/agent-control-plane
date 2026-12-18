@@ -6,7 +6,8 @@ Usage: acp <command> [options]
 Start here:
   doctor                 Check ruleset, ledger, tmux, provider flags and PATH
   setup -g               Install agents, skills and hooks for every host (--plan to preview, --rollback to undo)
-  tui                    Open the dashboard
+  tui                    Open the terminal dashboard
+  dashboard              Serve the web dashboard on the local machine
 
 Work on tickets:
   launch                 Submit a ticket or preview its routing; --wait blocks until it is reported (alias: pick)

@@ -68,6 +68,7 @@ acp tui               # open the dashboard
 | `acp doctor` | Check ruleset, ledger, tmux, provider flags and PATH |
 | `acp setup -g [--plan\|--rollback]` | Install, preview or roll back agents, skills and hooks |
 | `acp tui` | Open the dashboard |
+| `acp dashboard` | Serve the local web dashboard (port 6900): agents, queue, events, graph, quota. |
 | `acp launch ROLE[/KIND] --text TEXT` | Submit a ticket, preview its routing (`--preview`) or wait for its report (`--wait`) |
 | `acp status [TICKET]` | Show one ticket or the queue |
 | `acp report TICKET --evidence TEXT` | Report work done and how it was verified |
@@ -141,7 +142,11 @@ Exit codes: 0 ok, 1 refused or failed, 2 bad usage, 3 ticket queued (`launch` af
 
 `--json` is available on `role`, `launch` (including `--preview` and `--wait`), `status`, `state`, `doctor`, `quota`, `graph`, `version`, `send`, `report`, `close`, `rework`, `setup`, `stop` and `watch`; `acp help --json` lists every command with its usage and the exit codes. With `--json` on the command line, a failed command also prints one JSON error object on stderr (`error`, `exit_code`, `command`, `kind`). `acp stop` force-stops tickets you own; `acp watch` prints state, activity, stall and quota events until your tickets settle.
 
-## Dashboard keys
+## Web dashboard
+
+`acp dashboard --open` serves a local page on `http://127.0.0.1:6900` (change it with `--port` or `dashboard.port`) and prints the URL with a per-run token. It shows the agents as a lane per ticket with state shown as a word and a shape, the queue with the reason each ticket waits, live events, the dependency graph, quota per provider and the running ruleset. It is read-only in this version and runs only on your machine: it binds to loopback, checks Host and Origin and needs the token. Everything it shows comes from `acp ... --json`, so it never disagrees with the CLI. The terminal dashboard (`acp tui`) is frozen until the web one has actions; see ADR 0057.
+
+## Terminal dashboard keys
 
 Four screens, named on the first line: **Agents** (who is running, under whom, with which app and role), **Graph** (which ticket waits for which), **Setup** (is ACP installed into each app) and **Config**.
 
