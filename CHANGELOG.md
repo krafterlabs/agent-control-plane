@@ -26,6 +26,8 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 - The `acp-driver` skill covers blocking `launch --wait`, `help --json`, the `--json` flags and running Grok through a generic provider.
 ### Added
 - CI runs `govulncheck` as a pinned module tool (`go tool govulncheck`), so the check is reproducible and needs no `@latest` download.
+### Changed
+- `acp help` says plainly that `role` sets the session role (driver or orchestrator) and `roles` lists the agent roles you can launch.
 
 ## [0.11.0] - 2026-12-17
 
