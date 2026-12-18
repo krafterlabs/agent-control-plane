@@ -1,7 +1,7 @@
 GO ?= go
 BIN := bin/acp
 
-.PHONY: build test fmt vet setup rollback generate check-generated bench bench-baseline bench-compare dist test-scripts lint ci hooks cover verify ship
+.PHONY: build test fmt vet setup rollback generate check-generated bench bench-baseline bench-compare dist test-scripts lint ci hooks cover verify ship web web-check
 
 build:
 	@mkdir -p bin
@@ -78,6 +78,13 @@ verify:
 	sh scripts/verify.sh
 
 ci: verify
+
+web:
+	npm --prefix web ci
+	npm --prefix web run build
+
+web-check: web
+	@out="$$(git status --porcelain web/dist)"; if [ -n "$$out" ]; then echo "stale web/dist:"; echo "$$out"; exit 1; fi
 
 ship:
 	@b=$$(git rev-parse --abbrev-ref HEAD); \

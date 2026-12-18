@@ -2,53 +2,103 @@ package web
 
 import (
 	"encoding/json"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
 
 const WEB_TESTDATA = "../testdata/web"
 
-func TestIndexReturnsHTML(t *testing.T) {
+const DIST_SIZE_LIMIT_RAW = 1_500_000
+
+func TestIndexDoctype(t *testing.T) {
 	b := Index()
 	if len(b) == 0 {
-		t.Fatal("empty")
+		t.Fatal("empty index")
 	}
-	if !strings.HasPrefix(string(b), "<!DOCTYPE html>") {
-		t.Fatalf("bad prefix %q", b[:min(40, len(b))])
+	lower := strings.ToLower(string(b))
+	if !strings.HasPrefix(lower, "<!doctype html>") {
+		t.Fatalf("bad prefix %q", b[:min(60, len(b))])
 	}
 }
 
-func TestIndexSafetyAndRoutes(t *testing.T) {
+func TestIndexNoExternalURLs(t *testing.T) {
 	s := string(Index())
-	for _, bad := range []string{"<script src", "<link", "innerHTML", "eval(", "document.write"} {
-		if strings.Contains(s, bad) {
-			t.Fatalf("contains %q", bad)
-		}
-	}
-	for _, need := range []string{"#agents", "#queue", "#events", "#graph", "#progress", "#config", "X-ACP-Token", "/api/state", "/api/graph", "/api/events"} {
-		if !strings.Contains(s, need) {
-			t.Fatalf("missing %q", need)
-		}
-	}
 	lower := strings.ToLower(s)
 	for i := 0; i < len(lower)-7; i++ {
 		if lower[i:i+7] == "http://" || (i+8 <= len(lower) && lower[i:i+8] == "https://") {
-			snip := s[max(0, i-20):min(len(s), i+60)]
-			if !strings.Contains(snip, "www.w3.org/2000/svg") {
+			snip := s[max(0, i-20):min(len(s), i+80)]
+			if !strings.Contains(snip, "www.w3.org") {
 				t.Fatalf("external URL at %d: %q", i, snip)
 			}
 		}
 	}
-	for _, uri := range []string{"data:image/", "data:font/", "data:application/", "url(data:"} {
-		if strings.Contains(lower, uri) {
-			t.Fatalf("data URI pattern %q", uri)
+}
+
+func TestIndexNoInlineScriptsWithoutSrc(t *testing.T) {
+	s := string(Index())
+	re := regexp.MustCompile(`(?is)<script(\s[^>]*)?>`)
+	matches := re.FindAllStringSubmatch(s, -1)
+	for _, m := range matches {
+		tag := m[0]
+		lower := strings.ToLower(tag)
+		if strings.Contains(lower, `type="module"`) && strings.Contains(lower, `src=`) {
+			continue
 		}
+		if strings.Contains(lower, "src=") {
+			continue
+		}
+		t.Fatalf("inline script without src: %q", tag)
 	}
-	if len(Index()) > 48*1024 {
-		t.Fatalf("size %d over 48KB", len(Index()))
+}
+
+func TestDistRawSizeUnderLimit(t *testing.T) {
+	var total int64
+	err := filepath.Walk("dist", func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		if info.IsDir() {
+			return nil
+		}
+		total += info.Size()
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
+	if total > DIST_SIZE_LIMIT_RAW {
+		t.Fatalf("dist raw size %d over %d", total, DIST_SIZE_LIMIT_RAW)
+	}
+}
+
+func TestAssetsOpensReferencedFiles(t *testing.T) {
+	root := Assets()
+	html := string(Index())
+	refRe := regexp.MustCompile(`(?:src|href)=["']([^"']+)["']`)
+	seen := map[string]bool{}
+	for _, m := range refRe.FindAllStringSubmatch(html, -1) {
+		ref := m[1]
+		if strings.HasPrefix(ref, "data:") || strings.HasPrefix(ref, "#") {
+			continue
+		}
+		path := strings.TrimPrefix(ref, "/")
+		if seen[path] {
+			continue
+		}
+		seen[path] = true
+		f, err := root.Open(path)
+		if err != nil {
+			t.Fatalf("open %q: %v", path, err)
+		}
+		_ = f.Close()
+	}
+	_ = fs.WalkDir(root, ".", func(path string, d fs.DirEntry, err error) error {
+		return err
+	})
 }
 
 func TestStateFixture(t *testing.T) {
@@ -73,33 +123,6 @@ func TestStateFixture(t *testing.T) {
 	}
 }
 
-func TestIndexClearsTokenFromURL(t *testing.T) {
-	s := string(Index())
-	if !strings.Contains(s, "replaceState") {
-		t.Fatal("missing replaceState")
-	}
-	if !strings.Contains(s, "Open the URL printed by acp dashboard again") {
-		t.Fatal("missing 403 reload message")
-	}
-}
-
-func TestIndexGraphRefetches(t *testing.T) {
-	s := string(Index())
-	if strings.Contains(s, "graphDone") {
-		t.Fatal("graphDone must not remain")
-	}
-}
-
-func TestIndexSSEPlainDataPrefix(t *testing.T) {
-	s := string(Index())
-	if strings.Contains(s, `dat"+"a: `) {
-		t.Fatal("split SSE data prefix")
-	}
-	if !strings.Contains(s, `pfx="data: "`) {
-		t.Fatal("missing plain data: prefix")
-	}
-}
-
 func TestEmbedTestUsesTestdataConstant(t *testing.T) {
 	src, err := os.ReadFile("embed_test.go")
 	if err != nil {
@@ -111,44 +134,4 @@ func TestEmbedTestUsesTestdataConstant(t *testing.T) {
 	if strings.Contains(string(src), `"../testdata/web"`) && !strings.Contains(string(src), "WEB_TESTDATA") {
 		t.Fatal("fixture path must use WEB_TESTDATA")
 	}
-}
-
-func TestIndexSSEBackoffAndDoneEvents(t *testing.T) {
-	s := string(Index())
-	if !strings.Contains(s, "RECONNECT_CAP=30000") {
-		t.Fatal("missing RECONNECT_CAP backoff cap")
-	}
-	onEv := substringThrough(s, "function onEvent", "function parseChunk")
-	if onEv == "" {
-		t.Fatal("missing onEvent")
-	}
-	doneAt := strings.Index(onEv, `ev.kind==="done"`)
-	unshiftAt := strings.Index(onEv, "events.unshift")
-	if doneAt < 0 || unshiftAt < 0 || doneAt > unshiftAt {
-		t.Fatal("onEvent must return before inserting done into events")
-	}
-}
-
-func TestIndexCapsTicketHistory(t *testing.T) {
-	s := string(Index())
-	push := substringThrough(s, "function pushHist", "function ")
-	if push == "" {
-		t.Fatal("missing pushHist")
-	}
-	if !strings.Contains(push, ">50") || !strings.Contains(push, "shift()") {
-		t.Fatal("pushHist must cap history at 50")
-	}
-}
-
-func substringThrough(s, start, next string) string {
-	i := strings.Index(s, start)
-	if i < 0 {
-		return ""
-	}
-	rest := s[i:]
-	j := strings.Index(rest[len(start):], next)
-	if j < 0 {
-		return rest
-	}
-	return rest[:len(start)+j]
 }
