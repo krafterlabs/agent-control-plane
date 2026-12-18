@@ -34,15 +34,15 @@ done
 grep -q 'cancel-in-progress' "$ci" || fail "superseded runs must be cancelled"
 awk '/^  ci-ok:/{c=1} c && /^    if: always\(\)/{ok=1} END{exit !ok}' "$ci" || fail "ci-ok must always report, the ruleset requires it"
 
-cov="$root/.github/workflows/coverage.yml"
-grep -q 'codecov' "$ci" && fail "ci.yml must not use the Codecov action: if the action cannot start, ci-ok never reports and nothing can merge"
-[ -f "$cov" ] || fail "coverage.yml must upload coverage"
-awk '/^on:/{o=1} o && /^[a-z]/ && !/^on:/{exit} o{print}' "$cov" | grep -q 'pull_request' && fail "coverage.yml must not run on pull requests"
-grep -q 'branches: \[master\]' "$cov" || fail "coverage.yml must run on pushes to master"
-grep -q 'uses: codecov/codecov-action@v7' "$cov" || fail "coverage must upload with codecov/codecov-action@v7"
-grep -q 'use_oidc: true' "$cov" || fail "codecov upload must use OIDC, not a stored token"
-grep -q 'fail_ci_if_error: false' "$cov" || fail "a Codecov outage must not fail the workflow"
-grep -q 'id-token: write' "$cov" || fail "coverage.yml needs id-token: write for the OIDC upload"
+grep -q 'codecov' "$ci" && fail "ci.yml must not use the Codecov action: the organization does not allow it, and an action that cannot start leaves ci-ok unreported"
+[ -f "$root/.github/workflows/coverage.yml" ] && fail "coverage.yml needs codecov/codecov-action, which the organization does not allow; the floor is enforced in ci.yml"
+allowed='^(actions|github)/|^(dorny/paths-filter|goreleaser/goreleaser-action|raven-actions/actionlint)@'
+for wf in "$root"/.github/workflows/*.yml; do
+	uses=$(grep -h 'uses:' "$wf" | sed 's/.*uses: *//; s/ .*//')
+	for use in $uses; do
+		printf '%s\n' "$use" | grep -Eq "$allowed" || fail "$(basename "$wf") uses $use, which is not on the organization's allowed actions"
+	done
+done
 grep -q 'id-token' "$ci" && fail "ci.yml needs no id-token permission"
 step_if cover >/dev/null
 [ -z "$(step_if cover)" ] || fail "the coverage floor must run on every pull request"

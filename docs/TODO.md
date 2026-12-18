@@ -6,8 +6,7 @@ What is left, by who can unblock it. Finished work is in [CHANGELOG.md](../CHANG
 
 Repository settings are the owner's; agents do not apply them.
 
-- [ ] **Allow `codecov/codecov-action@*`** in Settings, Actions, General (the repository allows GitHub-owned actions and an explicit list, and `coverage.yml` fails at once with `startup_failure` and no jobs until Codecov is on it). `scripts/apply-settings.sh` sets `allowed_actions=all`, which does not match the live setting; pick one.
-- [ ] Install the Codecov GitHub App on this repository (no secret; the upload uses OIDC).
+- [ ] **Codecov upload is off** (ADR 0061). To bring it back, an organization owner allows `codecov/codecov-action@*` in the organization's Actions settings and installs the Codecov GitHub App, then `coverage.yml` is restored from git history (it needs `id-token: write`, no secret).
 - [ ] A second ruleset `protect-master` (id 29615511) sits beside `master-protection` and is not in `.github/rulesets/`; keep one: `gh api -X DELETE repos/krafterlabs/agent-control-plane/rulesets/29615511`.
 - [ ] Secret scanning and push protection are off: `sh scripts/apply-settings.sh --yes` (includes them).
 - [ ] Confirm "Allow GitHub Actions to create and approve pull requests" is on.

@@ -12,6 +12,7 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 - The dashboard page is now a Vite app in `web/` (React, TypeScript, Tailwind CSS, shadcn/ui and React Flow); its build output `web/dist` is committed and embedded, and the server serves it under `/assets/` with a stricter Content-Security-Policy (`script-src 'self'`). `make web` builds it and `make web-check` fails on a stale `web/dist`. This step is the scaffold with a placeholder page; the screens come next (ADR 0059).
 
 ### Fixed
+- CI no longer starts a `coverage` workflow that the organization's allowed-actions list rejected on every push (ADR 0061). The coverage floor is still enforced on every pull request, and `scripts/test-ci.sh` now fails if a workflow uses an action that is not allowed.
 - Merge conflict markers that were committed in `AGENTS.md`, `docs/ADR.md` and `CHANGELOG.md`; a new archtest fails if one returns.
 
 ### Removed

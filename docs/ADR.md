@@ -66,6 +66,7 @@ Every design decision in one place, compressed. Each entry has a number, title, 
 | [0058](#0058-the-claude-code-band-moves-to-the-skills-repo) | The Claude Code band moves to the skills repo | Accepted |
 | [0059](#0059-the-dashboard-page-becomes-a-react-app-built-with-vite-shadcnui-and-react-flow) | The dashboard page becomes a React app built with Vite, shadcn/ui and React Flow | Accepted |
 | [0060](#0060-acp-setup-installs-the-krafterlabs-plugins-from-the-skills-marketplace) | `acp setup` installs the Krafterlabs plugins from the skills marketplace | Accepted |
+| [0061](#0061-the-codecov-upload-is-removed-the-coverage-floor-stays) | The Codecov upload is removed; the coverage floor stays | Accepted |
 
 ## 0001 Python core behind a backend adapter
 
@@ -608,3 +609,13 @@ Decision: the `skills` repo (GitHub `krafterlabs/skills`) is published as the Cl
 Why: the marketplace already does install, version, update and removal for Claude Code, so ACP only has to trigger it. The plugin list is a constant, not config, until a second plugin needs choosing.
 
 Consequence: setup now depends on the network for this one step, so a failure is a warning with the exact command to run by hand and never changes the exit code or undoes the file install. Installing a plugin writes into the user's Claude Code settings through Claude's own CLI, which is why it needs `-g` and never runs for a scratch `--home`. The plugin and `acp` are versioned separately; the plugin relies on the `--json` output of `acp state` and `acp quota status`.
+
+## 0061 The Codecov upload is removed; the coverage floor stays
+
+Status: Accepted. Amends [0039](#0039-coverage-floor-and-codecov).
+
+Decision: `.github/workflows/coverage.yml` is deleted and the Codecov badge leaves the README. The 77% floor stays: the `race` stage writes the profile, the `cover` stage runs `scripts/cover-check.sh` on every pull request, and `codecov.yml` keeps the target the script reads. `scripts/test-ci.sh` now fails if any workflow uses an action outside GitHub-owned ones and the three the organization allows (`dorny/paths-filter`, `goreleaser/goreleaser-action`, `raven-actions/actionlint`).
+
+Why: the allowed-action list is set at the organization level (`krafterlabs`), so this repository cannot add `codecov/codecov-action`. Every push to `master` started the workflow and it failed at once with `startup_failure` and no jobs, which hid real failures. The upload was the only thing the workflow did; the gate was never in it.
+
+Consequence: no coverage history or pull request comments. Restoring it needs an organization owner (see TODO, Owner actions), then `coverage.yml` returns from git history.
