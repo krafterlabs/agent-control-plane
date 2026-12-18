@@ -77,7 +77,7 @@ Not fixed, with the reason and who unblocks it:
 - [ ] `govulncheck` could not reach `vuln.go.dev` from this environment. Owner or CI (add a `govulncheck` step if wanted).
 - [ ] `uninstall.sh` refuses a relative `ACP_HOME` ("must be absolute") while `acp` makes it absolute. Refusing is safe (nothing is deleted); align if it bites. The XDG half is moot since ADR 0044: `XDG_*` only locates an old install, and both `acp` and `uninstall.sh` ignore a relative value. Any agent (Nice).
 - [ ] staticcheck ST1012 wants `ErrFoo` names; AGENTS.md mandates `ERR_*`. Kept AGENTS.md; noted as a proposed rule decision in the pull request.
-- [ ] Per-package coverage under 77% (total is 85.7% and CI enforces the 77% floor on the total, ADR 0039): `internal/buildinfo` (67%). Any agent.
+- [x] `internal/buildinfo` coverage is 92.3% (checked 2026-12-18); the 67% figure was stale.
 - [ ] Split backlog from `TestSizeReport`: 20 functions over 60 lines (largest `cmdSetup`, `cmdDoctor`, `Apply`, `cmdLaunch`). Split by job only when touched.
 
 Owner actions (repository settings; not run by agents):
@@ -152,3 +152,4 @@ Goal: an AI agent can set up, drive and orchestrate ACP with no TTY and no promp
 - [ ] CI: `govulncheck` step; pin actions to SHAs. Owner, or an agent that can read the action repositories.
 - [ ] Grok: no adapter and no flags verified; run it today through a generic `command` provider. Needs a Grok CLI installed here to verify.
 - [ ] AWS CAO stays design input only (ADR 0036); the herdr backend stays blocked.
+- [ ] Grok workers: headless `grok` exits at the first command its allow rules do not cover ("headless run cannot ask for approval"), so the terminal vanishes and the ticket goes Blocked with "terminal lost: not observed after launch". `--deny` is ignored once a broad `--allow Bash` is set, so keep narrow allow rules and add commands as workers need them; log the worker (`| tee -a "$ACP_HOME/worker-$ACP_TICKET.log"`) to see the denied command. Pipes work with per-command rules; absolute paths need their own rule.
