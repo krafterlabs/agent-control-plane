@@ -1,6 +1,6 @@
 # TODO
 
-What is left, by who can unblock it. Updated 2026-12-17 (completed items removed; see CHANGELOG up to 0.8.0). Finished work is in [CHANGELOG.md](../CHANGELOG.md); decisions are in [ADR.md](ADR.md); structure is in [HLD.md](HLD.md). 0.3.0 is the first release of the clean history; this file lists what is done in it and what remains.
+What is left, by who can unblock it. Updated 2026-12-18 (completed items removed; see CHANGELOG up to 0.11.0). Finished work is in [CHANGELOG.md](../CHANGELOG.md); decisions are in [ADR.md](ADR.md); structure is in [HLD.md](HLD.md). 0.3.0 is the first release of the clean history; this file lists what is done in it and what remains.
 
 ## Agent activity and CAO review
 
@@ -100,7 +100,7 @@ Done ([ADR 0028](ADR.md#0028-opt-in-self-update-with-checksum-verification)): `a
 
 ## Waiting on the owner
 
-The repository exists, a ruleset is active and releases are cut by merging a CHANGELOG version (0.8.0 is the latest). Confirm `scripts/apply-settings.sh` was run.
+The repository exists, a ruleset is active and releases are cut by merging a CHANGELOG version (0.11.0 is the latest). Confirm `scripts/apply-settings.sh` was run.
 
 ## Verification gaps
 
@@ -130,10 +130,6 @@ The repository exists, a ruleset is active and releases are cut by merging a CHA
 
 - [ ] Coverage is 77% or more in every package with logic (see the per-package item under "0.5 review"); `internal/app` is at 85.9% from its own unit tests, and the interactive `cmdTUI` loop needs a real terminal.
 
-## CLI review
-
-Done in 0.3.0: grouped top-level help with descriptions and aliases, per-command help blocks for every command (`-h` and `help X`, exit 0), unknown commands point to `acp help`, and `hook` is documented. Still open, from reviewing `internal/cli` against [ADR 0025](ADR.md#0025-cli-registry-and-in-process-tests):
-
 ## ACP band (0.11.0)
 
 Done: the band, `/acp-band`, `/acp` and the `acp setup -g` install ([ADR 0054](ADR.md#0054-the-acp-band-ships-with-setup-as-a-claude-code-plugin)).
@@ -145,3 +141,15 @@ Open:
 - [ ] The band calls `acp` from `PATH`; make it fall back to `~/.local/bin/acp`.
 - [ ] Run `claude plugin test` on the plugin in CI (needs a Claude Code install there).
 - [ ] The band cannot see the terminal width, so it does not shrink on narrow terminals.
+
+## AI-native CLI (planned 2026-12-18)
+
+Goal: an AI agent can set up, drive and orchestrate ACP with no TTY and no prompts. One concern per pull request, tests first.
+
+- [ ] `acp help --json`: a machine-readable manifest of commands (name, group, usage, example, exit codes) built from the help table. Any agent.
+- [ ] `--json` on `report`, `close`, `rework` and `setup` (today only `doctor`, `status`, `send`, `quota`, `role`, `state`, `version`, `update`, `graph` have it). Any agent.
+- [ ] `acp-driver` skill covers the whole loop (preview, launch, wait, review, close) and points at `help --json`. Any agent.
+- [ ] README: three-command quick start and an agent-operator section. Any agent.
+- [ ] CI: `govulncheck` step; pin actions to SHAs. Owner, or an agent that can read the action repositories.
+- [ ] Grok: no adapter and no flags verified; run it today through a generic `command` provider. Needs a Grok CLI installed here to verify.
+- [ ] AWS CAO stays design input only (ADR 0036); the herdr backend stays blocked.
