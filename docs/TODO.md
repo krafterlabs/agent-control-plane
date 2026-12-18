@@ -11,9 +11,11 @@ Repository settings are the owner's; agents do not apply them.
 - [ ] Secret scanning and push protection are off: `sh scripts/apply-settings.sh --yes` (includes them).
 - [ ] Confirm "Allow GitHub Actions to create and approve pull requests" is on.
 - [ ] Decide: `config set` drops YAML comments (ADR 0033); usage readings do not feed quota severity (ADR 0033); pre-release tags sort as text (`rc10` before `rc9`, use `rc.10`).
-- [ ] Delete merged remote branches (`gh api -X DELETE repos/krafterlabs/agent-control-plane/git/refs/heads/NAME`).
+- [ ] Three branches were left on purpose because no merged pull request covers them: local `backup-pending-work` (a backup of earlier uncommitted work), and remote `claude/krafterlabs-refs` and `v0.4.0`. Delete them if you do not need them.
 
 ## Web console (ADR 0059)
+
+0.14.0 is released: `acp setup -g` installs the plugins from the marketplace and the dashboard serves the 0.13.0 page. Next is C2 to C3, then C4 and C5, then C6 (release 0.15.0).
 
 Design reference (interactive, sample data only): https://claude.ai/artifact/N8kvqwmgXVNongtvGUhRPX. Rebuilds the read-only dashboard of 0.13.0 with the same server and the same four routes; no new backend feature. Each ticket is test first.
 
