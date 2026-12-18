@@ -100,7 +100,7 @@ Done ([ADR 0028](ADR.md#0028-opt-in-self-update-with-checksum-verification)): `a
 
 ## Waiting on the owner
 
-The repository exists, a ruleset is active and releases are cut by merging a CHANGELOG version (0.11.0 is the latest). Confirm `scripts/apply-settings.sh` was run.
+The repository exists, a ruleset is active and releases are cut by merging a CHANGELOG version (0.12.0 is the latest). Confirm `scripts/apply-settings.sh` was run.
 
 ## Verification gaps
 
@@ -141,31 +141,30 @@ Open:
 - [ ] Run `claude plugin test` on the plugin in CI (needs a Claude Code install there).
 - [ ] The band cannot see the terminal width, so it does not shrink on narrow terminals.
 
-## AI-native CLI (planned 2026-12-18)
+## AI-native CLI (0.12.0)
 
-Goal: an AI agent can set up, drive and orchestrate ACP with no TTY and no prompts. One concern per pull request, tests first.
+Goal: an AI agent can set up, drive and orchestrate ACP with no TTY and no prompts. Done in 0.12.0: `acp help --json`; `--json` on `report`, `close`, `rework` and `setup`; a JSON error line on stderr with `--json`; `acp stop` and `acp watch` (state, activity, stall, quota events); `acp rework` of a failed ticket; the `acp-driver` skill and README agent section; `govulncheck` as a pinned module tool in CI; Actions stay on latest major tags (ADR 0035); `role` and `roles` help text.
 
-- [ ] `acp help --json`: a machine-readable manifest of commands (name, group, usage, example, exit codes) built from the help table. Any agent.
-- [ ] `--json` on `report`, `close`, `rework` and `setup` (today only `doctor`, `status`, `send`, `quota`, `role`, `state`, `version`, `update`, `graph` have it). Any agent.
-- [ ] `acp-driver` skill covers the whole loop (preview, launch, wait, review, close) and points at `help --json`. Any agent.
-- [ ] README: three-command quick start and an agent-operator section. Any agent.
-- [ ] CI: `govulncheck` step; pin actions to SHAs. Owner, or an agent that can read the action repositories.
-- [ ] Grok: no adapter and no flags verified; run it today through a generic `command` provider. Needs a Grok CLI installed here to verify.
 - [ ] AWS CAO stays design input only (ADR 0036); the herdr backend stays blocked.
-- [ ] Grok workers: headless `grok` exits at the first command its allow rules do not cover ("headless run cannot ask for approval"), so the terminal vanishes and the ticket goes Blocked with "terminal lost: not observed after launch". `--deny` is ignored once a broad `--allow Bash` is set, so keep narrow allow rules and add commands as workers need them; log the worker (`| tee -a "$ACP_HOME/worker-$ACP_TICKET.log"`) to see the denied command. Pipes work with per-command rules; absolute paths need their own rule.
-- [ ] Grok prints "Hooks loaded with 3 errors": `~/.cursor/hooks.json` (written by `acp setup`) has `subagent_start` and `subagent_stop` entries that Grok skips because `[features] cursor_hook_entries` is off in `~/.grok/config.toml`. Harmless for workers; turning the feature on would let ACP see Grok subagents. Owner decision (user config, not changed by agents).
-## Cost per agent (ADR 0055, proposed)
+- [ ] Grok workers: headless `grok` exits at the first command its allow rules do not cover ("headless run cannot ask for approval"), so the terminal vanishes and the ticket goes Blocked with "terminal lost: not observed after launch". `--deny` is ignored once a broad `--allow Bash` is set, and a broad allow is not acceptable here, so the example providers carry a wide list of narrow rules. A chained command (`cd X && go test`) is refused even when both halves are allowed: tell Grok workers in the brief to run one command per call and never `cd`. Open: a vendor way to ask for approval in headless mode.
+- [ ] Grok prints "Hooks loaded with 3 errors": `~/.cursor/hooks.json` (written by `acp setup`) has `subagent_start` and `subagent_stop` entries that Grok skips because `[features] cursor_hook_entries` is off in `~/.grok/config.toml`. Harmless for workers; turning the feature on is the owner's choice.
+- [ ] Run the full review loop (`acp-review-loop`, `/ponytail-review`) on the 0.12.0 changes; only per-part reviews were done.
+- [ ] Registry-driven CLI dispatch (ADR 0025) would let `help --json`, dispatch and completion share one table; owner decision on the e2e tests is pending.
 
-- [ ] Claude reader: sum `message.usage` per session from the project transcripts and join it to the ticket by session ID. Any agent.
-- [ ] `pricing:` table in config (per model, per million tokens) with validation and a refreshed route golden; pure `Cost(usage, price)` function. Any agent.
-- [ ] `COST` column on the Agents screen, `acp status` and `acp state --json` (`tokens`, `cost`, `source`); `--` when unknown. Any agent.
-- [ ] Find a usage source for Grok and Cursor (their session files showed none). Needs a logged-in run with usage logging, or vendor docs.
+## Cost per agent (ADR 0055, partly built)
+
+Done: `usage.ClaudeSession` and `usage.GrokSession` read one session's tokens by kind and model; `usage.Cost` and the `pricing:` config table with `Ruleset.PriceFor` (no prices ship by default).
+
+- [ ] Join a ticket to its vendor session ID. Open question: Claude's `sessionId` is in hook payloads, Grok's is in `~/.grok/sessions/<folder>/prompt_history.jsonl`; neither is stored on the ACP session row today. An explorer run on this failed (three times) on shell-policy refusals, so the code still needs reading by hand.
+- [ ] `COST` column on the Agents screen, `acp status` and `acp state --json` (`tokens`, `cost`, `source`); `--` when unknown.
+- [ ] Find a usage source for Cursor (no usage command, no local data found).
 - [ ] Check the Codex rollout `token_count` fields for cost.
-## Weekly limits for every agent (planned 2026-12-18)
 
-- [x] Grok weekly reading: `grok usage --json`, enabled per provider with `quota_source: grok` (done, unreleased).
-- [ ] Set `quota_source: grok` on the Grok providers in `configs/example.yml` once the Grok example PRs (#33, #36) are merged. Any agent.
-- [ ] Cursor: no usage command in `cursor-agent`; needs a login to look for another source. Owner (login), then any agent.
+## Weekly limits for every agent (ADR 0047, ADR 0056)
+
+Done: `profiles.<name>.weekly_ceiling_pct` (default 70 on the Claude profiles) holds new work for a model near its weekly quota; `quota_source: grok` reads `grok usage --json` and is set on the example Grok providers; `acp watch` emits a `quota` event.
+
+- [ ] Cursor: no usage command in `cursor-agent`, and it is not logged in here (`cursor-agent login` is the owner's step), so there is no reading.
 - [ ] Gemini CLI (not installed here) and Codex: confirm the readings on a real account. Needs the CLIs.
 - [ ] Estimate for providers with no reading (ledger counts over 7 days against an operator `weekly_budget`), labelled as an estimate. Waiting on the owner's answer: may an estimate hold work, or only warn?
 - [ ] Show the source (`tool` or `estimate`) and reset time in `acp quota --json` and `acp state --json`.
