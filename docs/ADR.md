@@ -508,3 +508,24 @@ The band draws one row above the prompt: running agents on the left, the two pro
 Why: the band only helps if it is there without a manual copy, and `acp setup` already owns installing things into `~/.claude` with rollback and drift checks.
 
 Consequence: updating the band means running `acp setup -g` after an upgrade; there is no separate updater. The band runs `acp` with `$HOME/.local/bin` added to `PATH`, like the hook commands that use `$HOME/.local/bin/acp`. The `ACP TUI` button tries a tmux window, then the Claude Code terminal, then a new macOS Terminal window. Claude Code writes a `types/` folder into the plugin when it loads it; ACP does not own those files and rollback leaves them. Other hosts get no band. The band's checks are `claude plugin validate` and `claude plugin test`, which are not part of CI.
+Consequence: updating the band means running `acp setup -g` after an upgrade; there is no separate updater. The band calls `acp` from `PATH`, while hook commands use `$HOME/.local/bin/acp`. Claude Code writes a `types/` folder into the plugin when it loads it; ACP does not own those files and rollback leaves them. Other hosts get no band. The band's checks are `claude plugin validate` and `claude plugin test`, which are not part of CI.
+
+## 0055 Cost per agent is read from the agent's own session
+
+Status: Proposed (2026-12-18). Reverses the "out of scope: cost in currency" line of 0023 and extends the usage collector of 0033.
+
+Decision: the dashboard Agents screen, `acp status` and `acp state --json` show a `cost` for each running or finished agent. ACP never asks a model or the network; it reads what the agent tool already wrote about the session, as 0047 does for quota, and joins it to the ticket through the worker's session ID that ACP records at enrollment (0015).
+
+Sources, by what was checked on this machine on 2026-12-18:
+
+- Claude Code: `~/.claude/projects/<project>/<session>.jsonl` (or `$CLAUDE_CONFIG_DIR`). Every assistant line has `sessionId`, `message.model` and `message.usage` with `input_tokens`, `output_tokens`, `cache_creation_input_tokens` and `cache_read_input_tokens`. `costUSD` is empty, so cost is computed from tokens. A message id is counted once (as in 0033).
+- Codex: the rollout files of 0047 carry `token_count` events; the cost fields have not been checked here.
+- Cursor and Grok: no usage was found. A headless Grok run leaves only `~/.grok/sessions/<folder>/prompt_history.jsonl` (prompts, no tokens), and no Cursor source is known (0047). These agents show `unknown` until a source is found; ACP does not estimate from prompt length.
+- Gemini and Antigravity: unverified (0033).
+
+Price: tokens become currency only through a `pricing:` table in `config.yml`, keyed by model name, with prices per million tokens for input, output, cache write and cache read. Prices change and differ by plan, so ACP ships none. Without a price for the model the row shows tokens and no currency. A subscription plan has no per-token bill; the figure is then an API-price equivalent and is labelled `~`.
+
+Display: one `COST` column, `--` when unknown, tokens when unpriced, then the currency amount; the state word is unchanged, so colour is never the only signal. `--json` carries `tokens` (`input`, `output`, `cache_write`, `cache_read`), `cost` (number or null) and `source` (`transcript` or `unknown`). Reads happen at most once a minute per session and never inside `View`, as in 0033.
+
+Consequence: Claude agents show a cost; Cursor, Grok and other agents show `--` until their tool exposes usage. The estimate trusts the operator's price table and the transcript format, which a Claude release can change. One pure function maps usage and a price to a cost; one reader per tool does the file I/O.
+

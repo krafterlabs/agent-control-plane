@@ -154,3 +154,10 @@ Goal: an AI agent can set up, drive and orchestrate ACP with no TTY and no promp
 - [ ] AWS CAO stays design input only (ADR 0036); the herdr backend stays blocked.
 - [ ] Grok workers: headless `grok` exits at the first command its allow rules do not cover ("headless run cannot ask for approval"), so the terminal vanishes and the ticket goes Blocked with "terminal lost: not observed after launch". `--deny` is ignored once a broad `--allow Bash` is set, so keep narrow allow rules and add commands as workers need them; log the worker (`| tee -a "$ACP_HOME/worker-$ACP_TICKET.log"`) to see the denied command. Pipes work with per-command rules; absolute paths need their own rule.
 - [ ] Grok prints "Hooks loaded with 3 errors": `~/.cursor/hooks.json` (written by `acp setup`) has `subagent_start` and `subagent_stop` entries that Grok skips because `[features] cursor_hook_entries` is off in `~/.grok/config.toml`. Harmless for workers; turning the feature on would let ACP see Grok subagents. Owner decision (user config, not changed by agents).
+## Cost per agent (ADR 0055, proposed)
+
+- [ ] Claude reader: sum `message.usage` per session from the project transcripts and join it to the ticket by session ID. Any agent.
+- [ ] `pricing:` table in config (per model, per million tokens) with validation and a refreshed route golden; pure `Cost(usage, price)` function. Any agent.
+- [ ] `COST` column on the Agents screen, `acp status` and `acp state --json` (`tokens`, `cost`, `source`); `--` when unknown. Any agent.
+- [ ] Find a usage source for Grok and Cursor (their session files showed none). Needs a logged-in run with usage logging, or vendor docs.
+- [ ] Check the Codex rollout `token_count` fields for cost.
