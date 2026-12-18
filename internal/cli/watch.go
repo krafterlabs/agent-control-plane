@@ -1,0 +1,260 @@
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"time"
+
+	"acp/internal/app"
+	"acp/internal/constants"
+	"acp/internal/store"
+	"acp/internal/task"
+	"acp/internal/types"
+	"acp/internal/utils"
+)
+
+var watchNow = time.Now
+
+var watchSleep = func(ctx context.Context, d time.Duration) error {
+	if d <= 0 {
+		return nil
+	}
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
+}
+
+func cmdWatch(ctx context.Context, args []string, io IO) (int, error) {
+	fs := newFlags("watch", io)
+	asJSON := fs.Bool("json", false, "one JSON object per line")
+	interval := fs.Duration("interval", constants.WATCH_INTERVAL_DEFAULT, "how often to read the ledger")
+	stall := fs.Duration("stall", constants.WATCH_STALL_DEFAULT, "report a running ticket that keeps one activity longer than this")
+	timeout := fs.Duration("timeout", 0, "exit 3 after this long while a ticket is still live")
+	if err := parse(fs, io, args); err != nil {
+		return ExitUsage, err
+	}
+	timeoutSet := false
+	fs.Visit(func(f *flag.Flag) { timeoutSet = timeoutSet || f.Name == "timeout" })
+	if *interval <= 0 || *stall <= 0 || (timeoutSet && *timeout <= 0) {
+		return ExitUsage, usageError{"--interval, --stall and --timeout must be positive"}
+	}
+	a, err := app.Open(ctx, io.Getenv, app.Options{NoCreate: true})
+	if err != nil {
+		return ExitError, err
+	}
+	defer a.Close()
+	return watchRun(ctx, a, io, fs.Args(), *asJSON, *interval, *stall, timeoutSet, *timeout)
+}
+
+func watchRun(ctx context.Context, a *app.App, io IO, names []string, asJSON bool, interval, stall time.Duration, timeoutSet bool, timeout time.Duration) (int, error) {
+	var prev snapshot
+	var deadline time.Time
+	if timeoutSet {
+		deadline = watchNow().Add(timeout)
+	}
+	first := true
+	for {
+		if err := ctx.Err(); err != nil {
+			return ExitError, err
+		}
+		loaded, err := loadWatch(ctx, a, names, prev)
+		if err != nil {
+			return ExitError, err
+		}
+		cur := watchTrack(prev, loaded, watchNow())
+		var events []watchEvent
+		if first {
+			events = watchInitial(cur, watchNow())
+			first = false
+		} else {
+			events = diff(prev, cur, watchNow(), stall)
+		}
+		if err := writeWatch(io, events, asJSON); err != nil {
+			return ExitError, err
+		}
+		prev = watchMark(cur, events)
+		if watchAllSettled(cur) {
+			return ExitOK, writeWatch(io, watchDone(cur, watchNow()), asJSON)
+		}
+		if timeoutSet && !watchNow().Before(deadline) {
+			return ExitQueued, fmt.Errorf("timed out after %s; a watched ticket is still live", timeout)
+		}
+		wait := interval
+		if timeoutSet {
+			if remain := deadline.Sub(watchNow()); remain < wait {
+				wait = remain
+			}
+		}
+		if err := watchSleep(ctx, wait); err != nil {
+			return ExitError, err
+		}
+	}
+}
+
+func loadWatch(ctx context.Context, a *app.App, names []string, prev snapshot) (snapshot, error) {
+	var ts []task.Ticket
+	if a.Store != nil {
+		if err := a.Store.View(ctx, func(tx *store.Tx) (err error) { ts, err = tx.List(); return }); err != nil {
+			return snapshot{}, err
+		}
+	}
+	picked, err := watchSelect(ts, names, prev)
+	if err != nil {
+		return snapshot{}, err
+	}
+	acts, err := collectActivity(ctx, a, picked)
+	if err != nil {
+		acts = map[string]types.Activity{}
+	}
+	s := snapshot{byID: make(map[string]watchItem, len(picked))}
+	for _, t := range picked {
+		s.byID[t.ID] = watchFrom(t, acts[t.ID])
+	}
+	return s, nil
+}
+
+func watchSelect(all []task.Ticket, names []string, prev snapshot) ([]task.Ticket, error) {
+	if len(names) == 0 {
+		var out []task.Ticket
+		for _, t := range all {
+			if _, keep := prev.byID[t.ID]; keep || (t.State != task.Closed && t.State != task.Dropped) {
+				out = append(out, t)
+			}
+		}
+		return out, nil
+	}
+	seen := map[string]bool{}
+	var out []task.Ticket
+	for _, name := range names {
+		tk, err := matchTicket(name, all)
+		if err != nil {
+			return nil, err
+		}
+		if seen[tk.ID] {
+			continue
+		}
+		seen[tk.ID] = true
+		out = append(out, tk)
+	}
+	return out, nil
+}
+
+func watchFrom(t task.Ticket, act types.Activity) watchItem {
+	activity := act.State
+	if activity == "" && t.State == task.Running {
+		activity = constants.ACTIVITY_UNKNOWN
+	}
+	return watchItem{ID: t.ID, Name: t.Label(), State: string(t.State), Activity: activity, Since: act.Since}
+}
+
+func watchTrack(prev, loaded snapshot, now time.Time) snapshot {
+	out := snapshot{byID: make(map[string]watchItem, len(loaded.byID))}
+	for id, t := range loaded.byID {
+		p, seen := prev.byID[id]
+		if t.Activity == "" && seen {
+			t.Activity = p.Activity
+		}
+		if seen && p.Activity == t.Activity && p.State == t.State {
+			t.Stalled = p.Stalled
+		}
+		if seen && p.Activity == t.Activity && !p.Since.IsZero() && (t.Since.IsZero() || p.Since.Before(t.Since)) {
+			t.Since = p.Since
+		}
+		if t.Since.IsZero() {
+			t.Since = now
+		}
+		out.byID[id] = t
+	}
+	return out
+}
+
+func watchMark(cur snapshot, events []watchEvent) snapshot {
+	for _, e := range events {
+		if e.Kind != constants.WATCH_KIND_STALLED {
+			continue
+		}
+		t := cur.byID[e.Ticket]
+		t.Stalled = true
+		cur.byID[e.Ticket] = t
+	}
+	return cur
+}
+
+func watchInitial(s snapshot, now time.Time) []watchEvent {
+	var out []watchEvent
+	for _, t := range s.ordered() {
+		out = append(out, watchEvent{Time: now, Ticket: t.ID, Name: t.Name, Kind: constants.WATCH_KIND_STATE, To: t.State})
+	}
+	return out
+}
+
+func watchDone(s snapshot, now time.Time) []watchEvent {
+	var out []watchEvent
+	for _, t := range s.ordered() {
+		out = append(out, watchEvent{Time: now, Ticket: t.ID, Name: t.Name, Kind: constants.WATCH_KIND_DONE, To: t.State})
+	}
+	return out
+}
+
+func watchAllSettled(s snapshot) bool {
+	for _, t := range s.byID {
+		if !watchSettled(t.State) {
+			return false
+		}
+	}
+	return true
+}
+
+func watchSettled(state string) bool {
+	switch task.State(state) {
+	case task.Closed, task.Dropped, task.Failed, task.Reported, task.Blocked:
+		return true
+	}
+	return false
+}
+
+func writeWatch(io IO, events []watchEvent, asJSON bool) error {
+	for _, e := range events {
+		if err := writeWatchEvent(io, e, asJSON); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func writeWatchEvent(io IO, e watchEvent, asJSON bool) error {
+	if asJSON {
+		return json.NewEncoder(io.Out).Encode(struct {
+			Time   string `json:"time"`
+			Ticket string `json:"ticket"`
+			Name   string `json:"name"`
+			Kind   string `json:"kind"`
+			From   string `json:"from"`
+			To     string `json:"to"`
+		}{e.Time.Format(time.RFC3339), e.Ticket, e.Name, e.Kind, e.From, e.To})
+	}
+	fmt.Fprintf(io.Out, "%s %s %s", e.Time.Format(time.RFC3339), utils.Safe(e.Name), e.Kind)
+	if detail := utils.Safe(watchDetail(e)); detail != "" {
+		fmt.Fprintf(io.Out, " %s", detail)
+	}
+	fmt.Fprintln(io.Out)
+	return nil
+}
+
+func watchDetail(e watchEvent) string {
+	switch e.Kind {
+	case constants.WATCH_KIND_STALLED, constants.WATCH_KIND_NEW, constants.WATCH_KIND_DONE:
+		return e.To
+	}
+	if e.From == "" {
+		return e.To
+	}
+	return e.From + " -> " + e.To
+}

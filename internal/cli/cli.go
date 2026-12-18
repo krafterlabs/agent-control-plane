@@ -59,6 +59,8 @@ func Run(args []string, io IO) int {
 		code, err = cmdLaunch(ctx, rest, io)
 	case "status":
 		code, err = cmdStatus(ctx, rest, io)
+	case "watch":
+		code, err = cmdWatch(ctx, rest, io)
 	case "report":
 		code, err = cmdReport(ctx, rest, io)
 	case "close":

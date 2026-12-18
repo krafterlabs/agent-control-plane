@@ -11,6 +11,7 @@ Start here:
 Work on tickets:
   launch                 Submit a ticket or preview its routing; --wait blocks until it is reported (alias: pick)
   status [TICKET]        Show one ticket or the queue (alias: queue)
+  watch [TICKET...]      Poll state and activity until each watched ticket is finished or waiting on its owner
   graph                  Show the ticket dependency graph
   report [TICKET]        Report work done with verification evidence (TICKET defaults to $ACP_TICKET)
   close [TICKET]         Accept, fail or drop a ticket (orchestrator; TICKET defaults to $ACP_TICKET)

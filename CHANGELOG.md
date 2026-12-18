@@ -4,6 +4,9 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
+### Added
+- `acp watch` prints ticket state and activity changes one line at a time until every watched ticket is finished or waiting on its owner.
+
 ## [0.11.0] - 2026-12-17
 
 ### Added
