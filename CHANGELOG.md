@@ -4,6 +4,9 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
+### Added
+- `acp help --json` prints every command (name, group, description, usage, example) and the exit codes as JSON, so an agent can discover the CLI without parsing help text.
+
 ## [0.11.0] - 2026-12-17
 
 ### Added
