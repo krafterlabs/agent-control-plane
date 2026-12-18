@@ -220,6 +220,71 @@ Agents rows at least 44 columns wide show the worker's activity after the state 
 
 Keys: `Tab` and `Shift+Tab` pane, `1` `2` `3` jump to a pane, `↑↓` or `k` `j` select, `Enter` open the detail, `[` `]` tab, `/` filter (on the Graph screen: jump to any agent), `g` dependency graph (`[` `]` switch orchestrator), `c` config view, `Esc` back, `x` drop, `f` fail, `r` refresh, `?` help and color legend, `q` quit. `View` reads no clock and does no I/O: the age shown comes from the last tick. The state word always shows, so color is never the only signal; `NO_COLOR` removes all color.
 
+## Web dashboard (planned, ADR 0057)
+
+Status: planned, nothing built. The TUI above is frozen (bug fixes only) until the web dashboard reaches parity, then deprecated.
+
+**Principle.** The dashboard has no logic and no data of its own. Everything it shows is the stdout of an `acp ... --json` command, and everything it does is an `acp` command. If a screen needs a fact the CLI cannot print, the CLI gets it first (with tests), so scripts, the band and the dashboard share one implementation.
+
+**Packages (front ends; import foundation only).**
+
+- `internal/dashserver`: the HTTP server. `Runner` (a seam with a real implementation that re-executes the running binary through `os.Executable`, and a test fake) runs one command and returns stdout, or streams a long-running one. Handlers are thin: check Host, Origin and token, run the command, copy stdout. No ledger, no config, no scheduler imports.
+- `web/` (at the repository root, beside `configs/`): `web/index.html` and `web/embed.go` (package `web`, `//go:embed index.html`, exports `Index() []byte`). The page is an asset, so it lives outside `internal/`, as `configs/default.yml` does. Plain JavaScript and inline SVG, no framework, no build step, no fonts, images or external request (the font stack falls back to the system font). Size budget: `index.html` at most 48 KB, and the whole dashboard (server plus page) adds at most 200 KB to the release binary; both are checked (T2 and T7). The server uses the standard library only, so no new dependency.
+- `internal/cli/cmd_dashboard.go`: `acp dashboard [--port N] [--listen ADDR] [--open]`. Prints the URL with the token. It is the only place that joins `dashserver` and `web`.
+- `internal/archtest` learns the two packages: backend packages never import `dashserver` or `web`; `dashserver` imports no backend package; `web` imports only `embed`.
+
+**Process model.** `acp dashboard` is one foreground process. It binds `127.0.0.1:PORT` (default `dashboard.port`, 6900; the flag wins). `--listen` accepts another address and prints a warning that the dashboard has no login beyond the token. It stops on Ctrl-C and stops every child it started (the streaming `acp watch --json`).
+
+**HTTP contract (the only endpoints).**
+
+- `GET /`: the page. No token needed.
+- `GET /api/state`: stdout of `acp state --json`: counts, tickets (with `activity` for live ones), quota pools, running agents, terminals, ruleset generation. Phase 2 adds `held` per ticket, `queue_paused`, and tokens and cost per ticket.
+- `GET /api/graph`: stdout of `acp graph --json`.
+- `GET /api/config`: stdout of `acp config show --effective --json`; `GET /api/config/keys`: stdout of `acp config keys --json` (phase 5).
+- `GET /api/tail?ticket=NAME`: stdout of `acp tail NAME --json` (phase 4).
+- `GET /api/events`: `text/event-stream`. Each line of `acp watch --json` is one `data:` event; a `: ping` comment every 15 seconds; the child is killed when the browser disconnects.
+- `POST /api/do` (phase 4): body `{"cmd": "stop|pause|resume|hold|release|priority|send|close|rework|queue-pause|queue-resume|config-set", "args": [...]}`. The server holds a fixed table from `cmd` to an argv template; it never runs a free-form command, and user text is passed after `--` as the CLI rules require. The response is the command's own `--json` output.
+- Every `/api` request needs header `X-ACP-Token`; Host must be `127.0.0.1:PORT` or `localhost:PORT`; Origin, when present, must equal `http://<Host>`; no CORS headers. Anything else is 403. A failing command is 502 with `{"error": first line of stderr, "exit_code": N}`. Text from tickets and terminals is already cleaned by the CLI (`safe()`); the page still inserts it with `textContent`, never `innerHTML`.
+
+**CLI additions (phase 2; each tests first).**
+
+- Store and scheduler core: migration 8 adds `tickets.held` and a `control(key, value)` table; `Scheduler.Hold`, `Release`, `SetPriority`, `PauseQueue`, `ResumeQueue`; admission skips a held ticket (reason `held by owner`) and every queued ticket while the queue is paused (reason `queue paused`); running work is never touched; a held ticket whose prerequisite breaks still goes Stale.
+- `acp pause TICKET... | --queue` and `acp resume TICKET... | --queue` (hold and release; `--json`); `acp queue [--json]` lists queued tickets in admission order with reason; `acp queue priority TICKET low|normal|high`.
+- `acp config keys --json` (key path with `<name>` placeholders for maps, kind, default, short doc from a constants table), `acp config get KEY [--json]`, `acp config show --effective --json`.
+- `acp tail TICKET [--lines N] [--json]`: the last N lines (default 40, at most 200) of the ticket's terminal, cleaned of control sequences; refuses a ticket that has no terminal.
+- `acp state --json` gains `held`, `queue_paused`, and (after the session join) `tokens` and `cost` per ticket.
+
+**Screen layout.** One window, six screens in a top bar; the state word plus a shape is always shown, colour is the second signal. Sizes: the board is at most 1280 px wide; below 860 px it becomes one column.
+
+```
+ ACP   Agents  Queue  Events  Graph  Progress  Config        12:41  127.0.0.1:6900  [Pause queue]
+ ------------------------------------------------------------------------------------------------
+  3 running   1 needs review   3 queued   1 blocked   cost --
+ +----------------------------------------------------------------------------------------------+
+ | Agent                | last hour (lane: state segments)                  | Now               |
+ | grok-session-usage   | ....====================================         | o Running  writing |
+ | pricing-config       | ======================+++++++++++++++++          | <> Needs review    |
+ | cost-column          | ====......xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx         | ^ Blocked          |
+ +----------------------------------------------------------------------------------------------+
+ +--------------------------------------+  +------------------------------------------------+
+ | pricing-config                       |  | Terminal (last 40 lines, cleaned)               |
+ | State, role, provider, scope, tokens |  | go test -race ./internal/config                 |
+ | Report                               |  | ok  acp/internal/config 0.41s                   |
+ | [Send] [Pause] [Force stop] [Accept] |  |                                                 |
+ +--------------------------------------+  +------------------------------------------------+
+```
+
+- Agents: the lane board above plus the detail panel for the selected row; actions are Send message, Pause (hold) or Resume, Force stop (asks to confirm, names the ticket), and Accept or Rework for a reported ticket.
+- Queue: queued tickets in admission order with their reason, Move up (priority), Hold or Release, Drop, and one Pause queue switch.
+- Events: newest first, filters All, State, Stalled, Quota; keeps the last 200.
+- Graph: dependency layers left to right as SVG boxes; outline is the state; click opens the agent.
+- Progress: counts by state; per provider the five-hour and seven-day bars with a tick at the weekly ceiling; tokens and cost per role when known.
+- Config: the form is generated from `config keys --json`; Validate runs `acp config validate` on the candidate and shows every error together; Save writes only after validation passes; routes, profiles, ceilings and pricing can be added or edited.
+
+**Design tokens (from the approved mock).** Paper `#E7ECE9`, panel `#F3F6F4`, ink `#17262B`, line `#C5D0CB`; states: running `#0E8A8C` (circle), needs review `#C58A12` (diamond), blocked `#B23B2A` (triangle), paused `#5A5FC4` (double bar), done `#6E808A` (square); dark theme swaps the same tokens. One grotesk family (Schibsted Grotesk) with tabular figures; monospace only inside terminal panes. Visible focus rings, `prefers-reduced-motion` respected, keyboard operation of every row and button.
+
+**Permissions.** The dashboard process acts as the operator. Commands that need the orchestrator role (stop, close, rework, send, hold, release, priority, queue pause) run through an explicit "act as orchestrator" switch in the header that enrolls the dashboard's process as an orchestrator for the run (AGENTS.md section 7, ADR 0015); it is off by default and the page says plainly which actions are unavailable while it is off.
+
 ## Verify pipeline and merging
 
 Releases: on every push to `master`, the `version` job of `release.yml` (1-core runner) reads the newest `## [X.Y.Z] - date` heading in `CHANGELOG.md` with `scripts/release-version.sh`. If `vX.Y.Z` is not tagged yet, it creates the tag through the REST API and the `release` job checks it out and runs GoReleaser and the provenance attestation in the same workflow; a version below the latest tag fails the job. A hand-pushed `v*` tag runs the same `release` job (ADR 0041).
