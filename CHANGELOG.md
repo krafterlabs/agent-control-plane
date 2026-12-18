@@ -4,6 +4,9 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
+### Added
+- CI runs `govulncheck` as a pinned module tool (`go tool govulncheck`), so the check is reproducible and needs no `@latest` download.
+
 ## [0.11.0] - 2026-12-17
 
 ### Added
