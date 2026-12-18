@@ -88,6 +88,7 @@ jobs:
         run: |
           stages="fmt vet check-generated tidy build vuln race cover scripts setup-dry-run"
           if [ "$GITHUB_EVENT_NAME" != pull_request ]; then stages="$stages cmd-race"; fi
+          # shellcheck disable=SC2086
           sh scripts/verify.sh $stages
       - if: steps.plan.outputs.release == 'true'
         uses: goreleaser/goreleaser-action@v7
