@@ -15,6 +15,8 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ### Added
 - `--json` on `acp report`, `acp close` and `acp rework`: prints the ticket, the action and the resulting state.
+### Added
+- `configs/example.yml` has a `grok` provider (generic adapter, runs `grok` headless with the brief file) and a `grok` profile; route a role to the `grok` profile to use it. Verified end to end with a docs ticket in a scratch ACP home.
 
 ## [0.11.0] - 2026-12-17
 

@@ -210,3 +210,25 @@ func TestDefaultRoutesUseLaunchableProfiles(t *testing.T) {
 }
 
 const TESTDATA = "../../testdata/internal/config"
+
+func TestExampleGrokProviderReadsTheBriefFromTheEnvironmentFile(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "..", "configs", "example.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := Parse(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, ok := r.Providers["grok"]
+	if !ok || p.Adapter != "generic" || len(p.Command) == 0 {
+		t.Fatalf("grok provider: %+v", p)
+	}
+	joined := strings.Join(p.Command, " ")
+	if !strings.Contains(joined, `--prompt-file "$ACP_BRIEF_FILE"`) || strings.Contains(joined, "--print") {
+		t.Errorf("command must pass the brief by file: %s", joined)
+	}
+	if r.Profiles["grok"].Provider != "grok" {
+		t.Errorf("profile grok: %+v", r.Profiles["grok"])
+	}
+}
