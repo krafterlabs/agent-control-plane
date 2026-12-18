@@ -601,6 +601,8 @@ Spike result (C0, 2026-12-19, Node 26, Vite 8, React 19, `@xyflow/react` 13, Tai
 
 Consequence: the binary grows more than the single file did; the budget is `web/dist` under 400 KB gzip and under 1.2 MB of binary growth, checked by a test, and the measured number is written here at the first build. Node and npm packages enter the repo, but only under `web/` and only as build tools; `npm ci` uses a lock file and `npm audit` runs in CI. ACP stays Go only for everything that runs on a user's machine (ADR 0022 is amended: no Node at run time, none to build the `acp` binary from a checkout that has `web/dist`).
 
+Update 2026-12-19: the first release with this stack (0.14.0) still serves the 0.13.0 page. It is `web/index.html` with the script moved to `web/public/assets/legacy.js`, because the policy has no inline script. The React app in `web/src` is built and tested but not the entry until C4 and C5 are done, so a release never replaces a working page with a placeholder.
+
 ## 0060 `acp setup` installs the Krafterlabs plugins from the skills marketplace
 
 Status: Accepted. Builds on [0058](#0058-the-claude-code-band-moves-to-the-skills-repo).
