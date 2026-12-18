@@ -52,11 +52,9 @@ const (
 	DASHBOARD_WANT_HOST_PREFIX = "127.0.0.1"
 	DASHBOARD_LOCALHOST        = "localhost"
 
-	DASHBOARD_DEFAULT_LISTEN      = "127.0.0.1"
-	DASHBOARD_WARN_NON_LOOPBACK   = "warning: the dashboard has no login besides its token; anyone who can reach ADDR and has the URL can control agents"
 	DASHBOARD_TOKEN_BYTES         = 16
 	DASHBOARD_ERR_PORT_IN_USE_FMT = "port %d is in use; pass --port or set dashboard.port"
 	DASHBOARD_ERR_PORT_RANGE_FMT  = "port %d outside 1..65535"
 	DASHBOARD_ERR_OPEN_BROWSER    = "could not open a browser; open the URL yourself"
-	DASHBOARD_USAGE               = "usage: acp dashboard [--port N] [--listen ADDR] [--open] [--json]"
+	DASHBOARD_USAGE               = "usage: acp dashboard [--port N] [--open] [--json]"
 )

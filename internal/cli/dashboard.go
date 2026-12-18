@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"flag"
 	"fmt"
 	"net"
 	"os"
@@ -12,7 +13,6 @@ import (
 	"os/signal"
 	"runtime"
 	"strconv"
-	"strings"
 	"syscall"
 
 	"acp/internal/app"
@@ -37,8 +37,10 @@ var (
 
 func cmdDashboard(ctx context.Context, args []string, io IO) (int, error) {
 	fs := newFlags("dashboard", io)
-	portFlag := fs.Int("port", -1, "TCP port (default from config)")
-	listen := fs.String("listen", constants.DASHBOARD_DEFAULT_LISTEN, "bind address")
+	portFlag := fs.Int("port", -1, "TCP port (default: dashboard.port, 6900)")
+	if f := fs.Lookup("port"); f != nil {
+		f.DefValue = ""
+	}
 	open := fs.Bool("open", false, "open the URL in a browser")
 	asJSON := fs.Bool("json", false, "JSON output")
 	if err := parse(fs, io, args); err != nil {
@@ -47,21 +49,22 @@ func cmdDashboard(ctx context.Context, args []string, io IO) (int, error) {
 	if fs.NArg() > 0 {
 		return ExitUsage, usageError{constants.DASHBOARD_USAGE}
 	}
-	a, err := app.Open(ctx, io.Getenv, app.Options{NoCreate: true})
+	portSet := false
+	fs.Visit(func(f *flag.Flag) { portSet = portSet || f.Name == "port" })
+	paths, err := app.ResolvePaths(io.Getenv)
 	if err != nil {
 		return ExitError, err
 	}
-	defer a.Close()
-	port := a.Rules.Dashboard.Port
-	if *portFlag >= 0 {
+	rules, err := app.ProvideRules(paths)
+	if err != nil {
+		return ExitError, err
+	}
+	port := rules.Dashboard.Port
+	if portSet {
 		port = *portFlag
 	}
 	if port < 1 || port > 65535 {
 		return ExitUsage, usageError{fmt.Sprintf(constants.DASHBOARD_ERR_PORT_RANGE_FMT, port)}
-	}
-	if !dashLoopback(*listen) {
-		warn := strings.ReplaceAll(constants.DASHBOARD_WARN_NON_LOOPBACK, "ADDR", *listen)
-		fmt.Fprintln(io.Err, warn)
 	}
 	token, err := dashNewToken()
 	if err != nil {
@@ -71,10 +74,11 @@ func cmdDashboard(ctx context.Context, args []string, io IO) (int, error) {
 	if err != nil {
 		return ExitError, err
 	}
-	cfg := types.DashConfig{Port: port, Token: token, Bind: *listen}
+	bind := constants.DASHBOARD_WANT_HOST_PREFIX
+	cfg := types.DashConfig{Port: port, Token: token}
 	runner := dashboardNewRunner(bin)
 	handler := dashserver.Handler(cfg, runner, dashboardPage())
-	addr := net.JoinHostPort(*listen, strconv.Itoa(port))
+	addr := net.JoinHostPort(bind, strconv.Itoa(port))
 	runCtx, stop := dashboardContext()
 	defer stop()
 	onListen := func(a net.Addr) {
@@ -84,7 +88,7 @@ func cmdDashboard(ctx context.Context, args []string, io IO) (int, error) {
 		}
 		url := fmt.Sprintf("http://%s:%d/?t=%s", constants.DASHBOARD_WANT_HOST_PREFIX, boundPort, token)
 		if *asJSON {
-			printJSON(io, map[string]any{"url": url, "port": boundPort, "listen": *listen})
+			printJSON(io, map[string]any{"url": url, "port": boundPort})
 		} else {
 			fmt.Fprintln(io.Out, url)
 		}
@@ -107,23 +111,6 @@ func dashNewToken() (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(b), nil
-}
-
-func dashLoopback(host string) bool {
-	if strings.EqualFold(host, constants.DASHBOARD_LOCALHOST) {
-		return true
-	}
-	ip := net.ParseIP(host)
-	if ip == nil {
-		return false
-	}
-	if ip.IsLoopback() {
-		return true
-	}
-	if v4 := ip.To4(); v4 != nil && v4[0] == 127 {
-		return true
-	}
-	return false
 }
 
 func dashAddrInUse(err error) bool {

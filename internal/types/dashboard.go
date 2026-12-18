@@ -13,5 +13,4 @@ type Runner interface {
 type DashConfig struct {
 	Port  int
 	Token string
-	Bind  string
 }
