@@ -5,45 +5,46 @@ on:
   pull_request:
     branches: [master]
     types: [opened, synchronize, reopened, ready_for_review]
-  push:
-    branches: [master]
-    paths-ignore:
-      - '**/*.md'
-      - 'docs/**'
-      - '.claude/**'
-      - 'LICENSE'
-      - '.github/CODEOWNERS'
-      - '.github/dependabot.yml'
+  schedule:
+    - cron: '17 3 * * *'
   workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
-  changes:
-    runs-on: ubuntu-slim
-    timeout-minutes: 2
-    outputs:
-      code: ${{ steps.filter.outputs.code }}
-      release: ${{ steps.filter.outputs.release }}
-      web: ${{ steps.filter.outputs.web }}
+  ci:
+    if: '!github.event.pull_request.draft'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - name: conflict-markers
+        run: |
+          if git grep -nE '^(<<<<<<<|>>>>>>>) ' -- '*.md' '*.mdc' '*.yml' '*.yaml' '*.go' '*.sh' '*.json'; then
+            echo "merge conflict markers are committed" >&2
+            exit 1
+          fi
       - uses: dorny/paths-filter@v4
+        if: github.event_name == 'pull_request'
         id: filter
         with:
           filters: |
             code:
               - '**'
-              - '!**/*.md'
+              - '!README.md'
+              - '!CHANGELOG.md'
+              - '!AGENTS.md'
+              - '!CLAUDE.md'
               - '!docs/**'
               - '!.claude/**'
+              - '!.cursor/**'
               - '!LICENSE'
               - '!.github/CODEOWNERS'
               - '!.github/dependabot.yml'
@@ -59,109 +60,85 @@ jobs:
               - 'web/**'
               - 'Makefile'
               - '.github/workflows/ci.yml'
+      - name: plan
+        id: plan
+        env:
+          CODE: ${{ steps.filter.outputs.code }}
+          RELEASE: ${{ steps.filter.outputs.release }}
+          WEB: ${{ steps.filter.outputs.web }}
+        run: |
+          all=false
+          [ "$GITHUB_EVENT_NAME" = pull_request ] || all=true
+          out() { if [ "$2" = true ] || [ "$all" = true ]; then echo "$1=true" >>"$GITHUB_OUTPUT"; fi; }
+          out code "$CODE"
+          out release "$RELEASE"
+          out web "$WEB"
 
-  test:
-    needs: changes
-    if: >-
-      !github.event.pull_request.draft &&
-      (needs.changes.outputs.code == 'true' || github.event_name == 'workflow_dispatch')
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
       - uses: actions/setup-go@v7
+        if: steps.plan.outputs.code == 'true'
         with:
           go-version-file: go.mod
           cache: true
           cache-dependency-path: go.sum
       - name: tmux
+        if: steps.plan.outputs.code == 'true'
         run: command -v tmux || { s=; [ "$(id -u)" = 0 ] || s=sudo; $s apt-get update -qq && $s apt-get install -y -qq tmux; }
-      - name: fmt
-        run: sh scripts/verify.sh fmt
-      - name: vet
-        run: sh scripts/verify.sh vet
-      - name: check-generated
-        run: sh scripts/verify.sh check-generated
-      - name: tidy
-        run: sh scripts/verify.sh tidy
-      - name: build
-        run: sh scripts/verify.sh build
-      - name: govulncheck
-        run: sh scripts/verify.sh vuln
-      - name: race
-        run: sh scripts/verify.sh race
-      - name: cover
-        run: sh scripts/verify.sh cover
-      - name: cmd-race
-        if: github.event_name != 'pull_request'
-        run: sh scripts/verify.sh cmd-race
-      - name: scripts
-        run: sh scripts/verify.sh scripts
-      - name: setup-dry-run
-        run: sh scripts/verify.sh setup-dry-run
-      - if: needs.changes.outputs.release == 'true' || github.event_name == 'workflow_dispatch'
+      - name: verify
+        if: steps.plan.outputs.code == 'true'
+        run: |
+          stages="fmt vet check-generated tidy build vuln race cover scripts setup-dry-run"
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then stages="$stages cmd-race"; fi
+          # shellcheck disable=SC2086
+          sh scripts/verify.sh $stages
+      - if: steps.plan.outputs.release == 'true'
         uses: goreleaser/goreleaser-action@v7
         with:
           version: "v2.20.6"
           install-only: true
       - name: goreleaser-check
-        if: needs.changes.outputs.release == 'true' || github.event_name == 'workflow_dispatch'
+        if: steps.plan.outputs.release == 'true'
         run: sh scripts/verify.sh goreleaser-check
       - name: goreleaser-snapshot
-        if: needs.changes.outputs.release == 'true' || github.event_name == 'workflow_dispatch'
+        if: steps.plan.outputs.release == 'true'
         run: sh scripts/verify.sh goreleaser-snapshot
-      - if: needs.changes.outputs.release == 'true' || github.event_name == 'workflow_dispatch'
+      - if: steps.plan.outputs.release == 'true'
         uses: raven-actions/actionlint@v2
-
-  web:
-    needs: changes
-    if: >-
-      !github.event.pull_request.draft &&
-      (needs.changes.outputs.web == 'true' || github.event_name == 'workflow_dispatch')
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
+        if: steps.plan.outputs.web == 'true'
         with:
           node-version-file: web/.nvmrc
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - run: npm --prefix web ci
-      - run: npm --prefix web run typecheck
-      - run: npm --prefix web test
-      - run: make web-check
-      - run: npm --prefix web audit --audit-level=high
+      - name: web
+        if: steps.plan.outputs.web == 'true'
+        run: |
+          npm --prefix web ci
+          npm --prefix web run typecheck
+          npm --prefix web test
+          make web-check
+          npm --prefix web audit --audit-level=high
 
   ci-ok:
     if: always()
-    needs: [changes, test, web]
-    runs-on: ubuntu-slim
-    timeout-minutes: 2
-    steps:
-      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
-        run: exit 1
-
-  approve:
-    needs: [ci-ok]
-    if: >-
-      !cancelled() &&
-      github.event_name == 'pull_request' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      !github.event.pull_request.draft &&
-      github.actor != 'dependabot[bot]' &&
-      needs.ci-ok.result == 'success'
+    needs: [ci]
     runs-on: ubuntu-slim
     timeout-minutes: 2
     permissions:
       pull-requests: write
       contents: read
     steps:
-      - env:
+      - name: verdict
+        if: needs.ci.result != 'success' && needs.ci.result != 'skipped'
+        run: exit 1
+      - name: approve
+        if: >-
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          !github.event.pull_request.draft &&
+          github.actor != 'dependabot[bot]' &&
+          needs.ci.result == 'success'
+        continue-on-error: true
+        env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           GH_REPO: ${{ github.repository }}

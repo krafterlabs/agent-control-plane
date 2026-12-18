@@ -38,13 +38,13 @@ func DesiredWithVersionOpts(binary []byte, version string, opt DesiredOpts, extr
 	done := map[string]bool{}
 	for _, h := range Hosts {
 		if !done[h.SkillsDir] {
-			if opt.OmitClaudeEmbeddedSkill && h.SkillsDir == ".claude/skills" {
-				done[h.SkillsDir] = true
-				continue
-			}
 			done[h.SkillsDir] = true
-			for _, p := range sortedKeys(skills) {
-				content := skills[p]
+			hostSkills := skills
+			if opt.OmitClaudeEmbeddedSkill && h.SkillsDir == ".claude/skills" {
+				hostSkills = nil
+			}
+			for _, p := range sortedKeys(hostSkills) {
+				content := hostSkills[p]
 				if version != "" && strings.HasSuffix(p, ".md") {
 					content = stampFrontmatter(content, version)
 				}

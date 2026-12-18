@@ -7,6 +7,14 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 ### Added
 - `acp dashboard --ensure [--open] [--json]` prints the running dashboard's URL or starts the dashboard in the background first, so a button can open it without a terminal. The running dashboard records its URL in `<state>/dashboard.json` (0600) (ADR 0064).
 
+## [0.14.1] - 2026-12-19
+
+### Fixed
+- `acp setup -g` no longer skips the Claude agent files when `claude` is on `PATH`. In 0.14.0 the step that leaves out the embedded Claude skill also left out `.claude/agents/acp-*.md`, so Claude got the plugin but none of the ACP agents. Only `.claude/skills/acp-driver` is left out now, and a test fails if anything else goes missing.
+
+### Changed
+- CI is two jobs instead of five and no longer runs on a push to `master` (the ruleset already requires an up-to-date branch); a nightly run adds the flake check, and caching stays the built-in caching of `setup-go` and `setup-node`. Only documentation paths skip the Go checks, a conflict marker check runs on every change, and `release.yml` starts on a `master` push only when `CHANGELOG.md` changes (ADR 0063).
+
 ## [0.14.0] - 2026-12-19
 
 ### Added

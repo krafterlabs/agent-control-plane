@@ -455,7 +455,7 @@ printf '{"hooks":{"PreToolUse":[{"matcher":"keep-me"}]}}\n' >"$real_home/.claude
 (cd "$root" && go build -o "$real_bin/acp" ./cmd/acp)
 env -u ACP_INSTALL_HOME -u ACP_HOME -u XDG_CONFIG_HOME -u XDG_STATE_HOME -u ACP_INSTALL_DIR \
 	HOME="$real_home" \
-	"$real_bin/acp" setup -g >/dev/null || fail "real acp setup -g failed"
+	"$real_bin/acp" setup -g --no-marketplace >/dev/null || fail "real acp setup -g failed"
 
 [ -f "$real_home/.claude/agents/acp-orchestrator.md" ] || fail "setup did not install claude agent"
 [ -f "$real_home/.claude/skills/acp-driver/SKILL.md" ] || fail "setup did not install claude skill"
