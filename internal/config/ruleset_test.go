@@ -210,3 +210,14 @@ func TestDefaultRoutesUseLaunchableProfiles(t *testing.T) {
 }
 
 const TESTDATA = "../../testdata/internal/config"
+
+func TestQuotaSourceMustBeKnown(t *testing.T) {
+	ok := "providers:\n  grok-impl: {adapter: generic, max_sessions: 1, quota_source: grok, command: [sh, -c, exit 0]}\n"
+	if r, err := Parse([]byte(ok)); err != nil || r.Providers["grok-impl"].QuotaSource != "grok" {
+		t.Fatalf("quota_source grok must parse: %v", err)
+	}
+	bad := "providers:\n  x: {adapter: generic, max_sessions: 1, quota_source: bogus, command: [sh]}\n"
+	if _, err := Parse([]byte(bad)); err == nil || !strings.Contains(err.Error(), "providers.x.quota_source") {
+		t.Fatalf("want a providers.x.quota_source error, got %v", err)
+	}
+}

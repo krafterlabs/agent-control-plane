@@ -63,6 +63,7 @@ type Provider struct {
 	OptIn           bool   `mapstructure:"opt_in"`
 	MaxSessions     int    `mapstructure:"max_sessions"`
 	QuotaCeilingPct int    `mapstructure:"quota_ceiling_pct"`
+	QuotaSource     string `mapstructure:"quota_source"`
 
 	Command []string `mapstructure:"command"`
 }

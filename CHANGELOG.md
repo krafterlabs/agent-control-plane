@@ -4,6 +4,9 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
+### Added
+- `providers.<name>.quota_source: grok` reads the plan's weekly usage from `grok usage --json` (shown in `acp quota`, used by the weekly ceiling), so Grok providers that run through the generic adapter have a weekly figure.
+
 ## [0.11.0] - 2026-12-17
 
 ### Added
