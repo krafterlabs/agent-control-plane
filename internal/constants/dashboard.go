@@ -63,9 +63,13 @@ const (
 	DASHBOARD_WANT_HOST_PREFIX = "127.0.0.1"
 	DASHBOARD_LOCALHOST        = "localhost"
 
-	DASHBOARD_TOKEN_BYTES         = 16
-	DASHBOARD_ERR_PORT_IN_USE_FMT = "port %d is in use; pass --port or set dashboard.port"
-	DASHBOARD_ERR_PORT_RANGE_FMT  = "port %d outside 1..65535"
-	DASHBOARD_ERR_OPEN_BROWSER    = "could not open a browser; open the URL yourself"
-	DASHBOARD_USAGE               = "usage: acp dashboard [--port N] [--open] [--json]"
+	DASHBOARD_TOKEN_BYTES           = 16
+	DASHBOARD_ERR_PORT_IN_USE_FMT   = "port %d is in use; pass --port or set dashboard.port"
+	DASHBOARD_ERR_PORT_RANGE_FMT    = "port %d outside 1..65535"
+	DASHBOARD_ERR_OPEN_BROWSER      = "could not open a browser; open the URL yourself"
+	DASHBOARD_USAGE                 = "usage: acp dashboard [--port N] [--open] [--json] [--ensure]"
+	DASHBOARD_STATE_FILE            = "dashboard.json"
+	DASHBOARD_ENSURE_POLL_INTERVAL  = 100 * time.Millisecond
+	DASHBOARD_ENSURE_POLL_TIMEOUT   = 5 * time.Second
+	DASHBOARD_ERR_DID_NOT_START_FMT = "dashboard did not start (port %d in use?)"
 )
