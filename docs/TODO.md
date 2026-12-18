@@ -132,7 +132,7 @@ The repository exists, a ruleset is active and releases are cut by merging a CHA
 
 ## ACP band
 
-Moved to the `skills` repo as the plugin `acp-band` ([ADR 0058](ADR.md#0058-the-claude-code-band-moves-to-the-skills-repo)). Its open items (check on a real Mac, click `ACP TUI` outside tmux, `claude plugin test` in CI, narrow terminals) are tracked there.
+Moved to the `skills` marketplace as the plugin `krafterlabs-core`, installed by `acp setup -g` ([ADR 0058](ADR.md#0058-the-claude-code-band-moves-to-the-skills-repo), [ADR 0060](ADR.md#0060-acp-setup-installs-the-krafterlabs-plugins-from-the-skills-marketplace)). Its open items (check on a real Mac, click `ACP TUI` outside tmux, `claude plugin test` in CI, narrow terminals) are tracked there.
 
 ## AI-native CLI (0.12.0)
 

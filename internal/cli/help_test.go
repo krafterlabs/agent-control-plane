@@ -99,8 +99,10 @@ func TestHelpListsFlagsWithDefaults(t *testing.T) {
 		t.Errorf("quota -h should offer only -json:\n%s", out)
 	}
 	_, out, _ = h.run("setup", "--help")
-	if !strings.Contains(out, "-g") {
-		t.Errorf("setup --help lacks -g:\n%s", out)
+	for _, want := range []string{"-g", "-no-marketplace"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("setup --help lacks %q:\n%s", want, out)
+		}
 	}
 }
 

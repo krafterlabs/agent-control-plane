@@ -10,6 +10,7 @@ import (
 	"acp/internal/app"
 	"acp/internal/constants"
 	"acp/internal/install"
+	"acp/internal/types"
 )
 
 func cmdSetup(ctx context.Context, args []string, io IO) (int, error) {
@@ -23,6 +24,7 @@ func cmdSetup(ctx context.Context, args []string, io IO) (int, error) {
 	global := fs.Bool("g", false, "install for every supported host in the home directory")
 	fs.BoolVar(global, "global", false, "same as -g")
 	bin := fs.String("binary", "", "executable to install (default: this one)")
+	noMarketplace := fs.Bool("no-marketplace", false, "skip Claude plugin marketplace install (with -g --apply)")
 	asJSON := fs.Bool("json", false, "JSON output")
 	if err := parse(fs, io, args); err != nil {
 		return ExitUsage, err
@@ -66,6 +68,7 @@ func cmdSetup(ctx context.Context, args []string, io IO) (int, error) {
 		}
 	}
 
+	scratchHomeRollback := *home != ""
 	if *rollback {
 		var target *int
 		if *gen != "" {
@@ -76,6 +79,15 @@ func cmdSetup(ctx context.Context, args []string, io IO) (int, error) {
 			target = &n
 		}
 		did, err := l.Rollback(target, *dry)
+		if *global && !scratchHomeRollback {
+			if *dry {
+				for _, line := range marketplaceRollbackDryLines() {
+					fmt.Fprintf(io.Out, "%s\n", line)
+				}
+			} else {
+				marketplaceRollback(ctx, io, false)
+			}
+		}
 		if *asJSON {
 			printJSON(io, map[string]any{"mode": "rollback", "home": l.Home, "changed": did})
 		} else {
@@ -139,12 +151,24 @@ func cmdSetup(ctx context.Context, args []string, io IO) (int, error) {
 			fmt.Fprintf(io.Out, "%s %s\n", label, a.Rel)
 		}
 	}
+	scratchHome := *home != ""
+	var marketplace types.MarketplaceSetup
+	if err == nil && *global && *apply {
+		marketplace = marketplaceApply(ctx, io, *noMarketplace, scratchHome)
+	}
+	if *global && *plan {
+		marketplacePrintPlanTail(io)
+	}
 	if *asJSON {
 		mode := "apply"
 		if *plan {
 			mode = "plan"
 		}
-		printJSON(io, map[string]any{"mode": mode, "home": l.Home, "changed": changed})
+		payload := map[string]any{"mode": mode, "home": l.Home, "changed": changed}
+		if *global && *apply {
+			payload["marketplace"] = marketplace
+		}
+		printJSON(io, payload)
 	}
 	if err != nil {
 		return ExitError, err

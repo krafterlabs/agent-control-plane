@@ -44,9 +44,9 @@ acp tui               # open the dashboard
 
 `acp setup -g` writes into your real home. Undo it with `acp setup -g --rollback`. Without `-g` or `--home DIR`, `--apply` refuses.
 
-### The Claude Code band
+### The Claude Code band and other plugins
 
-The band above the Claude Code prompt is no longer part of ACP. It moved to the `skills` repo as the plugin `acp-band`; install it with `claude plugin marketplace add krafterlabs/skills` and `claude plugin install acp-band@skills`. It only calls `acp state --json`, `acp quota status --json` and `acp tui`, so it works with any recent `acp`. Running `acp setup -g` after this release removes the copy an older setup put in `~/.claude/skills/acp-band` (a copy you edited is left and reported as a conflict).
+ACP does not ship a band. The Krafterlabs plugins live in the [skills](https://github.com/krafterlabs/skills) marketplace (`krafterlabs`), and `acp setup -g` installs them for you when the `claude` command is on your `PATH`: it runs `claude plugin marketplace add krafterlabs/skills`, then `claude plugin install krafterlabs-core@krafterlabs`. `krafterlabs-core` is the band above the Claude Code prompt (running agents, quota, a link to the dashboard at `http://127.0.0.1:6900`). If `claude` is missing or offline, setup still succeeds, prints the two commands to run by hand and exits 0. `--plan` shows the commands as `would run: ...`, `--no-marketplace` skips them, and `acp setup -g --rollback` uninstalls the plugin. A copy of the old embedded band in `~/.claude/skills/acp-band` is removed by the next `acp setup -g`.
 
 ## Commands
 
