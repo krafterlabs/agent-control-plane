@@ -308,7 +308,7 @@ Decision:
 - `install.sh` and `uninstall.sh` run everything from a `main` function called on the last line, so a download cut short by the network runs nothing (`scripts/test-truncation.sh`).
 - CI and release: `actions/checkout` runs with `persist-credentials: false`; the release job does not restore the Go cache (a cache written by another ref could reach a release build); GoReleaser is pinned to v2.20.6 instead of `~> v2`; CI runs the `cmd-race` and `setup-dry-run` stages so it matches `make verify`.
 
-Consequence: a convention named in AGENTS.md is now enforced, and adding a `.migrated` file opts a package into all of it. Actions stay pinned to major tags (0021): pinning to commit SHAs is recommended by GitHub's hardening guide and is listed for the owner in TODO.md, because resolving the SHAs needs read access outside this repository. A worker that daemonizes itself so that its parent becomes a session subreaper (for example `systemd --user`) could enroll that subreaper as an orchestrator; this is part of the heuristic identity limit of 0015 and is unverified on a desktop session.
+Consequence: a convention named in AGENTS.md is now enforced, and adding a `.migrated` file opts a package into all of it. Actions stay on major tags (0021) and are kept at the latest major: the owner decided on 2026-12-18 not to pin commit SHAs, accepting that a moved tag changes what CI runs (GitHub's hardening guide recommends SHAs). A worker that daemonizes itself so that its parent becomes a session subreaper (for example `systemd --user`) could enroll that subreaper as an orchestrator; this is part of the heuristic identity limit of 0015 and is unverified on a desktop session.
 
 ## 0036 Agent activity state and blocking launch
 

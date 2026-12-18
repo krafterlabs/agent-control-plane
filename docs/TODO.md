@@ -72,7 +72,7 @@ Plan, by rank (correctness and data loss, security, load, missing tests, speed, 
 
 Not fixed, with the reason and who unblocks it:
 
-- [ ] Pin third-party actions to commit SHAs (GitHub hardening guide). Resolving the SHAs needs read access to the action repositories, outside this session's scope. Owner, or an agent with that access.
+- [x] Third-party actions stay on current major tags, not commit SHAs (owner decision 2026-12-18; ADR 0035). Checked: checkout v7, setup-go v7, codecov v7, goreleaser v7, attest-build-provenance v4 are the latest majors.
 - [ ] A worker that double-forks so its parent becomes a session subreaper (`systemd --user`) might enroll that process as orchestrator. Heuristic identity limit (ADR 0015); needs a probe on a desktop Linux session. Owner.
 - [ ] `govulncheck` could not reach `vuln.go.dev` from this environment. Owner or CI (add a `govulncheck` step if wanted).
 - [ ] `uninstall.sh` refuses a relative `ACP_HOME` ("must be absolute") while `acp` makes it absolute. Refusing is safe (nothing is deleted); align if it bites. The XDG half is moot since ADR 0044: `XDG_*` only locates an old install, and both `acp` and `uninstall.sh` ignore a relative value. Any agent (Nice).
