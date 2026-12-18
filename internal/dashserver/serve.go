@@ -19,6 +19,9 @@ func Serve(ctx context.Context, addr string, h http.Handler, onListen func(net.A
 	srv := &http.Server{
 		Handler:           h,
 		ReadHeaderTimeout: constants.DASHBOARD_SERVE_READ_HEADER_TIMEOUT,
+		BaseContext: func(net.Listener) context.Context {
+			return ctx
+		},
 	}
 	errc := make(chan error, 1)
 	go func() {
