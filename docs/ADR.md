@@ -51,6 +51,18 @@ Every design decision in one place, compressed. Each entry has a number, title, 
 | [0043](#0043-claude-workers-can-read-their-brief-and-report) | Claude workers can read their brief; read-only workers can report | Accepted |
 | [0044](#0044-everything-acp-owns-lives-in-acp) | Everything ACP owns lives in `~/.acp` | Accepted |
 | [0045](#0045-acp-completion-installs-when-run-on-a-terminal) | `acp completion` installs when run on a terminal | Accepted |
+| [0046](#0046-the-dashboard-is-one-list-with-named-screens) | The dashboard is one list with named screens | Accepted |
+| [0047](#0047-quota-is-read-from-each-agent-tool) | Quota is read from each agent tool | Accepted |
+| [0048](#0048-maxsessions-counts-only-acp-workers) | max_sessions counts only ACP workers | Accepted |
+| [0049](#0049-the-graph-screen-shows-one-orchestrator-at-a-time) | The Graph screen shows one orchestrator at a time | Accepted |
+| [0050](#0050-graph-columns-id-prefixes-and-the-ready-state) | Graph columns, ID prefixes and the READY state | Accepted |
+| [0051](#0051-the-status-tab-shows-the-task-and-the-report) | The Status tab shows the task and the report | Accepted |
+| [0052](#0052-ticket-ids-are-internal-tickets-are-addressed-by-name) | Ticket IDs are internal; tickets are addressed by name | Accepted |
+| [0053](#0053-acp-state---json-reports-the-running-agents) | `acp state --json` reports the running agents | Accepted |
+| [0054](#0054-the-acp-band-ships-with-setup-as-a-claude-code-plugin) | The ACP band ships with setup as a Claude Code plugin | Accepted |
+| [0055](#0055-cost-per-agent-is-read-from-the-agents-own-session) | Cost per agent is read from the agent's own session | Accepted, partly built |
+| [0056](#0056-a-weekly-ceiling-per-model-routes-are-the-quality-of-service-model) | A weekly ceiling per model; routes are the quality-of-service model | Accepted |
+| [0057](#0057-a-local-web-dashboard-on-port-6900-replaces-the-tui-the-cli-is-its-only-api) | A local web dashboard on port 6900 replaces the TUI; the CLI is its only API | Proposed |
 
 ## 0001 Python core behind a backend adapter
 
@@ -539,3 +551,19 @@ Decision: `profiles.<name>.weekly_ceiling_pct` (0 to 100, 0 means none) skips th
 Quality of service is the routing that already exists, not a new layer: a role (`implementer`, `reviewer`, ...) has a route per size band (`small`, `normal`, `complex`), each route is an ordered list of profiles, and a profile names a provider, a model, an effort and an access level. The first profile that is eligible wins, so a route with several profiles is a fallback chain that moves to the next model when a model is at its weekly ceiling, its provider is disabled, full or at the general ceiling.
 
 Consequence: the config schema changed, so `Generation()` changed and the route goldens differ only in the generation line. Running work is not stopped when a reading crosses the ceiling; only new admissions are held. Stopping a running worker is `acp stop`. A vendor that caps one model separately (Opus) is not seen, because ACP has no per-model reading.
+
+## 0057 A local web dashboard on port 6900 replaces the TUI; the CLI is its only API
+
+Status: Proposed (2026-12-18). Supersedes 0004 and 0046 once the dashboard reaches parity; until then the TUI is frozen (bug fixes only, no new features).
+
+Decision: `acp dashboard [--port N] [--open]` serves one embedded `index.html` (plain JavaScript and SVG, no build step, fonts embedded) from the `acp` binary with `go:embed`. It listens on 127.0.0.1 only; the port is config key `dashboard.port` (default 6900) and the flag overrides it. A non-loopback bind needs `--listen` and prints a warning.
+
+The server never opens the SQLite ledger and holds no rules of its own. Every read and write re-executes `acp ... --json` (`state`, `status`, `graph`, `quota`, `config`, `stop`, `close`, `rework`, `send`, `launch`, and later `pause`, `resume`, `queue`, `tail`). `acp watch --json` is the event stream and the server relays it to the browser as server-sent events. When the dashboard needs something the CLI cannot say, the CLI gains it first, with tests, so the band, scripts and dashboard share one implementation.
+
+Screens: Agents (a lane per agent with state segments over time), Agent detail (metrics, report, terminal tail, force-stop, pause, message), Progress, Events, Graph, Queue (order, priority, hold, drop) and Config (a form built from a machine-readable key list, validate before save).
+
+Security: Host and Origin are checked on every request (DNS rebinding), every POST carries a random per-run token printed in the URL, there is no CORS, text from tickets and terminals is sanitised on the server as `safe()` does, and no secrets are returned. The dashboard acts as the operator; commands that need the orchestrator role go through an explicit "act as orchestrator" switch (ADR 0046, ADR 0015 and the role rules in AGENTS.md section 7 still hold).
+
+Pause: version 1 holds queued work (a ticket or the whole queue stays out of admission); pausing a running worker's process is not part of version 1 because a stopped pane process may hold a scope lease and a quota slot with no way to tell. Revisit with a measured design.
+
+Consequence: one new subcommand and one embedded file; no second data layer; the TUI package stays until parity, is marked deprecated, and is removed in a later release. Open risks: the CLI gaps (`pause`, `resume`, `queue`, `tail`, `config get --json`) must land first, and re-executing the binary per request is slower than reading the store directly (accepted: the state call is one process and the browser gets pushed events, not polls).
