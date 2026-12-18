@@ -48,8 +48,8 @@ func (r *Ruleset) Route(in RouteInput) (Explanation, error) {
 		case in.Live[prof.Provider] >= prov.MaxSessions:
 			c.Skip = fmt.Sprintf("waiting for a free slot (%d/%d %s workers running)", in.Live[prof.Provider], prov.MaxSessions, prof.Provider)
 		default:
-			if week, known := in.Weekly[prof.Provider]; known && prov.AtWeeklyCeiling(week) {
-				c.Skip = fmt.Sprintf("weekly quota %d%% at or above ceiling %d%%", week, prov.WeeklyCeilingPct)
+			if week, known := in.Weekly[prof.Provider]; known && prof.AtWeeklyCeiling(week) {
+				c.Skip = fmt.Sprintf("weekly quota %d%% at or above ceiling %d%%", week, prof.WeeklyCeilingPct)
 			} else if used, known := in.Quota[prof.Provider]; !known {
 				c.Note = "quota Unknown"
 			} else if prov.AtCeiling(used) {

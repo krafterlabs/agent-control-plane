@@ -59,22 +59,22 @@ type Scoring struct {
 }
 
 type Provider struct {
-	Adapter          string `mapstructure:"adapter"`
-	Enabled          *bool  `mapstructure:"enabled"`
-	OptIn            bool   `mapstructure:"opt_in"`
-	MaxSessions      int    `mapstructure:"max_sessions"`
-	QuotaCeilingPct  int    `mapstructure:"quota_ceiling_pct"`
-	WeeklyCeilingPct int    `mapstructure:"weekly_ceiling_pct"`
+	Adapter         string `mapstructure:"adapter"`
+	Enabled         *bool  `mapstructure:"enabled"`
+	OptIn           bool   `mapstructure:"opt_in"`
+	MaxSessions     int    `mapstructure:"max_sessions"`
+	QuotaCeilingPct int    `mapstructure:"quota_ceiling_pct"`
 
 	Command []string `mapstructure:"command"`
 }
 
 type Profile struct {
-	Provider string `mapstructure:"provider"`
-	Model    string `mapstructure:"model"`
-	ModelRef string `mapstructure:"model_ref"`
-	Effort   string `mapstructure:"effort"`
-	Access   string `mapstructure:"access"`
+	Provider         string `mapstructure:"provider"`
+	Model            string `mapstructure:"model"`
+	ModelRef         string `mapstructure:"model_ref"`
+	Effort           string `mapstructure:"effort"`
+	Access           string `mapstructure:"access"`
+	WeeklyCeilingPct int    `mapstructure:"weekly_ceiling_pct"`
 }
 
 type Native struct {

@@ -2,6 +2,6 @@ role implementer
 scores scope=2 uncertainty=1 impact=1 coordination=1 total=5
 band normal
 rule routes.implementer.normal
-generation 9a174f803ab6
+generation bf0b974d17fc
 1. balanced eligible (quota Unknown)
 result balanced

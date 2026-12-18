@@ -211,33 +211,41 @@ func TestDefaultRoutesUseLaunchableProfiles(t *testing.T) {
 
 const TESTDATA = "../../testdata/internal/config"
 
-func TestWeeklyCeilingSkipsAProviderOnlyOnTheWeeklyPool(t *testing.T) {
-	r, err := Parse([]byte("providers:\n  claude: {adapter: claude, max_sessions: 3, quota_ceiling_pct: 90, weekly_ceiling_pct: 70}\n"))
+func TestWeeklyCeilingBelongsToTheModelNotTheProvider(t *testing.T) {
+	r, err := Parse([]byte(`providers:
+  claude: {adapter: claude, max_sessions: 3, quota_ceiling_pct: 90}
+profiles:
+  big: {provider: claude, model: opus, effort: medium, access: scoped_write, weekly_ceiling_pct: 70}
+  small: {provider: claude, model: haiku, effort: low, access: scoped_write}
+routes:
+  implementer: {small: [big, small], normal: [big, small], complex: [big, small]}
+`))
 	if err != nil {
 		t.Fatal(err)
 	}
 	in := RouteInput{Role: "implementer", Scores: sc(2, 1, 1, 0), Quota: map[string]int{"claude": 74}}
 
 	in.Weekly = map[string]int{"claude": 69}
-	if ex, err := r.Route(in); err != nil || ex.Chosen != "balanced" {
-		t.Fatalf("below weekly ceiling: %+v %v", ex, err)
+	if ex, err := r.Route(in); err != nil || ex.Chosen != "big" {
+		t.Fatalf("below the model's weekly ceiling: %+v %v", ex, err)
 	}
 	in.Weekly = map[string]int{"claude": 70}
 	ex, err := r.Route(in)
-	if err != nil || ex.Chosen != "" {
-		t.Fatalf("at weekly ceiling must skip: %+v %v", ex, err)
+	if err != nil || ex.Chosen != "small" {
+		t.Fatalf("at the ceiling the route must fall back to the next model: %+v %v", ex, err)
 	}
 	if got := ex.Candidates[0].Skip; !strings.Contains(got, "weekly quota 70% at or above ceiling 70%") {
 		t.Errorf("skip reason %q", got)
 	}
 	in.Weekly = nil
-	if ex, err := r.Route(in); err != nil || ex.Chosen != "balanced" {
+	if ex, err := r.Route(in); err != nil || ex.Chosen != "big" {
 		t.Fatalf("unknown weekly reading must not skip: %+v %v", ex, err)
 	}
 }
 
 func TestWeeklyCeilingMustBeAPercent(t *testing.T) {
-	if _, err := Parse([]byte("providers:\n  claude: {adapter: claude, max_sessions: 1, weekly_ceiling_pct: 101}\n")); err == nil || !strings.Contains(err.Error(), "weekly_ceiling_pct") {
-		t.Fatalf("want a weekly_ceiling_pct error, got %v", err)
+	_, err := Parse([]byte("profiles:\n  deep: {provider: claude, model: opus, effort: medium, access: scoped_write, weekly_ceiling_pct: 101}\n"))
+	if err == nil || !strings.Contains(err.Error(), "profiles.deep.weekly_ceiling_pct") {
+		t.Fatalf("want a profiles.deep.weekly_ceiling_pct error, got %v", err)
 	}
 }

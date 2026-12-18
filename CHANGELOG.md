@@ -5,7 +5,7 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 ## [Unreleased]
 
 ### Added
-- `providers.<name>.weekly_ceiling_pct` holds new work for a provider once its weekly quota reaches it (default 70 for claude and codex; the five-hour ceiling stays 90). Shown in `acp launch --preview` and as the queued reason.
+- `profiles.<name>.weekly_ceiling_pct` holds new work for a model once its provider's weekly quota reaches it (default 70 on the Claude profiles; the provider ceiling stays 90). The route moves to the next model. Shown in `acp launch --preview` and as the queued reason.
 
 ## [0.11.0] - 2026-12-17
 

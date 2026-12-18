@@ -902,7 +902,7 @@ func TestNamesAreSlugsAndStayUnique(t *testing.T) {
 	}
 }
 
-func TestWeeklyCeilingHoldsAdmissionBelowTheGeneralCeiling(t *testing.T) {
+func TestWeeklyCeilingOfTheModelHoldsAdmission(t *testing.T) {
 	e := newEnv(t)
 	e.s.Store.Tx(ctx, func(tx *store.Tx) error {
 		if err := tx.PutQuota("claude", "five_hour", 10, e.clk.Add(-time.Minute), e.clk.Add(time.Hour)); err != nil {
