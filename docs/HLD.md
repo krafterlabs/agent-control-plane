@@ -235,6 +235,8 @@ Status: the read-only version is built (`acp dashboard`: Agents, Queue, Events, 
 
 **Page stack (ADR 0059).** `web/src` is a Vite app (React, TypeScript, Tailwind v4, shadcn/ui, React Flow); `web/dist` is built output, committed and embedded. The server serves `index.html` and `/assets/*` from it. Design reference: https://claude.ai/artifact/N8kvqwmgXVNongtvGUhRPX.
 
+**Background start (ADR 0064).** A foreground `acp dashboard` writes `<state>/dashboard.json` (`pid`, `port`, `url` with the token; file 0600 in a 0700 folder) once it listens and removes it on exit. `acp dashboard --ensure` reads it: if the pid is alive and the page answers, it prints that URL and starts nothing; otherwise it starts the same executable detached (own session, no terminal, the worker environment names removed), waits up to 5 seconds for the file, and prints the URL. The Claude Code band's Dashboard button runs `acp dashboard --ensure --open`.
+
 **Process model.** `acp dashboard` is one foreground process. It binds `127.0.0.1:PORT` (default `dashboard.port`, 6900; the flag wins). There is no way to bind another address: the dashboard is local only by decision (a request on any other Host is refused anyway). It stops on Ctrl-C: open event streams are cancelled with the server, which kills the `acp watch --json` children. `acp watch` exits when every ticket has settled, so the server restarts it after 5 seconds on the same open stream; a fresh child replays a `new` event per ticket, which the page ignores for tickets it already knows.
 
 **HTTP contract (the only endpoints).**
@@ -523,11 +525,12 @@ Display current non-expired provider quota readings.
 
 Serve the local web dashboard (ADR 0057) until Ctrl-C. The URL, with a fresh random token, is printed once the port is bound.
 
-- **Usage**: `acp dashboard [--port N] [--open] [--json]`
+- **Usage**: `acp dashboard [--port N] [--open] [--json] [--ensure]`
 - **Flags**:
   - `--port` (`int`, default from `dashboard.port`, which defaults to 6900): TCP port, 1 to 65535.
   - `--open` (`bool`, default `false`): open the URL with `xdg-open` (Linux) or `open` (macOS).
-  - `--json` (`bool`, default `false`): print `{"url", "port"}`.
+  - `--json` (`bool`, default `false`): print `{"url", "port"}` (with `--ensure`: `{"url", "port", "started"}`).
+  - `--ensure` (`bool`, default `false`): print the running dashboard's URL, or start one in the background first (ADR 0064). Combines with `--port`, `--open` and `--json`.
 - **Required arguments**: none.
 - **Exit codes**: `0` stopped by Ctrl-C or SIGTERM; `1` port in use, config or store error; `2` invalid flag or port outside 1 to 65535.
 - **Who may run it**: anyone; this version only reads.

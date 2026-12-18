@@ -84,7 +84,7 @@ Exit codes: 0 ok, 1 refused or failed (do not retry blindly), 2 bad usage, 3 que
 
 ## Web dashboard
 
-`acp dashboard --open` serves a local page on `http://127.0.0.1:6900` (`--port` or `dashboard.port` changes it) and prints the URL with a per-run token. It is read-only and local: it binds to loopback, checks Host and Origin, needs the token, and shows only what `acp ... --json` returns. The page is being rebuilt as a React app (ADR 0059); the terminal dashboard (`acp tui`, press `?` for keys) is frozen until the web one has actions (ADR 0057).
+`acp dashboard --open` serves a local page on `http://127.0.0.1:6900` (`--port` or `dashboard.port` changes it) and prints the URL with a per-run token. `acp dashboard --ensure --open` starts it in the background if it is not already running and opens it (the Claude Code band's Dashboard button does this). It is read-only and local: it binds to loopback, checks Host and Origin, needs the token, and shows only what `acp ... --json` returns. The page is being rebuilt as a React app (ADR 0059); the terminal dashboard (`acp tui`, press `?` for keys) is frozen until the web one has actions (ADR 0057).
 
 ## Configuration
 

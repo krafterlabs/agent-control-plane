@@ -68,6 +68,7 @@ Every design decision in one place, compressed. Each entry has a number, title, 
 | [0060](#0060-acp-setup-installs-the-krafterlabs-plugins-from-the-skills-marketplace) | `acp setup` installs the Krafterlabs plugins from the skills marketplace | Accepted |
 | [0061](#0061-the-codecov-upload-is-removed-the-coverage-floor-stays) | The Codecov upload is removed; the coverage floor stays | Accepted |
 | [0062](#0062-for-claude-the-acp-driver-skill-comes-from-the-marketplace) | For Claude, the acp-driver skill comes from the marketplace | Accepted |
+| [0064](#0064-acp-dashboard---ensure-starts-the-dashboard-in-the-background) | `acp dashboard --ensure` starts the dashboard in the background | Accepted |
 
 ## 0001 Python core behind a backend adapter
 
@@ -632,3 +633,13 @@ Decision: the `skills` marketplace has a plugin `acp` that carries the `acp-driv
 Why: the marketplace already installs, versions, updates and removes plugins for Claude, so a second copy that `acp setup` also writes would drift. Claude is the one host that has such a marketplace today.
 
 Consequence: the skill text exists twice, in `internal/install/assets/skills/acp-driver` and in `plugins/acp` of the skills repo; a change goes to both (the plugin README says so). The Setup screen and `acp doctor` treat Claude as set up when its agent files are present, since the skill file is gone.
+
+## 0064 `acp dashboard --ensure` starts the dashboard in the background
+
+Status: Accepted. Amends [0057](#0057-a-local-web-dashboard-on-port-6900-replaces-the-tui-the-cli-is-its-only-api).
+
+Decision: the dashboard writes `<state>/dashboard.json` (`pid`, `port`, `url`; 0600 in a 0700 folder) while it runs. `acp dashboard --ensure [--open] [--json]` prints that URL when the process is alive and the page answers, and otherwise starts a detached `acp dashboard` (own session, no terminal, worker environment names removed), waits up to 5 seconds for the file and prints the URL. The band's Dashboard button calls it.
+
+Why: the button opened `http://localhost:6900` with no token and nothing started the server, so it showed a dead page until the user ran `acp dashboard` by hand. The token is per run, so only the process that started the server can know it; the state file is how a later command finds it.
+
+Consequence: the token is in a user-only file for as long as the dashboard runs, which is the same exposure as the process environment of a local user and no more. The dashboard is not stopped by `acp setup` or by the band; it stops with `kill PID` or when the machine restarts (a stale file is replaced on the next `--ensure`). `--ensure` never uses a shell; the executable is the running `acp`. Old `acp` versions have no `--ensure`; the band then falls back to opening the address and shows a hint.
