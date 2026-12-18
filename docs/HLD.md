@@ -233,6 +233,8 @@ Status: the read-only version is built (`acp dashboard`: Agents, Queue, Events, 
 - `internal/cli/dashboard.go`: `acp dashboard [--port N] [--open] [--json]`. Prints the URL with the token. It is the only place that joins `dashserver` and `web`.
 - `internal/archtest` learns the two packages: backend packages never import `dashserver` or `web`; `dashserver` imports no backend package; `web` imports only `embed`.
 
+**Page stack (ADR 0059).** `web/src` is a Vite app (React, TypeScript, Tailwind v4, shadcn/ui, React Flow); `web/dist` is built output, committed and embedded. The server serves `index.html` and `/assets/*` from it. Design reference: https://claude.ai/artifact/N8kvqwmgXVNongtvGUhRPX.
+
 **Process model.** `acp dashboard` is one foreground process. It binds `127.0.0.1:PORT` (default `dashboard.port`, 6900; the flag wins). There is no way to bind another address: the dashboard is local only by decision (a request on any other Host is refused anyway). It stops on Ctrl-C: open event streams are cancelled with the server, which kills the `acp watch --json` children. `acp watch` exits when every ticket has settled, so the server restarts it after 5 seconds on the same open stream; a fresh child replays a `new` event per ticket, which the page ignores for tickets it already knows.
 
 **HTTP contract (the only endpoints).**

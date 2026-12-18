@@ -202,3 +202,16 @@ Small follow-ups on the built version: the page keeps its state history only sin
 Not in version 1: freezing a running worker's process (a stopped process keeps its scope lease and quota slot with no way to tell), remote or multi-user access, authentication beyond the per-run token, editing `config.yml` comments (writes are `config set`, which drops comments).
 
 How workers are run (lessons from this repository, 2026-12-18): the orchestrator writes one brief per ticket; headless Grok (`composer-2.5`) ends its whole run at the first command its allow rules refuse, so every brief starts with the same top block (first command `acp role driver`; never `cd`; no `&&`, `;`, `|` or `2>&1`; one command per call; allowed commands listed) and ends with `acp report --evidence`. The orchestrator reads every diff, runs `gofmt -l`, `go test -race` for the touched packages and `make test`, sends findings back as a feedback brief, and opens the pull request only after the checks pass.
+
+## Web console (ADR 0059, started 2026-12-19)
+
+Design reference (interactive, sample data only): https://claude.ai/artifact/N8kvqwmgXVNongtvGUhRPX. Rebuilds the read-only dashboard of 0.13.0 with the same server and the same four routes; no new backend feature. Each ticket is test first.
+
+- [x] **C0 stack-spike** (151 KB gzip JS, 4 KB gzip CSS for React, React Flow and Tailwind alone; see ADR 0059): scaffold `web/` with Vite, React, TypeScript strict, Tailwind v4, shadcn/ui and `@xyflow/react`; build a page with one canvas and one shadcn component; record gzip size and the binary growth in ADR 0059. Gate: `web/dist` under 400 KB gzip.
+- [ ] **C1 scaffold**: `web/` project files, lock file, `make web` (build) and `make web-check` (rebuild and diff `web/dist`), CI job, `web/embed.go` embeds `dist`, `dashserver` serves `/assets/*` and the new CSP, tests for both, `.claude/rules/web.md` and AGENTS.md updated.
+- [ ] **C2 tokens-shell**: Tailwind theme tokens from the concept (light, dark, system), density switch, app shell (rail, top bar, status pills), command palette.
+- [ ] **C3 data-layer**: typed client for `/api/state`, `/api/graph`, `/api/events` (token from the URL, then removed from the address bar), SSE with backoff and the replay filter, fixtures in `testdata/web`.
+- [ ] **C4 overview**: bento tiles (right now, needs attention, live agents with sorting and show more, quota, cost, queue, events, steps), tile reorder by handle.
+- [ ] **C5 pipeline**: React Flow canvas, time-scaled and dependency layouts, lanes by role or provider with fold, minimap, filters, scroll to pan and Ctrl or pinch to zoom, animated fit, step drawer with history, steps table.
+- [ ] **C6 polish-release**: keyboard and screen reader pass, reduced motion, contrast check of both themes, docs (README, HLD, ADR size number), release 0.14.0.
+Order: C0, then C1, then C2 and C3, then C4 and C5 in parallel, then C6.
