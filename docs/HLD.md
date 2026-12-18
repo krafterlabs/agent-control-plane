@@ -251,6 +251,8 @@ Flags may appear before or after positional arguments on commands that use the f
 | `acp close` | | Accept, fail, or drop a ticket and run a scheduler pass | Orchestrator (ticket owner) |
 | `acp rework` | | Bump ticket generation, requeue it, and update dependents | Orchestrator (ticket owner) |
 | `acp send` | | Queue one line for a running worker; delivered at its next idle turn | Orchestrator (ticket owner) |
+| `acp stop` | | Force-stop queued or live tickets you own: kills the worker and drops the ticket | Orchestrator (ticket owner) |
+| `acp watch` | | Monitor tickets and print an event per change | Anyone |
 | `acp quota` | `acp quota status` | Display current non-expired provider quota readings | Anyone (operator, orchestrator, driver, worker) |
 | `acp tui` | | Open the interactive dashboard | Operator (interactive terminal) |
 | `acp doctor` | | Check config, ledger, terminal host, providers, roles, tmux, and PATH | Anyone (operator, orchestrator, driver) |
@@ -332,6 +334,7 @@ Record work completion and verification evidence for a ticket owned by the calli
 - **Usage**: `acp report --evidence TEXT [TICKET]`
 - **Flags**:
   - `--evidence` (`string`, default `""`, required): non-whitespace summary of what was done and how it was verified.
+  - `--json` (`bool`, default `false`): print `{"ticket":ID,"action":"report","state":STATE}` (next release).
 - **Required arguments**: `--evidence` is required; `TICKET` is required as a positional argument unless `$ACP_TICKET` is set and no positional argument is passed.
 - **Exit codes**: `0` reported; `1` unknown caller, caller is not the ticket's worker session (`run-<TICKET>`), invalid state transition, or store/config error; `2` missing `TICKET` (and `$ACP_TICKET` unset), >1 positional arg, missing/blank `--evidence`, or invalid flag.
 - **Who may run it**: the worker (`driver`) owning the active session for `TICKET`.
@@ -349,6 +352,7 @@ Accept, fail, or drop a ticket as its owning orchestrator and run one scheduler 
   - `--failed` (`bool`, default `false`): close the ticket as `failed` (mutually exclusive with `--dropped`).
   - `--dropped` (`bool`, default `false`): close the ticket as `dropped` (mutually exclusive with `--failed`).
   - `--reason` (`string`, default `""`): reason text (required non-whitespace when `--failed` or `--dropped` is set).
+  - `--json` (`bool`, default `false`): print `{"ticket":ID,"action":"close","state":STATE}` (next release).
 - **Required arguments**: `TICKET` is required as a positional argument unless `$ACP_TICKET` is set and no positional argument is passed.
 - **Exit codes**: `0` closed and ticked; `1` caller not `orchestrator`, caller does not own the ticket, missing reason for `--failed`/`--dropped`, invalid state transition, or store/kill/tick error; `2` missing `TICKET`, >1 positional arg, `--failed` and `--dropped` both set, or invalid flag.
 - **Who may run it**: enrolled `orchestrator` that owns the ticket.
@@ -373,12 +377,55 @@ Queue one line of text for a running worker and deliver it at the worker's next 
   acp send parser use the v2 client, not v1
   ```
 
+### `acp stop`
+
+Force-stop queued or live tickets you own: kills the worker and drops the ticket.
+
+- **Usage**: `acp stop [--json] --reason TEXT (TICKET... | --all)`
+- **Flags**:
+  - `--reason` (`string`, required): reason text for the stop.
+  - `--all` (`bool`, default `false`): every `queued`, `reserved`, `running`, `reported`, `blocked` or `uncertain` ticket the caller owns.
+  - `--json` (`bool`, default `false`): print `{"stopped":[{"ticket":ID,"name":NAME}],"skipped":[{"ticket":ID,"reason":TEXT}]}`.
+- **Behaviour**:
+  - Orchestrator only; each ticket is dropped through the scheduler's close path, which verifies the terminal's identity before killing it.
+  - Tickets owned by someone else are skipped with reason `"not owned"`, never touched.
+  - Text output is one line per ticket: `stopped NAME`.
+- **Exit codes**: `0` stopped (including when nothing was stopped); `1` any per-ticket error; `2` missing `--reason`, no ticket and no `--all`, or `--all` together with tickets.
+- **Who may run it**: enrolled `orchestrator` (ticket owner).
+- **Example**:
+  ```
+  acp stop --reason "abort duplicate run" parser
+  ```
+
+### `acp watch`
+
+Monitor tickets and print an event per change.
+
+- **Usage**: `acp watch [--json] [--interval 5s] [--stall 10m] [--timeout D] [TICKET...]`
+- **Flags**:
+  - `--json` (`bool`, default `false`): one JSON object per line `{"time","ticket","name","kind","from","to"}`.
+  - `--interval` (`duration`, default `5s`): how often the ledger is read.
+  - `--stall` (`duration`, default `10m`): a Running ticket that keeps one activity longer than this gets one `stalled` event.
+  - `--timeout` (`duration`, unset): stop after this long while a watched ticket is still live; exit `3` if one is queued or reserved, otherwise `1`.
+- **Event kinds**: `state`, `activity`, `new`, `stalled`, `done`.
+- **Behaviour**:
+  - Read-only; never writes the ledger or kills anything.
+  - The first read prints each watched ticket's current state.
+  - With no `TICKET`, watches every ticket that is not `closed` or `dropped`.
+- **Exit codes**: `0` every watched ticket is settled (`closed`, `dropped`, `failed`, `reported`, `blocked` or `stale`); `1` errors, or `--timeout` elapsed with only running tickets; `2` non-positive durations; `3` `--timeout` elapsed while a watched ticket is still queued or reserved.
+- **Who may run it**: anyone.
+- **Example**:
+  ```
+  acp watch --interval 5s --stall 10m
+  ```
+
 ### `acp rework`
 
 Bump a ticket's generation, requeue it for another attempt, mark or block dependents, and run one scheduler pass.
 
 - **Usage**: `acp rework [TICKET]`
-- **Flags**: none.
+- **Flags**:
+  - `--json` (`bool`, default `false`): print `{"ticket":ID,"action":"rework","state":STATE}` (next release).
 - **Required arguments**: `TICKET` is required as a positional argument unless `$ACP_TICKET` is set and no positional argument is passed.
 - **Exit codes**: `0` requeued and ticked; `1` caller not `orchestrator`, caller does not own the ticket, ticket not found, ticket not in `closed`, `failed`, or `stale` state, a dependent is `reserved`, or store/tick error; `2` missing `TICKET`, >1 positional arg, or invalid flag.
 - **Who may run it**: enrolled `orchestrator` that owns the ticket.
@@ -475,6 +522,7 @@ Preview, install, or roll back the `acp` binary, built-in and custom roles, the 
   - `--generation` (`string`, default `""`): with `--rollback`, non-negative integer generation to restore (`0` removes everything ACP manages).
   - `--home` (`string`, default `""`): scratch home directory instead of the real home.
   - `--binary` (`string`, default `""`): executable path to install as `.local/bin/acp` (default: current `acp` executable).
+  - `--json` (`bool`, default `false`): print `{"mode":"plan"|"apply"|"rollback","home":DIR,"changed":[...]}` (next release).
 - **Required arguments**: none positional; `-g` or `--home` is required for `--apply` and non-dry `--rollback`.
 - **Exit codes**: `0` completed without `--plan` conflicts; `1` apply or rollback without `-g` or `--home`, `--plan` detected conflicts, invalid custom role file, or I/O/install error; `2` more than one mode, `-g` with `--home`, non-integer or negative `--generation`, or invalid flag.
 - **Who may run it**: operator. Agents never run `-g` against the real home unless the owner asks.
@@ -523,7 +571,7 @@ Ingest a host subagent or advisor hook JSON payload from stdin, or a managed wor
 
 ### `acp help`
 
-Print the grouped top-level summary, or the help block of one command.
+Print the grouped top-level summary, or the help block of one command. `acp help --json` prints every command (name, group, description, usage, example) and the exit codes as JSON (next release).
 
 - **Usage**: `acp help [COMMAND]`
 - **Flags**: none.
