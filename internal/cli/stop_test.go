@@ -13,7 +13,7 @@ import (
 func TestStopStalesDependentAfterPrerequisite(t *testing.T) {
 	h := newHarness(t)
 	h.run("role", "orchestrator")
-	launchNamed(t, h, "live", "live.go")
+	launchStopTarget(t, h, "live", "live.go")
 	if code, out, errs := h.run("launch", "implementer", "--name", "later", "--after", "live", "--paths", "later.go", "--text", "wait"); code != ExitOK && code != ExitQueued {
 		t.Fatalf("launch later: %d %q %q", code, out, errs)
 	}
@@ -35,7 +35,7 @@ func TestStopOneRunningTicket(t *testing.T) {
 	if code, _, errs := h.run("launch", "implementer", "--name", "parser", "--paths", "a.go", "--text", "do it"); code != ExitOK {
 		t.Fatalf("launch %d %q", code, errs)
 	}
-	tk := runningTicket(t, h)
+	tk := onlyRunningTicket(t, h)
 	code, out, errs := h.run("stop", "--reason", "superseded", tk.Brief.Name)
 	if code != ExitOK || out != "stopped "+tk.Brief.Name+"\n" || errs != "" {
 		t.Fatalf("stop %d %q %q", code, out, errs)
@@ -49,7 +49,7 @@ func TestStopAllStopsOnlyOwnLiveTickets(t *testing.T) {
 	h := newHarness(t)
 	writeConfig(t, h.home, strings.Replace(testRules, "max_sessions: 2", "max_sessions: 4", 1))
 	h.run("role", "orchestrator")
-	launchNamed(t, h, "done", "done.go")
+	launchStopTarget(t, h, "done", "done.go")
 	doneID := ticketByName(t, h, "done").ID
 	if err := ledger(t, h).Tx(context.Background(), func(tx *store.Tx) error {
 		tk, err := tx.Get(doneID)
@@ -63,8 +63,8 @@ func TestStopAllStopsOnlyOwnLiveTickets(t *testing.T) {
 	if code, out, errs := h.run("close", "done"); code != ExitOK || !strings.Contains(out, "closed done") {
 		t.Fatalf("close %d %q %q", code, out, errs)
 	}
-	launchNamed(t, h, "live", "live.go")
-	launchNamed(t, h, "ready", "ready.go")
+	launchStopTarget(t, h, "live", "live.go")
+	launchStopTarget(t, h, "ready", "ready.go")
 	readyID := ticketByName(t, h, "ready").ID
 	if err := ledger(t, h).Tx(context.Background(), func(tx *store.Tx) error {
 		tk, err := tx.Get(readyID)
@@ -80,7 +80,7 @@ func TestStopAllStopsOnlyOwnLiveTickets(t *testing.T) {
 	}
 	own := ticketByName(t, h, "live").Owner
 	asOtherOrchestrator(h)
-	launchNamed(t, h, "theirs", "theirs.go")
+	launchStopTarget(t, h, "theirs", "theirs.go")
 	h.pid = 300
 
 	before := listTickets(t, h)
@@ -140,10 +140,10 @@ func TestStopUsage(t *testing.T) {
 func TestStopJSON(t *testing.T) {
 	h := newHarness(t)
 	h.run("role", "orchestrator")
-	launchNamed(t, h, "parser", "a.go")
+	launchStopTarget(t, h, "parser", "a.go")
 	ownID := ticketByName(t, h, "parser")
 	asOtherOrchestrator(h)
-	launchNamed(t, h, "theirs", "b.go")
+	launchStopTarget(t, h, "theirs", "b.go")
 	h.pid = 300
 	theirs := ticketByName(t, h, "theirs")
 	code, out, errs := h.run("stop", "--json", "--reason", "halt", "parser", "theirs")
@@ -186,7 +186,7 @@ func TestStopNeedsOrchestrator(t *testing.T) {
 	}
 }
 
-func launchNamed(t *testing.T, h *harness, name, path string) {
+func launchStopTarget(t *testing.T, h *harness, name, path string) {
 	t.Helper()
 	code, out, errs := h.run("launch", "implementer", "--name", name, "--paths", path, "--text", "do "+name)
 	if code != ExitOK && code != ExitQueued {
@@ -215,7 +215,7 @@ func listTickets(t *testing.T, h *harness) []task.Ticket {
 	return ts
 }
 
-func runningTicket(t *testing.T, h *harness) task.Ticket {
+func onlyRunningTicket(t *testing.T, h *harness) task.Ticket {
 	t.Helper()
 	var found task.Ticket
 	n := 0
