@@ -168,3 +168,16 @@ Done: `profiles.<name>.weekly_ceiling_pct` (default 70 on the Claude profiles) h
 - [ ] Gemini CLI (not installed here) and Codex: confirm the readings on a real account. Needs the CLIs.
 - [ ] Estimate for providers with no reading (ledger counts over 7 days against an operator `weekly_budget`), labelled as an estimate. Waiting on the owner's answer: may an estimate hold work, or only warn?
 - [ ] Show the source (`tool` or `estimate`) and reset time in `acp quota --json` and `acp state --json`.
+
+## Local web dashboard (ADR 0057, planned 2026-12-18)
+
+Goal: a local dashboard on port 6900 (`acp dashboard`) shows agents, per-agent metrics, progress, events and the graph, edits settings and rules, force-stops or pauses agents and controls the queue. The CLI is its only API; the TUI is frozen. One pull request per phase, tests first.
+
+- [ ] Phase 1: ADR 0057 (this entry) and a one-file HTML mock with sample data (shared as a private artifact; `docs/` holds only three files, so the real file will be `internal/dashboard/web/index.html` in phase 3); design tokens: chart-paper grey-green, ink, state colours with a word and a shape each, one grotesk family with tabular figures, a lane board as the memorable element. Any agent.
+- [ ] Phase 2, CLI gaps (each a ticket): `acp pause` and `acp resume` (ticket and whole queue; holds queued work only in version 1); `acp queue` (list, move, set priority); `acp config get` and `config keys --json` (a machine-readable key list); `acp tail TICKET --json` (bounded, sanitised terminal text); tokens and cost in `acp state --json` after the session join. Any agent.
+- [ ] Phase 3: `acp dashboard` read-only: server that re-executes `acp ... --json`, SSE relay of `acp watch --json`, Host and Origin checks, token, port from `dashboard.port`; Agents, Events, Graph and Progress screens. Any agent.
+- [ ] Phase 4: actions: force-stop, pause and resume, send message, queue reorder, drop; orchestrator switch. Any agent.
+- [ ] Phase 5: config editor: form from `config keys --json`, validate before save, add and edit routes, profiles, ceilings, pricing. Any agent.
+- [ ] Phase 6: mark `acp tui` deprecated at parity, update README, HLD, CHANGELOG; release 0.13.0; remove the TUI in a later release. Owner decides the removal date.
+- [ ] Decisions taken as defaults, change on request: pause holds queued work only (no process freeze); the dashboard is the operator with an explicit orchestrator switch; the TUI stays, frozen, until parity.
+
