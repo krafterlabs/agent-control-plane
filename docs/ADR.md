@@ -508,3 +508,14 @@ The band draws one row above the prompt: running agents on the left, the two pro
 Why: the band only helps if it is there without a manual copy, and `acp setup` already owns installing things into `~/.claude` with rollback and drift checks.
 
 Consequence: updating the band means running `acp setup -g` after an upgrade; there is no separate updater. The band calls `acp` from `PATH`, while hook commands use `$HOME/.local/bin/acp`. Claude Code writes a `types/` folder into the plugin when it loads it; ACP does not own those files and rollback leaves them. Other hosts get no band. The band's checks are `claude plugin validate` and `claude plugin test`, which are not part of CI.
+
+## 0056 A weekly ceiling per provider; routes are the quality-of-service model
+
+Status: Accepted (2026-12-18).
+
+Decision: `providers.<name>.weekly_ceiling_pct` (0 to 100, 0 means none) skips a provider once its `seven_day` quota reading is at or above it. The existing `quota_ceiling_pct` still compares the highest of the `five_hour` and `seven_day` readings, so the two limits are independent: a provider can be held at 70% for the week while the five-hour window may run to 90%. The shipped defaults set `weekly_ceiling_pct: 70` for `claude` and `codex`. A skipped provider shows `weekly quota N% at or above ceiling M%` in `acp launch --preview` and as the queued ticket's reason, and the ticket launches when the reading falls or expires. A provider with no weekly reading is never skipped by this limit.
+
+Quality of service is the routing that already exists, not a new layer: a role (`implementer`, `reviewer`, ...) has a route per size band (`small`, `normal`, `complex`), each route is an ordered list of profiles, and a profile names a provider, a model, an effort and an access level. The first profile that is eligible wins, so a route with several profiles is a fallback chain that moves to the next model when a provider is at a ceiling, disabled, or full.
+
+Consequence: the config schema changed, so `Generation()` changed and the route goldens differ only in the generation line. Running work is not stopped when a reading crosses the ceiling; only new admissions are held. Stopping a running worker is `acp stop`.
+

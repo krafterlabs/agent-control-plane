@@ -210,3 +210,34 @@ func TestDefaultRoutesUseLaunchableProfiles(t *testing.T) {
 }
 
 const TESTDATA = "../../testdata/internal/config"
+
+func TestWeeklyCeilingSkipsAProviderOnlyOnTheWeeklyPool(t *testing.T) {
+	r, err := Parse([]byte("providers:\n  claude: {adapter: claude, max_sessions: 3, quota_ceiling_pct: 90, weekly_ceiling_pct: 70}\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := RouteInput{Role: "implementer", Scores: sc(2, 1, 1, 0), Quota: map[string]int{"claude": 74}}
+
+	in.Weekly = map[string]int{"claude": 69}
+	if ex, err := r.Route(in); err != nil || ex.Chosen != "balanced" {
+		t.Fatalf("below weekly ceiling: %+v %v", ex, err)
+	}
+	in.Weekly = map[string]int{"claude": 70}
+	ex, err := r.Route(in)
+	if err != nil || ex.Chosen != "" {
+		t.Fatalf("at weekly ceiling must skip: %+v %v", ex, err)
+	}
+	if got := ex.Candidates[0].Skip; !strings.Contains(got, "weekly quota 70% at or above ceiling 70%") {
+		t.Errorf("skip reason %q", got)
+	}
+	in.Weekly = nil
+	if ex, err := r.Route(in); err != nil || ex.Chosen != "balanced" {
+		t.Fatalf("unknown weekly reading must not skip: %+v %v", ex, err)
+	}
+}
+
+func TestWeeklyCeilingMustBeAPercent(t *testing.T) {
+	if _, err := Parse([]byte("providers:\n  claude: {adapter: claude, max_sessions: 1, weekly_ceiling_pct: 101}\n")); err == nil || !strings.Contains(err.Error(), "weekly_ceiling_pct") {
+		t.Fatalf("want a weekly_ceiling_pct error, got %v", err)
+	}
+}

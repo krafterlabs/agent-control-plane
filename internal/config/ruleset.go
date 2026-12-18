@@ -20,6 +20,10 @@ import (
 
 func (p Provider) AtCeiling(used int) bool { return p.QuotaCeilingPct > 0 && used >= p.QuotaCeilingPct }
 
+func (p Provider) AtWeeklyCeiling(used int) bool {
+	return p.WeeklyCeilingPct > 0 && used >= p.WeeklyCeilingPct
+}
+
 func (p Provider) IsEnabled() bool { return p.Enabled == nil || *p.Enabled }
 
 func Defaults() (*Ruleset, error) {
@@ -113,6 +117,9 @@ func (r *Ruleset) Validate() error {
 		}
 		if p.Adapter == "generic" && len(p.Command) == 0 {
 			add("providers.%s: generic adapter requires command", n)
+		}
+		if p.WeeklyCeilingPct < 0 || p.WeeklyCeilingPct > 100 {
+			add("providers.%s.weekly_ceiling_pct %d outside 0..100", n, p.WeeklyCeilingPct)
 		}
 		if p.QuotaCeilingPct < 0 || p.QuotaCeilingPct > 100 {
 			add("providers.%s.quota_ceiling_pct %d outside 0..100", n, p.QuotaCeilingPct)

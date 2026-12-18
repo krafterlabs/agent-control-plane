@@ -4,6 +4,9 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
+### Added
+- `providers.<name>.weekly_ceiling_pct` holds new work for a provider once its weekly quota reaches it (default 70 for claude and codex; the five-hour ceiling stays 90). Shown in `acp launch --preview` and as the queued reason.
+
 ## [0.11.0] - 2026-12-17
 
 ### Added

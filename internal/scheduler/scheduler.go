@@ -1,6 +1,7 @@
 package scheduler
 
 import (
+	"acp/internal/constants"
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
@@ -48,9 +49,9 @@ func (s *Scheduler) grace() time.Duration {
 	return 30 * time.Second
 }
 
-func (s *Scheduler) quotaIn(tx *store.Tx) (map[string]int, error) {
+func (s *Scheduler) quotaIn(tx *store.Tx) (map[string]int, map[string]int, error) {
 	rows, err := tx.Quotas(s.now())
-	return store.MaxQuota(rows), err
+	return store.MaxQuota(rows), store.PoolQuota(rows, constants.QUOTA_POOL_SEVEN_DAY), err
 }
 
 var holding = []task.State{task.Reserved, task.Running, task.Reported, task.Uncertain, task.Blocked}

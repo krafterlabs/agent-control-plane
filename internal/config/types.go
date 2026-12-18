@@ -6,6 +6,7 @@ type RouteInput struct {
 	Role    string
 	Scores  task.Scores
 	Quota   map[string]int
+	Weekly  map[string]int
 	Live    map[string]int
 	OptedIn map[string]bool
 
@@ -58,11 +59,12 @@ type Scoring struct {
 }
 
 type Provider struct {
-	Adapter         string `mapstructure:"adapter"`
-	Enabled         *bool  `mapstructure:"enabled"`
-	OptIn           bool   `mapstructure:"opt_in"`
-	MaxSessions     int    `mapstructure:"max_sessions"`
-	QuotaCeilingPct int    `mapstructure:"quota_ceiling_pct"`
+	Adapter          string `mapstructure:"adapter"`
+	Enabled          *bool  `mapstructure:"enabled"`
+	OptIn            bool   `mapstructure:"opt_in"`
+	MaxSessions      int    `mapstructure:"max_sessions"`
+	QuotaCeilingPct  int    `mapstructure:"quota_ceiling_pct"`
+	WeeklyCeilingPct int    `mapstructure:"weekly_ceiling_pct"`
 
 	Command []string `mapstructure:"command"`
 }
