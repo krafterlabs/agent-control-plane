@@ -4,6 +4,9 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
+### Added
+- With `--json` on the command line, failed `acp` commands print a machine-readable JSON error object on stderr after the usual text message.
+
 ## [0.11.0] - 2026-12-17
 
 ### Added
