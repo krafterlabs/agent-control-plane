@@ -4,6 +4,9 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
+### Added
+- Groundwork for per-agent cost (ADR 0055): `usage.ClaudeSession` reads one Claude session transcript (tokens by kind, model), and `usage.Cost` prices it. Nothing is shown yet.
+
 ## [0.11.0] - 2026-12-17
 
 ### Added
