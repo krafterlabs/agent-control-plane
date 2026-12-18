@@ -229,9 +229,9 @@ Status: planned, nothing built. The TUI above is frozen (bug fixes only) until t
 **Packages (front ends; import foundation only).**
 
 - `internal/dashserver`: the HTTP server. `Runner` (a seam with a real implementation that re-executes the running binary through `os.Executable`, and a test fake) runs one command and returns stdout, or streams a long-running one. Handlers are thin: check Host, Origin and token, run the command, copy stdout. No ledger, no config, no scheduler imports.
-- `internal/dashui`: one `index.html` embedded with `go:embed`, exported as `Index() []byte`. Plain JavaScript and inline SVG, no framework, no build step, no external request (the font stack falls back to the system font). Under 120 KB.
-- `internal/cli/cmd_dashboard.go`: `acp dashboard [--port N] [--listen ADDR] [--open]`. Prints the URL with the token. It is the only place that joins `dashserver` and `dashui`.
-- `internal/archtest` learns the two packages as front ends: backend packages never import them; `dashserver` and `dashui` import no backend package.
+- `web/` (at the repository root, beside `configs/`): `web/index.html` and `web/embed.go` (package `web`, `//go:embed index.html`, exports `Index() []byte`). The page is an asset, so it lives outside `internal/`, as `configs/default.yml` does. Plain JavaScript and inline SVG, no framework, no build step, no fonts, images or external request (the font stack falls back to the system font). Size budget: `index.html` at most 48 KB, and the whole dashboard (server plus page) adds at most 200 KB to the release binary; both are checked (T2 and T7). The server uses the standard library only, so no new dependency.
+- `internal/cli/cmd_dashboard.go`: `acp dashboard [--port N] [--listen ADDR] [--open]`. Prints the URL with the token. It is the only place that joins `dashserver` and `web`.
+- `internal/archtest` learns the two packages: backend packages never import `dashserver` or `web`; `dashserver` imports no backend package; `web` imports only `embed`.
 
 **Process model.** `acp dashboard` is one foreground process. It binds `127.0.0.1:PORT` (default `dashboard.port`, 6900; the flag wins). `--listen` accepts another address and prints a warning that the dashboard has no login beyond the token. It stops on Ctrl-C and stops every child it started (the streaming `acp watch --json`).
 
