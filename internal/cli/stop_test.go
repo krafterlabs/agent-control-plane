@@ -10,6 +10,25 @@ import (
 	"acp/internal/task"
 )
 
+func TestStopStalesDependentAfterPrerequisite(t *testing.T) {
+	h := newHarness(t)
+	h.run("role", "orchestrator")
+	launchNamed(t, h, "live", "live.go")
+	if code, out, errs := h.run("launch", "implementer", "--name", "later", "--after", "live", "--paths", "later.go", "--text", "wait"); code != ExitOK && code != ExitQueued {
+		t.Fatalf("launch later: %d %q %q", code, out, errs)
+	}
+	if ticketByName(t, h, "later").State != task.Queued {
+		t.Fatalf("later before stop: %s", ticketByName(t, h, "later").State)
+	}
+	code, out, errs := h.run("stop", "--reason", "halt", "live")
+	if code != ExitOK || out != "stopped live\n" || errs != "" {
+		t.Fatalf("stop live %d %q %q", code, out, errs)
+	}
+	if got := ticketByName(t, h, "later"); got.State != task.Stale {
+		t.Fatalf("later after stop live: %+v", got)
+	}
+}
+
 func TestStopOneRunningTicket(t *testing.T) {
 	h := newHarness(t)
 	h.run("role", "orchestrator")

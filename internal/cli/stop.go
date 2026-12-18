@@ -48,6 +48,11 @@ func cmdStop(ctx context.Context, args []string, io IO) (int, error) {
 		}
 		stopped = append(stopped, stopRow{Ticket: tk.ID, Name: tk.Label()})
 	}
+	if len(stopped) > 0 {
+		if _, err := a.Sched.Tick(ctx); err != nil {
+			return ExitError, err
+		}
+	}
 	if *asJSON {
 		if skipped == nil {
 			skipped = []stopSkip{}
