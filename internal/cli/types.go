@@ -56,3 +56,18 @@ type helpEntry struct {
 	Usage   string
 	Example string
 }
+
+type stopResult struct {
+	Stopped []stopRow  `json:"stopped"`
+	Skipped []stopSkip `json:"skipped"`
+}
+
+type stopRow struct {
+	Ticket string `json:"ticket"`
+	Name   string `json:"name"`
+}
+
+type stopSkip struct {
+	Ticket string `json:"ticket"`
+	Reason string `json:"reason"`
+}

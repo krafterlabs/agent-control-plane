@@ -28,6 +28,8 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 - CI runs `govulncheck` as a pinned module tool (`go tool govulncheck`), so the check is reproducible and needs no `@latest` download.
 ### Changed
 - `acp help` says plainly that `role` sets the session role (driver or orchestrator) and `roles` lists the agent roles you can launch.
+### Added
+- `acp stop --reason TEXT` drops live tickets the orchestrator owns and kills their recorded terminal. Pass ticket names, or `--all` for every live ticket that orchestrator owns (running, reported, blocked, uncertain).
 
 ## [0.11.0] - 2026-12-17
 
