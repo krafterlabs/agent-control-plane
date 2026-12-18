@@ -3,6 +3,7 @@ package config
 import (
 	"flag"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -232,13 +233,23 @@ func TestExampleGrokProvidersAreBoundedAndReadTheBriefFromAFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, model := range map[string]string{"grok-impl": "grok-4.7", "grok-write": "grok-4.6", "grok-fast": "grok-4.5"} {
+	for name, spec := range map[string]struct {
+		model    string
+		duration string
+	}{"grok-impl": {"grok-4.7", "30m"}, "grok-write": {"grok-4.6", "20m"}, "grok-fast": {"grok-4.5", "15m"}} {
 		p, ok := r.Providers[name]
 		if !ok || p.Adapter != "generic" || p.MaxSessions < 1 {
 			t.Fatalf("%s provider: %+v", name, p)
 		}
 		joined := strings.Join(p.Command, " ")
-		for _, want := range []string{`--prompt-file "$ACP_BRIEF_FILE"`, "--model " + model, "--max-turns", "timeout "} {
+		for _, want := range []string{
+			"command -v timeout",
+			"gtimeout",
+			spec.duration,
+			`--prompt-file "$ACP_BRIEF_FILE"`,
+			"--model " + spec.model,
+			"--max-turns",
+		} {
 			if !strings.Contains(joined, want) {
 				t.Errorf("%s lacks %q: %s", name, want, joined)
 			}
@@ -246,12 +257,25 @@ func TestExampleGrokProvidersAreBoundedAndReadTheBriefFromAFile(t *testing.T) {
 		if strings.Contains(joined, "--print") || strings.Contains(joined, "--always-approve") {
 			t.Errorf("%s must not bypass permissions: %s", name, joined)
 		}
-		if pr := r.Profiles[name]; pr.Provider != name || pr.Model != model {
+		if pr := r.Profiles[name]; pr.Provider != name || pr.Model != spec.model {
 			t.Errorf("profile %s: %+v", name, pr)
 		}
 	}
 	if r.Profiles["grok-fast"].Access != "read_only" || !strings.Contains(strings.Join(r.Providers["grok-fast"].Command, " "), "--deny Write") {
 		t.Error("grok-fast must be read only")
+	}
+}
+
+func TestGrokTimeoutPickerWithNoTimeoutBinary(t *testing.T) {
+	dir := t.TempDir()
+	cmd := exec.Command("sh", "-c", `T=$(command -v timeout || command -v gtimeout); echo "${T:+$T 30m}"`)
+	cmd.Env = append(os.Environ(), "PATH="+dir)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(string(out)) != "" {
+		t.Fatalf("want empty output, got %q", out)
 	}
 }
 
