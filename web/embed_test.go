@@ -69,3 +69,30 @@ func TestStateFixture(t *testing.T) {
 		t.Fatalf("need 4 states got %v", states)
 	}
 }
+
+func TestIndexClearsTokenFromURL(t *testing.T) {
+	s := string(Index())
+	if !strings.Contains(s, "replaceState") {
+		t.Fatal("missing replaceState")
+	}
+	if !strings.Contains(s, "Open the URL printed by acp dashboard again") {
+		t.Fatal("missing 403 reload message")
+	}
+}
+
+func TestIndexGraphRefetches(t *testing.T) {
+	s := string(Index())
+	if strings.Contains(s, "graphDone") {
+		t.Fatal("graphDone must not remain")
+	}
+}
+
+func TestIndexSSEPlainDataPrefix(t *testing.T) {
+	s := string(Index())
+	if strings.Contains(s, `dat"+"a: `) {
+		t.Fatal("split SSE data prefix")
+	}
+	if !strings.Contains(s, `pfx="data: "`) {
+		t.Fatal("missing plain data: prefix")
+	}
+}
