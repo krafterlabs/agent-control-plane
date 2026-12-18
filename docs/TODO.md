@@ -74,7 +74,7 @@ Not fixed, with the reason and who unblocks it:
 
 - [ ] Pin third-party actions to commit SHAs (GitHub hardening guide). Resolving the SHAs needs read access to the action repositories, outside this session's scope. Owner, or an agent with that access.
 - [ ] A worker that double-forks so its parent becomes a session subreaper (`systemd --user`) might enroll that process as orchestrator. Heuristic identity limit (ADR 0015); needs a probe on a desktop Linux session. Owner.
-- [ ] `govulncheck` could not reach `vuln.go.dev` from this environment. Owner or CI (add a `govulncheck` step if wanted).
+- [x] `govulncheck` runs in CI as a pinned `go tool` (checked 2026-12-18: no vulnerabilities).
 - [ ] `uninstall.sh` refuses a relative `ACP_HOME` ("must be absolute") while `acp` makes it absolute. Refusing is safe (nothing is deleted); align if it bites. The XDG half is moot since ADR 0044: `XDG_*` only locates an old install, and both `acp` and `uninstall.sh` ignore a relative value. Any agent (Nice).
 - [ ] staticcheck ST1012 wants `ErrFoo` names; AGENTS.md mandates `ERR_*`. Kept AGENTS.md; noted as a proposed rule decision in the pull request.
 - [x] `internal/buildinfo` coverage is 92.3% (checked 2026-12-18); the 67% figure was stale.

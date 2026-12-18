@@ -24,6 +24,8 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 - `acp setup --json`: prints the mode (plan, apply or rollback), the home and the changed paths.
 ### Changed
 - The `acp-driver` skill covers blocking `launch --wait`, `help --json`, the `--json` flags and running Grok through a generic provider.
+### Added
+- CI runs `govulncheck` as a pinned module tool (`go tool govulncheck`), so the check is reproducible and needs no `@latest` download.
 
 ## [0.11.0] - 2026-12-17
 
