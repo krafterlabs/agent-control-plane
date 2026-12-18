@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"flag"
 	"os"
 	"path/filepath"
@@ -76,6 +77,15 @@ func TestHelpCommandEqualsDashHAndExitsZero(t *testing.T) {
 	}
 }
 
+func TestReportCloseReworkUsageIncludesJSON(t *testing.T) {
+	for _, name := range []string{"report", "close", "rework"} {
+		e, ok := helpEntryFor(name)
+		if !ok || !strings.Contains(e.Usage, "[--json]") {
+			t.Errorf("%s usage %q", name, e.Usage)
+		}
+	}
+}
+
 func TestHelpListsFlagsWithDefaults(t *testing.T) {
 	h := newHarness(t)
 	_, out, _ := h.run("launch", "-h")
@@ -126,3 +136,32 @@ func TestUsageErrorsStayOnStderr(t *testing.T) {
 }
 
 const TESTDATA = "../../testdata/internal/cli"
+
+func TestHelpJSONListsEveryCommandAndExitCodes(t *testing.T) {
+	h := newHarness(t)
+	code, out, errs := h.run("help", "--json")
+	if code != ExitOK || errs != "" {
+		t.Fatalf("exit %d stderr %q", code, errs)
+	}
+	var got struct {
+		Commands  []struct{ Name, Group, Description, Usage, Example string }
+		ExitCodes map[string]string `json:"exit_codes"`
+	}
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("not JSON: %v\n%s", err, out)
+	}
+	if len(got.Commands) != len(commandTable) {
+		t.Fatalf("%d commands, want %d", len(got.Commands), len(commandTable))
+	}
+	for i, e := range commandTable {
+		c := got.Commands[i]
+		if c.Name != e.Name || c.Group != e.Group || c.Description != e.Desc || c.Usage != e.Usage || c.Example != e.Example {
+			t.Errorf("entry %d differs: %+v vs %+v", i, c, e)
+		}
+	}
+	for _, k := range []string{"0", "1", "2", "3"} {
+		if got.ExitCodes[k] == "" {
+			t.Errorf("exit code %s missing", k)
+		}
+	}
+}

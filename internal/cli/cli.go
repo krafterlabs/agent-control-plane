@@ -24,6 +24,15 @@ func Run(args []string, io IO) int {
 		return ExitOK
 	}
 	if args[0] == "help" {
+		if len(args) == 2 && args[1] == "--json" {
+			b, err := helpManifest()
+			if err != nil {
+				fmt.Fprintf(io.Err, "acp: %v\n", err)
+				return ExitError
+			}
+			fmt.Fprintf(io.Out, "%s\n", b)
+			return ExitOK
+		}
 		if len(args) == 1 {
 			fmt.Fprint(io.Out, topHelp())
 			return ExitOK
@@ -31,6 +40,7 @@ func Run(args []string, io IO) int {
 		args = []string{args[1], "-h"}
 	}
 	ctx := context.Background()
+	runArgs := append([]string(nil), args...)
 	cmd, rest := args[0], args[1:]
 	if len(rest) > 0 && isHelpFlag(rest[0]) && cmd == "hook" {
 		printHelp(io.Out, cmd, nil)
@@ -59,12 +69,16 @@ func Run(args []string, io IO) int {
 		code, err = cmdLaunch(ctx, rest, io)
 	case "status":
 		code, err = cmdStatus(ctx, rest, io)
+	case "watch":
+		code, err = cmdWatch(ctx, rest, io)
 	case "report":
 		code, err = cmdReport(ctx, rest, io)
 	case "close":
 		code, err = cmdClose(ctx, rest, io)
 	case "send":
 		code, err = cmdSend(ctx, rest, io)
+	case "stop":
+		code, err = cmdStop(ctx, rest, io)
 	case "state":
 		code, err = cmdState(ctx, rest, io)
 	case "doctor":
@@ -94,7 +108,9 @@ func Run(args []string, io IO) int {
 	case "update":
 		code, err = cmdUpdate(ctx, rest, io)
 	default:
-		fmt.Fprintf(io.Err, "acp: unknown command %q; run 'acp help' for the list\n", cmd)
+		err := fmt.Errorf("unknown command %q; run 'acp help' for the list", cmd)
+		fmt.Fprintf(io.Err, "acp: %v\n", err)
+		printErrorJSON(io, runArgs, cmd, err, ExitUsage, "usage")
 		return ExitUsage
 	}
 	if errors.Is(err, errHelpShown) {
@@ -104,12 +120,14 @@ func Run(args []string, io IO) int {
 		var ue usageError
 		if errors.As(err, &ue) {
 			fmt.Fprintf(io.Err, "acp %s: %v\n", cmd, err)
+			printErrorJSON(io, runArgs, cmd, err, ExitUsage, "usage")
 			return ExitUsage
 		}
 		fmt.Fprintf(io.Err, "acp %s: %v\n", cmd, err)
 		if code == ExitOK {
 			code = ExitError
 		}
+		printErrorJSON(io, runArgs, cmd, err, code, "error")
 	}
 	return code
 }

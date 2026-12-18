@@ -1,6 +1,6 @@
 import type { Engine } from 'claude-code'
 
-export const TUI_COMMAND = 'acp tui'
+import { acpArgv, macTerminalArgv, TUI_COMMAND, tmuxArgv } from './argv'
 
 async function inTmux($: Engine): Promise<boolean> {
   try {
@@ -11,15 +11,32 @@ async function inTmux($: Engine): Promise<boolean> {
   }
 }
 
+const why = (e: unknown): string => (e instanceof Error ? e.message : String(e)).slice(0, 80)
+
 export async function openTui($: Engine): Promise<void> {
-  try {
-    if (await inTmux($)) {
-      const win = await $.process.run(['tmux', 'new-window', '-n', 'acp', 'acp', 'tui'], { timeoutMs: 2000 })
+  const reasons: string[] = []
+  if (await inTmux($)) {
+    try {
+      const win = await $.process.run(tmuxArgv(), { timeoutMs: 2000 })
       if (win.exitCode === 0) return
+      reasons.push(`tmux exit ${win.exitCode}`)
+    } catch (e) {
+      reasons.push(`tmux: ${why(e)}`)
     }
-    const out = await $.process.run(['acp', 'tui'], { terminal: true })
-    if (out.exitCode !== 0 && out.exitCode !== 130) $.ui.toast(`acp tui exited ${out.exitCode}. Run: ${TUI_COMMAND}`)
-  } catch {
-    $.ui.toast(`Can't open the ACP TUI here. Run in a terminal: ${TUI_COMMAND}`)
   }
+  try {
+    const out = await $.process.run(acpArgv(['tui']), { terminal: true })
+    if (out.exitCode === 0 || out.exitCode === 130) return
+    reasons.push(`acp exit ${out.exitCode}`)
+  } catch (e) {
+    reasons.push(`here: ${why(e)}`)
+  }
+  try {
+    const mac = await $.process.run(macTerminalArgv(), { timeoutMs: 5000 })
+    if (mac.exitCode === 0) return
+    reasons.push(`Terminal exit ${mac.exitCode}`)
+  } catch (e) {
+    reasons.push(`Terminal: ${why(e)}`)
+  }
+  $.ui.toast(`Can't open the ACP TUI (${reasons.join('; ')}). Run in a terminal: ${TUI_COMMAND}`)
 }

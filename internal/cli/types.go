@@ -56,3 +56,50 @@ type helpEntry struct {
 	Usage   string
 	Example string
 }
+
+type stopResult struct {
+	Stopped []stopRow  `json:"stopped"`
+	Skipped []stopSkip `json:"skipped"`
+}
+
+type stopRow struct {
+	Ticket string `json:"ticket"`
+	Name   string `json:"name"`
+}
+
+type stopSkip struct {
+	Ticket string `json:"ticket"`
+	Reason string `json:"reason"`
+}
+
+type snapshot struct {
+	byID         map[string]watchItem
+	quotaTickets []watchQuotaTicket
+	quotaFlagged map[string]bool
+}
+
+type watchItem struct {
+	ID       string
+	Name     string
+	State    string
+	Activity string
+	Since    time.Time
+	Stalled  bool
+}
+
+type watchEvent struct {
+	Time   time.Time
+	Ticket string
+	Name   string
+	Kind   string
+	From   string
+	To     string
+}
+
+type watchQuotaTicket struct {
+	ID       string
+	Name     string
+	State    string
+	Profile  string
+	Provider string
+}

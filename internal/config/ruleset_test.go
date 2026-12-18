@@ -210,3 +210,85 @@ func TestDefaultRoutesUseLaunchableProfiles(t *testing.T) {
 }
 
 const TESTDATA = "../../testdata/internal/config"
+
+func TestExampleGrokProvidersAreBoundedAndReadTheBriefFromAFile(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "..", "configs", "example.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := Parse(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, model := range map[string]string{"grok-impl": "grok-4.7", "grok-write": "grok-4.6", "grok-fast": "grok-4.5"} {
+		p, ok := r.Providers[name]
+		if !ok || p.Adapter != "generic" || p.MaxSessions < 1 {
+			t.Fatalf("%s provider: %+v", name, p)
+		}
+		joined := strings.Join(p.Command, " ")
+		for _, want := range []string{`--prompt-file "$ACP_BRIEF_FILE"`, "--model " + model, "--max-turns", "timeout "} {
+			if !strings.Contains(joined, want) {
+				t.Errorf("%s lacks %q: %s", name, want, joined)
+			}
+		}
+		if strings.Contains(joined, "--print") || strings.Contains(joined, "--always-approve") {
+			t.Errorf("%s must not bypass permissions: %s", name, joined)
+		}
+		if pr := r.Profiles[name]; pr.Provider != name || pr.Model != model {
+			t.Errorf("profile %s: %+v", name, pr)
+		}
+	}
+	if r.Profiles["grok-fast"].Access != "read_only" || !strings.Contains(strings.Join(r.Providers["grok-fast"].Command, " "), "--deny Write") {
+		t.Error("grok-fast must be read only")
+	}
+}
+
+func TestWeeklyCeilingBelongsToTheModelNotTheProvider(t *testing.T) {
+	r, err := Parse([]byte(`providers:
+  claude: {adapter: claude, max_sessions: 3, quota_ceiling_pct: 90}
+profiles:
+  big: {provider: claude, model: opus, effort: medium, access: scoped_write, weekly_ceiling_pct: 70}
+  small: {provider: claude, model: haiku, effort: low, access: scoped_write}
+routes:
+  implementer: {small: [big, small], normal: [big, small], complex: [big, small]}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := RouteInput{Role: "implementer", Scores: sc(2, 1, 1, 0), Quota: map[string]int{"claude": 74}}
+
+	in.Weekly = map[string]int{"claude": 69}
+	if ex, err := r.Route(in); err != nil || ex.Chosen != "big" {
+		t.Fatalf("below the model's weekly ceiling: %+v %v", ex, err)
+	}
+	in.Weekly = map[string]int{"claude": 70}
+	ex, err := r.Route(in)
+	if err != nil || ex.Chosen != "small" {
+		t.Fatalf("at the ceiling the route must fall back to the next model: %+v %v", ex, err)
+	}
+	if got := ex.Candidates[0].Skip; !strings.Contains(got, "weekly quota 70% at or above ceiling 70%") {
+		t.Errorf("skip reason %q", got)
+	}
+	in.Weekly = nil
+	if ex, err := r.Route(in); err != nil || ex.Chosen != "big" {
+		t.Fatalf("unknown weekly reading must not skip: %+v %v", ex, err)
+	}
+}
+
+func TestWeeklyCeilingMustBeAPercent(t *testing.T) {
+	_, err := Parse([]byte("profiles:\n  deep: {provider: claude, model: opus, effort: medium, access: scoped_write, weekly_ceiling_pct: 101}\n"))
+	if err == nil || !strings.Contains(err.Error(), "profiles.deep.weekly_ceiling_pct") {
+		t.Fatalf("want a profiles.deep.weekly_ceiling_pct error, got %v", err)
+	}
+}
+
+func TestQuotaSourceMustBeKnown(t *testing.T) {
+	ok := "providers:\n  grok-impl: {adapter: generic, max_sessions: 1, quota_source: grok, command: [sh, -c, exit 0]}\n"
+	if r, err := Parse([]byte(ok)); err != nil || r.Providers["grok-impl"].QuotaSource != "grok" {
+		t.Fatalf("quota_source grok must parse: %v", err)
+	}
+	bad := "providers:\n  x: {adapter: generic, max_sessions: 1, quota_source: bogus, command: [sh]}\n"
+	if _, err := Parse([]byte(bad)); err == nil || !strings.Contains(err.Error(), "providers.x.quota_source") {
+		t.Fatalf("want a providers.x.quota_source error, got %v", err)
+	}
+}

@@ -224,7 +224,7 @@ Keys: `Tab` and `Shift+Tab` pane, `1` `2` `3` jump to a pane, `↑↓` or `k` `j
 
 Releases: on every push to `master`, the `version` job of `release.yml` (1-core runner) reads the newest `## [X.Y.Z] - date` heading in `CHANGELOG.md` with `scripts/release-version.sh`. If `vX.Y.Z` is not tagged yet, it creates the tag through the REST API and the `release` job checks it out and runs GoReleaser and the provenance attestation in the same workflow; a version below the latest tag fails the job. A hand-pushed `v*` tag runs the same `release` job (ADR 0041).
 
-`make verify` runs `scripts/verify.sh`: named stages (fmt, vet for linux and both darwin targets, check-generated, tidy, build, unit, race, cmd-race, scripts, no-python, goreleaser-check, goreleaser-snapshot, setup-dry-run) that stop at the first failure and print PASS or FAIL with seconds per stage. `scripts/verify.sh fast` runs fmt, vet, check-generated, build and unit tests; the pre-push hook uses it and skips docs-only pushes. `make ci` is an alias of `make verify`. CI runs one `test` job whose steps mirror the stages. The bookkeeping jobs run on the 1-core `ubuntu-slim` runner and the test job on 2-core `ubuntu-latest` (1 core hit the 15-minute limit). On a pull request it skips drafts and leaves out `cmd-race` (the three-pass flake check, about 2 of the 4 minutes); a push to `master` and a manual run add it; the GoReleaser stages and actionlint run when release files change (ADR 0038). `scripts/test-ci.sh` holds these rules. The race stage writes a coverage profile; the `cover` stage fails below the 77% floor in `codecov.yml`, and on pushes to `master` the separate `coverage.yml` workflow uploads coverage to Codecov over OIDC; it is kept out of `ci.yml` so it can never stop `ci-ok` (ADR 0039). `make verify` needs `goreleaser` on `PATH` locally; without it the `goreleaser-check` stage fails. `make ship` runs `make verify` and then pushes the current branch (never master, never with a dirty tree, never forced).
+`make verify` runs `scripts/verify.sh`: named stages (fmt, vet for linux and both darwin targets, check-generated, tidy, build, vuln (govulncheck), unit, race, cmd-race, scripts, no-python, goreleaser-check, goreleaser-snapshot, setup-dry-run) that stop at the first failure and print PASS or FAIL with seconds per stage. `scripts/verify.sh fast` runs fmt, vet, check-generated, build and unit tests; the pre-push hook uses it and skips docs-only pushes. `make ci` is an alias of `make verify`. CI runs one `test` job whose steps mirror the stages. The bookkeeping jobs run on the 1-core `ubuntu-slim` runner and the test job on 2-core `ubuntu-latest` (1 core hit the 15-minute limit). On a pull request it skips drafts and leaves out `cmd-race` (the three-pass flake check, about 2 of the 4 minutes); a push to `master` and a manual run add it; the GoReleaser stages and actionlint run when release files change (ADR 0038). `scripts/test-ci.sh` holds these rules. The race stage writes a coverage profile; the `cover` stage fails below the 77% floor in `codecov.yml`, and on pushes to `master` the separate `coverage.yml` workflow uploads coverage to Codecov over OIDC; it is kept out of `ci.yml` so it can never stop `ci-ok` (ADR 0039). `make verify` needs `goreleaser` on `PATH` locally; without it the `goreleaser-check` stage fails. `make ship` runs `make verify` and then pushes the current branch (never master, never with a dirty tree, never forced).
 
 `master` takes pull requests only. The `ci-ok` check runs on every pull request, but tests and builds run only when code changes. When `ci-ok` passes, the `approve` job in `ci.yml` approves the pull request as the GitHub Actions bot, and one approval is required to merge. Any new commit on the branch discards the approval and the bot approves again after CI passes on the new commit. Pull requests from forks, drafts and Dependabot are not auto-approved.
 
@@ -240,6 +240,8 @@ Standard exit codes defined in `internal/cli`:
 - `2`: usage error on stderr (unknown command, missing or invalid positional arguments, invalid or mutually exclusive flags).
 - `3`: ticket is in `queued` state (returned by `launch` when the submitted ticket stays queued after `Tick`, and by `status TICKET` when the requested ticket is queued).
 
+When the command line includes `--json` (or `-json`) and the process exits with code `1` or `2`, stderr carries the usual `acp COMMAND: message` line and an additional JSON object on the next line (`error`, `exit_code`, `command`, `kind`).
+
 Flags may appear before or after positional arguments on commands that use the flag parser (`--` stops reordering), except `acp hook`, which does not parse flags.
 
 | Command | Aliases | Purpose | Who may run it |
@@ -251,6 +253,8 @@ Flags may appear before or after positional arguments on commands that use the f
 | `acp close` | | Accept, fail, or drop a ticket and run a scheduler pass | Orchestrator (ticket owner) |
 | `acp rework` | | Bump ticket generation, requeue it, and update dependents | Orchestrator (ticket owner) |
 | `acp send` | | Queue one line for a running worker; delivered at its next idle turn | Orchestrator (ticket owner) |
+| `acp stop` | | Force-stop queued or live tickets you own: kills the worker and drops the ticket | Orchestrator (ticket owner) |
+| `acp watch` | | Monitor tickets and print an event per change | Anyone |
 | `acp quota` | `acp quota status` | Display current non-expired provider quota readings | Anyone (operator, orchestrator, driver, worker) |
 | `acp tui` | | Open the interactive dashboard | Operator (interactive terminal) |
 | `acp doctor` | | Check config, ledger, terminal host, providers, roles, tmux, and PATH | Anyone (operator, orchestrator, driver) |
@@ -332,6 +336,7 @@ Record work completion and verification evidence for a ticket owned by the calli
 - **Usage**: `acp report --evidence TEXT [TICKET]`
 - **Flags**:
   - `--evidence` (`string`, default `""`, required): non-whitespace summary of what was done and how it was verified.
+  - `--json` (`bool`, default `false`): print `{"ticket":ID,"action":"report","state":STATE}` (next release).
 - **Required arguments**: `--evidence` is required; `TICKET` is required as a positional argument unless `$ACP_TICKET` is set and no positional argument is passed.
 - **Exit codes**: `0` reported; `1` unknown caller, caller is not the ticket's worker session (`run-<TICKET>`), invalid state transition, or store/config error; `2` missing `TICKET` (and `$ACP_TICKET` unset), >1 positional arg, missing/blank `--evidence`, or invalid flag.
 - **Who may run it**: the worker (`driver`) owning the active session for `TICKET`.
@@ -349,6 +354,7 @@ Accept, fail, or drop a ticket as its owning orchestrator and run one scheduler 
   - `--failed` (`bool`, default `false`): close the ticket as `failed` (mutually exclusive with `--dropped`).
   - `--dropped` (`bool`, default `false`): close the ticket as `dropped` (mutually exclusive with `--failed`).
   - `--reason` (`string`, default `""`): reason text (required non-whitespace when `--failed` or `--dropped` is set).
+  - `--json` (`bool`, default `false`): print `{"ticket":ID,"action":"close","state":STATE}` (next release).
 - **Required arguments**: `TICKET` is required as a positional argument unless `$ACP_TICKET` is set and no positional argument is passed.
 - **Exit codes**: `0` closed and ticked; `1` caller not `orchestrator`, caller does not own the ticket, missing reason for `--failed`/`--dropped`, invalid state transition, or store/kill/tick error; `2` missing `TICKET`, >1 positional arg, `--failed` and `--dropped` both set, or invalid flag.
 - **Who may run it**: enrolled `orchestrator` that owns the ticket.
@@ -373,12 +379,55 @@ Queue one line of text for a running worker and deliver it at the worker's next 
   acp send parser use the v2 client, not v1
   ```
 
+### `acp stop`
+
+Force-stop queued or live tickets you own: kills the worker and drops the ticket.
+
+- **Usage**: `acp stop [--json] --reason TEXT (TICKET... | --all)`
+- **Flags**:
+  - `--reason` (`string`, required): reason text for the stop.
+  - `--all` (`bool`, default `false`): every `queued`, `reserved`, `running`, `reported`, `blocked` or `uncertain` ticket the caller owns.
+  - `--json` (`bool`, default `false`): print `{"stopped":[{"ticket":ID,"name":NAME}],"skipped":[{"ticket":ID,"reason":TEXT}]}`.
+- **Behaviour**:
+  - Orchestrator only; each ticket is dropped through the scheduler's close path, which verifies the terminal's identity before killing it.
+  - Tickets owned by someone else are skipped with reason `"not owned"`, never touched.
+  - Text output is one line per ticket: `stopped NAME`.
+- **Exit codes**: `0` stopped (including when nothing was stopped); `1` any per-ticket error; `2` missing `--reason`, no ticket and no `--all`, or `--all` together with tickets.
+- **Who may run it**: enrolled `orchestrator` (ticket owner).
+- **Example**:
+  ```
+  acp stop --reason "abort duplicate run" parser
+  ```
+
+### `acp watch`
+
+Monitor tickets and print an event per change.
+
+- **Usage**: `acp watch [--json] [--interval 5s] [--stall 10m] [--timeout D] [TICKET...]`
+- **Flags**:
+  - `--json` (`bool`, default `false`): one JSON object per line `{"time","ticket","name","kind","from","to"}`.
+  - `--interval` (`duration`, default `5s`): how often the ledger is read.
+  - `--stall` (`duration`, default `10m`): a Running ticket that keeps one activity longer than this gets one `stalled` event.
+  - `--timeout` (`duration`, unset): stop after this long while a watched ticket is still live; exit `3` if one is queued or reserved, otherwise `1`.
+- **Event kinds**: `state`, `activity`, `new`, `stalled`, `done`.
+- **Behaviour**:
+  - Read-only; never writes the ledger or kills anything.
+  - The first read prints each watched ticket's current state.
+  - With no `TICKET`, watches every ticket that is not `closed` or `dropped`.
+- **Exit codes**: `0` every watched ticket is settled (`closed`, `dropped`, `failed`, `reported`, `blocked` or `stale`); `1` errors, or `--timeout` elapsed with only running tickets; `2` non-positive durations; `3` `--timeout` elapsed while a watched ticket is still queued or reserved.
+- **Who may run it**: anyone.
+- **Example**:
+  ```
+  acp watch --interval 5s --stall 10m
+  ```
+
 ### `acp rework`
 
 Bump a ticket's generation, requeue it for another attempt, mark or block dependents, and run one scheduler pass.
 
 - **Usage**: `acp rework [TICKET]`
-- **Flags**: none.
+- **Flags**:
+  - `--json` (`bool`, default `false`): print `{"ticket":ID,"action":"rework","state":STATE}` (next release).
 - **Required arguments**: `TICKET` is required as a positional argument unless `$ACP_TICKET` is set and no positional argument is passed.
 - **Exit codes**: `0` requeued and ticked; `1` caller not `orchestrator`, caller does not own the ticket, ticket not found, ticket not in `closed`, `failed`, or `stale` state, a dependent is `reserved`, or store/tick error; `2` missing `TICKET`, >1 positional arg, or invalid flag.
 - **Who may run it**: enrolled `orchestrator` that owns the ticket.
@@ -475,6 +524,7 @@ Preview, install, or roll back the `acp` binary, built-in and custom roles, the 
   - `--generation` (`string`, default `""`): with `--rollback`, non-negative integer generation to restore (`0` removes everything ACP manages).
   - `--home` (`string`, default `""`): scratch home directory instead of the real home.
   - `--binary` (`string`, default `""`): executable path to install as `.local/bin/acp` (default: current `acp` executable).
+  - `--json` (`bool`, default `false`): print `{"mode":"plan"|"apply"|"rollback","home":DIR,"changed":[...]}` (next release).
 - **Required arguments**: none positional; `-g` or `--home` is required for `--apply` and non-dry `--rollback`.
 - **Exit codes**: `0` completed without `--plan` conflicts; `1` apply or rollback without `-g` or `--home`, `--plan` detected conflicts, invalid custom role file, or I/O/install error; `2` more than one mode, `-g` with `--home`, non-integer or negative `--generation`, or invalid flag.
 - **Who may run it**: operator. Agents never run `-g` against the real home unless the owner asks.
@@ -523,7 +573,7 @@ Ingest a host subagent or advisor hook JSON payload from stdin, or a managed wor
 
 ### `acp help`
 
-Print the grouped top-level summary, or the help block of one command.
+Print the grouped top-level summary, or the help block of one command. `acp help --json` prints every command (name, group, description, usage, example) and the exit codes as JSON (next release).
 
 - **Usage**: `acp help [COMMAND]`
 - **Flags**: none.

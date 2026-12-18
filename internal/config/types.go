@@ -1,11 +1,15 @@
 package config
 
-import "acp/internal/task"
+import (
+	"acp/internal/task"
+	"acp/internal/types"
+)
 
 type RouteInput struct {
 	Role    string
 	Scores  task.Scores
 	Quota   map[string]int
+	Weekly  map[string]int
 	Live    map[string]int
 	OptedIn map[string]bool
 
@@ -37,9 +41,10 @@ type Ruleset struct {
 	Profiles      map[string]Profile             `mapstructure:"profiles"`
 	Routes        map[string]map[string][]string `mapstructure:"routes"`
 
-	Models map[string]string `mapstructure:"models"`
-	Native Native            `mapstructure:"native"`
-	Usage  UsageConfig       `mapstructure:"usage"`
+	Models  map[string]string           `mapstructure:"models"`
+	Native  Native                      `mapstructure:"native"`
+	Usage   UsageConfig                 `mapstructure:"usage"`
+	Pricing map[string]types.UsagePrice `mapstructure:"pricing"`
 }
 
 type UsageConfig struct {
@@ -63,16 +68,18 @@ type Provider struct {
 	OptIn           bool   `mapstructure:"opt_in"`
 	MaxSessions     int    `mapstructure:"max_sessions"`
 	QuotaCeilingPct int    `mapstructure:"quota_ceiling_pct"`
+	QuotaSource     string `mapstructure:"quota_source"`
 
 	Command []string `mapstructure:"command"`
 }
 
 type Profile struct {
-	Provider string `mapstructure:"provider"`
-	Model    string `mapstructure:"model"`
-	ModelRef string `mapstructure:"model_ref"`
-	Effort   string `mapstructure:"effort"`
-	Access   string `mapstructure:"access"`
+	Provider         string `mapstructure:"provider"`
+	Model            string `mapstructure:"model"`
+	ModelRef         string `mapstructure:"model_ref"`
+	Effort           string `mapstructure:"effort"`
+	Access           string `mapstructure:"access"`
+	WeeklyCeilingPct int    `mapstructure:"weekly_ceiling_pct"`
 }
 
 type Native struct {

@@ -4,6 +4,35 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
+### Added
+- `acp help --json` prints every command (name, group, description, usage, example) and the exit codes as JSON, so an agent can discover the CLI without parsing help text.
+- `--json` on `acp report`, `acp close` and `acp rework`: prints the ticket, the action and the resulting state.
+- `configs/example.yml` has a `grok` provider (generic adapter, runs `grok` headless with the brief file) and a `grok` profile; route a role to the `grok` profile to use it. Verified end to end with a docs ticket in a scratch ACP home.
+- `acp setup --json`: prints the mode (plan, apply or rollback), the home and the changed paths.
+- CI runs `govulncheck` as a pinned module tool (`go tool govulncheck`), so the check is reproducible and needs no `@latest` download.
+- `acp stop --reason TEXT` drops live tickets the orchestrator owns and kills their recorded terminal. Pass ticket names, or `--all` for every live ticket that orchestrator owns (running, reported, blocked, uncertain).
+- `acp watch` prints ticket state and activity changes one line at a time until every watched ticket is finished or waiting on its owner.
+- Groundwork for per-agent cost (ADR 0055): `usage.ClaudeSession` reads one Claude session transcript (tokens by kind, model), and `usage.Cost` prices it. Nothing is shown yet.
+- `profiles.<name>.weekly_ceiling_pct` holds new work for a model once its provider's weekly quota reaches it (default 70 on the Claude profiles; the provider ceiling stays 90). The route moves to the next model. Shown in `acp launch --preview` and as the queued reason.
+- `providers.<name>.quota_source: grok` reads the plan's weekly usage from `grok usage --json` (shown in `acp quota`, used by the weekly ceiling), so Grok providers that run through the generic adapter have a weekly figure.
+- With `--json` on the command line, failed `acp` commands print a machine-readable JSON error object on stderr after the usual text message.
+- `acp watch` emits a `quota` event when a live ticket's provider weekly reading reaches its profile `weekly_ceiling_pct`, once per crossing.
+- A top-level `pricing:` table in `config.yml` (model to input, output, cache write and cache read per million tokens) with `Ruleset.PriceFor`; no prices ship by default.
+- `usage.GrokSession` reads one Grok session's token usage from `grok usage SESSION_ID --json`.
+
+### Changed
+- The example config has three bounded Grok providers: `grok-impl` (grok-4.7), `grok-write` (grok-4.6) and `grok-fast` (grok-4.5, read only), each with a session cap, a turn cap and a wall-clock timeout.
+- The `acp-driver` skill covers blocking `launch --wait`, `help --json`, the `--json` flags and running Grok through a generic provider.
+- `acp help` says plainly that `role` sets the session role (driver or orchestrator) and `roles` lists the agent roles you can launch.
+
+### Fixed
+- `acp rework` on a failed ticket no longer fails with "invalid state transition: failed -> stale"; it requeues the ticket.
+
+## [0.11.1] - 2026-12-17
+
+### Fixed
+- The Claude Code band's `ACP TUI` button now tries a tmux window, the Claude Code terminal, then a new macOS Terminal window, and says which step failed instead of a bare message. The band runs `acp` with `~/.local/bin` on its `PATH`, so it works when Claude Code starts without it.
+
 ## [0.11.0] - 2026-12-17
 
 ### Added

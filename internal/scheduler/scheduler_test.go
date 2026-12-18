@@ -901,3 +901,38 @@ func TestNamesAreSlugsAndStayUnique(t *testing.T) {
 		}
 	}
 }
+
+func TestReworkRequeuesAFailedTicket(t *testing.T) {
+	e := newEnv(t)
+	a := submit(t, e, brief("implementer", task.PriorityNormal, "a/**"), "o")
+	e.s.Tick(ctx)
+	if err := e.s.Close(ctx, a.ID, "o", task.FailedD, "tests failed"); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.s.Rework(ctx, a.ID, "o"); err != nil {
+		t.Fatal(err)
+	}
+	if got := get(t, e, a.ID); got.State != task.Queued {
+		t.Fatalf("state %s", got.State)
+	}
+}
+
+func TestWeeklyCeilingOfTheModelHoldsAdmission(t *testing.T) {
+	e := newEnv(t)
+	e.s.Store.Tx(ctx, func(tx *store.Tx) error {
+		if err := tx.PutQuota("claude", "five_hour", 10, e.clk.Add(-time.Minute), e.clk.Add(time.Hour)); err != nil {
+			return err
+		}
+		return tx.PutQuota("claude", "seven_day", 72, e.clk.Add(-time.Minute), e.clk.Add(time.Hour))
+	})
+	b := brief("implementer", task.PriorityNormal, "a/**")
+	ex, err := e.s.Preview(ctx, b, nil)
+	if err != nil || ex.Chosen != "" || !strings.Contains(ex.String(), "weekly quota 72% at or above ceiling 70%") {
+		t.Fatalf("preview ignored the weekly ceiling: %v\n%s", err, ex)
+	}
+	tk := submit(t, e, b, "o")
+	e.s.Tick(ctx)
+	if got := get(t, e, tk.ID); got.State != task.Queued || !strings.Contains(got.Reason, "weekly quota 72%") || e.host.Launches != 0 {
+		t.Fatalf("%s %q launches=%d", got.State, got.Reason, e.host.Launches)
+	}
+}

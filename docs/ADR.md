@@ -308,7 +308,7 @@ Decision:
 - `install.sh` and `uninstall.sh` run everything from a `main` function called on the last line, so a download cut short by the network runs nothing (`scripts/test-truncation.sh`).
 - CI and release: `actions/checkout` runs with `persist-credentials: false`; the release job does not restore the Go cache (a cache written by another ref could reach a release build); GoReleaser is pinned to v2.20.6 instead of `~> v2`; CI runs the `cmd-race` and `setup-dry-run` stages so it matches `make verify`.
 
-Consequence: a convention named in AGENTS.md is now enforced, and adding a `.migrated` file opts a package into all of it. Actions stay pinned to major tags (0021): pinning to commit SHAs is recommended by GitHub's hardening guide and is listed for the owner in TODO.md, because resolving the SHAs needs read access outside this repository. A worker that daemonizes itself so that its parent becomes a session subreaper (for example `systemd --user`) could enroll that subreaper as an orchestrator; this is part of the heuristic identity limit of 0015 and is unverified on a desktop session.
+Consequence: a convention named in AGENTS.md is now enforced, and adding a `.migrated` file opts a package into all of it. Actions stay on major tags (0021) and are kept at the latest major: the owner decided on 2026-12-18 not to pin commit SHAs, accepting that a moved tag changes what CI runs (GitHub's hardening guide recommends SHAs). A worker that daemonizes itself so that its parent becomes a session subreaper (for example `systemd --user`) could enroll that subreaper as an orchestrator; this is part of the heuristic identity limit of 0015 and is unverified on a desktop session.
 
 ## 0036 Agent activity state and blocking launch
 
@@ -428,7 +428,8 @@ Decision: there is no manual quota input. ACP reads what each tool already knows
 - Claude Code: `cachedUsageUtilization` in `~/.claude.json` (or `$CLAUDE_CONFIG_DIR`). Claude refreshes it rarely, so a reading older than 10 minutes is refreshed by running `claude -p /usage --output-format json --no-session-persistence`, which makes no model call.
 - Codex: `rate_limits` on the newest `token_count` event in `$CODEX_HOME/sessions/**/rollout-*.jsonl`. File read only.
 - Antigravity (provider adapter `gemini`, off by default): nothing is on disk, so `agy -p /quota --output-format json`.
-- Cursor: no local data or usage command is known, so there is no reading.
+- Grok: `grok usage --json` prints the plan's weekly figure (`usedPercent`, `resetsAt`, `period: weekly`); it is stored in the `seven_day` pool. Grok runs under the generic adapter, so a provider opts in with `quota_source: grok`; a reading with a partial failure or any other period is ignored. `grok usage SESSION_ID` also prints tokens and model for one session (used later for cost, 0055).
+- Cursor: no local data or usage command is known, so there is no reading. `cursor-agent` has no usage command (checked 2026-12-18).
 
 `acp quota`, `acp tick`, `acp launch` and the dashboard (in the background) refresh. Each command runs at most once per 10 minutes across processes (a stamp file in `~/.acp/quota`), from that directory, with a 20 second timeout; a failure keeps the previous reading. A reading is stamped with the tool's own time and expires at the window's reset time. A provider's ceiling compares against the higher of its two windows.
 
@@ -507,4 +508,34 @@ The band draws one row above the prompt: running agents on the left, the two pro
 
 Why: the band only helps if it is there without a manual copy, and `acp setup` already owns installing things into `~/.claude` with rollback and drift checks.
 
+Consequence: updating the band means running `acp setup -g` after an upgrade; there is no separate updater. The band runs `acp` with `$HOME/.local/bin` added to `PATH`, like the hook commands that use `$HOME/.local/bin/acp`. The `ACP TUI` button tries a tmux window, then the Claude Code terminal, then a new macOS Terminal window. Claude Code writes a `types/` folder into the plugin when it loads it; ACP does not own those files and rollback leaves them. Other hosts get no band. The band's checks are `claude plugin validate` and `claude plugin test`, which are not part of CI.
 Consequence: updating the band means running `acp setup -g` after an upgrade; there is no separate updater. The band calls `acp` from `PATH`, while hook commands use `$HOME/.local/bin/acp`. Claude Code writes a `types/` folder into the plugin when it loads it; ACP does not own those files and rollback leaves them. Other hosts get no band. The band's checks are `claude plugin validate` and `claude plugin test`, which are not part of CI.
+
+## 0055 Cost per agent is read from the agent's own session
+
+Status: Proposed (2026-12-18). Reverses the "out of scope: cost in currency" line of 0023 and extends the usage collector of 0033.
+
+Decision: the dashboard Agents screen, `acp status` and `acp state --json` show a `cost` for each running or finished agent. ACP never asks a model or the network; it reads what the agent tool already wrote about the session, as 0047 does for quota, and joins it to the ticket through the worker's session ID that ACP records at enrollment (0015).
+
+Sources, by what was checked on this machine on 2026-12-18:
+
+- Claude Code: `~/.claude/projects/<project>/<session>.jsonl` (or `$CLAUDE_CONFIG_DIR`). Every assistant line has `sessionId`, `message.model` and `message.usage` with `input_tokens`, `output_tokens`, `cache_creation_input_tokens` and `cache_read_input_tokens`. `costUSD` is empty, so cost is computed from tokens. A message id is counted once (as in 0033).
+- Codex: the rollout files of 0047 carry `token_count` events; the cost fields have not been checked here.
+- Cursor and Grok: no usage was found. A headless Grok run leaves only `~/.grok/sessions/<folder>/prompt_history.jsonl` (prompts, no tokens), and no Cursor source is known (0047). These agents show `unknown` until a source is found; ACP does not estimate from prompt length.
+- Gemini and Antigravity: unverified (0033).
+
+Price: tokens become currency only through a `pricing:` table in `config.yml`, keyed by model name, with prices per million tokens for input, output, cache write and cache read. Prices change and differ by plan, so ACP ships none. Without a price for the model the row shows tokens and no currency. A subscription plan has no per-token bill; the figure is then an API-price equivalent and is labelled `~`.
+
+Display: one `COST` column, `--` when unknown, tokens when unpriced, then the currency amount; the state word is unchanged, so colour is never the only signal. `--json` carries `tokens` (`input`, `output`, `cache_write`, `cache_read`), `cost` (number or null) and `source` (`transcript` or `unknown`). Reads happen at most once a minute per session and never inside `View`, as in 0033.
+
+Consequence: Claude agents show a cost; Cursor, Grok and other agents show `--` until their tool exposes usage. The estimate trusts the operator's price table and the transcript format, which a Claude release can change. One pure function maps usage and a price to a cost; one reader per tool does the file I/O.
+
+## 0056 A weekly ceiling per model; routes are the quality-of-service model
+
+Status: Accepted (2026-12-18).
+
+Decision: `profiles.<name>.weekly_ceiling_pct` (0 to 100, 0 means none) skips that profile, that is that model at that effort, once its provider's `seven_day` quota reading is at or above it. ACP reads one weekly figure per provider (0047), so the limit is per model but compared against the provider's reading; two models of one provider can stop at different points (for example Opus at 70% while Haiku has none). `providers.<name>.quota_ceiling_pct` still compares the highest of the `five_hour` and `seven_day` readings for every profile of the provider. The shipped defaults set `weekly_ceiling_pct: 70` on the four Claude profiles. A skipped profile shows `weekly quota N% at or above ceiling M%` in `acp launch --preview` and as the queued ticket's reason, and the route moves on to the next profile in its list; the ticket launches when the reading falls or expires. A provider with no weekly reading is never skipped by this limit.
+
+Quality of service is the routing that already exists, not a new layer: a role (`implementer`, `reviewer`, ...) has a route per size band (`small`, `normal`, `complex`), each route is an ordered list of profiles, and a profile names a provider, a model, an effort and an access level. The first profile that is eligible wins, so a route with several profiles is a fallback chain that moves to the next model when a model is at its weekly ceiling, its provider is disabled, full or at the general ceiling.
+
+Consequence: the config schema changed, so `Generation()` changed and the route goldens differ only in the generation line. Running work is not stopped when a reading crosses the ceiling; only new admissions are held. Stopping a running worker is `acp stop`. A vendor that caps one model separately (Opus) is not seen, because ACP has no per-model reading.

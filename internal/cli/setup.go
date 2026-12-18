@@ -23,6 +23,7 @@ func cmdSetup(ctx context.Context, args []string, io IO) (int, error) {
 	global := fs.Bool("g", false, "install for every supported host in the home directory")
 	fs.BoolVar(global, "global", false, "same as -g")
 	bin := fs.String("binary", "", "executable to install (default: this one)")
+	asJSON := fs.Bool("json", false, "JSON output")
 	if err := parse(fs, io, args); err != nil {
 		return ExitUsage, err
 	}
@@ -75,12 +76,16 @@ func cmdSetup(ctx context.Context, args []string, io IO) (int, error) {
 			target = &n
 		}
 		did, err := l.Rollback(target, *dry)
-		for _, d := range did {
-			prefix := ""
-			if *dry {
-				prefix = "dry-run "
+		if *asJSON {
+			printJSON(io, map[string]any{"mode": "rollback", "home": l.Home, "changed": did})
+		} else {
+			for _, d := range did {
+				prefix := ""
+				if *dry {
+					prefix = "dry-run "
+				}
+				fmt.Fprintf(io.Out, "%s%s\n", prefix, d)
 			}
-			fmt.Fprintf(io.Out, "%s%s\n", prefix, d)
 		}
 		if err != nil {
 			return ExitError, fmt.Errorf("%w (hint: run with --dry-run to inspect pending changes)", err)
@@ -115,8 +120,13 @@ func cmdSetup(ctx context.Context, args []string, io IO) (int, error) {
 	} else {
 		acts, err = l.Apply(items, install.Options{Version: Version})
 	}
+	changed := []string{}
 	for _, a := range acts {
 		if a.Op == "noop" {
+			continue
+		}
+		changed = append(changed, a.Rel)
+		if *asJSON {
 			continue
 		}
 		label := a.Op
@@ -128,6 +138,13 @@ func cmdSetup(ctx context.Context, args []string, io IO) (int, error) {
 		} else {
 			fmt.Fprintf(io.Out, "%s %s\n", label, a.Rel)
 		}
+	}
+	if *asJSON {
+		mode := "apply"
+		if *plan {
+			mode = "plan"
+		}
+		printJSON(io, map[string]any{"mode": mode, "home": l.Home, "changed": changed})
 	}
 	if err != nil {
 		return ExitError, err

@@ -13,6 +13,16 @@ A local control plane for coding agents, as one Go binary. It routes scoped task
 - **Shows what each worker is doing:** `working`, `idle`, `waiting_input` or `unknown`, from provider hooks, with a labelled guess from the pane when no hook has fired (`acp state`, dashboard).
 - **Shows the plan:** a dependency graph (`acp graph`, or `2` in the dashboard), a read-only config view (`4`) and opt-in local token usage.
 
+## Quick start
+
+```
+curl -fsSL https://raw.githubusercontent.com/krafterlabs/agent-control-plane/master/install.sh | sh
+acp doctor            # or: acp setup --plan
+acp tui
+```
+
+`acp doctor` checks tmux, PATH and provider CLIs. `acp setup --plan` lists what setup would write and writes nothing.
+
 ## Install
 
 Needs Linux or macOS (amd64 or arm64), tmux 3.2 or newer (`brew install tmux` or `sudo apt install tmux`) and curl.
@@ -44,9 +54,9 @@ acp tui               # open the dashboard
 
 - Left: agents running now, counted the way the dashboard counts them. `acp state --json` reports it as `running_agents`.
 - Middle: the two providers closest to their `quota_ceiling_pct`. `△` marks 7/10 of the ceiling and `▲` the ceiling; the entry dims with `~` when the reading is over a minute old.
-- Right: `ACP TUI` opens the dashboard (a new tmux window inside tmux, otherwise it takes over the terminal until you quit). `/acp` does the same.
+- Right: `ACP TUI` opens the dashboard (a new tmux window inside tmux, else the Claude Code terminal until you quit, else a new Terminal window on macOS). `/acp` does the same.
 - On by default. `/acp-band on|off|fold` changes it and Claude Code remembers the choice; the `enabled` plugin option sets the starting value. Off makes no `acp` calls.
-- It calls `acp` from `PATH` every 5 seconds; make sure `~/.local/bin` is on the `PATH` Claude Code runs with. If `acp` is missing the band says `ACP offline`.
+- It calls `acp` every 5 seconds with `~/.local/bin` added to the `PATH`. If `acp` is missing the band says `ACP offline`.
 - It is updated by running `acp setup -g` again after upgrading `acp`, and removed by `acp setup -g --rollback`. Claude Code may write a `types/` folder into it when it loads the plugin; ACP leaves that alone.
 
 ## Commands
@@ -74,6 +84,62 @@ acp tui               # open the dashboard
 | `acp completion bash\|zsh\|fish` | Install shell completions (prints the script when piped or with `--print`) |
 
 The full per-command reference is in [docs/HLD.md](docs/HLD.md#cli-reference).
+
+## Using ACP from an AI agent
+
+Enroll this process first:
+
+```
+acp role driver
+acp role orchestrator
+acp role --json driver
+```
+
+`--json` prints `session`, `role` and `capabilities`. A managed worker may enroll as `driver` only. Only an orchestrator may launch (except `--preview`), close, rework or `send`. Only the worker session for a ticket may report it.
+
+Preview a route with no writes (`--preview` does not need an orchestrator):
+
+```
+acp launch --preview ROLE --text "..." --paths "a/**"
+acp launch --preview --json ROLE --text "..."
+```
+
+`--json` prints the routing `Explanation`. `--preview` and `--wait` are exclusive.
+
+Submit and wait for the worker's report:
+
+```
+acp launch --wait --timeout 20m ROLE --paths "a/**" --text "..."
+acp launch --wait --json --timeout 20m ROLE --paths "a/**" --text "..."
+```
+
+`--wait` blocks until the ticket is `reported`, `closed`, `failed`, `dropped`, `blocked` or `stale`, then prints the last report. `--json` is `ticket`, `state`, `reason`, `evidence`, `timed_out`. Default timeout is 30m; on timeout the worker keeps running. Exit 0 means reported or closed, 1 failed/dropped/blocked/stale or timed out, 3 still queued at the timeout. Without `--wait`, `--json` is `ticket`, `state`, `reason`, `receipt`, `created`, `provider`, `profile`; exit 3 means the ticket stayed queued after submit.
+
+Watch the queue:
+
+```
+acp status
+acp status TICKET
+acp status --json
+```
+
+`--json` is one ticket object (`id`, `state`, `reason`, `role`, `name`, `provider`, `profile`, `owner`, `attempt`, `generation`, `deps`, `scope`) or an array of those. Exit 3 means the named ticket is queued, not failed.
+
+The worker reports; the owning orchestrator closes or reworks:
+
+```
+acp report --evidence "what changed, which checks ran, what remains"
+acp close TICKET
+acp close TICKET --failed --reason "..."
+acp close TICKET --dropped --reason "..."
+acp rework TICKET
+```
+
+`TICKET` may be omitted when `$ACP_TICKET` is set. `report`, `close` and `rework` have no `--json` flag today.
+
+Exit codes: 0 ok, 1 refused or failed, 2 bad usage, 3 ticket queued (`launch` after submit, or `status TICKET`). Do not retry blindly on 1; fix the command on 2; wait or run `acp status` on 3, and do not launch the same work again.
+
+`--json` is available today on `role`, `launch` (including `--preview` and `--wait`) and `status` (also `state`, `doctor`, `quota`, `graph`, `version`, `send`). `help --json` and `--json` on `report`, `close` and `rework` arrive in the next release.
 
 ## Dashboard keys
 

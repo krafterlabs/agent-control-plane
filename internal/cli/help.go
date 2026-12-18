@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
@@ -13,24 +14,26 @@ var helpGroups = []string{"Start here", "Work on tickets", "Providers", "Session
 
 var commandTable = []helpEntry{
 	{"doctor", "Start here", "", "Check ruleset, ledger, tmux, provider flags and PATH", "acp doctor [--json]", "acp doctor --json"},
-	{"setup", "Start here", " -g", "Install agents, skills and hooks for every host (--plan to preview, --rollback to undo)", "acp setup -g [--plan|--rollback]  |  acp setup --home DIR --plan|--apply|--rollback", "acp setup -g --plan"},
+	{"setup", "Start here", " -g", "Install agents, skills and hooks for every host (--plan to preview, --rollback to undo)", "acp setup -g [--plan|--rollback] [--json]  |  acp setup --home DIR --plan|--apply|--rollback [--json]", "acp setup -g --plan"},
 	{"tui", "Start here", "", "Open the dashboard", "acp tui [--ascii]", "acp tui"},
 	{"launch", "Work on tickets", "", "Submit a ticket or preview its routing; --wait blocks until it is reported (alias: pick)", "acp launch [--preview | --wait [--timeout D]] ROLE[/KIND] [PRIORITY] (--brief FILE | --text TEXT) [flags]", "acp launch --wait --timeout 20m implementer --paths 'internal/cli/**' --text \"Add flag tests\""},
 	{"status", "Work on tickets", " [TICKET]", "Show one ticket or the queue (alias: queue)", "acp status [TICKET] [--json]; TICKET is a ticket name", "acp status --json"},
+	{"watch", "Work on tickets", " [TICKET...]", "Poll state and activity until each watched ticket is finished or waiting on its owner", "acp watch [--json] [--interval 5s] [--stall 10m] [--timeout D] [TICKET...]", "acp watch --interval 5s --stall 10m"},
 	{"graph", "Work on tickets", "", "Show the ticket dependency graph", "acp graph [--mermaid | --dot | --json | --layers]", "acp graph --layers"},
-	{"report", "Work on tickets", " [TICKET]", "Report work done with verification evidence (TICKET defaults to $ACP_TICKET)", "acp report [TICKET] --evidence TEXT", "acp report parser --evidence \"go test ./... passed\""},
-	{"close", "Work on tickets", " [TICKET]", "Accept, fail or drop a ticket (orchestrator; TICKET defaults to $ACP_TICKET)", "acp close [TICKET] [--failed|--dropped --reason TEXT]", "acp close parser --failed --reason \"tests failed\""},
-	{"rework", "Work on tickets", " [TICKET]", "Requeue a closed, failed or stale ticket (orchestrator; TICKET defaults to $ACP_TICKET)", "acp rework [TICKET]", "acp rework parser"},
+	{"report", "Work on tickets", " [TICKET]", "Report work done with verification evidence (TICKET defaults to $ACP_TICKET)", "acp report [--json] [TICKET] --evidence TEXT", "acp report parser --evidence \"go test ./... passed\""},
+	{"close", "Work on tickets", " [TICKET]", "Accept, fail or drop a ticket (orchestrator; TICKET defaults to $ACP_TICKET)", "acp close [--json] [TICKET] [--failed|--dropped --reason TEXT]", "acp close parser --failed --reason \"tests failed\""},
+	{"rework", "Work on tickets", " [TICKET]", "Requeue a closed, failed or stale ticket (orchestrator; TICKET defaults to $ACP_TICKET)", "acp rework [--json] [TICKET]", "acp rework parser"},
 	{"send", "Work on tickets", " TICKET MESSAGE", "Send one line to a running worker at its next idle turn (orchestrator, ticket owner)", "acp send [--json] TICKET MESSAGE", "acp send parser use the v2 client, not v1"},
+	{"stop", "Work on tickets", " (--all|TICKET...)", "Force-stop queued or live tickets you own: kills the worker and drops the ticket (orchestrator)", "acp stop [--json] --reason TEXT (TICKET... | --all)", "acp stop --reason \"superseded\" parser"},
 	{"quota", "Providers", "", "Show how much of each provider's quota is used (read automatically)", "acp quota [status] [--json]", "acp quota"},
-	{"role", "Session and tools", "", "Enroll this process as driver or orchestrator", "acp role [--json] driver|orchestrator", "acp role orchestrator"},
+	{"role", "Session and tools", "", "Enroll this process as a session role: driver (do a ticket) or orchestrator (launch and close)", "acp role [--json] driver|orchestrator", "acp role orchestrator"},
 	{"state", "Session and tools", "", "Show control-plane state and agent activity (human or --json)", "acp state [--json]", "acp state --json"},
 	{"tick", "Session and tools", "", "Run one scheduler pass (reconcile, admit, deliver messages)", "acp tick", "acp tick"},
 	{"version", "Session and tools", "", "Print the version", "acp version [--json]", "acp version --json"},
 	{"completion", "Session and tools", " SHELL", "Install shell completions for bash, zsh or fish (prints the script when piped or with --print)", "acp completion [--print] bash|zsh|fish", "acp completion zsh"},
 	{"update", "Session and tools", "", "Check for or install a newer acp release", "acp update [--check] [--force] [--json]", "acp update --check"},
 	{"config", "Session and tools", "", "Show, validate, edit or update config.yml", "acp config [show|path|validate|init|set KEY VAL|edit]", "acp config set retention_days 30"},
-	{"roles", "Session and tools", "", "List, add or edit agent roles", "acp roles [list|path|add NAME|edit NAME]", "acp roles list"},
+	{"roles", "Session and tools", "", "List, add or edit the agent roles you can launch (implementer, writer, ...)", "acp roles [list|path|add NAME|edit NAME]", "acp roles list"},
 	{"hook", "", "", "Ingest a host hook payload from stdin: subagents, advisor, or a worker's turn activity (called by installed hooks)", "acp hook PROVIDER subagent-start|subagent-stop|advisor|turn-start|turn-end|needs-input", "echo '{\"session_id\":\"s\",\"agent_id\":\"a\"}' | acp hook claude subagent-start"},
 }
 
@@ -89,4 +92,27 @@ func printHelp(w io.Writer, name string, fs *flag.FlagSet) {
 
 func isHelpFlag(a string) bool {
 	return a == "-h" || a == "--help" || a == "-help"
+}
+
+func helpManifest() ([]byte, error) {
+	type command struct {
+		Name        string `json:"name"`
+		Group       string `json:"group"`
+		Description string `json:"description"`
+		Usage       string `json:"usage"`
+		Example     string `json:"example"`
+	}
+	cmds := make([]command, 0, len(commandTable))
+	for _, e := range commandTable {
+		cmds = append(cmds, command{e.Name, e.Group, e.Desc, e.Usage, e.Example})
+	}
+	return json.MarshalIndent(map[string]any{
+		"commands": cmds,
+		"exit_codes": map[string]string{
+			"0": "ok",
+			"1": "error or refused",
+			"2": "usage",
+			"3": "ticket queued",
+		},
+	}, "", "  ")
 }

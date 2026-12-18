@@ -79,12 +79,14 @@ func (s *Scheduler) Rework(ctx context.Context, id, byOwner string) error {
 		if _, err := tx.BumpGeneration(id); err != nil {
 			return err
 		}
-		if t.State != task.Stale {
-			if err := tx.Move(id, t.State, task.Stale, "rework requested"); err != nil {
+		from := t.State
+		if from == task.Closed {
+			if err := tx.Move(id, from, task.Stale, "rework requested"); err != nil {
 				return err
 			}
+			from = task.Stale
 		}
-		if err := tx.Move(id, task.Stale, task.Queued, "rework requeued"); err != nil {
+		if err := tx.Move(id, from, task.Queued, "rework requeued"); err != nil {
 			return err
 		}
 		why := "upstream " + id + " reworked"

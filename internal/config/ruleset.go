@@ -13,12 +13,17 @@ import (
 	"strings"
 
 	"acp/configs"
+	"acp/internal/constants"
 	"github.com/go-viper/mapstructure/v2"
 	"github.com/spf13/viper"
 	"gopkg.in/yaml.v3"
 )
 
 func (p Provider) AtCeiling(used int) bool { return p.QuotaCeilingPct > 0 && used >= p.QuotaCeilingPct }
+
+func (p Profile) AtWeeklyCeiling(used int) bool {
+	return p.WeeklyCeilingPct > 0 && used >= p.WeeklyCeilingPct
+}
 
 func (p Provider) IsEnabled() bool { return p.Enabled == nil || *p.Enabled }
 
@@ -103,6 +108,25 @@ func (r *Ruleset) Validate() error {
 			add("usage.providers.%s.window_tokens must be non-negative", n)
 		}
 	}
+	for _, n := range sortedKeys(r.Pricing) {
+		if n == "" {
+			add("pricing key must not be empty")
+			continue
+		}
+		pr := r.Pricing[n]
+		if pr.Input < 0 {
+			add("pricing.%s.input must not be negative", n)
+		}
+		if pr.Output < 0 {
+			add("pricing.%s.output must not be negative", n)
+		}
+		if pr.CacheWrite < 0 {
+			add("pricing.%s.cache_write must not be negative", n)
+		}
+		if pr.CacheRead < 0 {
+			add("pricing.%s.cache_read must not be negative", n)
+		}
+	}
 	for _, n := range sortedKeys(r.Providers) {
 		p := r.Providers[n]
 		if p.Adapter == "" {
@@ -113,6 +137,9 @@ func (r *Ruleset) Validate() error {
 		}
 		if p.Adapter == "generic" && len(p.Command) == 0 {
 			add("providers.%s: generic adapter requires command", n)
+		}
+		if p.QuotaSource != "" && p.QuotaSource != constants.QUOTA_ADAPTER_GROK {
+			add("providers.%s.quota_source %q must be empty or %q", n, p.QuotaSource, constants.QUOTA_ADAPTER_GROK)
 		}
 		if p.QuotaCeilingPct < 0 || p.QuotaCeilingPct > 100 {
 			add("providers.%s.quota_ceiling_pct %d outside 0..100", n, p.QuotaCeilingPct)
@@ -129,6 +156,9 @@ func (r *Ruleset) Validate() error {
 		}
 		if !accesses[p.Access] {
 			add("profiles.%s.access %q must be read_only or scoped_write", n, p.Access)
+		}
+		if p.WeeklyCeilingPct < 0 || p.WeeklyCeilingPct > 100 {
+			add("profiles.%s.weekly_ceiling_pct %d outside 0..100", n, p.WeeklyCeilingPct)
 		}
 		if p.Effort != "" && ok {
 			if !efforts[prov.Adapter][p.Effort] {
