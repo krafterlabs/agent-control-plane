@@ -71,6 +71,37 @@ func TestWatchEmpty(t *testing.T) {
 	}
 }
 
+func TestWatchQuotaEvent(t *testing.T) {
+	h := newHarness(t)
+	h.run("role", "orchestrator")
+	tk := launchNamed(t, h, "parser")
+	st := ledger(t, h)
+	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	slept := time.Duration(-1)
+	setWatchClock(t, &now, func(_ context.Context, d time.Duration) error {
+		slept = d
+		return st.Tx(context.Background(), func(tx *store.Tx) error {
+			if err := tx.PutQuota("custom", constants.QUOTA_POOL_SEVEN_DAY, 76, now, now.Add(time.Hour)); err != nil {
+				return err
+			}
+			if err := tx.PutActivity(store.ActivityRow{Ticket: tk.ID, Attempt: tk.Attempt, State: constants.ACTIVITY_WORKING, Event: "turn-start", TS: now}); err != nil {
+				return err
+			}
+			return tx.Move(tk.ID, task.Running, task.Reported, "")
+		})
+	})
+	code, out, errs := h.run("watch", "--interval", "1s", "parser")
+	if code != ExitOK || errs != "" || slept != time.Second {
+		t.Fatalf("code %d slept %s err %q out %q", code, slept, errs, out)
+	}
+	if strings.Count(out, " quota ") != 1 {
+		t.Fatalf("want one quota event, out:\n%s", out)
+	}
+	if !strings.Contains(out, "seven_day 76% >= weekly ceiling 70%") {
+		t.Fatalf("out:\n%s", out)
+	}
+}
+
 func TestWatchPrintsChangesThenDone(t *testing.T) {
 	h := newHarness(t)
 	h.run("role", "orchestrator")
@@ -81,6 +112,9 @@ func TestWatchPrintsChangesThenDone(t *testing.T) {
 	setWatchClock(t, &now, func(_ context.Context, d time.Duration) error {
 		slept = d
 		return st.Tx(context.Background(), func(tx *store.Tx) error {
+			if err := tx.PutQuota("claude", constants.QUOTA_POOL_SEVEN_DAY, 76, now, now.Add(time.Hour)); err != nil {
+				return err
+			}
 			if err := tx.PutActivity(store.ActivityRow{Ticket: tk.ID, Attempt: tk.Attempt, State: constants.ACTIVITY_WORKING, Event: "turn-start", TS: now}); err != nil {
 				return err
 			}
