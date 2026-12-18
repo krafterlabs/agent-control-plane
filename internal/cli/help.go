@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
@@ -89,4 +90,27 @@ func printHelp(w io.Writer, name string, fs *flag.FlagSet) {
 
 func isHelpFlag(a string) bool {
 	return a == "-h" || a == "--help" || a == "-help"
+}
+
+func helpManifest() ([]byte, error) {
+	type command struct {
+		Name        string `json:"name"`
+		Group       string `json:"group"`
+		Description string `json:"description"`
+		Usage       string `json:"usage"`
+		Example     string `json:"example"`
+	}
+	cmds := make([]command, 0, len(commandTable))
+	for _, e := range commandTable {
+		cmds = append(cmds, command{e.Name, e.Group, e.Desc, e.Usage, e.Example})
+	}
+	return json.MarshalIndent(map[string]any{
+		"commands": cmds,
+		"exit_codes": map[string]string{
+			"0": "ok",
+			"1": "error or refused",
+			"2": "usage",
+			"3": "ticket queued",
+		},
+	}, "", "  ")
 }

@@ -24,6 +24,15 @@ func Run(args []string, io IO) int {
 		return ExitOK
 	}
 	if args[0] == "help" {
+		if len(args) == 2 && args[1] == "--json" {
+			b, err := helpManifest()
+			if err != nil {
+				fmt.Fprintf(io.Err, "acp: %v\n", err)
+				return ExitError
+			}
+			fmt.Fprintf(io.Out, "%s\n", b)
+			return ExitOK
+		}
 		if len(args) == 1 {
 			fmt.Fprint(io.Out, topHelp())
 			return ExitOK

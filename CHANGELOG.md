@@ -8,6 +8,8 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ### Fixed
 - The Claude Code band's `ACP TUI` button now tries a tmux window, the Claude Code terminal, then a new macOS Terminal window, and says which step failed instead of a bare message. The band runs `acp` with `~/.local/bin` on its `PATH`, so it works when Claude Code starts without it.
+### Added
+- `acp help --json` prints every command (name, group, description, usage, example) and the exit codes as JSON, so an agent can discover the CLI without parsing help text.
 
 ## [0.11.0] - 2026-12-17
 
