@@ -207,7 +207,7 @@ How workers are run (lessons from this repository, 2026-12-18): the orchestrator
 
 Design reference (interactive, sample data only): https://claude.ai/artifact/N8kvqwmgXVNongtvGUhRPX. Rebuilds the read-only dashboard of 0.13.0 with the same server and the same four routes; no new backend feature. Each ticket is test first.
 
-- [ ] **C0 stack-spike**: scaffold `web/` with Vite, React, TypeScript strict, Tailwind v4, shadcn/ui and `@xyflow/react`; build a page with one canvas and one shadcn component; record gzip size and the binary growth in ADR 0059. Gate: `web/dist` under 400 KB gzip.
+- [x] **C0 stack-spike** (151 KB gzip JS, 4 KB gzip CSS for React, React Flow and Tailwind alone; see ADR 0059): scaffold `web/` with Vite, React, TypeScript strict, Tailwind v4, shadcn/ui and `@xyflow/react`; build a page with one canvas and one shadcn component; record gzip size and the binary growth in ADR 0059. Gate: `web/dist` under 400 KB gzip.
 - [ ] **C1 scaffold**: `web/` project files, lock file, `make web` (build) and `make web-check` (rebuild and diff `web/dist`), CI job, `web/embed.go` embeds `dist`, `dashserver` serves `/assets/*` and the new CSP, tests for both, `.claude/rules/web.md` and AGENTS.md updated.
 - [ ] **C2 tokens-shell**: Tailwind theme tokens from the concept (light, dark, system), density switch, app shell (rail, top bar, status pills), command palette.
 - [ ] **C3 data-layer**: typed client for `/api/state`, `/api/graph`, `/api/events` (token from the URL, then removed from the address bar), SSE with backoff and the replay filter, fixtures in `testdata/web`.
