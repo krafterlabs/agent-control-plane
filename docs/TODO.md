@@ -177,7 +177,7 @@ Defaults taken for the open questions (change on request): pause holds queued wo
 
 Ticket order and parallelism. Scopes are what a worker may write; two tickets whose scopes overlap run one after the other (the scheduler queues them). Wave A runs in parallel; wave B starts when its dependencies are merged into the phase branch.
 
-- Built first (2026-12-18, read-only version): T2, T4, T7, reviewed and run against a real ledger. Remaining of wave A: **T1 hold-core**, **T2 web-page**, **T3 config-keys**.
+- Built first (2026-12-18, read-only version): T2, T4, T7, reviewed and run against a real ledger. Reviewed with `/code-review` and `/ponytail-audit` on 2026-12-18; every finding was fixed in the same release (SSE restart and replay, shutdown, `--listen` removed, token removed from the address bar, graph refresh, `--port` handling, Grok `timeout` on macOS). Not built yet, by decision (no new features in this wave): T1, T3, T5, T6, T8 to T11.
 - Wave B (parallel after T1): **T4 dashserver**, **T5 cli-queue** (needs T1), **T6 tail**.
 - Wave C (after T4 and T2): **T7 cmd-dashboard**, then **T8 state-json**.
 - Wave D (after T5, T6, T7): **T9 actions**, then **T10 config-editor** (needs T3).
