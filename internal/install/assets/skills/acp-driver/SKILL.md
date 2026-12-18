@@ -38,6 +38,22 @@ ACP routes scoped tasks between coding agents. This skill is the one provider-ne
 - `acp quota` shows how much of the provider's quota is used; ACP reads it by itself, there is nothing to record. `acp tick` notices vanished workers and admits queued work.
 - Run `acp doctor` when something about the environment looks wrong.
 
+## Discover commands (from the next release)
+
+`acp help --json` prints a machine-readable manifest of commands and exit codes. Prefer it over parsing human help.
+
+## `--json` on report, close, rework and send
+
+`acp send --json` prints `ticket`, `message`, `state` (`pending`, `delivered`, `failed`) and `reason`. From the next release, `acp report --json`, `acp close --json` and `acp rework --json` print machine-readable output.
+
+## Blocking launch
+
+For a step you must finish before the next one: `acp launch --wait --timeout 20m --receipt ID ROLE ...`. It blocks until the worker reports and prints the report; on timeout the worker keeps running. It returns early, with exit code 1 and the worker's screen, when the worker is waiting for input: show the question to your user, and do not launch a second worker; once it is answered, wait again with the same command and `--receipt`.
+
+## Grok via a generic provider
+
+There is no Grok adapter. Add a provider with `adapter: generic` and a `command` that starts Grok; that process must read the brief from `$ACP_BRIEF_FILE` (ACP never puts brief text in argv). Point a profile and a route at that provider, then `acp launch` as usual.
+
 ## Rules
 
 Never edit outside your scope. Never accept your own work. Say plainly when a capability is unavailable instead of guessing. Do not put secrets in briefs or evidence.

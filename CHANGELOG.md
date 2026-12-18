@@ -22,6 +22,8 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 - `configs/example.yml` has a `grok` provider (generic adapter, runs `grok` headless with the brief file) and a `grok` profile; route a role to the `grok` profile to use it. Verified end to end with a docs ticket in a scratch ACP home.
 ### Added
 - `acp setup --json`: prints the mode (plan, apply or rollback), the home and the changed paths.
+### Changed
+- The `acp-driver` skill covers blocking `launch --wait`, `help --json`, the `--json` flags and running Grok through a generic provider.
 
 ## [0.11.0] - 2026-12-17
 
