@@ -9,6 +9,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -146,27 +148,11 @@ func TestDashboardServesPageAndState(t *testing.T) {
 	}
 }
 
-func TestDashboardNonLoopbackWarning(t *testing.T) {
-	ln, err := net.Listen("tcp", "0.0.0.0:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	port := ln.Addr().(*net.TCPAddr).Port
-	_ = ln.Close()
-	token := bytes.Repeat([]byte{0x02}, 16)
-	cleanup, ready := patchDashboard(t, port, &dashTestRunner{}, token)
+func TestDashboardListenFlagUsageError(t *testing.T) {
 	h := newHarness(t)
-	done := make(chan waitResult, 1)
-	go func() {
-		code, out, errs := h.run("dashboard", "--port", strconv.Itoa(port), "--listen", "0.0.0.0")
-		done <- waitResult{code, out, errs}
-	}()
-	<-ready
-	cleanup()
-	r := <-done
-	warn := strings.ReplaceAll(constants.DASHBOARD_WARN_NON_LOOPBACK, "ADDR", "0.0.0.0")
-	if !strings.Contains(r.errs, warn) {
-		t.Fatalf("stderr %q", r.errs)
+	code, out, errs := h.run("dashboard", "--listen", "0.0.0.0")
+	if code != ExitUsage || out != "" || !strings.Contains(errs, "flag provided but not defined") {
+		t.Fatalf("%d out %q err %q", code, out, errs)
 	}
 }
 
@@ -175,6 +161,77 @@ func TestDashboardBadPortUsage(t *testing.T) {
 	code, out, errs := h.run("dashboard", "--port", "0")
 	if code != ExitUsage || out != "" {
 		t.Fatalf("%d out %q err %q", code, out, errs)
+	}
+	code, out, errs = h.run("dashboard", "--port", "-5")
+	if code != ExitUsage || out != "" {
+		t.Fatalf("negative port %d out %q err %q", code, out, errs)
+	}
+}
+
+func TestDashboardStartsWithoutLedger(t *testing.T) {
+	token := bytes.Repeat([]byte{0x44}, 16)
+	port := 49156
+	oldServe := dashboardServe
+	oldRand := dashboardRand
+	oldCtx := dashboardContext
+	ctx, cancel := context.WithCancel(context.Background())
+	listened := make(chan struct{})
+	dashboardServe = func(c context.Context, addr string, h http.Handler, onListen func(net.Addr)) error {
+		if onListen != nil {
+			onListen(&net.TCPAddr{IP: net.ParseIP("127.0.0.1"), Port: port})
+		}
+		close(listened)
+		<-c.Done()
+		return nil
+	}
+	dashboardRand = func(b []byte) (int, error) {
+		copy(b, token)
+		return len(b), nil
+	}
+	dashboardContext = func() (context.Context, context.CancelFunc) { return ctx, cancel }
+	t.Cleanup(func() {
+		cancel()
+		dashboardServe = oldServe
+		dashboardRand = oldRand
+		dashboardContext = oldCtx
+	})
+	home := t.TempDir()
+	if err := os.WriteFile(filepath.Join(home, "config.yml"), []byte(testRules), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	h := &harness{t: t, home: home, pid: 300,
+		env:  map[string]string{"ACP_HOME": home, "ACP_BACKEND": "fake", "TERM": "xterm"},
+		proc: procMap{parent: map[int]int{300: 200}, birth: map[int]string{}, cmd: map[int][]string{}}}
+	done := make(chan int, 1)
+	go func() {
+		done <- Run([]string{"dashboard", "--port", strconv.Itoa(port)}, IO{
+			Out: io.Discard, Err: io.Discard, In: strings.NewReader(""), Pid: h.pid, Proc: h.proc,
+			Getenv: func(k string) string { return h.env[k] },
+		})
+	}()
+	select {
+	case <-listened:
+	case <-time.After(3 * time.Second):
+		t.Fatal("listen timeout")
+	}
+	cancel()
+	if code := <-done; code != ExitOK {
+		t.Fatalf("code %d", code)
+	}
+}
+
+func TestDashboardHelpPortFlag(t *testing.T) {
+	h := newHarness(t)
+	code, out, errs := h.run("dashboard", "-h")
+	if code != ExitOK || errs != "" {
+		t.Fatalf("%d %q", code, errs)
+	}
+	want := "TCP port (default: dashboard.port, 6900)"
+	if !strings.Contains(out, want) {
+		t.Fatalf("missing %q in:\n%s", want, out)
+	}
+	if strings.Contains(out, "default -1") || strings.Contains(out, "(default 6900)") {
+		t.Fatalf("duplicate or sentinel default in:\n%s", out)
 	}
 }
 
@@ -431,8 +488,11 @@ func TestDashboardJSONOutput(t *testing.T) {
 		t.Fatalf("%d %q %q", r.code, r.out, r.errs)
 	}
 	wantURL := fmt.Sprintf("http://%s:%d/?t=%s", constants.DASHBOARD_WANT_HOST_PREFIX, port, wantTok)
-	if got["url"] != wantURL || got["listen"] != constants.DASHBOARD_WANT_HOST_PREFIX {
+	if got["url"] != wantURL {
 		t.Fatalf("got %v", got)
+	}
+	if _, ok := got["listen"]; ok {
+		t.Fatalf("listen field present %v", got)
 	}
 	if int(got["port"].(float64)) != port {
 		t.Fatalf("port %v", got["port"])
