@@ -1,0 +1,7 @@
+{"time":"2026-12-18T12:39:00Z","ticket":"docs-dashboard","name":"docs-dashboard","kind":"new","from":"","to":"queued"}
+{"time":"2026-12-18T12:40:00Z","ticket":"session-join","name":"session-join","kind":"state","from":"queued","to":"running"}
+{"time":"2026-12-18T12:41:00Z","ticket":"pricing-config","name":"pricing-config","kind":"state","from":"running","to":"reported"}
+{"time":"2026-12-18T12:42:00Z","ticket":"claude","name":"","kind":"quota","from":"seven_day","to":"76%"}
+{"time":"2026-12-18T12:43:00Z","ticket":"cost-column","name":"cost-column","kind":"stalled","from":"","to":"terminal idle"}
+{"time":"2026-12-18T12:44:00Z","ticket":"session-join","name":"session-join","kind":"activity","from":"","to":"working"}
+{"time":"2026-12-18T12:45:00Z","ticket":"review-watch","name":"review-watch","kind":"done","from":"","to":"closed"}
