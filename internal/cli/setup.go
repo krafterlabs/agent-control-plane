@@ -122,7 +122,9 @@ func cmdSetup(ctx context.Context, args []string, io IO) (int, error) {
 			return ExitError, err
 		}
 	}
-	items, err := install.DesiredWithVersion(exe, Version, extra...)
+	scratchHome := *home != ""
+	marketplaceActive := setupMarketplaceActive(*global, scratchHome, *noMarketplace)
+	items, err := install.DesiredWithVersionOpts(exe, Version, install.DesiredOpts{OmitClaudeEmbeddedSkill: marketplaceActive}, extra...)
 	if err != nil {
 		return ExitError, err
 	}
@@ -133,28 +135,53 @@ func cmdSetup(ctx context.Context, args []string, io IO) (int, error) {
 		acts, err = l.Apply(items, install.Options{Version: Version})
 	}
 	changed := []string{}
-	for _, a := range acts {
-		if a.Op == "noop" {
-			continue
-		}
-		changed = append(changed, a.Rel)
-		if *asJSON {
-			continue
-		}
-		label := a.Op
-		if *plan {
-			label = "dry-run " + a.Op
-		}
-		if a.Reason != "" {
-			fmt.Fprintf(io.Out, "%s %s (%s)\n", label, a.Rel, a.Reason)
-		} else {
-			fmt.Fprintf(io.Out, "%s %s\n", label, a.Rel)
+	emitActs := func(acts []install.Action) {
+		for _, a := range acts {
+			if a.Op == "noop" {
+				continue
+			}
+			changed = append(changed, a.Rel)
+			if *asJSON {
+				continue
+			}
+			label := a.Op
+			if *plan {
+				label = "dry-run " + a.Op
+			}
+			if a.Reason != "" {
+				fmt.Fprintf(io.Out, "%s %s (%s)\n", label, a.Rel, a.Reason)
+			} else {
+				fmt.Fprintf(io.Out, "%s %s\n", label, a.Rel)
+			}
 		}
 	}
-	scratchHome := *home != ""
+	emitActs(acts)
 	var marketplace types.MarketplaceSetup
 	if err == nil && *global && *apply {
 		marketplace = marketplaceApply(ctx, io, *noMarketplace, scratchHome)
+		marketplace.ClaudeSkill = constants.MARKETPLACE_CLAUDE_SKILL_EMBEDDED
+		if marketplaceActive && marketplaceInstalled(marketplace, constants.MARKETPLACE_PLUGINS[0]) {
+			marketplace.ClaudeSkill = constants.MARKETPLACE_CLAUDE_SKILL_PLUGIN
+		}
+		if marketplaceActive && !marketplaceInstalled(marketplace, constants.MARKETPLACE_PLUGINS[0]) {
+			acpPlugin := constants.MARKETPLACE_PLUGINS[0]
+			w := fmt.Sprintf(constants.MARKETPLACE_WARN_ACP_FALLBACK_FMT, marketplaceArgvLine(marketplaceInstallArgv(acpPlugin)))
+			fmt.Fprintln(io.Err, w)
+			marketplace.Warnings = append(marketplace.Warnings, w)
+			fullItems, ferr := install.DesiredWithVersionOpts(exe, Version, install.DesiredOpts{}, extra...)
+			if ferr != nil {
+				err = ferr
+			} else {
+				var acts2 []install.Action
+				acts2, err = l.Apply(fullItems, install.Options{Version: Version})
+				if err == nil {
+					emitActs(acts2)
+				}
+			}
+		}
+		if marketplace.ClaudeSkill == "" {
+			marketplace.ClaudeSkill = constants.MARKETPLACE_CLAUDE_SKILL_EMBEDDED
+		}
 	}
 	if *global && *plan {
 		marketplacePrintPlanTail(io)
