@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"net/http"
 	"os"
@@ -16,6 +17,7 @@ import (
 	"sync"
 	"syscall"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"acp/internal/constants"
@@ -86,6 +88,44 @@ func patchDashboard(t *testing.T, port int, runner types.Runner, token []byte) (
 		dashboardRand = oldRand
 		dashboardContext = oldCtx
 	}, ready
+}
+
+func TestDashboardInjectedAssets(t *testing.T) {
+	oldAssets := dashboardAssets
+	dashboardAssets = func() fs.FS {
+		return fstest.MapFS{"assets/injected.js": &fstest.MapFile{Data: []byte("injected")}}
+	}
+	t.Cleanup(func() { dashboardAssets = oldAssets })
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := ln.Addr().(*net.TCPAddr).Port
+	_ = ln.Close()
+	token := bytes.Repeat([]byte{0xee}, 16)
+	cleanup, ready := patchDashboard(t, port, &dashTestRunner{}, token)
+	defer cleanup()
+	done := make(chan waitResult, 1)
+	go func() {
+		code, out, errs := newHarness(t).run("dashboard", "--port", strconv.Itoa(port))
+		done <- waitResult{code, out, errs}
+	}()
+	select {
+	case <-ready:
+	case <-time.After(3 * time.Second):
+		t.Fatal("server did not listen")
+	}
+	resp, err := http.Get(fmt.Sprintf("http://%s:%d/assets/injected.js", constants.DASHBOARD_WANT_HOST_PREFIX, port))
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || string(body) != "injected" {
+		t.Fatalf("asset %d %q", resp.StatusCode, body)
+	}
+	cleanup()
+	<-done
 }
 
 func TestDashboardServesPageAndState(t *testing.T) {

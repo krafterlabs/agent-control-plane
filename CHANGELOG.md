@@ -4,8 +4,13 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
+<<<<<<< HEAD
+### Changed
+- The dashboard page is now a Vite app in `web/` (React, TypeScript, Tailwind CSS, shadcn/ui and React Flow); its build output `web/dist` is committed and embedded, and the server serves it under `/assets/` with a stricter Content-Security-Policy (`script-src 'self'`). `make web` builds it and `make web-check` fails on a stale `web/dist`. This step is the scaffold with a placeholder page; the screens come next (ADR 0059).
+=======
 ### Removed
 - The Claude Code band (`acp-band`) is no longer embedded in `acp` or installed by `acp setup -g`. It moved to the `skills` repo (`claude plugin marketplace add krafterlabs/skills`, then `claude plugin install acp-band@skills`). The next `acp setup -g` removes the copy an older setup installed, unless you edited it. See ADR 0058.
+>>>>>>> origin/master
 
 ## [0.13.0] - 2026-12-18
 

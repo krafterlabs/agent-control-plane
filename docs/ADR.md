@@ -62,8 +62,12 @@ Every design decision in one place, compressed. Each entry has a number, title, 
 | [0054](#0054-the-acp-band-ships-with-setup-as-a-claude-code-plugin) | The ACP band ships with setup as a Claude Code plugin | Superseded by 0058 |
 | [0055](#0055-cost-per-agent-is-read-from-the-agents-own-session) | Cost per agent is read from the agent's own session | Accepted, partly built |
 | [0056](#0056-a-weekly-ceiling-per-model-routes-are-the-quality-of-service-model) | A weekly ceiling per model; routes are the quality-of-service model | Accepted |
+<<<<<<< HEAD
+| [0057](#0057-a-local-web-dashboard-on-port-6900-replaces-the-tui-the-cli-is-its-only-api) | A local web dashboard on port 6900 replaces the TUI; the CLI is its only API | Accepted (read-only version built) |
+=======
 | [0057](#0057-a-local-web-dashboard-on-port-6900-replaces-the-tui-the-cli-is-its-only-api) | A local web dashboard on port 6900 replaces the TUI; the CLI is its only API | Proposed |
 | [0058](#0058-the-claude-code-band-moves-to-the-skills-repo) | The Claude Code band moves to the skills repo | Accepted |
+>>>>>>> origin/master
 | [0059](#0059-the-dashboard-page-becomes-a-react-app-built-with-vite-shadcnui-and-react-flow) | The dashboard page becomes a React app built with Vite, shadcn/ui and React Flow | Accepted |
 
 ## 0001 Python core behind a backend adapter
@@ -572,6 +576,8 @@ Consequence: one new subcommand and one embedded file; no second data layer; the
 
 Details settled on 2026-12-18 (planning only): the server lives in `internal/dashserver`, the page in the root folder `web/` (an asset, embedded by `web/embed.go`, like `configs/`), the command in `internal/cli/cmd_dashboard.go`; the contract, screens and design tokens are in HLD ("Web dashboard"); the tickets, scopes and order are in TODO ("Local web dashboard"). The page is plain JavaScript in one embedded file because the owner wants one easy-to-ship file and no build step; the cost is no component framework, accepted because the page is small and has no logic of its own. Binary size is a constraint: the page is at most 48 KB, no fonts or images are embedded, the server uses the standard library only, and the whole dashboard adds about 0.5 MB to the release binary (measured 2026-12-18: the standard library HTTP server and HTTP/2 code, not our code; writing our own HTTP server was rejected). Actions go through one `POST /api/do` with a fixed command table so the server cannot run a free-form command.
 
+<<<<<<< HEAD
+=======
 ## 0058 The Claude Code band moves to the skills repo
 
 Status: Accepted. Supersedes [0054](#0054-the-acp-band-ships-with-setup-as-a-claude-code-plugin).
@@ -582,6 +588,7 @@ Why: a Claude-only UI plugin, with TypeScript, does not belong in a Go-only bina
 
 Consequence: the binary is smaller by the plugin files. A user with the band from an older `acp setup -g` has it removed by the next `acp setup -g` (a normal stale-file removal; a copy the user edited is reported as a conflict) and installs the plugin from the marketplace. `acp tui` stays because the band's button runs it, even though the TUI is frozen (ADR 0057). The `--json` output of `acp state` and `acp quota status` is now a contract with a plugin in another repo; changing it needs a version bump of the plugin.
 
+>>>>>>> origin/master
 ## 0059 The dashboard page becomes a React app built with Vite, shadcn/ui and React Flow
 
 Status: Accepted. Amends [0057](#0057-a-local-web-dashboard-on-port-6900-replaces-the-tui-the-cli-is-its-only-api): the page is no longer one hand-written file. The server, its security rules and the CLI-only API of 0057 do not change.

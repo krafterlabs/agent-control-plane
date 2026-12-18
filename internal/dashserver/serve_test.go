@@ -24,7 +24,7 @@ func TestServeLifecycle(t *testing.T) {
 	_ = probe.Close()
 	page := []byte("ok")
 	cfg := types.DashConfig{Port: port, Token: "t"}
-	h := Handler(cfg, &fakeRun{}, page)
+	h := Handler(cfg, &fakeRun{}, page, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	addrCh := make(chan string, 1)
 	errc := make(chan error, 1)
@@ -82,7 +82,7 @@ func TestServeShutdownCancelsSSE(t *testing.T) {
 	port := probe.Addr().(*net.TCPAddr).Port
 	_ = probe.Close()
 	run := &sseIdleRun{}
-	h := Handler(types.DashConfig{Port: port, Token: "tok"}, run, []byte("x"))
+	h := Handler(types.DashConfig{Port: port, Token: "tok"}, run, []byte("x"), nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	addrCh := make(chan string, 1)
 	errc := make(chan error, 1)

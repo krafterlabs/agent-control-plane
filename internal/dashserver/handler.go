@@ -2,6 +2,7 @@ package dashserver
 
 import (
 	"encoding/json"
+	"io/fs"
 	"net/http"
 	"strconv"
 	"strings"
@@ -10,7 +11,7 @@ import (
 	"acp/internal/types"
 )
 
-func Handler(cfg types.DashConfig, run types.Runner, page []byte) http.Handler {
+func Handler(cfg types.DashConfig, run types.Runner, page []byte, assets fs.FS) http.Handler {
 	wantHost := constants.DASHBOARD_WANT_HOST_PREFIX + ":" + strconv.Itoa(cfg.Port)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -43,6 +44,10 @@ func Handler(cfg types.DashConfig, run types.Runner, page []byte) http.Handler {
 			serveEvents(w, r, run, constants.DASHBOARD_PING_INTERVAL)
 			return
 		default:
+			if strings.HasPrefix(r.URL.Path, constants.DASHBOARD_ROUTE_ASSETS_PREFIX) {
+				dashWriteAssets(w, r, assets, wantHost)
+				return
+			}
 			if r.Method != constants.DASHBOARD_METHOD_GET {
 				dashMethodNotAllowed(w, constants.DASHBOARD_METHOD_GET)
 				return

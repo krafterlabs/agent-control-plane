@@ -13,16 +13,22 @@ const (
 
 	DASHBOARD_SSE_SCANNER_MAX = 1 << 20
 
-	DASHBOARD_ROUTE_INDEX      = "/"
-	DASHBOARD_ROUTE_API_STATE  = "/api/state"
-	DASHBOARD_ROUTE_API_GRAPH  = "/api/graph"
-	DASHBOARD_ROUTE_API_EVENTS = "/api/events"
+	DASHBOARD_ROUTE_INDEX         = "/"
+	DASHBOARD_ROUTE_ASSETS_PREFIX = "/assets/"
+	DASHBOARD_ROUTE_API_STATE     = "/api/state"
+	DASHBOARD_ROUTE_API_GRAPH     = "/api/graph"
+	DASHBOARD_ROUTE_API_EVENTS    = "/api/events"
 
-	DASHBOARD_CONTENT_TYPE_HTML = "text/html; charset=utf-8"
-	DASHBOARD_CONTENT_TYPE_JSON = "application/json"
-	DASHBOARD_CONTENT_TYPE_SSE  = "text/event-stream"
+	DASHBOARD_CONTENT_TYPE_HTML  = "text/html; charset=utf-8"
+	DASHBOARD_CONTENT_TYPE_JSON  = "application/json"
+	DASHBOARD_CONTENT_TYPE_SSE   = "text/event-stream"
+	DASHBOARD_CONTENT_TYPE_JS    = "text/javascript"
+	DASHBOARD_CONTENT_TYPE_CSS   = "text/css"
+	DASHBOARD_CONTENT_TYPE_WOFF2 = "font/woff2"
+	DASHBOARD_CONTENT_TYPE_SVG   = "image/svg+xml"
 
-	DASHBOARD_CACHE_CONTROL_NO_STORE = "no-store"
+	DASHBOARD_CACHE_CONTROL_NO_STORE  = "no-store"
+	DASHBOARD_CACHE_CONTROL_IMMUTABLE = "public, max-age=31536000, immutable"
 
 	DASHBOARD_HEADER_X_CONTENT_TYPE_OPTIONS = "X-Content-Type-Options"
 	DASHBOARD_VALUE_NOSNIFF                 = "nosniff"
@@ -34,7 +40,7 @@ const (
 	DASHBOARD_VALUE_FRAME_DENY       = "DENY"
 
 	DASHBOARD_HEADER_CONTENT_SECURITY_POLICY = "Content-Security-Policy"
-	DASHBOARD_VALUE_CSP                      = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+	DASHBOARD_VALUE_CSP                      = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 
 	DASHBOARD_CMD_STATE = "state"
 	DASHBOARD_CMD_GRAPH = "graph"
@@ -48,7 +54,8 @@ const (
 	DASHBOARD_GUARD_REASON_TOKEN_MISSING = "token missing"
 	DASHBOARD_GUARD_REASON_TOKEN_INVALID = "token invalid"
 
-	DASHBOARD_METHOD_GET = "GET"
+	DASHBOARD_METHOD_GET  = "GET"
+	DASHBOARD_METHOD_HEAD = "HEAD"
 
 	DASHBOARD_SERVE_READ_HEADER_TIMEOUT = 10 * time.Second
 	DASHBOARD_SERVE_SHUTDOWN_TIMEOUT    = 5 * time.Second
