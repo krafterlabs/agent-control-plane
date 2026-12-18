@@ -38,13 +38,17 @@ ACP routes scoped tasks between coding agents. This skill is the one provider-ne
 - `acp quota` shows how much of the provider's quota is used; ACP reads it by itself, there is nothing to record. `acp tick` notices vanished workers and admits queued work.
 - Run `acp doctor` when something about the environment looks wrong.
 
-## Discover commands (from the next release)
+## Discover commands
 
 `acp help --json` prints a machine-readable manifest of commands and exit codes. Prefer it over parsing human help.
 
 ## `--json` on report, close, rework and send
 
-`acp send --json` prints `ticket`, `message`, `state` (`pending`, `delivered`, `failed`) and `reason`. From the next release, `acp report --json`, `acp close --json` and `acp rework --json` print machine-readable output.
+`acp send --json` prints `ticket`, `message`, `state` (`pending`, `delivered`, `failed`) and `reason`. `acp report --json`, `acp close --json` and `acp rework --json` print machine-readable output, and with `--json` on the command line a failed command also prints one JSON error object on stderr (`error`, `exit_code`, `command`, `kind`). To stop work use `acp stop --reason TEXT TICKET... | --all`; to follow tickets use `acp watch --json`.
+
+## Show the operator what is happening
+
+`acp dashboard --open` serves a read-only local page (default `http://127.0.0.1:6900`, printed with a one-run token) with the agents, queue, live events, graph and quota. Tell the operator to open it; do not read the page yourself, use `acp state --json`.
 
 ## Blocking launch
 

@@ -73,6 +73,9 @@ func (r *Ruleset) Validate() error {
 	if r.RetentionDays < 0 {
 		add("retention_days must be zero (keep forever) or positive")
 	}
+	if r.Dashboard.Port < 1 || r.Dashboard.Port > 65535 {
+		add("dashboard.port %d outside 1..65535", r.Dashboard.Port)
+	}
 	max := 0
 	for k, v := range r.Scoring.Dimensions {
 		if v <= 0 {

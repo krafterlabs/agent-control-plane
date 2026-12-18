@@ -1,0 +1,15 @@
+---
+paths:
+  - "web/**"
+  - "internal/dashserver/**"
+  - "internal/cli/dashboard.go"
+---
+
+Rules are in `AGENTS.md` section 7 (dashboard security), ADR 0057 and ADR 0059; this adds web-specific detail only. Design reference: https://claude.ai/artifact/N8kvqwmgXVNongtvGUhRPX.
+
+- The server holds no rules and no data. A new screen or action first needs the `acp ... --json` command that provides it, with tests; the server only maps a fixed route to a fixed argv and copies stdout.
+- Every `/api` request passes `Allowed` (Host, Origin, token). Add new routes to the guard test table. Never add CORS headers, never bind another address, never return a token or a secret.
+- `web/src` is a Vite app (ADR 0059): React, TypeScript strict, Tailwind v4, shadcn/ui, `@xyflow/react`. `web/dist` is committed build output, embedded by Go; never edit it by hand, run `make web`. No external request, no remote font or image, no `dangerouslySetInnerHTML`; server text is rendered as React text. Every state shows a word and a shape, colour is the second signal; keyboard focus stays visible and `prefers-reduced-motion` is respected.
+- The page keeps no history of its own beyond the current tab; long-lived data comes from `acp state --json`.
+- Tests: Vitest and Testing Library for components, stores and the data client (fixtures in `testdata/web`, reached through a `TESTDATA` constant); Go tests check that `dist` exists, has no external URL and stays under budget. CI rebuilds `web/dist` and fails on a diff. There is no browser in CI; check a visual change by running `acp dashboard`.
+- Size matters: budget `web/dist` under 400 KB gzip (ADR 0059). Add an npm package only with a reason in the pull request; shadcn/ui components are copied into `web/src/components/ui`, not imported from a package.

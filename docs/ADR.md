@@ -64,6 +64,7 @@ Every design decision in one place, compressed. Each entry has a number, title, 
 | [0056](#0056-a-weekly-ceiling-per-model-routes-are-the-quality-of-service-model) | A weekly ceiling per model; routes are the quality-of-service model | Accepted |
 | [0057](#0057-a-local-web-dashboard-on-port-6900-replaces-the-tui-the-cli-is-its-only-api) | A local web dashboard on port 6900 replaces the TUI; the CLI is its only API | Proposed |
 | [0058](#0058-the-claude-code-band-moves-to-the-skills-repo) | The Claude Code band moves to the skills repo | Accepted |
+| [0059](#0059-the-dashboard-page-becomes-a-react-app-built-with-vite-shadcnui-and-react-flow) | The dashboard page becomes a React app built with Vite, shadcn/ui and React Flow | Accepted |
 
 ## 0001 Python core behind a backend adapter
 
@@ -555,7 +556,7 @@ Consequence: the config schema changed, so `Generation()` changed and the route 
 
 ## 0057 A local web dashboard on port 6900 replaces the TUI; the CLI is its only API
 
-Status: Proposed (2026-12-18). Supersedes 0004 and 0046 once the dashboard reaches parity; until then the TUI is frozen (bug fixes only, no new features).
+Status: Accepted; read-only version built in 0.13.0 (2026-12-18). Supersedes 0004 and 0046 once the dashboard reaches parity; until then the TUI is frozen (bug fixes only, no new features).
 
 Decision: `acp dashboard [--port N] [--open]` serves one embedded `index.html` (plain JavaScript and SVG, no build step, fonts embedded) from the `acp` binary with `go:embed`. It listens on 127.0.0.1 only; the port is config key `dashboard.port` (default 6900) and the flag overrides it. A non-loopback bind needs `--listen` and prints a warning.
 
@@ -569,7 +570,7 @@ Pause: version 1 holds queued work (a ticket or the whole queue stays out of adm
 
 Consequence: one new subcommand and one embedded file; no second data layer; the TUI package stays until parity, is marked deprecated, and is removed in a later release. Open risks: the CLI gaps (`pause`, `resume`, `queue`, `tail`, `config get --json`) must land first, and re-executing the binary per request is slower than reading the store directly (accepted: the state call is one process and the browser gets pushed events, not polls).
 
-Details settled on 2026-12-18 (planning only): the server lives in `internal/dashserver`, the page in the root folder `web/` (an asset, embedded by `web/embed.go`, like `configs/`), the command in `internal/cli/cmd_dashboard.go`; the contract, screens and design tokens are in HLD ("Web dashboard"); the tickets, scopes and order are in TODO ("Local web dashboard"). The page is plain JavaScript in one embedded file because the owner wants one easy-to-ship file and no build step; the cost is no component framework, accepted because the page is small and has no logic of its own. Binary size is a constraint: the page is at most 48 KB, no fonts or images are embedded, the server uses the standard library only, and the whole dashboard adds at most 200 KB to the release binary. Actions go through one `POST /api/do` with a fixed command table so the server cannot run a free-form command.
+Details settled on 2026-12-18 (planning only): the server lives in `internal/dashserver`, the page in the root folder `web/` (an asset, embedded by `web/embed.go`, like `configs/`), the command in `internal/cli/cmd_dashboard.go`; the contract, screens and design tokens are in HLD ("Web dashboard"); the tickets, scopes and order are in TODO ("Local web dashboard"). The page is plain JavaScript in one embedded file because the owner wants one easy-to-ship file and no build step; the cost is no component framework, accepted because the page is small and has no logic of its own. Binary size is a constraint: the page is at most 48 KB, no fonts or images are embedded, the server uses the standard library only, and the whole dashboard adds about 0.5 MB to the release binary (measured 2026-12-18: the standard library HTTP server and HTTP/2 code, not our code; writing our own HTTP server was rejected). Actions go through one `POST /api/do` with a fixed command table so the server cannot run a free-form command.
 
 ## 0058 The Claude Code band moves to the skills repo
 
@@ -580,3 +581,19 @@ Decision: ACP no longer embeds or installs the `acp-band` plugin. It lives in `p
 Why: a Claude-only UI plugin, with TypeScript, does not belong in a Go-only binary or its release cycle; the plugin marketplace already does install, update and removal; and one repo for AI plugins keeps their layout, evals and CI rules in one place.
 
 Consequence: the binary is smaller by the plugin files. A user with the band from an older `acp setup -g` has it removed by the next `acp setup -g` (a normal stale-file removal; a copy the user edited is reported as a conflict) and installs the plugin from the marketplace. `acp tui` stays because the band's button runs it, even though the TUI is frozen (ADR 0057). The `--json` output of `acp state` and `acp quota status` is now a contract with a plugin in another repo; changing it needs a version bump of the plugin.
+
+## 0059 The dashboard page becomes a React app built with Vite, shadcn/ui and React Flow
+
+Status: Accepted. Amends [0057](#0057-a-local-web-dashboard-on-port-6900-replaces-the-tui-the-cli-is-its-only-api): the page is no longer one hand-written file. The server, its security rules and the CLI-only API of 0057 do not change.
+
+Design reference: the interactive concept at https://claude.ai/artifact/N8kvqwmgXVNongtvGUhRPX (sample data only, no information from a real ledger). It is the visual target; where the build differs, the concept is updated or the difference is recorded here.
+
+Decision: the page is a Vite app in `web/` (TypeScript strict, React, Tailwind CSS v4, shadcn/ui components on Radix, `@xyflow/react` for the pipeline canvas, Vitest and Testing Library). The built output is committed in `web/dist` and embedded with `go:embed`; `go build` and `go test` need no Node. Node is used only to build and test `web/`: locally with `make web`, and in CI, which rebuilds `web/dist` and fails when it differs from the committed copy (the same idea as `make check-generated`). The concept's layout is the target: an app shell with a left rail, a bento overview with a live-agents grid, a time-scaled pipeline canvas (lanes, draggable steps, minimap, filters, who, when and how long), a steps table, light, dark and system themes, and a density switch.
+
+The server keeps the rules of 0057 and gains the ones a bundle needs: it serves `index.html` and the hashed files under `/assets/` from the embedded folder, the Content-Security-Policy changes from one inline block to `script-src 'self'` with `style-src 'self' 'unsafe-inline'` (React Flow sets inline styles), still no external request, and `/assets/` needs the Host check only, like `/`.
+
+Why: a graph canvas with pan, zoom, drag, a minimap and keyboard support is large to write and maintain by hand; React Flow is the common library for it, and shadcn/ui gives accessible, themeable components that are copied into the repo, so there is no runtime UI dependency to track. A real component structure also lets later screens (settings, rules, kill and pause) land without growing one file.
+
+Spike result (C0, 2026-12-19, Node 26, Vite 8, React 19, `@xyflow/react` 13, Tailwind 4): a page with one canvas, minimap and controls builds to 468 KB of JavaScript (151 KB gzip) and 20 KB of CSS (4 KB gzip). shadcn/ui components, Radix and the app code are not in that number yet; expect roughly 200 to 250 KB gzip in total, inside the budget. Because Go embeds raw bytes, the binary grows by the raw size (about 0.5 MB for the spike); serving pre-compressed `.gz` files from the embed would cut that, and is decided at C1.
+
+Consequence: the binary grows more than the single file did; the budget is `web/dist` under 400 KB gzip and under 1.2 MB of binary growth, checked by a test, and the measured number is written here at the first build. Node and npm packages enter the repo, but only under `web/` and only as build tools; `npm ci` uses a lock file and `npm audit` runs in CI. ACP stays Go only for everything that runs on a user's machine (ADR 0022 is amended: no Node at run time, none to build the `acp` binary from a checkout that has `web/dist`).

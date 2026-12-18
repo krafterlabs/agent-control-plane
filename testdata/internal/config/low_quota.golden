@@ -2,6 +2,6 @@ role implementer
 scores scope=2 uncertainty=1 impact=1 coordination=0 total=4
 band normal
 rule routes.implementer.normal
-generation 586b76c84dd2
+generation b7defd44f02e
 1. balanced skip: quota 95% at or above ceiling 90%
 result queued: no eligible candidate

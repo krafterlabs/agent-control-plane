@@ -1,0 +1,191 @@
+{
+  "schema": 1,
+  "ruleset_generation": "2026-12-18-a1b2c3",
+  "host": "fake",
+  "degraded": "",
+  "running_agents": 2,
+  "counts": {
+    "running": 2,
+    "reported": 1,
+    "blocked": 1,
+    "queued": 1,
+    "reserved": 1,
+    "closed": 2,
+    "dropped": 1
+  },
+  "quota": [
+    {
+      "provider": "claude",
+      "pool": "seven_day",
+      "percent": 76,
+      "recorded_at": "2026-12-18T12:00:00Z",
+      "expires_at": "2026-12-25T12:00:00Z"
+    },
+    {
+      "provider": "claude",
+      "pool": "five_hour",
+      "percent": 42,
+      "recorded_at": "2026-12-18T12:00:00Z",
+      "expires_at": "2026-12-18T17:00:00Z"
+    },
+    {
+      "provider": "grok",
+      "pool": "seven_day",
+      "percent": 49,
+      "recorded_at": "2026-12-18T12:00:00Z",
+      "expires_at": "2026-12-25T12:00:00Z"
+    },
+    {
+      "provider": "grok",
+      "pool": "five_hour",
+      "percent": 31,
+      "recorded_at": "2026-12-18T12:00:00Z",
+      "expires_at": "2026-12-18T17:00:00Z"
+    },
+    {
+      "provider": "codex",
+      "pool": "seven_day",
+      "percent": 22,
+      "recorded_at": "2026-12-18T12:00:00Z",
+      "expires_at": "2026-12-25T12:00:00Z"
+    }
+  ],
+  "tickets": [
+    {
+      "id": "session-join",
+      "name": "session-join",
+      "role": "explorer",
+      "state": "running",
+      "reason": "",
+      "owner": "orch",
+      "provider": "grok-fast",
+      "profile": "default",
+      "scope": "read-only",
+      "deps": [],
+      "generation": 3,
+      "attempt": "att-01",
+      "activity": {
+        "state": "working",
+        "source": "hook",
+        "heuristic": false,
+        "since": "2026-12-18T12:35:00Z"
+      }
+    },
+    {
+      "id": "grok-session-usage",
+      "name": "grok-session-usage",
+      "role": "implementer",
+      "state": "running",
+      "reason": "",
+      "owner": "orch",
+      "provider": "grok-impl",
+      "profile": "default",
+      "scope": ["internal/usage/**"],
+      "deps": ["pricing-config"],
+      "generation": 3,
+      "attempt": "att-02",
+      "activity": {
+        "state": "working",
+        "source": "screen",
+        "heuristic": true,
+        "since": "2026-12-18T12:38:00Z"
+      }
+    },
+    {
+      "id": "pricing-config",
+      "name": "pricing-config",
+      "role": "implementer",
+      "state": "reported",
+      "reason": "awaiting review",
+      "owner": "orch",
+      "provider": "grok-impl",
+      "profile": "default",
+      "scope": ["internal/config/**"],
+      "deps": [],
+      "generation": 3,
+      "attempt": "att-03"
+    },
+    {
+      "id": "cost-column",
+      "name": "cost-column",
+      "role": "implementer",
+      "state": "blocked",
+      "reason": "terminal lost after launch",
+      "owner": "orch",
+      "provider": "grok-write",
+      "profile": "default",
+      "scope": ["internal/tui/**"],
+      "deps": [],
+      "generation": 3,
+      "attempt": "att-04"
+    },
+    {
+      "id": "docs-dashboard",
+      "name": "docs-dashboard",
+      "role": "writer",
+      "state": "queued",
+      "reason": "waiting for a free grok-fast slot",
+      "owner": "orch",
+      "provider": "grok-fast",
+      "profile": "default",
+      "scope": ["docs/**"],
+      "deps": [],
+      "generation": 3,
+      "attempt": ""
+    },
+    {
+      "id": "claude-review",
+      "name": "claude-review",
+      "role": "reviewer",
+      "state": "reserved",
+      "reason": "claude weekly 76% is over its 70% ceiling",
+      "owner": "orch",
+      "provider": "claude",
+      "profile": "default",
+      "scope": "read-only",
+      "deps": [],
+      "generation": 3,
+      "attempt": "att-05"
+    },
+    {
+      "id": "review-watch",
+      "name": "review-watch",
+      "role": "reviewer",
+      "state": "closed",
+      "reason": "accepted",
+      "owner": "orch",
+      "provider": "grok-fast",
+      "profile": "default",
+      "scope": "read-only",
+      "deps": [],
+      "generation": 2,
+      "attempt": "att-old"
+    },
+    {
+      "id": "legacy-drop",
+      "name": "legacy-drop",
+      "role": "implementer",
+      "state": "dropped",
+      "reason": "superseded",
+      "owner": "orch",
+      "provider": "grok-fast",
+      "profile": "default",
+      "scope": ["internal/**"],
+      "deps": [],
+      "generation": 1,
+      "attempt": ""
+    }
+  ],
+  "terminals": [
+    {
+      "locator": "fake:1",
+      "attempt": "att-01",
+      "alive": true
+    }
+  ],
+  "native": [],
+  "advisor": {
+    "state": "idle",
+    "calls_remaining": 3
+  }
+}

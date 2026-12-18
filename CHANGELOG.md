@@ -7,6 +7,11 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 ### Removed
 - The Claude Code band (`acp-band`) is no longer embedded in `acp` or installed by `acp setup -g`. It moved to the `skills` repo (`claude plugin marketplace add krafterlabs/skills`, then `claude plugin install acp-band@skills`). The next `acp setup -g` removes the copy an older setup installed, unless you edited it. See ADR 0058.
 
+## [0.13.0] - 2026-12-18
+
+### Added
+- `acp dashboard` serves a local web dashboard (default `http://127.0.0.1:6900`, set with `dashboard.port` or `--port`): agents on a lane board, queue, events, dependency graph, progress against quota and the effective settings, read-only in this version. It binds to loopback, needs a per-run token in the URL, checks Host and Origin, and runs `acp ... --json` for every read. The page is one embedded file (`web/index.html`, 21 KB) and the binary grows by about 0.5 MB, mostly the standard library HTTP server. Actions, queue control and the settings editor follow (ADR 0057).
+
 ## [0.12.0] - 2026-12-18
 
 ### Added

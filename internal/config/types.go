@@ -33,9 +33,14 @@ type Explanation struct {
 	Generation string
 }
 
+type Dashboard struct {
+	Port int `mapstructure:"port"`
+}
+
 type Ruleset struct {
 	Version       int                            `mapstructure:"version"`
 	RetentionDays int                            `mapstructure:"retention_days"`
+	Dashboard     Dashboard                      `mapstructure:"dashboard"`
 	Scoring       Scoring                        `mapstructure:"scoring"`
 	Providers     map[string]Provider            `mapstructure:"providers"`
 	Profiles      map[string]Profile             `mapstructure:"profiles"`

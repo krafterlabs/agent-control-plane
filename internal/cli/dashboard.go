@@ -1,0 +1,133 @@
+package cli
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"flag"
+	"fmt"
+	"net"
+	"os"
+	"os/exec"
+	"os/signal"
+	"runtime"
+	"strconv"
+	"syscall"
+
+	"acp/internal/app"
+	"acp/internal/constants"
+	"acp/internal/dashserver"
+	"acp/internal/types"
+	"acp/web"
+)
+
+var (
+	dashboardServe      = dashserver.Serve
+	dashboardNewRunner  = dashserver.NewExecRunner
+	dashboardPage       = web.Index
+	dashboardRand       = rand.Read
+	dashboardExecutable = os.Executable
+	dashboardOpen       = dashOpenBrowser
+	dashboardGOOS       = runtime.GOOS
+	dashboardContext    = func() (context.Context, context.CancelFunc) {
+		return signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	}
+)
+
+func cmdDashboard(ctx context.Context, args []string, io IO) (int, error) {
+	fs := newFlags("dashboard", io)
+	portFlag := fs.Int("port", -1, "TCP port (default: dashboard.port, 6900)")
+	if f := fs.Lookup("port"); f != nil {
+		f.DefValue = ""
+	}
+	open := fs.Bool("open", false, "open the URL in a browser")
+	asJSON := fs.Bool("json", false, "JSON output")
+	if err := parse(fs, io, args); err != nil {
+		return ExitUsage, err
+	}
+	if fs.NArg() > 0 {
+		return ExitUsage, usageError{constants.DASHBOARD_USAGE}
+	}
+	portSet := false
+	fs.Visit(func(f *flag.Flag) { portSet = portSet || f.Name == "port" })
+	paths, err := app.ResolvePaths(io.Getenv)
+	if err != nil {
+		return ExitError, err
+	}
+	rules, err := app.ProvideRules(paths)
+	if err != nil {
+		return ExitError, err
+	}
+	port := rules.Dashboard.Port
+	if portSet {
+		port = *portFlag
+	}
+	if port < 1 || port > 65535 {
+		return ExitUsage, usageError{fmt.Sprintf(constants.DASHBOARD_ERR_PORT_RANGE_FMT, port)}
+	}
+	token, err := dashNewToken()
+	if err != nil {
+		return ExitError, err
+	}
+	bin, err := dashboardExecutable()
+	if err != nil {
+		return ExitError, err
+	}
+	bind := constants.DASHBOARD_WANT_HOST_PREFIX
+	cfg := types.DashConfig{Port: port, Token: token}
+	runner := dashboardNewRunner(bin)
+	handler := dashserver.Handler(cfg, runner, dashboardPage())
+	addr := net.JoinHostPort(bind, strconv.Itoa(port))
+	runCtx, stop := dashboardContext()
+	defer stop()
+	onListen := func(a net.Addr) {
+		boundPort := port
+		if ta, ok := a.(*net.TCPAddr); ok {
+			boundPort = ta.Port
+		}
+		url := fmt.Sprintf("http://%s:%d/?t=%s", constants.DASHBOARD_WANT_HOST_PREFIX, boundPort, token)
+		if *asJSON {
+			printJSON(io, map[string]any{"url": url, "port": boundPort})
+		} else {
+			fmt.Fprintln(io.Out, url)
+		}
+		if *open {
+			dashboardOpen(url, io)
+		}
+	}
+	if err := dashboardServe(runCtx, addr, handler, onListen); err != nil {
+		if dashAddrInUse(err) {
+			return ExitError, fmt.Errorf(constants.DASHBOARD_ERR_PORT_IN_USE_FMT, port)
+		}
+		return ExitError, err
+	}
+	return ExitOK, nil
+}
+
+func dashNewToken() (string, error) {
+	b := make([]byte, constants.DASHBOARD_TOKEN_BYTES)
+	if _, err := dashboardRand(b); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b), nil
+}
+
+func dashAddrInUse(err error) bool {
+	var op *net.OpError
+	if errors.As(err, &op) {
+		return errors.Is(op.Err, syscall.EADDRINUSE)
+	}
+	return errors.Is(err, syscall.EADDRINUSE)
+}
+
+func dashOpenBrowser(url string, io IO) {
+	name := "xdg-open"
+	if dashboardGOOS == "darwin" {
+		name = "open"
+	}
+	cmd := exec.Command(name, url)
+	if err := cmd.Start(); err != nil {
+		fmt.Fprintln(io.Err, constants.DASHBOARD_ERR_OPEN_BROWSER)
+	}
+}
