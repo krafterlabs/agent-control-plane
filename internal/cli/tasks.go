@@ -303,6 +303,7 @@ func ticketArg(fs interface {
 func cmdReport(ctx context.Context, args []string, io IO) (int, error) {
 	fs := newFlags("report", io)
 	ev := fs.String("evidence", "", "what was done and how it was verified")
+	asJSON := fs.Bool("json", false, "JSON output")
 	if err := parse(fs, io, args); err != nil {
 		return ExitUsage, err
 	}
@@ -330,6 +331,14 @@ func cmdReport(ctx context.Context, args []string, io IO) (int, error) {
 	if err := a.Sched.Report(ctx, id, who, *ev); err != nil {
 		return ExitError, err
 	}
+	if *asJSON {
+		cur, err := getTicket(ctx, a, id)
+		if err != nil {
+			return ExitError, err
+		}
+		printJSON(io, map[string]any{"ticket": id, "action": "report", "state": string(cur.State)})
+		return ExitOK, nil
+	}
 	fmt.Fprintf(io.Out, "reported %s\n", tk.Label())
 	return ExitOK, nil
 }
@@ -339,6 +348,7 @@ func cmdClose(ctx context.Context, args []string, io IO) (int, error) {
 	failed := fs.Bool("failed", false, "close as failed")
 	dropped := fs.Bool("dropped", false, "close as dropped")
 	reason := fs.String("reason", "", "required for failed/dropped")
+	asJSON := fs.Bool("json", false, "JSON output")
 	if err := parse(fs, io, args); err != nil {
 		return ExitUsage, err
 	}
@@ -375,6 +385,14 @@ func cmdClose(ctx context.Context, args []string, io IO) (int, error) {
 
 	if _, err := a.Sched.Tick(ctx); err != nil {
 		return ExitError, err
+	}
+	if *asJSON {
+		cur, err := getTicket(ctx, a, id)
+		if err != nil {
+			return ExitError, err
+		}
+		printJSON(io, map[string]any{"ticket": id, "action": "close", "state": string(cur.State)})
+		return ExitOK, nil
 	}
 	fmt.Fprintf(io.Out, "closed %s as %s\n", tk.Label(), d)
 	return ExitOK, nil
