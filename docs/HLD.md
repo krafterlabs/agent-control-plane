@@ -406,13 +406,13 @@ Monitor tickets and print an event per change.
   - `--json` (`bool`, default `false`): one JSON object per line `{"time","ticket","name","kind","from","to"}`.
   - `--interval` (`duration`, default `5s`): how often the ledger is read.
   - `--stall` (`duration`, default `10m`): a Running ticket that keeps one activity longer than this gets one `stalled` event.
-  - `--timeout` (`duration`, unset): exit `3` when it passes while a watched ticket is still live.
+  - `--timeout` (`duration`, unset): stop after this long while a watched ticket is still live; exit `3` if one is queued or reserved, otherwise `1`.
 - **Event kinds**: `state`, `activity`, `new`, `stalled`, `done`.
 - **Behaviour**:
   - Read-only; never writes the ledger or kills anything.
   - The first read prints each watched ticket's current state.
   - With no `TICKET`, watches every ticket that is not `closed` or `dropped`.
-- **Exit codes**: `0` every watched ticket is settled (`closed`, `dropped`, `failed`, `reported` or `blocked`); `1` errors; `2` non-positive durations; `3` `--timeout` elapsed while a watched ticket is still live.
+- **Exit codes**: `0` every watched ticket is settled (`closed`, `dropped`, `failed`, `reported`, `blocked` or `stale`); `1` errors, or `--timeout` elapsed with only running tickets; `2` non-positive durations; `3` `--timeout` elapsed while a watched ticket is still queued or reserved.
 - **Who may run it**: anyone.
 - **Example**:
   ```
