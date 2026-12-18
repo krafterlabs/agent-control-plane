@@ -148,7 +148,7 @@ Still planned: a command registry in `cli` that also drives dispatch (ADR 0025; 
 | Hooks file | `~/.claude/settings.json` | none | `~/.cursor/hooks.json` | `~/.codex/hooks.json` |
 | Hook events | `SubagentStart`, `SubagentStop`, `UserPromptSubmit`, `Stop`, `PermissionRequest` | none (no documented subagent hook) | `subagentStart`, `subagentStop` | `SubagentStart`, `SubagentStop` |
 
-- The Claude Code band (`acp-band`) is a plugin in the `skills` repo, not part of ACP (ADR 0058). It reads `acp state --json`, `acp quota status --json` and runs `acp tui`.
+- The Claude Code band (`krafterlabs-core`) is a plugin in the `skills` marketplace, not part of ACP; `acp setup -g` installs it through `claude plugin` (ADR 0060). It reads `acp state --json`, `acp quota status --json` and runs `acp tui`.
 - Hook entries are merged, never replaced: foreign hooks are kept and rollback restores them. Hook commands call `$HOME/.local/bin/acp`, not `acp` from `PATH`.
 - Codex agent files cannot enforce read-only, so reviewer and explorer carry a read-only instruction there. Cursor enforces `readonly: true`.
 - `acp hook` never stores the `user_email` Cursor sends on stdin.

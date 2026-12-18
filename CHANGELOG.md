@@ -4,6 +4,9 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
+### Added
+- `acp setup -g` installs the Krafterlabs plugins from the `krafterlabs/skills` plugin marketplace through the `claude` command (`claude plugin marketplace add`, then `claude plugin install krafterlabs-core@krafterlabs`). It warns and exits 0 if `claude` is missing or offline, `--plan` shows the commands, `--no-marketplace` skips them and `--rollback` uninstalls the plugin (ADR 0060).
+
 <<<<<<< HEAD
 ### Changed
 - The dashboard page is now a Vite app in `web/` (React, TypeScript, Tailwind CSS, shadcn/ui and React Flow); its build output `web/dist` is committed and embedded, and the server serves it under `/assets/` with a stricter Content-Security-Policy (`script-src 'self'`). `make web` builds it and `make web-check` fails on a stale `web/dist`. This step is the scaffold with a placeholder page; the screens come next (ADR 0059).

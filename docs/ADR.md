@@ -69,6 +69,7 @@ Every design decision in one place, compressed. Each entry has a number, title, 
 | [0058](#0058-the-claude-code-band-moves-to-the-skills-repo) | The Claude Code band moves to the skills repo | Accepted |
 >>>>>>> origin/master
 | [0059](#0059-the-dashboard-page-becomes-a-react-app-built-with-vite-shadcnui-and-react-flow) | The dashboard page becomes a React app built with Vite, shadcn/ui and React Flow | Accepted |
+| [0060](#0060-acp-setup-installs-the-krafterlabs-plugins-from-the-skills-marketplace) | `acp setup` installs the Krafterlabs plugins from the skills marketplace | Accepted |
 
 ## 0001 Python core behind a backend adapter
 
@@ -604,3 +605,13 @@ Why: a graph canvas with pan, zoom, drag, a minimap and keyboard support is larg
 Spike result (C0, 2026-12-19, Node 26, Vite 8, React 19, `@xyflow/react` 13, Tailwind 4): a page with one canvas, minimap and controls builds to 468 KB of JavaScript (151 KB gzip) and 20 KB of CSS (4 KB gzip). shadcn/ui components, Radix and the app code are not in that number yet; expect roughly 200 to 250 KB gzip in total, inside the budget. Because Go embeds raw bytes, the binary grows by the raw size (about 0.5 MB for the spike); serving pre-compressed `.gz` files from the embed would cut that, and is decided at C1.
 
 Consequence: the binary grows more than the single file did; the budget is `web/dist` under 400 KB gzip and under 1.2 MB of binary growth, checked by a test, and the measured number is written here at the first build. Node and npm packages enter the repo, but only under `web/` and only as build tools; `npm ci` uses a lock file and `npm audit` runs in CI. ACP stays Go only for everything that runs on a user's machine (ADR 0022 is amended: no Node at run time, none to build the `acp` binary from a checkout that has `web/dist`).
+
+## 0060 `acp setup` installs the Krafterlabs plugins from the skills marketplace
+
+Status: Accepted. Builds on [0058](#0058-the-claude-code-band-moves-to-the-skills-repo).
+
+Decision: the `skills` repo (GitHub `krafterlabs/skills`) is published as the Claude Code plugin marketplace `krafterlabs`. After a successful `acp setup --apply -g`, ACP runs `claude plugin marketplace add krafterlabs/skills` and `claude plugin install krafterlabs-core@krafterlabs` (argv arrays, no shell, 60 second timeout each). Only the real home is touched: `--home` and `--plan` never run them, and `--plan` prints them as `would run: ...`. `--no-marketplace` skips them. `acp setup -g --rollback` runs `claude plugin uninstall krafterlabs-core@krafterlabs`, best effort. ACP embeds no plugin of its own; the driver skill and role files stay embedded and keep their manifest, generations and rollback, because they must work offline and for every host.
+
+Why: the marketplace already does install, version, update and removal for Claude Code, so ACP only has to trigger it. The plugin list is a constant, not config, until a second plugin needs choosing.
+
+Consequence: setup now depends on the network for this one step, so a failure is a warning with the exact command to run by hand and never changes the exit code or undoes the file install. Installing a plugin writes into the user's Claude Code settings through Claude's own CLI, which is why it needs `-g` and never runs for a scratch `--home`. The plugin and `acp` are versioned separately; the plugin relies on the `--json` output of `acp state` and `acp quota status`.

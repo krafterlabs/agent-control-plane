@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +13,7 @@ import (
 )
 
 func TestMain(m *testing.M) {
+	setupExecRunner = stubSetupExecRunner
 	dir, err := os.MkdirTemp("", "acp-cli-home-")
 	if err != nil {
 		panic(err)
@@ -233,4 +235,8 @@ func TestVersionCommand(t *testing.T) {
 			t.Fatalf("%s: code %d output %q", arg, code, out.String())
 		}
 	}
+}
+
+func stubSetupExecRunner(context.Context, []string) (int, string, string, error) {
+	return 0, "", "", nil
 }
