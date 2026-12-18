@@ -26,10 +26,15 @@ internal/session/    process-evidence identity and caller enrollment
 internal/terminal/   Host implementations: fake/ (in-memory), tmux/, terminalmock/ (generated)
 internal/provider/   adapters: claude, gemini, generic; canaries
 internal/monitor/    native subagent summaries and advisor view
+<<<<<<< HEAD
+internal/install/    manifest, generations, hooks, rollback, embedded assets (the Claude Code band lives in the `skills` repo, ADR 0058)
+internal/tui/        Bubble Tea v2 dashboard (front end)
+=======
 internal/install/    manifest, generations, hooks, rollback, embedded assets (assets/claude-plugins/ holds the Claude Code band plugin; its TypeScript tests run with `claude plugin test`)
 internal/tui/        Bubble Tea v2 dashboard (front end; frozen, see ADR 0057)
 internal/dashserver/ web dashboard HTTP server; runs `acp ... --json`, no backend imports (front end)
 web/                 the dashboard page (index.html) and embed.go (package web)
+>>>>>>> origin/master
 internal/cli/        commands; the only package that prints for users (front end)
 internal/app/        composition root (wire)
 internal/archtest/   repository-wide convention checks

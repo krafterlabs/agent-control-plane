@@ -452,3 +452,25 @@ func TestInstallStampAndStatus(t *testing.T) {
 		t.Fatalf("expected stale when binary is v0.5.0: %+v %v", st, err)
 	}
 }
+
+func TestUpgradeRemovesTheBandThatOlderSetupInstalled(t *testing.T) {
+	l := scratch(t)
+	const band = ".claude/skills/acp-band/.claude-plugin/plugin.json"
+	old := append(items(t, "bin"), Item{Rel: band, Content: []byte("{}"), Mode: 0o644})
+	if _, err := l.Apply(old, Options{}); err != nil {
+		t.Fatal(err)
+	}
+	acts, err := l.Plan(items(t, "bin"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range acts {
+		if a.Rel == band {
+			if a.Op != "remove" {
+				t.Fatalf("op = %s, want remove", a.Op)
+			}
+			return
+		}
+	}
+	t.Fatal("the old band file is not in the plan")
+}

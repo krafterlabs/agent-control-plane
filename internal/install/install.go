@@ -27,10 +27,6 @@ func DesiredWithVersion(binary []byte, version string, extra ...Role) ([]Item, e
 	if err != nil {
 		return nil, err
 	}
-	plugins, err := pluginFiles()
-	if err != nil {
-		return nil, err
-	}
 	rs, err := Roles(extra...)
 	if err != nil {
 		return nil, err
@@ -45,11 +41,6 @@ func DesiredWithVersion(binary []byte, version string, extra ...Role) ([]Item, e
 					content = stampFrontmatter(content, version)
 				}
 				items = append(items, Item{Rel: h.SkillsDir + "/" + p, Content: content, Mode: 0o644})
-			}
-		}
-		if h.PluginsDir != "" {
-			for _, p := range sortedKeys(plugins) {
-				items = append(items, Item{Rel: h.PluginsDir + "/" + p, Content: plugins[p], Mode: 0o644})
 			}
 		}
 		for _, r := range rs {
