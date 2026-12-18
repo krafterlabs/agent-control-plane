@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -32,9 +33,35 @@ func TestSetupPlanGlobalEndsWithMarketplaceWouldRun(t *testing.T) {
 		t.Fatalf("plan %d %q %q", code, out, errs)
 	}
 	wantAdd := constants.MARKETPLACE_WOULD_RUN_PREFIX + strings.Join(marketplaceAddArgv(), " ")
-	wantInstall := constants.MARKETPLACE_WOULD_RUN_PREFIX + strings.Join(marketplaceInstallArgv(constants.MARKETPLACE_PLUGINS[0]), " ")
-	if !strings.HasSuffix(out, wantAdd+"\n"+wantInstall+"\n") {
+	var tail strings.Builder
+	tail.WriteString(wantAdd)
+	tail.WriteString("\n")
+	for _, p := range constants.MARKETPLACE_PLUGINS {
+		tail.WriteString(constants.MARKETPLACE_WOULD_RUN_PREFIX + strings.Join(marketplaceInstallArgv(p), " "))
+		tail.WriteString("\n")
+	}
+	if !strings.HasSuffix(out, tail.String()) {
 		t.Fatalf("plan tail missing marketplace lines:\n%s", out)
+	}
+}
+
+func TestSetupPlanGlobalRealHomeOmitsClaudeEmbeddedSkill(t *testing.T) {
+	rec := installRecordingSetupExec(t)
+	h := newHarness(t)
+	h.env["HOME"] = h.home
+	delete(h.env, "ACP_INSTALL_HOME")
+	rec.claudeFound = true
+	bin := filepath.Join(t.TempDir(), "acp-fake")
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", h.home)
+	code, out, errs := h.run("setup", "--plan", "-g", "--binary", bin)
+	if code != ExitOK || errs != "" {
+		t.Fatalf("plan %d %q %q", code, out, errs)
+	}
+	if strings.Contains(out, "dry-run create .claude/skills/acp-driver") {
+		t.Fatalf("plan should omit claude embedded skills:\n%s", out)
 	}
 }
 
@@ -53,14 +80,17 @@ func TestSetupApplyGlobalRealHomeRunsMarketplace(t *testing.T) {
 	if code != ExitOK || errs != "" {
 		t.Fatalf("apply %d %q", code, errs)
 	}
-	if len(rec.argv) != 2 {
-		t.Fatalf("want 2 exec calls, got %d %#v", len(rec.argv), rec.argv)
+	wantCalls := 1 + len(constants.MARKETPLACE_PLUGINS)
+	if len(rec.argv) != wantCalls {
+		t.Fatalf("want %d exec calls, got %d %#v", wantCalls, len(rec.argv), rec.argv)
 	}
 	if strings.Join(rec.argv[0], " ") != strings.Join(marketplaceAddArgv(), " ") {
 		t.Fatalf("add argv %v", rec.argv[0])
 	}
-	if strings.Join(rec.argv[1], " ") != strings.Join(marketplaceInstallArgv(constants.MARKETPLACE_PLUGINS[0]), " ") {
-		t.Fatalf("install argv %v", rec.argv[1])
+	for i, p := range constants.MARKETPLACE_PLUGINS {
+		if strings.Join(rec.argv[i+1], " ") != strings.Join(marketplaceInstallArgv(p), " ") {
+			t.Fatalf("install argv %v", rec.argv[i+1])
+		}
 	}
 }
 
@@ -85,7 +115,7 @@ func TestSetupApplyGlobalScratchHomeSkipsMarketplaceExec(t *testing.T) {
 
 func TestSetupApplyGlobalMarketplaceFailureStillExitZero(t *testing.T) {
 	rec := installRecordingSetupExec(t)
-	rec.failInstall = true
+	rec.failInstallPlugin = constants.MARKETPLACE_PLUGINS[1]
 	h := newHarness(t)
 	h.env["HOME"] = h.home
 	delete(h.env, "ACP_INSTALL_HOME")
@@ -99,9 +129,35 @@ func TestSetupApplyGlobalMarketplaceFailureStillExitZero(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("apply code %d", code)
 	}
-	want := marketplaceArgvLine(marketplaceInstallArgv(constants.MARKETPLACE_PLUGINS[0]))
-	if !strings.Contains(errs, constants.MARKETPLACE_PLUGINS[0]) || !strings.Contains(errs, want) {
+	want := marketplaceArgvLine(marketplaceInstallArgv(rec.failInstallPlugin))
+	if !strings.Contains(errs, rec.failInstallPlugin) || !strings.Contains(errs, want) {
 		t.Fatalf("stderr %q", errs)
+	}
+}
+
+func TestSetupApplyGlobalAcpPluginFailureFallsBackEmbedded(t *testing.T) {
+	rec := installRecordingSetupExec(t)
+	rec.failInstallPlugin = constants.MARKETPLACE_PLUGINS[0]
+	h := newHarness(t)
+	h.env["HOME"] = h.home
+	delete(h.env, "ACP_INSTALL_HOME")
+	rec.claudeFound = true
+	bin := filepath.Join(t.TempDir(), "acp-fake")
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", h.home)
+	code, _, errs := h.run("setup", "--apply", "-g", "--binary", bin)
+	if code != ExitOK {
+		t.Fatalf("apply code %d", code)
+	}
+	wantWarn := fmt.Sprintf(constants.MARKETPLACE_WARN_ACP_FALLBACK_FMT, marketplaceArgvLine(marketplaceInstallArgv(constants.MARKETPLACE_PLUGINS[0])))
+	if !strings.Contains(errs, wantWarn) {
+		t.Fatalf("stderr %q", errs)
+	}
+	skill := filepath.Join(h.home, ".claude", "skills", "acp-driver", "SKILL.md")
+	if _, err := os.Stat(skill); err != nil {
+		t.Fatalf("embedded skill missing: %v", err)
 	}
 }
 
@@ -152,8 +208,16 @@ func TestSetupApplyGlobalJSONMarketplace(t *testing.T) {
 		t.Fatalf("repo %#v", mp["repo"])
 	}
 	installed, _ := mp["installed"].([]any)
-	if len(installed) != 1 || installed[0] != constants.MARKETPLACE_PLUGINS[0] {
+	if len(installed) != len(constants.MARKETPLACE_PLUGINS) {
 		t.Fatalf("installed %#v", mp["installed"])
+	}
+	for i, p := range constants.MARKETPLACE_PLUGINS {
+		if installed[i] != p {
+			t.Fatalf("installed[%d] %#v", i, installed[i])
+		}
+	}
+	if mp["claude_skill"] != constants.MARKETPLACE_CLAUDE_SKILL_PLUGIN {
+		t.Fatalf("claude_skill %#v", mp["claude_skill"])
 	}
 }
 
@@ -196,13 +260,15 @@ func TestSetupRollbackGlobalDryRunWouldUninstall(t *testing.T) {
 		t.Fatal(code)
 	}
 	rec.argv = nil
-	want := constants.MARKETPLACE_WOULD_RUN_PREFIX + strings.Join(marketplaceUninstallArgv(constants.MARKETPLACE_PLUGINS[0]), " ")
 	code, out, errs := h.run("setup", "--rollback", "-g", "--dry-run", "--binary", bin)
 	if code != ExitOK || errs != "" {
 		t.Fatalf("rollback %d %q %q", code, out, errs)
 	}
-	if !strings.Contains(out, want) {
-		t.Fatalf("missing uninstall preview:\n%s", out)
+	for _, p := range constants.MARKETPLACE_PLUGINS {
+		want := constants.MARKETPLACE_WOULD_RUN_PREFIX + strings.Join(marketplaceUninstallArgv(p), " ")
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing uninstall preview %s:\n%s", p, out)
+		}
 	}
 	if len(rec.argv) != 0 {
 		t.Fatalf("dry run executed %v", rec.argv)
@@ -228,12 +294,14 @@ func TestSetupRollbackGlobalRunsUninstall(t *testing.T) {
 	if code != ExitOK || errs != "" {
 		t.Fatalf("rollback %d %q", code, errs)
 	}
-	if len(rec.argv) != 1 {
+	if len(rec.argv) != len(constants.MARKETPLACE_PLUGINS) {
 		t.Fatalf("calls %v", rec.argv)
 	}
-	want := strings.Join(marketplaceUninstallArgv(constants.MARKETPLACE_PLUGINS[0]), " ")
-	if strings.Join(rec.argv[0], " ") != want {
-		t.Fatalf("got %v", rec.argv[0])
+	for i, p := range constants.MARKETPLACE_PLUGINS {
+		want := strings.Join(marketplaceUninstallArgv(p), " ")
+		if strings.Join(rec.argv[i], " ") != want {
+			t.Fatalf("got %v", rec.argv[i])
+		}
 	}
 }
 
@@ -264,11 +332,12 @@ func TestSetupRollbackGlobalScratchHomeNeverTouchesClaudePlugins(t *testing.T) {
 }
 
 type recordingSetupExec struct {
-	argv          [][]string
-	claudeFound   bool
-	failAdd       bool
-	failInstall   bool
-	failUninstall bool
+	argv              [][]string
+	claudeFound       bool
+	failAdd           bool
+	failInstall       bool
+	failInstallPlugin string
+	failUninstall     bool
 }
 
 func installRecordingSetupExec(t *testing.T) *recordingSetupExec {
@@ -285,8 +354,13 @@ func installRecordingSetupExec(t *testing.T) *recordingSetupExec {
 			}
 			return 0, "", "", nil
 		}
-		if len(cp) >= 3 && cp[2] == constants.CLAUDE_PLUGIN_INSTALL && rec.failInstall {
-			return 1, "", "fail", nil
+		if len(cp) >= 3 && cp[2] == constants.CLAUDE_PLUGIN_INSTALL {
+			if rec.failInstall {
+				return 1, "", "fail", nil
+			}
+			if rec.failInstallPlugin != "" && cp[len(cp)-1] == marketplacePluginRef(rec.failInstallPlugin) {
+				return 1, "", "fail", nil
+			}
 		}
 		if len(cp) >= 3 && cp[2] == constants.CLAUDE_PLUGIN_UNINSTALL && rec.failUninstall {
 			return 1, "", "fail", nil

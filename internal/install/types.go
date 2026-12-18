@@ -26,6 +26,10 @@ type Options struct {
 	Version   string
 }
 
+type DesiredOpts struct {
+	OmitClaudeEmbeddedSkill bool
+}
+
 type Layout struct {
 	Home     string
 	StateDir string

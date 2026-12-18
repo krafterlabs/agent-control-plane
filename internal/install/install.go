@@ -19,6 +19,10 @@ func Desired(binary []byte, extra ...Role) ([]Item, error) {
 }
 
 func DesiredWithVersion(binary []byte, version string, extra ...Role) ([]Item, error) {
+	return DesiredWithVersionOpts(binary, version, DesiredOpts{}, extra...)
+}
+
+func DesiredWithVersionOpts(binary []byte, version string, opt DesiredOpts, extra ...Role) ([]Item, error) {
 	var items []Item
 	if len(binary) > 0 {
 		items = append(items, Item{Rel: binaryRel, Content: binary, Mode: 0o755})
@@ -34,6 +38,10 @@ func DesiredWithVersion(binary []byte, version string, extra ...Role) ([]Item, e
 	done := map[string]bool{}
 	for _, h := range Hosts {
 		if !done[h.SkillsDir] {
+			if opt.OmitClaudeEmbeddedSkill && h.SkillsDir == ".claude/skills" {
+				done[h.SkillsDir] = true
+				continue
+			}
 			done[h.SkillsDir] = true
 			for _, p := range sortedKeys(skills) {
 				content := skills[p]

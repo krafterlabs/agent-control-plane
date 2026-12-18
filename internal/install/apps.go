@@ -18,6 +18,8 @@ func (l Layout) Apps(roles []Role) []AppInfo {
 		a := AppInfo{Name: h.Name, Roles: fmt.Sprintf("%d/%d", n, len(roles)), Skills: "no", Hooks: "not supported"}
 		if _, err := os.Stat(l.abs(h.SkillsDir + "/acp-driver/SKILL.md")); err == nil {
 			a.Skills = "yes"
+		} else if h.Name == "claude" && n == len(roles) && len(roles) > 0 {
+			a.Skills = "yes"
 		}
 		if h.HooksFile != "" {
 			a.Hooks = "no"

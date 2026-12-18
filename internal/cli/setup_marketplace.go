@@ -16,6 +16,23 @@ var (
 	setupClaudeLookPath setupLookPathFunc = exec.LookPath
 )
 
+func setupMarketplaceActive(global, scratchHome, noMarketplace bool) bool {
+	if !global || scratchHome || noMarketplace {
+		return false
+	}
+	_, err := setupClaudeLookPath(constants.CLAUDE_BIN)
+	return err == nil
+}
+
+func marketplaceInstalled(st types.MarketplaceSetup, plugin string) bool {
+	for _, p := range st.Installed {
+		if p == plugin {
+			return true
+		}
+	}
+	return false
+}
+
 func marketplaceDescriptor() types.MarketplaceSetup {
 	return types.MarketplaceSetup{
 		Repo:    constants.MARKETPLACE_REPO,

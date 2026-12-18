@@ -5,6 +5,7 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 ## [Unreleased]
 
 ### Added
+- For Claude, `acp setup -g` installs the `acp` plugin (the `acp-driver` skill) from the `krafterlabs` marketplace and stops writing its own copy of the skill when `claude` is on `PATH`; it falls back to the embedded skill if the install fails (ADR 0062).
 - Cursor rules in `.cursor/rules/` (one always-on project rule and one per area, each pointing to `AGENTS.md` and the shared `.claude/rules/` file) and Claude rules for documentation and CI (`.claude/rules/docs.md`, `ci.md`).
 - `acp setup -g` installs the Krafterlabs plugins from the `krafterlabs/skills` plugin marketplace through the `claude` command (`claude plugin marketplace add`, then `claude plugin install krafterlabs-core@krafterlabs`). It warns and exits 0 if `claude` is missing or offline, `--plan` shows the commands, `--no-marketplace` skips them and `--rollback` uninstalls the plugin (ADR 0060).
 

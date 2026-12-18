@@ -67,6 +67,7 @@ Every design decision in one place, compressed. Each entry has a number, title, 
 | [0059](#0059-the-dashboard-page-becomes-a-react-app-built-with-vite-shadcnui-and-react-flow) | The dashboard page becomes a React app built with Vite, shadcn/ui and React Flow | Accepted |
 | [0060](#0060-acp-setup-installs-the-krafterlabs-plugins-from-the-skills-marketplace) | `acp setup` installs the Krafterlabs plugins from the skills marketplace | Accepted |
 | [0061](#0061-the-codecov-upload-is-removed-the-coverage-floor-stays) | The Codecov upload is removed; the coverage floor stays | Accepted |
+| [0062](#0062-for-claude-the-acp-driver-skill-comes-from-the-marketplace) | For Claude, the acp-driver skill comes from the marketplace | Accepted |
 
 ## 0001 Python core behind a backend adapter
 
@@ -619,3 +620,13 @@ Decision: `.github/workflows/coverage.yml` is deleted and the Codecov badge leav
 Why: the allowed-action list is set at the organization level (`krafterlabs`), so this repository cannot add `codecov/codecov-action`. Every push to `master` started the workflow and it failed at once with `startup_failure` and no jobs, which hid real failures. The upload was the only thing the workflow did; the gate was never in it.
 
 Consequence: no coverage history or pull request comments. Restoring it needs an organization owner (see TODO, Owner actions), then `coverage.yml` returns from git history.
+
+## 0062 For Claude, the acp-driver skill comes from the marketplace
+
+Status: Accepted. Amends [0060](#0060-acp-setup-installs-the-krafterlabs-plugins-from-the-skills-marketplace).
+
+Decision: the `skills` marketplace has a plugin `acp` that carries the `acp-driver` skill (`/acp:acp-driver`). `acp setup -g` installs `acp` and `krafterlabs-core` with `claude plugin install`. When the home is the real home, `--no-marketplace` is not set and `claude` is on `PATH`, setup no longer writes the embedded `.claude/skills/acp-driver`; the next setup removes an old copy it wrote (an edited copy stays and is reported). If the `acp` plugin cannot be installed, setup applies again with the embedded skill and warns, so the skill is never missing. Gemini, Cursor and Codex keep the embedded skill in `.agents/skills`. Agent files and hooks stay embedded for every host: they are written per version of `acp` and are not skills.
+
+Why: the marketplace already installs, versions, updates and removes plugins for Claude, so a second copy that `acp setup` also writes would drift. Claude is the one host that has such a marketplace today.
+
+Consequence: the skill text exists twice, in `internal/install/assets/skills/acp-driver` and in `plugins/acp` of the skills repo; a change goes to both (the plugin README says so). The Setup screen and `acp doctor` treat Claude as set up when its agent files are present, since the skill file is gone.

@@ -38,7 +38,7 @@ acp tui               # open the dashboard
 
 ### Plugins
 
-`acp setup -g` also installs the Krafterlabs plugins from the [skills](https://github.com/krafterlabs/skills) marketplace when `claude` is on your `PATH`: `claude plugin marketplace add krafterlabs/skills`, then `claude plugin install krafterlabs-core@krafterlabs` (the band above the Claude Code prompt). If `claude` is missing or offline, setup still succeeds and prints the commands to run by hand. `--plan` shows them, `--no-marketplace` skips them, `--rollback` uninstalls (ADR 0060).
+When `claude` is on your `PATH`, `acp setup -g` takes Claude's pieces from the [skills](https://github.com/krafterlabs/skills) marketplace: it runs `claude plugin marketplace add krafterlabs/skills`, then installs `acp` (the `acp-driver` skill) and `krafterlabs-core` (the band above the prompt) with `claude plugin install NAME@krafterlabs`. In that case it does not write its own copy of the skill for Claude. If `claude` is missing or offline, setup still succeeds, writes the embedded skill and prints the commands to run by hand. `--plan` shows them, `--no-marketplace` skips them, `--rollback` uninstalls (ADR 0060, 0062).
 
 ## Commands
 

@@ -474,3 +474,39 @@ func TestUpgradeRemovesTheBandThatOlderSetupInstalled(t *testing.T) {
 	}
 	t.Fatal("the old band file is not in the plan")
 }
+
+func TestDesiredOmitsClaudeEmbeddedSkillWhenAsked(t *testing.T) {
+	full, err := DesiredWithVersion([]byte("bin"), "v1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	trim, err := DesiredWithVersionOpts([]byte("bin"), "v1", DesiredOpts{OmitClaudeEmbeddedSkill: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hasClaudeSkill := func(its []Item) bool {
+		for _, it := range its {
+			if strings.HasPrefix(it.Rel, ".claude/skills/") {
+				return true
+			}
+		}
+		return false
+	}
+	if !hasClaudeSkill(full) {
+		t.Fatal("full desired should include claude skills")
+	}
+	if hasClaudeSkill(trim) {
+		t.Fatal("trimmed desired should omit claude skills")
+	}
+	hasAgentsSkill := func(its []Item) bool {
+		for _, it := range its {
+			if strings.HasPrefix(it.Rel, ".agents/skills/") {
+				return true
+			}
+		}
+		return false
+	}
+	if !hasAgentsSkill(trim) {
+		t.Fatal("trimmed desired should still include shared agent skills")
+	}
+}
