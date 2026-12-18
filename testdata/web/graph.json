@@ -1,0 +1,78 @@
+{
+  "nodes": [
+    {
+      "id": "session-join",
+      "name": "session-join",
+      "role": "explorer",
+      "state": "running",
+      "provider": "grok-fast",
+      "layer": 0,
+      "deps": []
+    },
+    {
+      "id": "grok-session-usage",
+      "name": "grok-session-usage",
+      "role": "implementer",
+      "state": "running",
+      "provider": "grok-impl",
+      "layer": 1,
+      "blocked": true,
+      "deps": ["pricing-config"],
+      "dependents": []
+    },
+    {
+      "id": "pricing-config",
+      "name": "pricing-config",
+      "role": "implementer",
+      "state": "reported",
+      "provider": "grok-impl",
+      "layer": 0,
+      "deps": [],
+      "dependents": ["grok-session-usage"]
+    },
+    {
+      "id": "cost-column",
+      "name": "cost-column",
+      "role": "implementer",
+      "state": "blocked",
+      "provider": "grok-write",
+      "layer": 0,
+      "deps": []
+    },
+    {
+      "id": "docs-dashboard",
+      "name": "docs-dashboard",
+      "role": "writer",
+      "state": "queued",
+      "provider": "grok-fast",
+      "layer": 0,
+      "deps": []
+    },
+    {
+      "id": "claude-review",
+      "name": "claude-review",
+      "role": "reviewer",
+      "state": "reserved",
+      "provider": "claude",
+      "layer": 0,
+      "deps": []
+    }
+  ],
+  "edges": [
+    {
+      "from": "pricing-config",
+      "to": "grok-session-usage",
+      "broken": false
+    }
+  ],
+  "layers": [
+    [
+      "session-join",
+      "pricing-config",
+      "cost-column",
+      "docs-dashboard",
+      "claude-review"
+    ],
+    ["grok-session-usage"]
+  ]
+}
