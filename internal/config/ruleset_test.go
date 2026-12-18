@@ -211,7 +211,7 @@ func TestDefaultRoutesUseLaunchableProfiles(t *testing.T) {
 
 const TESTDATA = "../../testdata/internal/config"
 
-func TestExampleGrokProviderReadsTheBriefFromTheEnvironmentFile(t *testing.T) {
+func TestExampleGrokProvidersAreBoundedAndReadTheBriefFromAFile(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join("..", "..", "configs", "example.yml"))
 	if err != nil {
 		t.Fatal(err)
@@ -220,15 +220,25 @@ func TestExampleGrokProviderReadsTheBriefFromTheEnvironmentFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, ok := r.Providers["grok"]
-	if !ok || p.Adapter != "generic" || len(p.Command) == 0 {
-		t.Fatalf("grok provider: %+v", p)
+	for name, model := range map[string]string{"grok-impl": "grok-4.7", "grok-write": "grok-4.6", "grok-fast": "grok-4.5"} {
+		p, ok := r.Providers[name]
+		if !ok || p.Adapter != "generic" || p.MaxSessions < 1 {
+			t.Fatalf("%s provider: %+v", name, p)
+		}
+		joined := strings.Join(p.Command, " ")
+		for _, want := range []string{`--prompt-file "$ACP_BRIEF_FILE"`, "--model " + model, "--max-turns", "timeout "} {
+			if !strings.Contains(joined, want) {
+				t.Errorf("%s lacks %q: %s", name, want, joined)
+			}
+		}
+		if strings.Contains(joined, "--print") || strings.Contains(joined, "--always-approve") {
+			t.Errorf("%s must not bypass permissions: %s", name, joined)
+		}
+		if pr := r.Profiles[name]; pr.Provider != name || pr.Model != model {
+			t.Errorf("profile %s: %+v", name, pr)
+		}
 	}
-	joined := strings.Join(p.Command, " ")
-	if !strings.Contains(joined, `--prompt-file "$ACP_BRIEF_FILE"`) || strings.Contains(joined, "--print") {
-		t.Errorf("command must pass the brief by file: %s", joined)
-	}
-	if r.Profiles["grok"].Provider != "grok" {
-		t.Errorf("profile grok: %+v", r.Profiles["grok"])
+	if r.Profiles["grok-fast"].Access != "read_only" || !strings.Contains(strings.Join(r.Providers["grok-fast"].Command, " "), "--deny Write") {
+		t.Error("grok-fast must be read only")
 	}
 }

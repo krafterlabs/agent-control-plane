@@ -13,20 +13,36 @@ providers:
   claude: {adapter: claude, max_sessions: 3, quota_ceiling_pct: 90}
   gemini: {adapter: gemini, enabled: false, max_sessions: 1}
   codex: {adapter: codex, max_sessions: 2, quota_ceiling_pct: 90}
-  grok:
+  grok-impl:
     adapter: generic
-    max_sessions: 1
+    max_sessions: 2
     command:
       - sh
       - -c
-      - exec grok --prompt-file "$ACP_BRIEF_FILE" --permission-mode acceptEdits --max-turns 60 --allow Edit --allow Write --allow "Bash(acp:*)" --allow "Bash(go test:*)" --deny "Bash(git:*)"
+      - exec timeout 30m grok --prompt-file "$ACP_BRIEF_FILE" --model grok-4.7 --max-turns 60 --permission-mode acceptEdits --allow Edit --allow Write --allow "Bash(acp:*)" --allow "Bash(go:*)" --allow "Bash(gofmt:*)" --allow "Bash(make:*)" --allow "Bash(command:*)" --allow "Bash(cat:*)" --allow "Bash(ls:*)" --allow "Bash(grep:*)" --allow "Bash(head:*)" --allow "Bash(tail:*)" --allow "Bash(wc:*)" --allow "Bash(test:*)" --allow "Bash(sh scripts/*)" --deny "Bash(git:*)"
+  grok-write:
+    adapter: generic
+    max_sessions: 2
+    command:
+      - sh
+      - -c
+      - exec timeout 20m grok --prompt-file "$ACP_BRIEF_FILE" --model grok-4.6 --max-turns 40 --permission-mode acceptEdits --allow Edit --allow Write --allow "Bash(acp:*)" --allow "Bash(go:*)" --allow "Bash(gofmt:*)" --allow "Bash(make:*)" --allow "Bash(command:*)" --allow "Bash(cat:*)" --allow "Bash(ls:*)" --allow "Bash(grep:*)" --allow "Bash(head:*)" --allow "Bash(tail:*)" --allow "Bash(wc:*)" --allow "Bash(test:*)" --allow "Bash(sh scripts/*)" --deny "Bash(git:*)"
+  grok-fast:
+    adapter: generic
+    max_sessions: 2
+    command:
+      - sh
+      - -c
+      - exec timeout 15m grok --prompt-file "$ACP_BRIEF_FILE" --model grok-4.5 --max-turns 30 --permission-mode acceptEdits --allow "Bash(acp:*)" --deny Edit --deny Write --deny "Bash(git:*)"
 profiles:
   fast: {provider: claude, model: haiku, effort: low, access: read_only}
   balanced:
     {provider: claude, model: sonnet, effort: medium, access: scoped_write}
   deep: {provider: claude, model: opus, effort: medium, access: scoped_write}
   review: {provider: claude, model: opus, effort: medium, access: read_only}
-  grok: {provider: grok, model: grok-4.7, access: scoped_write}
+  grok-impl: {provider: grok-impl, model: grok-4.7, access: scoped_write}
+  grok-write: {provider: grok-write, model: grok-4.6, access: scoped_write}
+  grok-fast: {provider: grok-fast, model: grok-4.5, access: read_only}
 routes:
   explorer: {small: [fast], normal: [review], complex: [review]}
   implementer: {small: [balanced], normal: [balanced], complex: [deep]}

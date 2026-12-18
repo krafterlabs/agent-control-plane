@@ -4,6 +4,9 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
+### Changed
+- The example config has three bounded Grok providers: `grok-impl` (grok-4.7), `grok-write` (grok-4.6) and `grok-fast` (grok-4.5, read only), each with a session cap, a turn cap and a wall-clock timeout.
+
 ### Added
 - `configs/example.yml` has a `grok` provider (generic adapter, runs `grok` headless with the brief file) and a `grok` profile; route a role to the `grok` profile to use it. Verified end to end with a docs ticket in a scratch ACP home.
 
