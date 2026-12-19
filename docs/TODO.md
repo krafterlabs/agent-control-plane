@@ -13,8 +13,7 @@ What is left, by who can unblock it. Finished work is in [CHANGELOG.md](../CHANG
 
 ## Owner actions
 
-- [ ] **GitHub login on the dev machine is invalid** (`gh` returns 401). Run `gh auth login -h github.com`, then raise and merge: ACP `dash/ensure` (acp dashboard --ensure, ADR 0064, console C2 and C3), ACP #66 (0.14.1 fix and CI cost, ADR 0063), skills `band-starts-dashboard` (after the ACP release with --ensure).
-- [ ] **Dashboard**: `acp dashboard --ensure` is built and tested; the band button needs it released. Next: C4 overview, then C5 pipeline (one worker at a time: three at once killed the tmux server on this 3 GB machine), then C6 and release 0.15.0.
+- [ ] **Dashboard**: `acp dashboard --ensure` is released in 0.15.0 and the band (skills #11) calls it. Next: C4 overview, then C5 pipeline (one worker at a time: three at once killed the tmux server on this 3 GB machine), then C6 and the page switch.
 
 Repository settings are the owner's; agents do not apply them.
 
