@@ -14,3 +14,9 @@ type DashConfig struct {
 	Port  int
 	Token string
 }
+
+type DashboardState struct {
+	PID  int    `json:"pid"`
+	Port int    `json:"port"`
+	URL  string `json:"url"`
+}

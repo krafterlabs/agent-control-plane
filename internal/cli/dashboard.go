@@ -44,6 +44,7 @@ func cmdDashboard(ctx context.Context, args []string, io IO) (int, error) {
 	}
 	open := fs.Bool("open", false, "open the URL in a browser")
 	asJSON := fs.Bool("json", false, "JSON output")
+	ensure := fs.Bool("ensure", false, "start the dashboard in the background if it is not already running")
 	if err := parse(fs, io, args); err != nil {
 		return ExitUsage, err
 	}
@@ -67,6 +68,15 @@ func cmdDashboard(ctx context.Context, args []string, io IO) (int, error) {
 	if port < 1 || port > 65535 {
 		return ExitUsage, usageError{fmt.Sprintf(constants.DASHBOARD_ERR_PORT_RANGE_FMT, port)}
 	}
+	if *ensure {
+		return dashEnsure(port, portSet, *open, *asJSON, io)
+	}
+	statePath, err := dashStateFilePath(io.Getenv)
+	if err != nil {
+		return ExitError, err
+	}
+	myPid := dashboardGetpid()
+	defer dashDropStateIfMine(statePath, myPid)
 	token, err := dashNewToken()
 	if err != nil {
 		return ExitError, err
@@ -88,6 +98,7 @@ func cmdDashboard(ctx context.Context, args []string, io IO) (int, error) {
 			boundPort = ta.Port
 		}
 		url := fmt.Sprintf("http://%s:%d/?t=%s", constants.DASHBOARD_WANT_HOST_PREFIX, boundPort, token)
+		_ = dashSaveState(statePath, types.DashboardState{PID: myPid, Port: boundPort, URL: url})
 		if *asJSON {
 			printJSON(io, map[string]any{"url": url, "port": boundPort})
 		} else {

@@ -4,6 +4,9 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
+### Added
+- `acp dashboard --ensure [--open] [--json]` prints the running dashboard's URL or starts the dashboard in the background first, so a button can open it without a terminal. The running dashboard records its URL in `<state>/dashboard.json` (0600) (ADR 0064).
+
 ## [0.14.1] - 2026-12-19
 
 ### Fixed

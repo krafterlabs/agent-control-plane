@@ -13,6 +13,9 @@ What is left, by who can unblock it. Finished work is in [CHANGELOG.md](../CHANG
 
 ## Owner actions
 
+- [ ] **GitHub login on the dev machine is invalid** (`gh` returns 401). Run `gh auth login -h github.com`, then raise and merge: ACP `dash/ensure` (acp dashboard --ensure, ADR 0064, console C2 and C3), ACP #66 (0.14.1 fix and CI cost, ADR 0063), skills `band-starts-dashboard` (after the ACP release with --ensure).
+- [ ] **Dashboard**: `acp dashboard --ensure` is built and tested; the band button needs it released. Next: C4 overview, then C5 pipeline (one worker at a time: three at once killed the tmux server on this 3 GB machine), then C6 and release 0.15.0.
+
 Repository settings are the owner's; agents do not apply them.
 
 - [ ] **Codecov upload is off** (ADR 0061). To bring it back, an organization owner allows `codecov/codecov-action@*` in the organization's Actions settings and installs the Codecov GitHub App, then `coverage.yml` is restored from git history (it needs `id-token: write`, no secret).
@@ -28,14 +31,14 @@ Repository settings are the owner's; agents do not apply them.
 
 Design reference (interactive, sample data only): https://claude.ai/artifact/N8kvqwmgXVNongtvGUhRPX. Rebuilds the read-only dashboard of 0.13.0 with the same server and the same four routes; no new backend feature. Each ticket is test first.
 
-- [ ] **C2 tokens-shell**: Tailwind theme tokens from the concept (light, dark, system), density switch, app shell (rail, top bar, status pills), command palette.
-- [ ] **C3 data-layer**: typed client for `/api/state`, `/api/graph`, `/api/events` (token from the URL, then removed from the address bar), SSE with backoff and the replay filter, fixtures in `testdata/web`.
+- [x] **C2 tokens-shell**: Tailwind theme tokens from the concept (light, dark, system), density switch, app shell (rail, top bar, status pills), command palette. Built on branch dash/ensure (38 web tests); not served until C4 and C5.
+- [x] **C3 data-layer**: typed client for `/api/state`, `/api/graph`, `/api/events` (token from the URL, then removed from the address bar), SSE with backoff and the replay filter, fixtures in `testdata/web`. Built on branch dash/ensure.
 - [ ] **C4 overview**: bento tiles (right now, needs attention, live agents with sorting and show more, quota, cost, queue, events, steps), tile reorder by handle.
 - [ ] **C5 pipeline**: React Flow canvas, time-scaled and dependency layouts, lanes by role or provider with fold, minimap, filters, scroll to pan and Ctrl or pinch to zoom, animated fit, step drawer with history, steps table.
 - [ ] **C6 polish-release**: keyboard and screen reader pass, reduced motion, contrast check of both themes, docs (README, HLD, ADR size number), release 0.14.0.
 Order: C0, then C1, then C2 and C3, then C4 and C5 in parallel, then C6.
 
-Done: C0 stack spike and C1 scaffold. Until C4 and C5 land, `acp dashboard` serves the 0.13.0 page (`web/index.html` and `web/public/assets/legacy.js`); the React scaffold in `web/src` is not served yet. When C4 and C5 replace it, delete both legacy files.
+Done: C0 stack spike, C1 scaffold, C2 and C3. Until C4 and C5 land, `acp dashboard` serves the 0.13.0 page (`web/index.html` and `web/public/assets/legacy.js`); the React scaffold in `web/src` is not served yet. When C4 and C5 replace it, delete both legacy files.
 
 ## Local web dashboard (ADR 0057)
 

@@ -1,0 +1,131 @@
+export type TicketState =
+  | "queued"
+  | "reserved"
+  | "running"
+  | "reported"
+  | "closed"
+  | "blocked"
+  | "uncertain"
+  | "failed"
+  | "dropped"
+  | "stale";
+
+export type TicketActivity = {
+  state: string;
+  source?: string;
+  heuristic: boolean;
+  since?: string;
+};
+
+export type TicketScope = "read-only" | "unbounded" | string[];
+
+export type Ticket = {
+  id: string;
+  name: string;
+  role: string;
+  state: TicketState;
+  reason: string;
+  owner: string;
+  provider: string;
+  profile: string;
+  scope: TicketScope;
+  deps: string[];
+  generation: number;
+  attempt: string;
+  activity?: TicketActivity;
+};
+
+export type TerminalSession = {
+  locator: string;
+  attempt: string;
+  alive: boolean;
+};
+
+export type QuotaRow = {
+  provider: string;
+  pool: string;
+  percent: number;
+  recorded_at: string;
+  expires_at: string;
+};
+
+export type StateCounts = Record<string, number>;
+
+export type StateSummary = {
+  running: number;
+  waitingOnYou: number;
+  queued: number;
+  blocked: number;
+};
+
+export type AdvisorSnapshot = {
+  state: string;
+  calls_remaining?: number;
+};
+
+export type State = {
+  schema: number;
+  ruleset_generation: string;
+  host: string;
+  degraded: string;
+  tickets: Ticket[];
+  counts: StateCounts;
+  quota: QuotaRow[];
+  running_agents: number;
+  terminals: TerminalSession[];
+  native: unknown[];
+  advisor: AdvisorSnapshot;
+  summary: StateSummary;
+};
+
+export type GraphNode = {
+  id: string;
+  name: string;
+  role: string;
+  state: string;
+  provider?: string;
+  layer: number;
+  blocked?: boolean;
+  elapsed_ns?: number;
+  deps?: string[];
+  dependents?: string[];
+};
+
+export type GraphEdge = {
+  from: string;
+  to: string;
+  broken?: boolean;
+};
+
+export type Graph = {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  layers: string[][];
+};
+
+export type WatchEventKind =
+  | "state"
+  | "activity"
+  | "new"
+  | "stalled"
+  | "done"
+  | "quota";
+
+export type WatchEvent = {
+  time: string;
+  ticket: string;
+  name: string;
+  kind: WatchEventKind;
+  from: string;
+  to: string;
+};
+
+export type ConnectionStatus =
+  | { kind: "live" }
+  | { kind: "reconnecting"; nextRetryAt: number }
+  | { kind: "offline" };
+
+export type ParseBatch<T> = {
+  items: T[];
+  dropped: number;
+};
