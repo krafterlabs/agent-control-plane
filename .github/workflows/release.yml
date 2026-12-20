@@ -45,6 +45,11 @@ jobs:
           tag=$(sh scripts/release-version.sh CHANGELOG.md "$RUNNER_TEMP/tags")
           if [ -z "$tag" ]; then
             echo "The newest CHANGELOG version is already tagged; nothing to release."
+            pending=$(sh scripts/release-pending.sh CHANGELOG.md)
+            if [ -n "$pending" ]; then
+              echo "::warning file=CHANGELOG.md,title=Unreleased changes::$pending"
+              echo "$pending" >>"$GITHUB_STEP_SUMMARY"
+            fi
             exit 0
           fi
           gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" >/dev/null

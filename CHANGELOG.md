@@ -1,10 +1,12 @@
 # Changelog
 
-All notable changes are listed here. Releases are cut on merge: when `master` gets a `## [X.Y.Z] - date` section that has no `vX.Y.Z` tag yet, the release workflow tags it and GoReleaser builds the archives and writes the GitHub release notes from the commit history (ADR 0041). Format: [Keep a Changelog](https://keepachangelog.com/), versions follow [SemVer](https://semver.org/).
+All notable changes are listed here. Releases are cut on merge: when `master` gets a `## [X.Y.Z] - date` section that has no `vX.Y.Z` tag yet, the release workflow tags it and GoReleaser builds the archives and publishes that section as the GitHub release notes (ADR 0041). Format: [Keep a Changelog](https://keepachangelog.com/), versions follow [SemVer](https://semver.org/).
 
 Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed** or **Removed** lists, one line per change a user can see. That section is the text of the GitHub release (`scripts/release-notes.sh`), followed by the install and update commands.
 
 ## [Unreleased]
+
+## [0.17.0] - 2026-12-21
 
 ### Added
 - Web console: Refresh button for quota on Usage; quota is read once a minute while the page is open. Logo and favicon. `npm --prefix web run dev` hot reload against a running dashboard (ADR 0070).

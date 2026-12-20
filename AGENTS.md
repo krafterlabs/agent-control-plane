@@ -33,7 +33,7 @@ web/                 the dashboard app: Vite, React, Radix in src/, build output
 internal/cli/        commands; the only package that prints for users (front end)
 internal/app/        composition root (wire)
 internal/archtest/   repository-wide convention checks
-scripts/             verify.sh, cover-check.sh, release-version.sh, release-notes.sh, no-python.sh, apply-ruleset.sh, apply-settings.sh, test-*.sh (POSIX sh; test-truncation.sh checks install.sh and uninstall.sh run nothing when cut short)
+scripts/             verify.sh, cover-check.sh, release-version.sh, release-pending.sh, release-notes.sh, no-python.sh, apply-ruleset.sh, apply-settings.sh, test-*.sh (POSIX sh; test-truncation.sh checks install.sh and uninstall.sh run nothing when cut short)
 .githooks/           pre-commit, pre-push (enable with make hooks)
 .github/             workflows/ci.yml, workflows/release.yml, dependabot.yml
 .claude/             rules/ (go, tests, tui, web, docs, ci) and skills/

@@ -80,6 +80,8 @@ done
 on_block "$rel" | grep -q 'branches: \[master\]' || fail "a merge to master must cut the release; release.yml must run on pushes to master"
 on_block "$rel" | grep -q 'CHANGELOG.md' || fail "release.yml must start on master only when CHANGELOG.md changes"
 grep -q 'sh scripts/release-version.sh CHANGELOG.md' "$rel" || fail "release.yml must take the version from CHANGELOG.md through scripts/release-version.sh"
+grep -q 'sh scripts/release-pending.sh CHANGELOG.md' "$rel" || fail "a run that releases nothing must warn about unreleased entries"
+grep -q '::warning ' "$rel" || fail "the unreleased warning must show on the run page"
 grep -q 'sh scripts/release-notes.sh .* CHANGELOG.md' "$rel" || fail "the release text must come from the CHANGELOG section through scripts/release-notes.sh"
 grep -q -- '--release-notes' "$rel" || fail "goreleaser must publish the CHANGELOG notes, not commit subjects"
 grep -q 'cancel-in-progress: false' "$rel" || fail "a release in progress must never be cancelled"
