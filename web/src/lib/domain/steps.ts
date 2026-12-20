@@ -103,8 +103,10 @@ export function buildSteps(state: State | null, graph: Graph | null, events: Wat
     const fromEvents = seen.get(t.id);
     const sinceReserved = node?.elapsed_ns ? Math.round(node.elapsed_ns / 1e6) : null;
     const step = stepStateOf(t.state);
-    const startedAt = sinceReserved !== null ? graphAt - sinceReserved : (fromEvents?.startedAt ?? null);
-    const endedAt = step === "done" ? (fromEvents?.endedAt ?? null) : null;
+    const ownStart = toMs(t.started_at);
+    const ownEnd = toMs(t.ended_at);
+    const startedAt = ownStart ?? (sinceReserved !== null ? graphAt - sinceReserved : (fromEvents?.startedAt ?? null));
+    const endedAt = step === "done" ? (ownEnd ?? fromEvents?.endedAt ?? null) : null;
     let elapsedMs: number | null = null;
     if (startedAt !== null) {
       if (step === "done") elapsedMs = endedAt !== null ? endedAt - startedAt : null;

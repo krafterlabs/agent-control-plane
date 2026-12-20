@@ -193,13 +193,13 @@ describe("focus and sorting", () => {
     expect(document.activeElement).toBe(row);
   });
 
-  it("sorts the ledger by start time even when most steps have none", async () => {
+  it("sorts the ledger by start time, with steps that have none last and by id", async () => {
     const user = userEvent.setup();
     window.location.hash = "#/ledger";
     render(<App />);
     await user.click(screen.getByRole("button", { name: "Started" }));
     const ids = screen.getAllByRole("row").slice(1).map((r) => r.querySelector("td")?.textContent ?? "");
-    expect(ids).toEqual([...ids].sort((a, b) => a.localeCompare(b)));
+    expect(ids).toEqual(["legacy-drop", "review-watch", "pricing-config", "session-join", "grok-session-usage", "claude-review", "cost-column", "docs-dashboard"]);
   });
 });
 

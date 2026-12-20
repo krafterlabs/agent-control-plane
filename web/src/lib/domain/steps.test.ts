@@ -98,6 +98,15 @@ describe("buildSteps", () => {
     expect(buildSteps(stateOf([t]), null, [], now)[0]?.startedAt).toBeNull();
   });
 
+  it("uses the ticket's own started_at and ended_at when ACP sends them", () => {
+    const t = ticket({ id: "a", state: "closed", started_at: "2026-12-18T12:10:00Z", ended_at: "2026-12-18T12:25:00Z" });
+    const graph = { nodes: [{ id: "a", name: "a", role: "r", state: "closed", layer: 0, elapsed_ns: 9_000_000_000_000 }], edges: [], layers: [] };
+    const [step] = buildSteps(stateOf([t]), graph, [], now);
+    expect(step?.startedAt).toBe(Date.parse("2026-12-18T12:10:00Z"));
+    expect(step?.endedAt).toBe(Date.parse("2026-12-18T12:25:00Z"));
+    expect(step?.elapsedMs).toBe(15 * 60_000);
+  });
+
   it("falls back to the first running event when the graph has no time", () => {
     const events: WatchEvent[] = [
       { time: "2026-12-18T12:40:00Z", ticket: "a", name: "a", kind: "state", from: "queued", to: "running" },

@@ -46,6 +46,7 @@ type Ticket struct {
 	Profile    string
 	Receipt    string
 	ReservedAt int64
+	ClosedAt   int64
 	Deps       []Dep
 }
 

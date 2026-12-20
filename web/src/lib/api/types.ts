@@ -33,6 +33,8 @@ export type Ticket = {
   generation: number;
   attempt: string;
   activity?: TicketActivity;
+  started_at?: string;
+  ended_at?: string;
 };
 
 export type TerminalSession = {
