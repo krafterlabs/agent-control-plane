@@ -59,6 +59,8 @@ export function parseTicket(raw: unknown): Ticket | null {
   const generation = asNumber(raw.generation);
   const attempt = asString(raw.attempt);
   const deps = asStringArray(raw.deps);
+  const startedAt = asString(raw.started_at);
+  const endedAt = asString(raw.ended_at);
   if (
     id === null ||
     name === null ||
@@ -97,5 +99,7 @@ export function parseTicket(raw: unknown): Ticket | null {
     generation,
     attempt,
     activity,
+    ...(startedAt === null ? {} : { started_at: startedAt }),
+    ...(endedAt === null ? {} : { ended_at: endedAt }),
   };
 }

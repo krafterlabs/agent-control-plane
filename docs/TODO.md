@@ -9,7 +9,7 @@ What is left, by who can unblock it. Finished work is in [CHANGELOG.md](../CHANG
 - [ ] **Same consolidation for the `skills` repository** (6 jobs, a two-version Python matrix for a suite that runs in under a second).
 - [ ] **Habit:** open pull requests as drafts (the `ci` job skips drafts), push once, then mark ready; many pushes were a large share of the minutes.
 - [ ] **Real Claude install:** run `acp setup -g --plan`, then `acp setup -g` on a machine with `claude`, and confirm `claude plugin list` shows `acp` and `krafterlabs-core` and that `/acp:acp-driver` loads. Only fakes have run so far.
-- [ ] **Web console C2 to C6** (below). Release 0.15.0 when C4 and C5 replace the 0.13.0 page.
+- [ ] **Web console C6** (below): C2 to C5 are built (ADR 0065); the owner does the real-ACP and screen-reader pass, then releases.
 
 ## Owner actions
 
@@ -26,18 +26,21 @@ Repository settings are the owner's; agents do not apply them.
 
 ## Web console (ADR 0059)
 
-0.14.0 is released (0.14.1 fixes setup, see Next up): `acp setup -g` installs the plugins from the marketplace and the dashboard serves the 0.13.0 page. Next is C2 to C3, then C4 and C5, then C6 (release 0.15.0).
+0.14.0 is released (0.14.1 fixes setup, see Next up): `acp setup -g` installs the plugins from the marketplace and the dashboard served the 0.13.0 page. C2 to C5 are now built (ADR 0065); C6 is left.
 
 Design reference (interactive, sample data only): https://claude.ai/artifact/N8kvqwmgXVNongtvGUhRPX. Rebuilds the read-only dashboard of 0.13.0 with the same server and the same four routes; no new backend feature. Each ticket is test first.
 
 - [x] **C2 tokens-shell**: Tailwind theme tokens from the concept (light, dark, system), density switch, app shell (rail, top bar, status pills), command palette. Built on branch dash/ensure (38 web tests); not served until C4 and C5.
 - [x] **C3 data-layer**: typed client for `/api/state`, `/api/graph`, `/api/events` (token from the URL, then removed from the address bar), SSE with backoff and the replay filter, fixtures in `testdata/web`. Built on branch dash/ensure.
-- [ ] **C4 overview**: bento tiles (right now, needs attention, live agents with sorting and show more, quota, cost, queue, events, steps), tile reorder by handle.
-- [ ] **C5 pipeline**: React Flow canvas, time-scaled and dependency layouts, lanes by role or provider with fold, minimap, filters, scroll to pan and Ctrl or pinch to zoom, animated fit, step drawer with history, steps table.
-- [ ] **C6 polish-release**: keyboard and screen reader pass, reduced motion, contrast check of both themes, docs (README, HLD, ADR size number), release 0.14.0.
+- [x] **C4 inbox, Ledger, Usage** (ADR 0065): sidebar shell, grouped inbox with the row action (shows the `acp` command), strip, filter bar shared by every view, inspector, palette, shortcuts, toasts, states (loading, empty, calm, disconnected, stale, error).
+- [x] **C5 run map** (ADR 0065): one time-axis canvas with curved dependency arrows, hover trace, minimap, zoom, fit-until-moved, legend; layout and viewport are tested pure functions.
+- [ ] **C6 polish-release**: PR #69 is ready with CI green and 0.16.0 prepared in CHANGELOG; it cuts when the owner merges. The owner still runs the real-ACP, screen-reader and macOS pass, and the README and HLD mention is not written yet.
+- [ ] **Console follow-ups** (need ACP backend work, so the console leaves them out): cost, context use, model, working directory and last message per step (T8); Pause, Resume, Undo and the Paused state, which need new commands and an actions endpoint (T9).
+- [ ] **Console polish left from review**: give the state filters full tab semantics or switch them to toggle buttons; `acp send` and `acp close` argument parsing for text that starts with `-`; after a rework the event-based start fallback keeps the first "running" time (only for an older `acp`).
+- [ ] **Delegation setup**: independent reviews by Grok, Gemini and Cursor need the folder trusted in Grok (done for one run), `agy` signed in and `cursor-agent` logged in; Claude workers wait while the weekly quota is above its 90% ceiling.
 Order: C0, then C1, then C2 and C3, then C4 and C5 in parallel, then C6.
 
-Done: C0 stack spike, C1 scaffold, C2 and C3. Until C4 and C5 land, `acp dashboard` serves the 0.13.0 page (`web/index.html` and `web/public/assets/legacy.js`); the React scaffold in `web/src` is not served yet. When C4 and C5 replace it, delete both legacy files.
+Done: C0 to C5. `acp dashboard` serves the React console; the 0.13.0 page is deleted.
 
 ## Local web dashboard (ADR 0057)
 

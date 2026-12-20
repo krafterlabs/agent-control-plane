@@ -19,14 +19,16 @@
       "pool": "seven_day",
       "percent": 76,
       "recorded_at": "2026-12-18T12:00:00Z",
-      "expires_at": "2026-12-25T12:00:00Z"
+      "expires_at": "2026-12-25T12:00:00Z",
+      "ceiling_pct": 70
     },
     {
       "provider": "claude",
       "pool": "five_hour",
       "percent": 42,
       "recorded_at": "2026-12-18T12:00:00Z",
-      "expires_at": "2026-12-18T17:00:00Z"
+      "expires_at": "2026-12-18T17:00:00Z",
+      "ceiling_pct": 70
     },
     {
       "provider": "grok",
@@ -69,7 +71,8 @@
         "source": "hook",
         "heuristic": false,
         "since": "2026-12-18T12:35:00Z"
-      }
+      },
+      "started_at": "2026-12-18T12:34:00Z"
     },
     {
       "id": "grok-session-usage",
@@ -80,8 +83,12 @@
       "owner": "orch",
       "provider": "grok-impl",
       "profile": "default",
-      "scope": ["internal/usage/**"],
-      "deps": ["pricing-config"],
+      "scope": [
+        "internal/usage/**"
+      ],
+      "deps": [
+        "pricing-config"
+      ],
       "generation": 3,
       "attempt": "att-02",
       "activity": {
@@ -89,7 +96,8 @@
         "source": "screen",
         "heuristic": true,
         "since": "2026-12-18T12:38:00Z"
-      }
+      },
+      "started_at": "2026-12-18T12:37:00Z"
     },
     {
       "id": "pricing-config",
@@ -100,10 +108,13 @@
       "owner": "orch",
       "provider": "grok-impl",
       "profile": "default",
-      "scope": ["internal/config/**"],
+      "scope": [
+        "internal/config/**"
+      ],
       "deps": [],
       "generation": 3,
-      "attempt": "att-03"
+      "attempt": "att-03",
+      "started_at": "2026-12-18T12:20:00Z"
     },
     {
       "id": "cost-column",
@@ -114,7 +125,9 @@
       "owner": "orch",
       "provider": "grok-write",
       "profile": "default",
-      "scope": ["internal/tui/**"],
+      "scope": [
+        "internal/tui/**"
+      ],
       "deps": [],
       "generation": 3,
       "attempt": "att-04"
@@ -128,7 +141,9 @@
       "owner": "orch",
       "provider": "grok-fast",
       "profile": "default",
-      "scope": ["docs/**"],
+      "scope": [
+        "docs/**"
+      ],
       "deps": [],
       "generation": 3,
       "attempt": ""
@@ -159,7 +174,9 @@
       "scope": "read-only",
       "deps": [],
       "generation": 2,
-      "attempt": "att-old"
+      "attempt": "att-old",
+      "started_at": "2026-12-18T11:55:00Z",
+      "ended_at": "2026-12-18T12:15:00Z"
     },
     {
       "id": "legacy-drop",
@@ -170,10 +187,14 @@
       "owner": "orch",
       "provider": "grok-fast",
       "profile": "default",
-      "scope": ["internal/**"],
+      "scope": [
+        "internal/**"
+      ],
       "deps": [],
       "generation": 1,
-      "attempt": ""
+      "attempt": "",
+      "started_at": "2026-12-18T11:50:00Z",
+      "ended_at": "2026-12-18T12:10:00Z"
     }
   ],
   "terminals": [

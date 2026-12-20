@@ -1,0 +1,168 @@
+import { describe, expect, it } from "vitest";
+import type { State, Ticket, WatchEvent } from "@/lib/api/types";
+import { buildSteps, countByState, pendingDeps, providerFamily, seenFromEvents, stepStateOf } from "./steps";
+
+const ticket = (over: Partial<Ticket>): Ticket => ({
+  id: "a",
+  name: "a",
+  role: "implementer",
+  state: "queued",
+  reason: "",
+  owner: "orch",
+  provider: "grok-fast",
+  profile: "default",
+  scope: "read-only",
+  deps: [],
+  generation: 1,
+  attempt: "att-01",
+  ...over,
+});
+
+const stateOf = (tickets: Ticket[]): State => ({
+  schema: 1,
+  ruleset_generation: "g",
+  host: "fake",
+  degraded: "",
+  tickets,
+  counts: {},
+  quota: [],
+  running_agents: 0,
+  terminals: [],
+  native: [],
+  advisor: { state: "off" },
+  summary: { running: 0, waitingOnYou: 0, queued: 0, blocked: 0 },
+});
+
+describe("stepStateOf", () => {
+  it.each([
+    ["reported", "needs"],
+    ["blocked", "blocked"],
+    ["uncertain", "blocked"],
+    ["failed", "blocked"],
+    ["running", "running"],
+    ["queued", "queued"],
+    ["reserved", "queued"],
+    ["closed", "done"],
+    ["dropped", "done"],
+    ["stale", "done"],
+    ["mystery", "queued"],
+  ])("%s becomes %s", (acp, step) => {
+    expect(stepStateOf(acp)).toBe(step);
+  });
+});
+
+describe("providerFamily", () => {
+  it("takes the part before the first dash", () => {
+    expect(providerFamily("grok-fast")).toBe("grok");
+    expect(providerFamily("claude")).toBe("claude");
+  });
+});
+
+describe("buildSteps", () => {
+  const now = Date.parse("2026-12-18T13:00:00Z");
+
+  it("returns nothing without state", () => {
+    expect(buildSteps(null, null, [], now)).toEqual([]);
+  });
+
+  it("links dependents from deps", () => {
+    const steps = buildSteps(stateOf([ticket({ id: "a" }), ticket({ id: "b", deps: ["a"] })]), null, [], now);
+    expect(steps.find((s) => s.id === "a")?.dependents).toEqual(["b"]);
+  });
+
+  it("takes the launch time from the graph's time since reservation, measured at the fetch", () => {
+    const state = stateOf([ticket({ id: "a", state: "running" })]);
+    const graph = {
+      nodes: [{ id: "a", name: "a", role: "r", state: "running", layer: 0, elapsed_ns: 60_000_000_000 }],
+      edges: [],
+      layers: [],
+    };
+    const [step] = buildSteps(state, graph, [], now + 30_000, now);
+    expect(step?.startedAt).toBe(now - 60_000);
+    expect(step?.elapsedMs).toBe(90_000);
+  });
+
+  it("never reads a finished step's growing time since reservation as how long it took", () => {
+    const graph = {
+      nodes: [{ id: "a", name: "a", role: "r", state: "closed", layer: 0, elapsed_ns: 3_600_000_000_000 }],
+      edges: [],
+      layers: [],
+    };
+    const [step] = buildSteps(stateOf([ticket({ id: "a", state: "closed" })]), graph, [], now);
+    expect(step?.startedAt).toBe(now - 3_600_000);
+    expect(step?.elapsedMs).toBeNull();
+  });
+
+  it("does not use the activity timestamp as a start", () => {
+    const t = ticket({ id: "a", state: "running", activity: { state: "working", heuristic: false, since: "2026-12-18T12:59:00Z" } });
+    expect(buildSteps(stateOf([t]), null, [], now)[0]?.startedAt).toBeNull();
+  });
+
+  it("uses the ticket's own started_at and ended_at when ACP sends them", () => {
+    const t = ticket({ id: "a", state: "closed", started_at: "2026-12-18T12:10:00Z", ended_at: "2026-12-18T12:25:00Z" });
+    const graph = { nodes: [{ id: "a", name: "a", role: "r", state: "closed", layer: 0, elapsed_ns: 9_000_000_000_000 }], edges: [], layers: [] };
+    const [step] = buildSteps(stateOf([t]), graph, [], now);
+    expect(step?.startedAt).toBe(Date.parse("2026-12-18T12:10:00Z"));
+    expect(step?.endedAt).toBe(Date.parse("2026-12-18T12:25:00Z"));
+    expect(step?.elapsedMs).toBe(15 * 60_000);
+  });
+
+  it("falls back to the first running event when the graph has no time", () => {
+    const events: WatchEvent[] = [
+      { time: "2026-12-18T12:40:00Z", ticket: "a", name: "a", kind: "state", from: "queued", to: "running" },
+    ];
+    const [step] = buildSteps(stateOf([ticket({ id: "a", state: "running" })]), null, events, now);
+    expect(step?.startedAt).toBe(Date.parse("2026-12-18T12:40:00Z"));
+  });
+
+  it("leaves a queued step without a start", () => {
+    const [step] = buildSteps(stateOf([ticket({ id: "a" })]), null, [], now);
+    expect(step?.startedAt).toBeNull();
+    expect(step?.elapsedMs).toBeNull();
+  });
+
+  it("records the end of a done step from its closing event", () => {
+    const events: WatchEvent[] = [
+      { time: "2026-12-18T12:10:00Z", ticket: "a", name: "a", kind: "state", from: "queued", to: "running" },
+      { time: "2026-12-18T12:20:00Z", ticket: "a", name: "a", kind: "state", from: "reported", to: "closed" },
+    ];
+    const [step] = buildSteps(stateOf([ticket({ id: "a", state: "closed" })]), null, events, now);
+    expect(step?.endedAt).toBe(Date.parse("2026-12-18T12:20:00Z"));
+    expect(step?.elapsedMs).toBe(10 * 60_000);
+  });
+});
+
+describe("seenFromEvents", () => {
+  it("ignores unordered input", () => {
+    const seen = seenFromEvents([
+      { time: "2026-12-18T12:20:00Z", ticket: "a", name: "a", kind: "state", from: "running", to: "closed" },
+      { time: "2026-12-18T12:10:00Z", ticket: "a", name: "a", kind: "state", from: "queued", to: "running" },
+    ]);
+    expect(seen.get("a")).toEqual({ startedAt: Date.parse("2026-12-18T12:10:00Z"), endedAt: Date.parse("2026-12-18T12:20:00Z") });
+  });
+});
+
+describe("countByState", () => {
+  it("counts each design state", () => {
+    const steps = buildSteps(
+      stateOf([ticket({ id: "a", state: "reported" }), ticket({ id: "b", state: "closed" }), ticket({ id: "c", state: "closed" })]),
+      null,
+      [],
+      0,
+    );
+    expect(countByState(steps)).toMatchObject({ needs: 1, done: 2, running: 0 });
+  });
+});
+
+describe("pendingDeps", () => {
+  it("lists only dependencies that exist and are not done", () => {
+    const steps = buildSteps(
+      stateOf([ticket({ id: "a", state: "closed" }), ticket({ id: "b", state: "running" }), ticket({ id: "c", deps: ["a", "b", "gone"] })]),
+      null,
+      [],
+      0,
+    );
+    const c = steps.find((s) => s.id === "c")!;
+    expect(pendingDeps(c, steps)).toEqual(["b"]);
+  });
+});

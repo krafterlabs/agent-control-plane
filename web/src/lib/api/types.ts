@@ -33,6 +33,8 @@ export type Ticket = {
   generation: number;
   attempt: string;
   activity?: TicketActivity;
+  started_at?: string;
+  ended_at?: string;
 };
 
 export type TerminalSession = {
@@ -47,6 +49,7 @@ export type QuotaRow = {
   percent: number;
   recorded_at: string;
   expires_at: string;
+  ceiling_pct?: number;
 };
 
 export type StateCounts = Record<string, number>;

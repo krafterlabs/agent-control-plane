@@ -1,0 +1,94 @@
+import { useMemo, useState } from "react";
+import { useApp } from "@/app/AppContext";
+import { ProviderMark, StateChip } from "@/components/glyphs";
+import { Gate } from "@/components/views/Gate";
+import { FilterTags } from "@/components/views/Inbox";
+import { matches, sortSteps } from "@/lib/domain/view";
+import type { Step } from "@/lib/domain/steps";
+import { clock, duration } from "@/lib/format";
+
+type Col = "id" | "role" | "provider" | "state" | "started" | "ended" | "took";
+
+const COLS: { key: Col; label: string; narrow?: boolean }[] = [
+  { key: "id", label: "Step" },
+  { key: "role", label: "Role", narrow: true },
+  { key: "provider", label: "Provider", narrow: true },
+  { key: "state", label: "State" },
+  { key: "started", label: "Started" },
+  { key: "ended", label: "Ended", narrow: true },
+  { key: "took", label: "Took" },
+];
+
+function value(s: Step, c: Col): string | number {
+  switch (c) {
+    case "id": return s.id;
+    case "role": return s.role;
+    case "provider": return s.provider;
+    case "state": return s.state;
+    case "started": return s.startedAt ?? Number.POSITIVE_INFINITY;
+    case "ended": return s.endedAt ?? Number.POSITIVE_INFINITY;
+    case "took": return s.elapsedMs ?? -1;
+  }
+}
+
+export function LedgerView() {
+  const app = useApp();
+  const [sort, setSort] = useState<{ col: Col; dir: 1 | -1 }>({ col: "id", dir: 1 });
+  const rows = useMemo(() => {
+    const base = sortSteps(app.steps.filter((s) => matches(s, app.view)), { sort: "id", dir: "asc" });
+    return [...base].sort((a, b) => {
+      const x = value(a, sort.col);
+      const y = value(b, sort.col);
+      const r = typeof x === "number" && typeof y === "number" ? (x < y ? -1 : x > y ? 1 : 0) : String(x).localeCompare(String(y));
+      return r === 0 ? a.id.localeCompare(b.id) : r * sort.dir;
+    });
+  }, [app.steps, app.view, sort]);
+  const events = app.snapshot.events.filter((e) => {
+    const s = app.steps.find((x) => x.id === e.ticket);
+    return s === undefined || matches(s, app.view);
+  });
+  return (
+    <Gate needsSteps>
+      <FilterTags />
+      <div className="tablewrap">
+        <table className="table">
+          <caption className="sr-only">Every step. Click a column heading to sort.</caption>
+          <thead>
+            <tr>
+              {COLS.map((c) => (
+                <th key={c.key} className={c.narrow ? "hide-narrow" : undefined} aria-sort={sort.col === c.key ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
+                  <button type="button" onClick={() => setSort((p) => ({ col: c.key, dir: p.col === c.key ? (p.dir === 1 ? -1 : 1) : 1 }))}>{c.label}{sort.col === c.key ? (sort.dir === 1 ? " ↑" : " ↓") : ""}</button>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((s) => (
+              <tr key={s.id} data-selected={app.selectedId === s.id} onClick={() => app.select(s.id)}>
+                <td><button type="button" className="btn quiet sm mono" style={{ padding: 0 }} onClick={(e) => { e.stopPropagation(); app.select(s.id); }}>{s.id}</button></td>
+                <td className="hide-narrow">{s.role}</td>
+                <td className="hide-narrow"><ProviderMark family={s.provider} /></td>
+                <td><StateChip state={s.state} /></td>
+                <td className="mono">{s.startedAt !== null ? clock(s.startedAt) : ""}</td>
+                <td className="mono hide-narrow">{s.endedAt !== null ? clock(s.endedAt) : ""}</td>
+                <td>{duration(s.elapsedMs)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {rows.length === 0 ? <p className="empty-group">No step matches these filters.</p> : null}
+      </div>
+      <h2 className="sect">What happened</h2>
+      {events.length === 0 ? <p className="muted">No events since this page opened. New changes will appear here.</p> : (
+        <ol className="timeline">
+          {events.slice(0, 80).map((e, i) => (
+            <li key={`${e.time}-${e.ticket}-${i}`}>
+              <time>{clock(Date.parse(e.time))}</time>
+              <span><span className="mono">{e.ticket}</span> {e.kind === "new" ? `was created as ${e.to}` : e.kind === "stalled" ? "stalled" : e.kind === "quota" ? "quota changed" : e.kind === "done" ? "finished" : `${e.from} to ${e.to}`}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </Gate>
+  );
+}

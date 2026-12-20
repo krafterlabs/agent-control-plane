@@ -3,6 +3,8 @@ package cli
 import (
 	"encoding/json"
 	"testing"
+
+	"acp/internal/task"
 )
 
 func runningTicket(t *testing.T, h *harness, name string) string {
@@ -70,5 +72,30 @@ func TestCloseJSON(t *testing.T) {
 	}
 	if code != ExitOK || errs != "" || json.Unmarshal([]byte(out), &got) != nil || got.Ticket != id || got.Action != "close" || got.State != "dropped" {
 		t.Fatalf("%d %q %q", code, out, errs)
+	}
+}
+
+func TestTicketRowTimesFollowTheCurrentAttempt(t *testing.T) {
+	cases := []struct {
+		name      string
+		tk        task.Ticket
+		wantStart bool
+		wantEnd   bool
+	}{
+		{"running", task.Ticket{State: task.Running, ReservedAt: 1000}, true, false},
+		{"closed", task.Ticket{State: task.Closed, ReservedAt: 1000, ClosedAt: 2000}, true, true},
+		{"failed", task.Ticket{State: task.Failed, ReservedAt: 1000, ClosedAt: 2000}, true, true},
+		{"reworked and queued again", task.Ticket{State: task.Queued, ReservedAt: 1000, ClosedAt: 2000}, false, false},
+		{"stale", task.Ticket{State: task.Stale, ReservedAt: 1000, ClosedAt: 2000}, true, false},
+		{"never started", task.Ticket{State: task.Queued}, false, false},
+	}
+	for _, c := range cases {
+		row := ticketRow(c.tk)
+		if _, ok := row["started_at"]; ok != c.wantStart {
+			t.Errorf("%s: started_at present %v, want %v", c.name, ok, c.wantStart)
+		}
+		if _, ok := row["ended_at"]; ok != c.wantEnd {
+			t.Errorf("%s: ended_at present %v, want %v", c.name, ok, c.wantEnd)
+		}
 	}
 }

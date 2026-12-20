@@ -30,7 +30,8 @@ function parseQuotaRow(raw: unknown): QuotaRow | null {
   if (provider === null || pool === null || percent === null || recorded_at === null || expires_at === null) {
     return null;
   }
-  return { provider, pool, percent, recorded_at, expires_at };
+  const ceiling = asNumber(raw.ceiling_pct);
+  return { provider, pool, percent, recorded_at, expires_at, ...(ceiling === null ? {} : { ceiling_pct: ceiling }) };
 }
 
 function parseTerminal(raw: unknown): TerminalSession | null {

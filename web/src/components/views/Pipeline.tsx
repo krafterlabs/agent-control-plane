@@ -1,0 +1,186 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useApp } from "@/app/AppContext";
+import { ProviderMark, StateGlyph } from "@/components/glyphs";
+import { Gate } from "@/components/views/Gate";
+import { PROVIDER_GLYPHS, providerGlyph } from "@/lib/domain/providers";
+import { STATE_GLYPH, STATE_WORD, STEP_STATES, type Step } from "@/lib/domain/steps";
+import { matches } from "@/lib/domain/view";
+import { clock, duration } from "@/lib/format";
+import { layoutRunMap } from "@/lib/runmap/layout";
+import { neighbour, type Dir } from "@/lib/runmap/navigate";
+import { centerOn, fitViewport, isIconOnly, panBy, toContent, visibleRect, zoomAt, type Viewport } from "@/lib/runmap/viewport";
+
+function trace(steps: Step[], id: string): Set<string> {
+  const byId = new Map(steps.map((s) => [s.id, s]));
+  const out = new Set<string>([id]);
+  const walk = (start: string, next: (s: Step) => string[]) => {
+    const stack = [start];
+    while (stack.length > 0) {
+      const cur = byId.get(stack.pop()!);
+      if (!cur) continue;
+      for (const n of next(cur)) if (!out.has(n)) { out.add(n); stack.push(n); }
+    }
+  };
+  walk(id, (s) => s.deps);
+  walk(id, (s) => s.dependents);
+  return out;
+}
+
+function ticks(t0: number, scale: number, width: number, tx: number): { x: number; label: string }[] {
+  const minutes = [1, 5, 10, 15, 30, 60, 120, 240];
+  const stepMin = minutes.find((m) => m * 24 * scale >= 80) ?? 240;
+  const first = Math.floor((-tx / scale - 24) / (stepMin * 24));
+  const out = [];
+  for (let i = Math.max(0, first); i < first + width / (stepMin * 24 * scale) + 3; i += 1) {
+    out.push({ x: 24 + i * stepMin * 24, label: clock(t0 + i * stepMin * 60_000) });
+  }
+  return out;
+}
+
+export function PipelineView() {
+  const app = useApp();
+  const host = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [vp, setVp] = useState<Viewport>({ scale: 1, tx: 0, ty: 0 });
+  const [auto, setAuto] = useState(true);
+  const [hover, setHover] = useState<string | null>(null);
+  const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
+  const layout = useMemo(() => layoutRunMap(app.steps, app.now), [app.steps, app.now]);
+  const fit = useCallback(() => fitViewport({ w: layout.width, h: layout.height }, size), [layout.width, layout.height, size]);
+
+  useLayoutEffect(() => {
+    const el = host.current;
+    if (!el) return;
+    const measure = () => setSize({ w: el.clientWidth, h: el.clientHeight });
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [app.health]);
+
+  useEffect(() => {
+    if (auto && size.w > 0) setVp(fit());
+  }, [auto, fit, size.w]);
+
+  const manual = (next: Viewport) => { setAuto(false); setVp(next); };
+  const zoom = (factor: number, px = size.w / 2, py = size.h / 2) => manual(zoomAt(vp, factor, px, py));
+
+  const vpRef = useRef(vp);
+  vpRef.current = vp;
+  useEffect(() => {
+    const el = host.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const rect = el.getBoundingClientRect();
+      const cur = vpRef.current;
+      setAuto(false);
+      if (e.ctrlKey || e.metaKey) setVp(zoomAt(cur, Math.exp(-e.deltaY * 0.01), e.clientX - rect.left, e.clientY - rect.top));
+      else setVp(panBy(cur, -e.deltaX, -e.deltaY));
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [app.health]);
+  const reveal = (id: string) => {
+    const n = layout.nodes.find((x) => x.id === id);
+    if (!n) return;
+    const v = visibleRect(vp, size);
+    if (n.x < v.x || n.y < v.y || n.x + n.w > v.x + v.w || n.y + n.h > v.y + v.h) manual(centerOn(vp, size, n.x + n.w / 2, n.y + n.h / 2));
+  };
+  const onKey = (e: React.KeyboardEvent) => {
+    const k = e.key;
+    const card = (e.target as HTMLElement).closest<HTMLElement>(".rcard");
+    const dirs: Record<string, Dir> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
+    if (card && dirs[k]) {
+      const next = neighbour(layout.nodes, layout.edges, card.dataset.node ?? "", dirs[k]!);
+      if (next) {
+        reveal(next);
+        window.setTimeout(() => host.current?.querySelector<HTMLElement>(`[data-node="${CSS.escape(next)}"]`)?.focus(), 0);
+      }
+      e.preventDefault();
+      return;
+    }
+    if (k === "+" || k === "=") zoom(1.2);
+    else if (k === "-") zoom(1 / 1.2);
+    else if (k === "0") { setAuto(true); setVp(fit()); }
+    else if (k === "ArrowLeft") manual(panBy(vp, 60, 0));
+    else if (k === "ArrowRight") manual(panBy(vp, -60, 0));
+    else if (k === "ArrowUp") manual(panBy(vp, 0, 60));
+    else if (k === "ArrowDown") manual(panBy(vp, 0, -60));
+    else return;
+    e.preventDefault();
+  };
+
+  const focus = hover ?? app.selectedId;
+  const traced = useMemo(() => (focus ? trace(app.steps, focus) : null), [app.steps, focus]);
+  const icon = isIconOnly(vp);
+  const byId = new Map(app.steps.map((s) => [s.id, s]));
+  const start = layout.hasData ? layout.t0 : app.now;
+  const counts = app.counts;
+  const view = visibleRect(vp, size);
+  const mm = { w: 160, h: 72 };
+  const k = layout.width > 0 && layout.height > 0 ? Math.min(mm.w / layout.width, mm.h / layout.height) : 1;
+  const runElapsed = app.steps.some((s) => s.startedAt !== null) ? app.now - start : null;
+  const unknown = layout.nodes.filter((n) => !n.timeKnown).length;
+
+  return (
+    <Gate needsSteps>
+      <div className="mapwrap">
+        <div className="sumbar">
+          <span>Run <b>{runElapsed !== null ? duration(runElapsed) : "not started"}</b></span>
+          {runElapsed !== null ? <span>Started <b className="mono">{clock(start)}</b></span> : null}
+          <span>Cost so far <b className="muted">not reported</b></span>
+          {STEP_STATES.filter((s) => counts[s] > 0).map((s) => (<span key={s} className="chip" data-s={s}><StateGlyph state={s} pulse={false} />{counts[s]} {STATE_WORD[s]}</span>))}
+        </div>
+        <div className="canvas" ref={host} tabIndex={0} role="application" aria-label="Run map. Arrow keys pan; on a step they move to the step it waits on or that waits on it, plus and minus zoom, 0 fits the whole run. The Ledger lists the same steps as a table." data-drag={drag !== null}
+          onKeyDown={onKey}
+          onPointerDown={(e) => { if ((e.target as HTMLElement).closest(".rcard,.zoomctl,.minimap")) return; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); setDrag({ x: e.clientX, y: e.clientY }); }}
+          onPointerMove={(e) => { if (drag) { manual(panBy(vp, e.clientX - drag.x, e.clientY - drag.y)); setDrag({ x: e.clientX, y: e.clientY }); } }}
+          onPointerUp={() => setDrag(null)} onPointerCancel={() => setDrag(null)}>
+          <div className="world" style={{ transform: `translate(${vp.tx}px, ${vp.ty}px) scale(${vp.scale})`, width: layout.width, height: layout.height }}>
+            <svg className="edges" width={layout.width} height={layout.height} aria-hidden="true">
+              {layout.edges.map((e) => (
+                <path key={`${e.from}\u0000${e.to}`} className="edge" d={e.path} data-dashed={e.dashed} data-trace={traced ? (traced.has(e.from) && traced.has(e.to) ? "on" : "off") : undefined} />
+              ))}
+            </svg>
+            <div className="nowline" style={{ left: layout.nowX, top: 0, height: layout.height }} aria-hidden="true"><span>now</span></div>
+            {layout.nodes.map((n) => {
+              const s = byId.get(n.id)!;
+              const dim = !matches(s, app.view);
+              return (
+                <button key={n.id} type="button" className="rcard" data-node={n.id} data-s={s.state} data-icon={icon} data-unknown={!n.timeKnown} data-fade={traced ? !traced.has(n.id) : undefined} data-dim={dim} aria-pressed={app.selectedId === n.id}
+                  style={{ left: n.x, top: n.y, width: n.w, height: n.h }} aria-label={`${s.id}, ${STATE_WORD[s.state]}, ${s.provider} ${s.role}${n.timeKnown ? "" : ", time not recorded"}`}
+                  onClick={() => app.select(n.id)} onPointerEnter={() => setHover(n.id)} onPointerLeave={() => setHover(null)} onFocus={() => setHover(n.id)} onBlur={() => setHover(null)}>
+                  <span className="l1"><StateGlyph state={s.state} /><span className="mono">{s.id}</span></span>
+                  <span className="l2"><ProviderMark family={s.provider} /><span>{s.role}</span></span>
+                  <span className="l3"><span>{STATE_WORD[s.state]}</span>{s.elapsedMs !== null ? <span>· {duration(s.elapsedMs)}</span> : null}{!n.timeKnown ? <span>· time unknown</span> : null}</span>
+                  <span className="dur" />
+                </button>
+              );
+            })}
+          </div>
+          <div className="ruler" aria-hidden="true">
+            {layout.hasData ? ticks(start, vp.scale, size.w, vp.tx).map((t) => (<span key={t.x} className="tick" style={{ left: vp.tx + t.x * vp.scale }}>{t.label}</span>)) : null}
+          </div>
+          <div className="minimap" aria-hidden="true" onPointerDown={(e) => { const r = e.currentTarget.getBoundingClientRect(); manual(centerOn(vp, size, (e.clientX - r.left) / k, (e.clientY - r.top) / k)); }}>
+            {layout.nodes.map((n) => (<i key={n.id} style={{ left: n.x * k, top: n.y * k, width: Math.max(2, n.w * k), height: Math.max(2, n.h * k) }} />))}
+            <span className="vp" style={{ left: view.x * k, top: view.y * k, width: view.w * k, height: view.h * k }} />
+          </div>
+          <div className="zoomctl" role="group" aria-label="Zoom">
+            <button type="button" className="btn sm icon" aria-label="Zoom out" onClick={() => zoom(1 / 1.2)}>−</button>
+            <button type="button" className="btn sm" aria-label="Zoom 1 to 1" onClick={() => manual({ ...centerOn({ ...vp, scale: 1 }, size, toContent(vp, size.w / 2, size.h / 2).x, toContent(vp, size.w / 2, size.h / 2).y) })}>1:1</button>
+            <button type="button" className="btn sm icon" aria-label="Zoom in" onClick={() => zoom(1.2)}>+</button>
+            <button type="button" className={`btn sm${auto ? " primary" : ""}`} aria-pressed={auto} onClick={() => { setAuto(true); setVp(fit()); }}>Fit</button>
+          </div>
+        </div>
+        <div className="legend">
+          <span className="grp" aria-label="States">{STEP_STATES.filter((s) => s !== "paused").map((s) => (<span key={s} className="chip" data-s={s}>{STATE_GLYPH[s]} {STATE_WORD[s]}</span>))}</span>
+          <span className="grp" aria-label="Providers">{[...new Set([...Object.keys(PROVIDER_GLYPHS), ...app.steps.map((s) => s.provider)])].map((f) => (<span key={f}>{providerGlyph(f, app.steps.map((s) => s.provider))} {f}</span>))}</span>
+          <span className="grp"><span>Card: state, id, provider, role, time taken. The bar along the foot is its duration.</span></span>
+          <span className="grp"><span>— waits on</span><span>╌ not started yet</span><span>┆ now</span>{unknown > 0 ? <span>Dashed card: ACP recorded no time for it, so it sits after what it waited on.</span> : null}</span>
+        </div>
+      </div>
+    </Gate>
+  );
+}
+

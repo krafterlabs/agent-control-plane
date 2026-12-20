@@ -1,0 +1,83 @@
+import { useEffect, useRef } from "react";
+import { useApp } from "@/app/AppContext";
+import { ProviderMark, StateChip } from "@/components/glyphs";
+import { pendingDeps, STATE_WORD, type Step } from "@/lib/domain/steps";
+import { clock, duration } from "@/lib/format";
+
+function scopeText(scope: Step["scope"]): string {
+  return Array.isArray(scope) ? scope.join(", ") : scope;
+}
+
+export function Inspector({ mode }: { mode: "docked" | "sheet" }) {
+  const app = useApp();
+  const step = app.selected;
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    closeRef.current?.focus();
+  }, []);
+  if (!step) return null;
+  const waiting = pendingDeps(step, app.steps);
+  const actions = app.actionsFor(step);
+  const history = app.snapshot.events.filter((e) => e.ticket === step.id && (e.kind === "state" || e.kind === "new" || e.kind === "stalled")).slice(0, 8);
+  const disabled = app.health === "disconnected";
+  const known = [...new Set(app.steps.map((s) => s.provider))];
+  const link = (id: string) => (
+    <button key={id} type="button" className="btn quiet sm mono" onClick={() => app.select(id)}>{id}</button>
+  );
+
+  return (
+    <aside className="inspector insp" data-mode={mode} aria-label={`Details of ${step.id}`} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); app.select(null); } }}>
+      <div className="insp-head">
+        <h2 className="mono">{step.id}</h2>
+        <StateChip state={step.state} />
+        <button ref={closeRef} type="button" className="btn quiet icon" aria-label="Close details" onClick={() => app.select(null)}>✕</button>
+      </div>
+      <h3>Properties</h3>
+      <dl className="props">
+        <dt>Provider</dt><dd><ProviderMark family={step.provider} known={known} /> <span className="muted mono">{step.providerKey}</span></dd>
+        <dt>Role</dt><dd>{step.role}</dd>
+        <dt>Ticket</dt><dd className="mono">{step.id}</dd>
+        <dt>ACP state</dt><dd>{step.acpState}</dd>
+        <dt>Attempt</dt><dd className="mono">{step.attempt}</dd>
+        <dt>Owner</dt><dd>{step.owner}</dd>
+        <dt>Write scope</dt><dd className="mono">{scopeText(step.scope)}</dd>
+        {step.startedAt !== null ? (<><dt>Launched</dt><dd>{clock(step.startedAt)}</dd></>) : null}
+        {step.elapsedMs !== null ? (<><dt>Took</dt><dd>{duration(step.elapsedMs)}{step.state === "running" ? " so far" : ""}</dd></>) : null}
+        {waiting.length > 0 ? (<><dt>Waiting on</dt><dd>{waiting.map(link)}</dd></>) : null}
+        {step.deps.length > 0 ? (<><dt>Depends on</dt><dd>{step.deps.map(link)}</dd></>) : null}
+        {step.dependents.length > 0 ? (<><dt>Blocks</dt><dd>{step.dependents.map(link)}</dd></>) : null}
+      </dl>
+      {step.state === "needs" || step.state === "blocked" ? (
+        <div className={`needbox${step.state === "blocked" ? " blocked" : ""}`}>
+          <p>
+            <strong>{STATE_WORD[step.state]}.</strong>{" "}
+            {step.state === "needs"
+              ? `${step.id} reported${step.reason ? `: ${step.reason}` : ""}. Accept it or close it as failed.`
+              : `${step.reason || "It cannot continue"}. Close it as failed, then run it again.`}
+          </p>
+          <div className="dlg-actions" style={{ justifyContent: "flex-start", flexWrap: "wrap" }}>
+            {actions.map((a) => (
+              <button key={a.kind} type="button" className={`btn sm${a.primary ? " primary" : ""}${a.kind === "fail" ? " danger" : ""}`} onClick={() => app.ask(step, a)} disabled={disabled} title={disabled ? "Lost connection to ACP" : undefined}>{a.label}</button>
+            ))}
+          </div>
+        </div>
+      ) : actions.length > 0 ? (
+        <div className="dlg-actions" style={{ justifyContent: "flex-start", marginTop: "var(--space-3)" }}>
+          {actions.map((a) => (
+            <button key={a.kind} type="button" className="btn sm" onClick={() => app.ask(step, a)} disabled={disabled}>{a.label}</button>
+          ))}
+        </div>
+      ) : null}
+      <h3>Activity</h3>
+      <ul className="activity">
+        {step.activity ? (
+          <li><time>{step.activity.since ? clock(Date.parse(step.activity.since)) : "now"}</time><span>{step.activity.state}{step.activity.heuristic ? " (guessed from the screen)" : ""}</span></li>
+        ) : null}
+        {history.map((e) => (
+          <li key={`${e.time}-${e.kind}-${e.to}`}><time>{clock(Date.parse(e.time))}</time><span>{e.kind === "new" ? `Created as ${e.to}` : e.kind === "stalled" ? "Stalled" : `${e.from} to ${e.to}`}</span></li>
+        ))}
+        {!step.activity && history.length === 0 ? <li className="muted">No activity recorded since this page opened.</li> : null}
+      </ul>
+    </aside>
+  );
+}

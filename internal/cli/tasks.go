@@ -7,6 +7,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"acp/internal/app"
 	"acp/internal/constants"
@@ -202,9 +203,16 @@ func ticketRow(t task.Ticket) map[string]any {
 	for _, d := range t.Deps {
 		deps = append(deps, d.On)
 	}
-	return map[string]any{"id": t.ID, "state": t.State, "reason": t.Reason, "role": t.Brief.Role, "name": t.Brief.Name,
+	row := map[string]any{"id": t.ID, "state": t.State, "reason": t.Reason, "role": t.Brief.Role, "name": t.Brief.Name,
 		"provider": t.Provider, "profile": t.Profile, "owner": t.Owner, "attempt": t.Attempt,
 		"generation": t.Generation, "deps": deps, "scope": scope}
+	if t.ReservedAt > 0 && t.State != task.Queued {
+		row["started_at"] = time.UnixMilli(t.ReservedAt).UTC().Format(time.RFC3339)
+	}
+	if t.State.Terminal() && t.ClosedAt > 0 {
+		row["ended_at"] = time.UnixMilli(t.ClosedAt).UTC().Format(time.RFC3339)
+	}
+	return row
 }
 
 func cmdStatus(ctx context.Context, args []string, io IO) (int, error) {
