@@ -34,7 +34,10 @@ Design reference (interactive, sample data only): https://claude.ai/artifact/N8k
 - [x] **C3 data-layer**: typed client for `/api/state`, `/api/graph`, `/api/events` (token from the URL, then removed from the address bar), SSE with backoff and the replay filter, fixtures in `testdata/web`. Built on branch dash/ensure.
 - [x] **C4 inbox, Ledger, Usage** (ADR 0065): sidebar shell, grouped inbox with the row action (shows the `acp` command), strip, filter bar shared by every view, inspector, palette, shortcuts, toasts, states (loading, empty, calm, disconnected, stale, error).
 - [x] **C5 run map** (ADR 0065): one time-axis canvas with curved dependency arrows, hover trace, minimap, zoom, fit-until-moved, legend; layout and viewport are tested pure functions.
-- [ ] **C6 polish-release**: owner runs the screen-reader and real-ACP pass, README and HLD mention, release 0.16.0 is prepared in CHANGELOG and cuts when this merges. Open: cost and context use are not in `acp state --json` (T8), so the console leaves them out. Done: quota ceiling, `started_at` and `ended_at` per ticket.
+- [ ] **C6 polish-release**: PR #69 is ready with CI green and 0.16.0 prepared in CHANGELOG; it cuts when the owner merges. The owner still runs the real-ACP, screen-reader and macOS pass, and the README and HLD mention is not written yet.
+- [ ] **Console follow-ups** (need ACP backend work, so the console leaves them out): cost, context use, model, working directory and last message per step (T8); Pause, Resume, Undo and the Paused state, which need new commands and an actions endpoint (T9).
+- [ ] **Console polish left from review**: give the state filters full tab semantics or switch them to toggle buttons; `acp send` and `acp close` argument parsing for text that starts with `-`; after a rework the event-based start fallback keeps the first "running" time (only for an older `acp`).
+- [ ] **Delegation setup**: independent reviews by Grok, Gemini and Cursor need the folder trusted in Grok (done for one run), `agy` signed in and `cursor-agent` logged in; Claude workers wait while the weekly quota is above its 90% ceiling.
 Order: C0, then C1, then C2 and C3, then C4 and C5 in parallel, then C6.
 
 Done: C0 to C5. `acp dashboard` serves the React console; the 0.13.0 page is deleted.
