@@ -671,3 +671,18 @@ Limits, recorded because the page may show only what `acp ... --json` provides:
 - No source exists for cost, context use, model, brief file, working directory, last message or changed files; those are left out. `acp state --json` now carries each provider's `ceiling_pct` on its quota rows (omitted when none is set); with it the page marks the ceiling and shows Near and Past levels, and without it quota warns from 70% and never claims a ceiling.
 - Preferences (theme, density, sidebar, filter, sort, group, folded groups, notifications) live in `localStorage`; no data is kept.
 - Browser notifications (on by default, asked for on the first click of the Notify button) fire once when a step starts to need you or is blocked, never on the first load. On the run map, arrow keys on a focused card move to the step it waits on, or that waits on it, else the nearest card on that side; on the bare canvas they pan.
+
+## 0066 The web console is built, never committed (supersedes the committed `web/dist` of ADR 0059)
+
+Status: Accepted. Amends [0059](#0059-the-dashboard-page-becomes-a-react-app-built-with-vite-shadcnui-and-react-flow) (the committed `web/dist`).
+
+Decision: `web/dist` is git-ignored build output. Only `web/dist/.gitkeep` and `web/fallback.html` are tracked. Building the console is the first step of every build that ships it: `make web` (`npm ci` when the lock file changed, then `npm run build`) runs as a prerequisite of `make build`, `make test`, `make cover` and `make setup`, as a CI step before `verify`, and as the GoReleaser `before` hook, with Node set up in the CI and release workflows. `make web-check` and the CI rule that failed on a stale committed copy are removed, because nothing is committed to go stale.
+
+Why: a committed bundle put a large generated diff in every UI pull request, made two UI branches conflict on hashed file names, and could be wrong until CI said so. Building from source in CI makes the binary always match `web/src`.
+
+Limits, recorded as accepted:
+- `//go:embed all:dist` still needs the folder to exist, so `.gitkeep` stays. A checkout that did not run `make web` compiles, and `acp dashboard` serves `web/fallback.html`, which says to run `make web`. `go install github.com/...@latest` therefore yields a binary with that page; the release binaries carry the console.
+- `make build` now needs Node (the version in `web/.nvmrc`). `go build` and `go vet` do not.
+- `go test ./web` skips the bundle checks when `dist/index.html` is missing and fails when `CI` is set, so a CI run that forgot the build step cannot pass.
+- The offline `make setup DRY_RUN=1` check covers Go modules only; the npm packages come from the lock file and a prior `make web`.
+

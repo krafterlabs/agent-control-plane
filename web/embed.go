@@ -5,15 +5,14 @@ import (
 	"io/fs"
 )
 
-//go:embed dist
+//go:embed all:dist
 var DistFS embed.FS
 
+//go:embed fallback.html
+var FallbackPage []byte
+
 func Index() []byte {
-	b, err := fs.ReadFile(DistFS, "dist/index.html")
-	if err != nil {
-		panic(err)
-	}
-	return b
+	return indexFrom(DistFS)
 }
 
 func Assets() fs.FS {
@@ -22,4 +21,12 @@ func Assets() fs.FS {
 		panic(err)
 	}
 	return sub
+}
+
+func indexFrom(fsys fs.FS) []byte {
+	b, err := fs.ReadFile(fsys, "dist/index.html")
+	if err != nil {
+		return FallbackPage
+	}
+	return b
 }

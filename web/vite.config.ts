@@ -16,7 +16,7 @@ export default defineConfig({
   base: "/",
   build: {
     outDir: "dist",
-    emptyOutDir: true,
+    emptyOutDir: false,
     assetsInlineLimit: 0,
   },
   test: {

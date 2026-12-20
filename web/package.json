@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "rm -rf dist/assets dist/index.html && tsc -b && vite build",
     "test": "vitest run",
     "typecheck": "tsc -b",
     "tokens": "node scripts/gen-tokens.mjs"

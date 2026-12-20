@@ -8,13 +8,37 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 const WEB_TESTDATA = "../testdata/web"
 
 const DIST_SIZE_LIMIT_RAW = 1_500_000
 
+func requireBuiltDist(t *testing.T) {
+	t.Helper()
+	if _, err := fs.Stat(DistFS, "dist/index.html"); err == nil {
+		return
+	}
+	if os.Getenv("CI") != "" {
+		t.Fatal("web/dist is not built: run make web before the tests")
+	}
+	t.Skip("web/dist is not built: run make web")
+}
+
+func TestIndexFallsBackWhenTheConsoleIsNotBuilt(t *testing.T) {
+	got := string(indexFrom(fstest.MapFS{}))
+	if !strings.Contains(got, "make web") || !strings.HasPrefix(strings.ToLower(got), "<!doctype html>") {
+		t.Fatalf("fallback page %q", got)
+	}
+	built := fstest.MapFS{"dist/index.html": {Data: []byte("<!doctype html><p>built")}}
+	if string(indexFrom(built)) != "<!doctype html><p>built" {
+		t.Fatal("a built index must be served as is")
+	}
+}
+
 func TestIndexDoctype(t *testing.T) {
+	requireBuiltDist(t)
 	b := Index()
 	if len(b) == 0 {
 		t.Fatal("empty index")
@@ -26,6 +50,7 @@ func TestIndexDoctype(t *testing.T) {
 }
 
 func TestIndexNoExternalURLs(t *testing.T) {
+	requireBuiltDist(t)
 	s := string(Index())
 	lower := strings.ToLower(s)
 	for i := 0; i < len(lower)-7; i++ {
@@ -39,6 +64,7 @@ func TestIndexNoExternalURLs(t *testing.T) {
 }
 
 func TestIndexNoInlineScriptsWithoutSrc(t *testing.T) {
+	requireBuiltDist(t)
 	s := string(Index())
 	re := regexp.MustCompile(`(?is)<script(\s[^>]*)?>`)
 	matches := re.FindAllStringSubmatch(s, -1)
@@ -56,6 +82,7 @@ func TestIndexNoInlineScriptsWithoutSrc(t *testing.T) {
 }
 
 func TestDistRawSizeUnderLimit(t *testing.T) {
+	requireBuiltDist(t)
 	var total int64
 	err := filepath.Walk("dist", func(path string, info os.FileInfo, err error) error {
 		if err != nil {
@@ -76,6 +103,7 @@ func TestDistRawSizeUnderLimit(t *testing.T) {
 }
 
 func TestAssetsOpensReferencedFiles(t *testing.T) {
+	requireBuiltDist(t)
 	root := Assets()
 	html := string(Index())
 	refRe := regexp.MustCompile(`(?:src|href)=["']([^"']+)["']`)

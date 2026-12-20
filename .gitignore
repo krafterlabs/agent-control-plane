@@ -39,3 +39,6 @@ web/node_modules
 
 # Release archives
 /dist/
+
+/web/dist/*
+!/web/dist/.gitkeep
