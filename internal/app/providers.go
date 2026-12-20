@@ -6,14 +6,18 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 
 	"acp/internal/config"
 	"acp/internal/constants"
+	"acp/internal/power"
 	"acp/internal/provider"
 	"acp/internal/scheduler"
 	"acp/internal/session"
 	"acp/internal/store"
+	"acp/internal/task"
 	"acp/internal/terminal"
 	"acp/internal/terminal/fake"
 	"acp/internal/terminal/tmux"
@@ -69,11 +73,21 @@ func ProvideScheduler(st *store.Store, host terminal.Host, rules *config.Ruleset
 	briefs := filepath.Join(p.State, "briefs")
 	return &scheduler.Scheduler{
 		Store: st, Host: host, Rules: rules, BriefDir: briefs,
-		Argv:       provider.Argv(rules, briefs),
+		Argv:       keepAwake(rules.KeepAwake, provider.Argv(rules, briefs)),
 		Launchable: provider.Launchable(rules),
 	}
 }
 
 func ProvideSessions(st *store.Store, host terminal.Host) *session.Manager {
 	return &session.Manager{Store: st, Host: host}
+}
+
+func keepAwake(mode string, argv func(task.Ticket) []string) func(task.Ticket) []string {
+	return func(t task.Ticket) []string {
+		a := argv(t)
+		if len(a) == 0 {
+			return a
+		}
+		return power.KeepAwakeArgv(mode, runtime.GOOS, exec.LookPath, a)
+	}
 }

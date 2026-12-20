@@ -4,9 +4,11 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"acp/internal/task"
 	"acp/internal/terminal/fake"
 	"acp/internal/terminal/tmux"
 )
@@ -166,4 +168,19 @@ func TestOpenReportsAProviderError(t *testing.T) {
 func TestCloseWithoutCleanup(t *testing.T) {
 	a := NewApp(Paths{}, nil, nil, nil, nil, nil)
 	a.Close()
+}
+
+func TestKeepAwakeWrapsOnlyARealWorkerCommand(t *testing.T) {
+	agent := func(task.Ticket) []string { return []string{"claude", "--", "pointer"} }
+	none := func(task.Ticket) []string { return nil }
+	if got := keepAwake("no", agent)(task.Ticket{}); !slices.Equal(got, []string{"claude", "--", "pointer"}) {
+		t.Fatalf("keep_awake no changed the command: %q", got)
+	}
+	got := keepAwake("yes", agent)(task.Ticket{})
+	if len(got) < 3 || !slices.Equal(got[len(got)-3:], []string{"claude", "--", "pointer"}) {
+		t.Fatalf("keep_awake yes must end with the worker command: %q", got)
+	}
+	if got := keepAwake("yes", none)(task.Ticket{}); got != nil {
+		t.Fatalf("a missing command must stay missing so the ticket fails with its reason: %q", got)
+	}
 }

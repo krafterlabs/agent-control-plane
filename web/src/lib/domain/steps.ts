@@ -13,15 +13,6 @@ export const STATE_WORD: Record<StepState, string> = {
   done: "Done",
 };
 
-export const STATE_GLYPH: Record<StepState, string> = {
-  needs: "?",
-  blocked: "✕",
-  running: "●",
-  queued: "○",
-  paused: "❚❚",
-  done: "✓",
-};
-
 const ACP_TO_STEP: Record<string, StepState> = {
   reported: "needs",
   blocked: "blocked",

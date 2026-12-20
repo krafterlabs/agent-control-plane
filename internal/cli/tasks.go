@@ -161,6 +161,9 @@ func cmdLaunch(ctx context.Context, args []string, io IO) (int, error) {
 	if *wait {
 		return launchWait(ctx, a, io, cur, *timeout, *asJSON)
 	}
+	if !*asJSON {
+		powerHint(io, a.Rules.KeepAwake)
+	}
 	rec := map[string]any{"ticket": cur.ID, "state": cur.State, "reason": cur.Reason, "receipt": cur.Receipt, "created": created, "provider": cur.Provider, "profile": cur.Profile}
 	if *asJSON {
 		printJSON(io, rec)

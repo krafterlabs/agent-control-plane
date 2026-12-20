@@ -2,14 +2,15 @@ import type { Step } from "@/lib/domain/steps";
 
 export const PX_PER_MINUTE = 24;
 export const CARD_MIN_W = 176;
-export const CARD_H = 76;
-export const ROW_GAP = 16;
-export const COL_GAP = 12;
+const CARD_H = 76;
+const ROW_GAP = 16;
+const COL_GAP = 12;
 export const PAD = 24;
-export const RULER_H = 28;
+const RULER_H = 28;
 const QUEUE_GAP_MS = 60_000;
 const MIN_DURATION_MS = 60_000;
 export const MAX_CARD_W = PX_PER_MINUTE * 60 * 4;
+export const TARGET_W = 2400;
 
 export type MapNode = {
   id: string;
@@ -21,6 +22,7 @@ export type MapNode = {
   timeKnown: boolean;
   startMs: number;
   endMs: number;
+  durW: number;
 };
 
 export type MapEdge = {
@@ -38,15 +40,33 @@ export type RunMapLayout = {
   t0: number;
   nowX: number;
   hasData: boolean;
+  pxPerMinute: number;
 };
 
-export function xOf(ms: number, t0: number): number {
-  return PAD + ((ms - t0) / 60_000) * PX_PER_MINUTE;
+function xOf(ms: number, t0: number, ppm = PX_PER_MINUTE): number {
+  return PAD + ((ms - t0) / 60_000) * ppm;
+}
+
+function timeScale(t0: number, t1: number, targetW: number): number {
+  const minutes = (t1 - t0) / 60_000;
+  return minutes > 0 ? Math.min(PX_PER_MINUTE, targetW / minutes) : PX_PER_MINUTE;
 }
 
 export function edgePath(x1: number, y1: number, x2: number, y2: number): string {
   const dx = Math.max(24, Math.abs(x2 - x1) / 2);
   return `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+}
+
+type Box = { x: number; y: number; w: number; h: number };
+
+export function linkPath(from: Box, to: Box): string {
+  if (to.x >= from.x + from.w) return edgePath(from.x + from.w, from.y + from.h / 2, to.x, to.y + to.h / 2);
+  const x = Math.min(Math.max(to.x + PAD, from.x + PAD), from.x + from.w - PAD);
+  const down = to.y > from.y;
+  const y1 = down ? from.y + from.h : from.y;
+  const y2 = down ? to.y : to.y + to.h;
+  const mid = (y1 + y2) / 2;
+  return `M ${x} ${y1} C ${x} ${mid}, ${x} ${mid}, ${x} ${y2}`;
 }
 
 type Span = { id: string; start: number; end: number; known: boolean };
@@ -65,9 +85,9 @@ function spanOf(step: Step, now: number, ends: Map<string, number>, t0: number):
   return { id: step.id, start, end: start + MIN_DURATION_MS * 2, known: false };
 }
 
-export function layoutRunMap(steps: Step[], now: number): RunMapLayout {
+export function layoutRunMap(steps: Step[], now: number, targetW = TARGET_W): RunMapLayout {
   if (steps.length === 0) {
-    return { nodes: [], edges: [], width: 0, height: 0, t0: now, nowX: PAD, hasData: false };
+    return { nodes: [], edges: [], width: 0, height: 0, t0: now, nowX: PAD, hasData: false, pxPerMinute: PX_PER_MINUTE };
   }
   const knownStarts = steps.map((s) => s.startedAt).filter((v): v is number => v !== null);
   const t0 = knownStarts.length > 0 ? Math.min(...knownStarts) : now;
@@ -87,11 +107,13 @@ export function layoutRunMap(steps: Step[], now: number): RunMapLayout {
     }
   }
   const ordered = [...spans.values()].sort((a, b) => a.start - b.start || a.id.localeCompare(b.id));
+  const ppm = timeScale(t0, Math.max(now, ...ordered.map((sp) => sp.end)), targetW);
   const rowEnds: number[] = [];
   const nodes: MapNode[] = [];
   for (const span of ordered) {
-    const w = Math.min(MAX_CARD_W, Math.max(CARD_MIN_W, ((span.end - span.start) / 60_000) * PX_PER_MINUTE));
-    const x = xOf(span.start, t0);
+    const durW = ((span.end - span.start) / 60_000) * ppm;
+    const w = Math.min(MAX_CARD_W, Math.max(CARD_MIN_W, durW));
+    const x = xOf(span.start, t0, ppm);
     let row = rowEnds.findIndex((end) => end + COL_GAP <= x);
     if (row === -1) row = rowEnds.length;
     rowEnds[row] = x + w;
@@ -105,6 +127,7 @@ export function layoutRunMap(steps: Step[], now: number): RunMapLayout {
       timeKnown: span.known,
       startMs: span.start,
       endMs: span.end,
+      durW: Math.min(w, durW),
     });
   }
   const pos = new Map(nodes.map((n) => [n.id, n]));
@@ -118,12 +141,12 @@ export function layoutRunMap(steps: Step[], now: number): RunMapLayout {
       edges.push({
         from: dep,
         to: step.id,
-        path: edgePath(from.x + from.w, from.y + from.h / 2, to.x, to.y + to.h / 2),
+        path: linkPath(from, to),
         dashed: step.startedAt === null,
       });
     }
   }
-  const width = Math.max(...nodes.map((n) => n.x + n.w), xOf(now, t0)) + PAD;
+  const width = Math.max(...nodes.map((n) => n.x + n.w), xOf(now, t0, ppm)) + PAD;
   const height = RULER_H + PAD * 2 + rowEnds.length * (CARD_H + ROW_GAP) - ROW_GAP;
-  return { nodes, edges, width, height, t0, nowX: xOf(now, t0), hasData: true };
+  return { nodes, edges, width, height, t0, nowX: xOf(now, t0, ppm), hasData: true, pxPerMinute: ppm };
 }

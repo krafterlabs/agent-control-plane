@@ -65,7 +65,10 @@ func readQuota(ctx context.Context, state, home, adapter string, getenv func(str
 		if len(got) > 0 && time.Since(got[0].At) < constants.QUOTA_COMMAND_EVERY {
 			return got
 		}
-		if _, ran := runQuotaCommand(ctx, state, adapter, "claude", "-p", "/usage", "--output-format", "json", "--no-session-persistence"); ran {
+		if out, ran := runQuotaCommand(ctx, state, adapter, "claude", "-p", "/usage", "--output-format", "json", "--no-session-persistence"); ran {
+			if fresh := usage.ClaudeUsageQuota(out, time.Now()); len(fresh) > 0 {
+				return fresh
+			}
 			if b, err := os.ReadFile(path); err == nil {
 				return usage.ClaudeQuota(b)
 			}

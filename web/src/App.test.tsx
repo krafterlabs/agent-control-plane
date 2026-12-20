@@ -69,7 +69,24 @@ describe("Inbox", () => {
 
   it("warns when a provider is past the ceiling ACP sends, and marks it on the bar", () => {
     render(<App />);
-    expect(screen.getByText(/claude is at 76%, past its ceiling of 70%\. New claude work waits\./)).toBeInTheDocument();
+    expect(screen.getByText("claude is past its weekly ceiling.")).toBeInTheDocument();
+    expect(screen.getByText("76% of weekly, ceiling 70%. New claude work waits.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "View usage" })).toBeInTheDocument();
+  });
+
+  it("warns on battery while steps run, using the words ACP sends", () => {
+    const power = { on_battery: true, warn: true, keep_awake: "ask", detail: "on battery with keep_awake ask" };
+    snapshot = { ...base, state: base.state ? { ...base.state, power } : null };
+    render(<App />);
+    expect(screen.getByText("This computer is on battery.")).toBeInTheDocument();
+    expect(screen.getByText("on battery with keep_awake ask")).toBeInTheDocument();
+  });
+
+  it("shows no battery warning when ACP keeps the computer awake", () => {
+    const power = { on_battery: true, warn: false, keep_awake: "yes", detail: "kept awake" };
+    snapshot = { ...base, state: base.state ? { ...base.state, power } : null };
+    render(<App />);
+    expect(screen.queryByText("This computer is on battery.")).not.toBeInTheDocument();
   });
 
   it("starts with Done folded", () => {

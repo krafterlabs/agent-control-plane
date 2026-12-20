@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"flag"
 	"io"
 	"sync"
 	"time"
@@ -17,6 +18,7 @@ type IO struct {
 	Getenv   func(string) string
 	Pid      int
 	Proc     session.Proc
+	probe    func(*flag.FlagSet)
 }
 
 type usageError struct{ msg string }
@@ -108,3 +110,8 @@ type watchQuotaTicket struct {
 type setupExecFunc func(ctx context.Context, argv []string) (code int, stdout, stderr string, err error)
 
 type setupLookPathFunc func(string) (string, error)
+
+type completeSource struct {
+	tickets func() []string
+	roles   func() []string
+}

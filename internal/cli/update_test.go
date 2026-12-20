@@ -18,9 +18,65 @@ import (
 
 func TestUpdateCommand(t *testing.T) {
 	h := newHarness(t)
+	target, newBin := fakeRelease(t, h)
+	refreshed := stubUpdateSetup(t)
+	if code, out, errs := h.run("update", "--check"); code != ExitOK || !strings.Contains(out, "v0.4.0 available") {
+		t.Fatalf("check: %d %q %q", code, out, errs)
+	}
+	if b, _ := os.ReadFile(target); string(b) != "old" {
+		t.Fatalf("--check modified binary: %q", b)
+	}
+	if code, out, errs := h.run("update"); code != ExitOK || !strings.Contains(out, "v0.3.0 -> v0.4.0") {
+		t.Fatalf("update: %d %q %q", code, out, errs)
+	}
+	if b, _ := os.ReadFile(target); string(b) != string(newBin) {
+		t.Fatalf("binary not replaced: %q", b)
+	}
+	if code, _, _ := h.run("update", "extra"); code != ExitUsage {
+		t.Fatalf("extra arg: %d", code)
+	}
+	if len(*refreshed) != 0 {
+		t.Fatalf("update ran setup without an install made by setup -g: %v", *refreshed)
+	}
+}
+
+func TestUpdateRefreshesAnInstallMadeBySetup(t *testing.T) {
+	h := newHarness(t)
+	h.env["ACP_INSTALL_HOME"] = t.TempDir()
+	bin := filepath.Join(t.TempDir(), "acp-fake")
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, errs := h.run("setup", "-g", "--binary", bin); code != ExitOK {
+		t.Fatalf("setup %d %q", code, errs)
+	}
+	target, _ := fakeRelease(t, h)
+	refreshed := stubUpdateSetup(t)
+	if code, out, errs := h.run("update"); code != ExitOK {
+		t.Fatalf("update: %d %q %q", code, out, errs)
+	}
+	if len(*refreshed) != 1 || (*refreshed)[0] != target {
+		t.Fatalf("setup runs %v, want one run of the new binary %s", *refreshed, target)
+	}
+}
+
+func stubUpdateSetup(t *testing.T) *[]string {
+	t.Helper()
+	var runs []string
+	old := updateRunSetup
+	updateRunSetup = func(bin string, _ bool, _ IO) error {
+		runs = append(runs, bin)
+		return nil
+	}
+	t.Cleanup(func() { updateRunSetup = old })
+	return &runs
+}
+
+func fakeRelease(t *testing.T, h *harness) (string, []byte) {
+	t.Helper()
 	prev := Version
 	Version = "v0.3.0"
-	defer func() { Version = prev }()
+	t.Cleanup(func() { Version = prev })
 
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
@@ -50,7 +106,7 @@ func TestUpdateCommand(t *testing.T) {
 			http.NotFound(w, r)
 		}
 	}))
-	defer srv.Close()
+	t.Cleanup(srv.Close)
 
 	h.env["ACP_UPDATE_LATEST_URL"] = srv.URL + "/releases/latest"
 	h.env["ACP_UPDATE_BASE_URL"] = srv.URL + "/dl"
@@ -58,19 +114,5 @@ func TestUpdateCommand(t *testing.T) {
 	os.WriteFile(target, []byte("old"), 0o755)
 	h.env["ACP_UPDATE_BIN"] = target
 
-	if code, out, errs := h.run("update", "--check"); code != ExitOK || !strings.Contains(out, "v0.4.0 available") {
-		t.Fatalf("check: %d %q %q", code, out, errs)
-	}
-	if b, _ := os.ReadFile(target); string(b) != "old" {
-		t.Fatalf("--check modified binary: %q", b)
-	}
-	if code, out, errs := h.run("update"); code != ExitOK || !strings.Contains(out, "v0.3.0 -> v0.4.0") {
-		t.Fatalf("update: %d %q %q", code, out, errs)
-	}
-	if b, _ := os.ReadFile(target); string(b) != string(newBin) {
-		t.Fatalf("binary not replaced: %q", b)
-	}
-	if code, _, _ := h.run("update", "extra"); code != ExitUsage {
-		t.Fatalf("extra arg: %d", code)
-	}
+	return target, newBin
 }

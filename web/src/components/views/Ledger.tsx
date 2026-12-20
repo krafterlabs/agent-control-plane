@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useApp } from "@/app/AppContext";
 import { ProviderMark, StateChip } from "@/components/glyphs";
 import { Gate } from "@/components/views/Gate";
-import { FilterTags } from "@/components/views/Inbox";
+import { FilterTags } from "@/components/FilterBar";
 import { matches, sortSteps } from "@/lib/domain/view";
 import type { Step } from "@/lib/domain/steps";
 import { clock, duration } from "@/lib/format";

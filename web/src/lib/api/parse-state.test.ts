@@ -18,6 +18,14 @@ describe("parseState", () => {
     expect(state?.summary.blocked).toBe(1);
   });
 
+  it("reads the power field and tolerates an acp that does not send it", () => {
+    const raw = JSON.parse(readFileSync(path.join(TESTDATA, "state.json"), "utf8"));
+    expect(parseState(raw).state?.power).toBeUndefined();
+    const power = { on_battery: true, known: true, keep_awake: "ask", warn: true, detail: "on battery" };
+    expect(parseState({ ...raw, power }).state?.power).toEqual({ on_battery: true, warn: true, keep_awake: "ask", detail: "on battery" });
+    expect(parseState({ ...raw, power: { warn: "yes" } }).state?.power).toBeUndefined();
+  });
+
   it("drops bad ticket records and keeps the rest", () => {
     const raw = JSON.parse(readFileSync(path.join(TESTDATA, "state.json"), "utf8"));
     raw.tickets.push({ id: 1 }, { id: "ok-extra", state: "queued" });

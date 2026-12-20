@@ -6,8 +6,8 @@ export class ApiTokenRejectedError extends Error {
 }
 
 export class ApiUnavailableError extends Error {
-  constructor() {
-    super("unavailable");
+  constructor(detail?: string) {
+    super(detail || "unavailable");
     this.name = "ApiUnavailableError";
   }
 }

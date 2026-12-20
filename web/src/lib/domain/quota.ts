@@ -2,8 +2,8 @@ import type { QuotaRow } from "@/lib/api/types";
 
 export type QuotaLevel = "under" | "near" | "past";
 
-export const NEAR_MARGIN_POINTS = 10;
-export const DEFAULT_WARN_PERCENT = 70;
+const NEAR_MARGIN_POINTS = 10;
+const DEFAULT_WARN_PERCENT = 70;
 
 export function quotaLevel(percent: number, ceiling: number | null): QuotaLevel {
   if (ceiling === null) return percent >= DEFAULT_WARN_PERCENT ? "near" : "under";

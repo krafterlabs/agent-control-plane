@@ -14,6 +14,7 @@ import (
 	"acp/internal/constants"
 	"acp/internal/install"
 	"acp/internal/monitor"
+	"acp/internal/power"
 	"acp/internal/provider"
 	"acp/internal/store"
 	"acp/internal/task"
@@ -86,6 +87,7 @@ func cmdState(ctx context.Context, args []string, io IO) (int, error) {
 			"quota":                       quotaJSON(ctx, a),
 			"native":                      monitor.Summarize(native, time.Now(), 10*time.Minute),
 			constants.STATE_FIELD_ADVISOR: adv,
+			constants.STATE_FIELD_POWER:   powerJSON(a.Rules.KeepAwake),
 		})
 		return ExitOK, nil
 	}
@@ -156,6 +158,9 @@ func cmdDoctor(ctx context.Context, args []string, io IO) (int, error) {
 		} else {
 			add("terminal host "+a.Host.Name(), true, "reachable")
 		}
+		onBattery, known := powerOnBattery()
+		_, detail := power.Describe(a.Rules.KeepAwake, onBattery, known)
+		add(constants.POWER_DOCTOR_CHECK, true, detail)
 	}
 	if a != nil {
 		verByName := map[string]provider.CLIVersion{}

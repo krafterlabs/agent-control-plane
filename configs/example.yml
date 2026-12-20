@@ -3,6 +3,7 @@
 # or run `acp config init`.
 version: 1
 # dashboard: {port: 6900}
+# keep_awake: yes   # ask (default), yes or no: hold the computer awake while workers run
 scoring:
   dimensions: {scope: 3, uncertainty: 3, impact: 3, coordination: 2}
   bands:

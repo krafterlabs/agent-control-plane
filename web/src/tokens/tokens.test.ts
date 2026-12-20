@@ -6,6 +6,7 @@ import {
   contrastPairs,
   contrastRatio,
   semanticColor,
+  toRem,
   type TokenFile,
 } from "./build-css";
 
@@ -22,9 +23,16 @@ describe("tokens", () => {
     expect(css).toContain('--color-bg-base: #F6F7F9');
     expect(css).toContain('--color-bg-base: #0E1014');
     expect(css).toContain('prefers-color-scheme: dark');
-    expect(css).toContain("--space-4: 16px");
-    expect(css).toContain("--radius-xl: 16px");
+    expect(css).toContain("--space-4: 1rem");
+    expect(css).toContain("--radius-xl: 1rem");
+    expect(css).not.toMatch(/\d+px/);
     expect(css).toContain("--motion-easing-standard: cubic-bezier(0.2, 0, 0, 1)");
+  });
+
+  it("turns pixel lengths into rem and leaves other values alone", () => {
+    expect(toRem("12px")).toBe("0.75rem");
+    expect(toRem("0px 6px 16px -4px #00000019")).toBe("0 0.375rem 1rem -0.25rem #00000019");
+    expect(toRem("220ms")).toBe("220ms");
   });
 
   const pairs = contrastPairs(file);

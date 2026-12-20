@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"acp/internal/constants"
 )
 
 func ptySock(t *testing.T) string {
@@ -40,6 +42,7 @@ func waitFor(t *testing.T, sock, want string) string {
 }
 
 func TestDashboardPTYCaptures(t *testing.T) {
+	skipFrozenTUI(t)
 	r := newRig(t)
 
 	res := r.agent(`"$ACP_BIN" role orchestrator`,
@@ -113,6 +116,7 @@ func expandTabs(s string) string {
 }
 
 func TestDashboardResizeAndRefresh(t *testing.T) {
+	skipFrozenTUI(t)
 	r := newRig(t)
 	r.agent(`"$ACP_BIN" role orchestrator`, `"$ACP_BIN" launch implementer --name 'First task' --text one --paths 'a/**' --json`)
 	sock := ptySock(t)
@@ -158,6 +162,7 @@ func TestDashboardResizeAndRefresh(t *testing.T) {
 }
 
 func TestDashboardArrowKeysPTY(t *testing.T) {
+	skipFrozenTUI(t)
 	r := newRig(t)
 	res := r.agent(`"$ACP_BIN" role orchestrator`,
 		`"$ACP_BIN" launch implementer --name 'First task' --text one --paths 'a/**' --json`,
@@ -202,6 +207,7 @@ func TestDashboardArrowKeysPTY(t *testing.T) {
 }
 
 func TestDashboardArrowReachesQueuePTY(t *testing.T) {
+	skipFrozenTUI(t)
 	r := newRig(t)
 	res := r.agent(`"$ACP_BIN" role orchestrator`,
 		`"$ACP_BIN" launch implementer --name 'Agent row' --text one --paths 'x/**' --json`,
@@ -229,4 +235,11 @@ func TestDashboardArrowReachesQueuePTY(t *testing.T) {
 	}
 	tmuxRun(t, sock, "send-keys", "-t", "dash", "q")
 	waitFor(t, sock, "EXIT=0")
+}
+
+func skipFrozenTUI(t *testing.T) {
+	t.Helper()
+	if os.Getenv(constants.ENV_ACP_TUI_TESTS) == "" {
+		t.Skip("the TUI is frozen (ADR 0068); set ACP_TUI_TESTS=1 to run its tests")
+	}
 }

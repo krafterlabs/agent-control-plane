@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 
 	"acp/internal/app"
@@ -181,6 +182,12 @@ func cmdSetup(ctx context.Context, args []string, io IO) (int, error) {
 		}
 		if marketplace.ClaudeSkill == "" {
 			marketplace.ClaudeSkill = constants.MARKETPLACE_CLAUDE_SKILL_EMBEDDED
+		}
+	}
+	if err == nil && *global && *apply {
+		dashRestartAfterSetup(filepath.Join(l.Home, constants.INSTALL_BINARY_REL), slices.Contains(changed, constants.INSTALL_BINARY_REL), *asJSON, io)
+		if !*asJSON {
+			setupAskKeepAwake(io)
 		}
 	}
 	if *global && *plan {

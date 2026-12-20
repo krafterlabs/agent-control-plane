@@ -23,3 +23,14 @@ const (
 	QUOTA_DASHBOARD_EVERY = time.Minute
 	QUOTA_CODEX_FILES     = 5
 )
+
+const QUOTA_CLAUDE_USAGE_LINE = `^Current (session|week \(all models\)): (\d+)% used(?: · resets (.+) \(([^()]+)\))?$`
+
+var QUOTA_CLAUDE_USAGE_POOLS = map[string]string{
+	"session":           QUOTA_POOL_FIVE_HOUR,
+	"week (all models)": QUOTA_POOL_SEVEN_DAY,
+}
+
+var QUOTA_CLAUDE_RESET_DATED = []string{"Jan 2 at 3:04pm", "Jan 2 at 3pm"}
+
+var QUOTA_CLAUDE_RESET_TIME = []string{"3:04pm", "3pm"}

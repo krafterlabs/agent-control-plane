@@ -1,0 +1,29 @@
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@theme inline {
+  --color-*: initial;
+  --color-fg: var(--color-text-primary);
+  --color-muted: var(--color-text-muted);
+  --color-surface: var(--color-bg-base);
+  --color-raised: var(--color-bg-raised);
+  --color-line: var(--color-border-subtle);
+  --color-accent: var(--color-accent-base);
+  --color-on-accent: var(--color-accent-on);
+  --color-bad: var(--color-danger);
+  --color-ok: var(--color-success);
+  --color-warn: var(--color-warning);
+  --color-focus: var(--color-focus-ring);
+
+  --text-*: initial;
+  --text-xs: var(--font-size-xs);
+  --text-sm: var(--font-size-sm);
+  --text-md: var(--font-size-md);
+  --text-lg: var(--font-size-lg);
+  --text-xl: var(--font-size-xl);
+  --text-display: var(--font-size-display);
+
+  --font-*: initial;
+  --font-sans: var(--font-family-sans);
+  --font-mono: var(--font-family-mono);
+}

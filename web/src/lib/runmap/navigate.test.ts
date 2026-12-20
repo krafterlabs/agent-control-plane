@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { MapEdge, MapNode } from "./layout";
 import { neighbour } from "./navigate";
 
-const node = (id: string, x: number, y: number): MapNode => ({ id, x, y, w: 100, h: 50, row: 0, timeKnown: true, startMs: 0, endMs: 0 });
+const node = (id: string, x: number, y: number): MapNode => ({ id, x, y, w: 100, h: 50, row: 0, timeKnown: true, startMs: 0, endMs: 0, durW: 100 });
 const nodes = [node("a", 0, 0), node("b", 300, 0), node("c", 300, 100), node("d", 600, 400)];
 const edges: MapEdge[] = [
   { from: "a", to: "c", path: "", dashed: false },

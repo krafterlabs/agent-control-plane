@@ -38,7 +38,17 @@ export function resolve(file: TokenFile, value: unknown): unknown {
   return current;
 }
 
+const ROOT_PX = 16;
+
+export function toRem(value: string): string {
+  return value.replace(/(-?\d+(?:\.\d+)?)px\b/g, (_, n: string) => (Number(n) === 0 ? "0" : `${Number(n) / ROOT_PX}rem`));
+}
+
 function css(file: TokenFile, value: unknown): string {
+  return toRem(raw(file, value));
+}
+
+function raw(file: TokenFile, value: unknown): string {
   const v = resolve(file, value);
   if (Array.isArray(v) && v.length === 4 && typeof v[0] === "number") return `cubic-bezier(${v.join(", ")})`;
   if (Array.isArray(v)) return v.map((f) => (/\s/.test(String(f)) ? `"${f}"` : String(f))).join(", ");
@@ -93,7 +103,7 @@ function channel(c: number): number {
   return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
 }
 
-export function luminance(hex: string): number {
+function luminance(hex: string): number {
   const n = parseInt(hex.slice(1, 7), 16);
   return 0.2126 * channel((n >> 16) & 255) + 0.7152 * channel((n >> 8) & 255) + 0.0722 * channel(n & 255);
 }

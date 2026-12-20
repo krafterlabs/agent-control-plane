@@ -3,6 +3,7 @@ package install
 import (
 	"encoding/json"
 	"fmt"
+	"path"
 	"strings"
 
 	"acp/internal/constants"
@@ -60,7 +61,7 @@ func mergeHooks(rel string, existing []byte, want map[string]string) ([]byte, er
 		}
 		var kept []any
 		for _, g := range list {
-			if !isACPEntry(flat, g) {
+			if g, keep := withoutACP(flat, g); keep {
 				kept = append(kept, g)
 			}
 		}
@@ -149,6 +150,48 @@ func isACPEntry(flat bool, g any) bool {
 	return true
 }
 
+func withoutACP(flat bool, g any) (any, bool) {
+	m, ok := g.(map[string]any)
+	if flat || !ok {
+		return g, !isACPEntry(flat, g)
+	}
+	hs, _ := m["hooks"].([]any)
+	var kept []any
+	for _, h := range hs {
+		hm, _ := h.(map[string]any)
+		if c, _ := hm["command"].(string); !isACPCommand(c) {
+			kept = append(kept, h)
+		}
+	}
+	switch {
+	case len(kept) == len(hs):
+		return g, true
+	case len(kept) == 0:
+		return nil, false
+	}
+	out := make(map[string]any, len(m))
+	for k, v := range m {
+		out[k] = v
+	}
+	out["hooks"] = kept
+	return out, true
+}
+
 func isACPCommand(c string) bool {
-	return strings.HasPrefix(c, acpHookPrefix) || strings.HasPrefix(c, installedHookPrefix)
+	c = strings.TrimSpace(c)
+	var bin, rest string
+	if strings.HasPrefix(c, `"`) {
+		end := strings.IndexByte(c[1:], '"')
+		if end < 0 {
+			return false
+		}
+		bin, rest = c[1:1+end], c[2+end:]
+	} else {
+		i := strings.IndexByte(c, ' ')
+		if i < 0 {
+			return false
+		}
+		bin, rest = c[:i], c[i:]
+	}
+	return path.Base(bin) == "acp" && strings.HasPrefix(rest, " hook ")
 }

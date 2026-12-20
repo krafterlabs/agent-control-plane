@@ -1,0 +1,18 @@
+package constants
+
+const (
+	KEEP_AWAKE_ASK        = "ask"
+	KEEP_AWAKE_YES        = "yes"
+	KEEP_AWAKE_NO         = "no"
+	POWER_CAFFEINATE      = "caffeinate"
+	POWER_SYSTEMD_INHIBIT = "systemd-inhibit"
+	POWER_PMSET           = "pmset"
+	POWER_SUPPLY_DIR      = "/sys/class/power_supply"
+	POWER_PMSET_BATTERY   = "'Battery Power'"
+	POWER_INHIBIT_WHY     = "acp worker running"
+	POWER_KEEP_AWAKE_ASK  = "Keep the computer awake while acp workers run? Sleep pauses them; a shutdown or a dead battery ends them. [Y/n] "
+	POWER_BATTERY_HINT    = "acp: on battery with keep_awake %q; if the computer sleeps the workers pause, and a dead battery ends them (acp config set keep_awake yes)"
+	POWER_DOCTOR_CHECK    = "keep awake"
+)
+
+var KEEP_AWAKE_MODES = []string{KEEP_AWAKE_ASK, KEEP_AWAKE_YES, KEEP_AWAKE_NO}

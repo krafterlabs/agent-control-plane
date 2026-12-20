@@ -79,6 +79,14 @@ export type State = {
   native: unknown[];
   advisor: AdvisorSnapshot;
   summary: StateSummary;
+  power?: PowerStatus;
+};
+
+export type PowerStatus = {
+  on_battery: boolean;
+  warn: boolean;
+  keep_awake: string;
+  detail: string;
 };
 
 export type GraphNode = {

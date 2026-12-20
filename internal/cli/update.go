@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 
 	"acp/internal/app"
 	"acp/internal/constants"
@@ -12,6 +13,15 @@ import (
 	"acp/internal/types"
 	upd "acp/internal/update"
 )
+
+var updateRunSetup = func(bin string, asJSON bool, io IO) error {
+	cmd := exec.Command(bin, "setup", "-g")
+	cmd.Stdout, cmd.Stderr = io.Out, io.Err
+	if asJSON {
+		cmd.Stdout = io.Err
+	}
+	return cmd.Run()
+}
 
 func cmdUpdate(ctx context.Context, args []string, io IO) (int, error) {
 	fs := newFlags("update", io)
@@ -83,6 +93,11 @@ func cmdUpdate(ctx context.Context, args []string, io IO) (int, error) {
 	if err != nil {
 		return ExitError, err
 	}
+	if res.Backup != "" && installedBySetup(io) {
+		if err := updateRunSetup(res.Path, *asJSON, io); err != nil {
+			fmt.Fprintf(io.Err, constants.UPDATE_WARN_SETUP_FMT+"\n", err)
+		}
+	}
 	if *asJSON {
 		printJSON(io, res)
 		return ExitOK, nil
@@ -93,4 +108,17 @@ func cmdUpdate(ctx context.Context, args []string, io IO) (int, error) {
 	}
 	fmt.Fprintf(io.Out, "updated %s: %s -> %s (backup %s)\n", res.Path, res.From, res.To, res.Backup)
 	return ExitOK, nil
+}
+
+func installedBySetup(io IO) bool {
+	paths, err := app.ResolvePaths(io.Getenv)
+	if err != nil {
+		return false
+	}
+	l, err := resolveLayout(io.Getenv, paths.State)
+	if err != nil {
+		return false
+	}
+	info, err := l.Status("")
+	return err == nil && info.Generation > 0
 }

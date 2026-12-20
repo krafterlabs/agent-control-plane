@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { REFETCH_DEBOUNCE_MS } from "@/lib/api/constants";
+import { QUOTA_REFRESH_MS, REFETCH_DEBOUNCE_MS } from "@/lib/api/constants";
 import { TESTDATA } from "@/lib/api/testdata-path";
 import { createDashboardStore } from "./dashboard-store";
 
@@ -71,5 +71,49 @@ describe("createDashboardStore", () => {
     await vi.advanceTimersByTimeAsync(REFETCH_DEBOUNCE_MS);
     expect(stateFetches).toBeGreaterThan(afterBoot);
     store.stop();
+  });
+});
+describe("retry and quota refresh", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const serve = (log: string[], failState: { on: boolean }): typeof fetch => async (url, init) => {
+    const u = String(url);
+    log.push(`${init?.method ?? "GET"} ${u}`);
+    if (u.includes("quota")) return new Response("[]", { status: 200 });
+    if (u.includes("state")) return failState.on ? new Response(JSON.stringify({ error: "boom" }), { status: 502 }) : new Response(stateBody, { status: 200 });
+    if (u.includes("graph")) return new Response(graphBody, { status: 200 });
+    return new Response("", { status: 404 });
+  };
+
+  it("retry pulls again without a page reload and clears the error", async () => {
+    const log: string[] = [];
+    const fail = { on: true };
+    const store = createDashboardStore({ getToken: () => "tok", fetchImpl: serve(log, fail) });
+    await store.retry();
+    expect(store.getSnapshot().error?.message).toBe("boom");
+    fail.on = false;
+    await store.retry();
+    expect(store.getSnapshot().error).toBeNull();
+    expect(store.getSnapshot().state).not.toBeNull();
+  });
+
+  it("refreshQuota posts to the quota route then pulls state", async () => {
+    const log: string[] = [];
+    const store = createDashboardStore({ getToken: () => "tok", fetchImpl: serve(log, { on: false }) });
+    await expect(store.refreshQuota()).resolves.toBe(true);
+    expect(log[0]).toBe("POST /api/quota");
+    expect(log).toContain("GET /api/state");
+  });
+
+  it("asks for a quota reading once a minute while started", async () => {
+    vi.useFakeTimers();
+    const log: string[] = [];
+    const store = createDashboardStore({ getToken: () => "tok", fetchImpl: serve(log, { on: false }) });
+    store.start();
+    await vi.advanceTimersByTimeAsync(QUOTA_REFRESH_MS * 2 + 10);
+    store.stop();
+    expect(log.filter((l) => l === "POST /api/quota").length).toBe(3);
   });
 });

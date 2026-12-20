@@ -35,6 +35,21 @@ func TestDashboardPortValidation(t *testing.T) {
 	}
 }
 
+func TestKeepAwakeDefaultsToAskAndRejectsOtherWords(t *testing.T) {
+	r, err := Defaults()
+	if err != nil || r.KeepAwake != "ask" {
+		t.Fatalf("default keep_awake %q err %v", r.KeepAwake, err)
+	}
+	for _, v := range []string{"yes", "no", "ask"} {
+		if _, err := Parse([]byte("keep_awake: " + v + "\n")); err != nil {
+			t.Fatalf("keep_awake %s refused: %v", v, err)
+		}
+	}
+	if _, err := Parse([]byte("keep_awake: maybe\n")); err == nil || !strings.Contains(err.Error(), "keep_awake") {
+		t.Fatalf("keep_awake maybe err=%v", err)
+	}
+}
+
 func TestInvalid(t *testing.T) {
 	cases := map[string]struct{ yaml, want string }{
 		"unknown key":       {"version: 1\nbogus: 1\n", "invalid keys: bogus"},

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 
@@ -72,6 +73,9 @@ func (r *Ruleset) Validate() error {
 	}
 	if r.RetentionDays < 0 {
 		add("retention_days must be zero (keep forever) or positive")
+	}
+	if !slices.Contains(constants.KEEP_AWAKE_MODES, r.KeepAwake) {
+		add("keep_awake %q must be one of %s", r.KeepAwake, strings.Join(constants.KEEP_AWAKE_MODES, ", "))
 	}
 	if r.Dashboard.Port < 1 || r.Dashboard.Port > 65535 {
 		add("dashboard.port %d outside 1..65535", r.Dashboard.Port)

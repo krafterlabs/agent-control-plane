@@ -18,6 +18,7 @@ const (
 	DASHBOARD_ROUTE_API_STATE     = "/api/state"
 	DASHBOARD_ROUTE_API_GRAPH     = "/api/graph"
 	DASHBOARD_ROUTE_API_EVENTS    = "/api/events"
+	DASHBOARD_ROUTE_API_QUOTA     = "/api/quota"
 
 	DASHBOARD_CONTENT_TYPE_HTML  = "text/html; charset=utf-8"
 	DASHBOARD_CONTENT_TYPE_JSON  = "application/json"
@@ -45,6 +46,7 @@ const (
 	DASHBOARD_CMD_STATE = "state"
 	DASHBOARD_CMD_GRAPH = "graph"
 	DASHBOARD_CMD_WATCH = "watch"
+	DASHBOARD_CMD_QUOTA = "quota"
 	DASHBOARD_FLAG_JSON = "--json"
 
 	DASHBOARD_RUNNER_STDERR_LIMIT = 4096
@@ -56,6 +58,7 @@ const (
 
 	DASHBOARD_METHOD_GET  = "GET"
 	DASHBOARD_METHOD_HEAD = "HEAD"
+	DASHBOARD_METHOD_POST = "POST"
 
 	DASHBOARD_SERVE_READ_HEADER_TIMEOUT = 10 * time.Second
 	DASHBOARD_SERVE_SHUTDOWN_TIMEOUT    = 5 * time.Second
@@ -72,4 +75,10 @@ const (
 	DASHBOARD_ENSURE_POLL_INTERVAL  = 100 * time.Millisecond
 	DASHBOARD_ENSURE_POLL_TIMEOUT   = 5 * time.Second
 	DASHBOARD_ERR_DID_NOT_START_FMT = "dashboard did not start (port %d in use?)"
+	DASHBOARD_STOP_TIMEOUT          = 3 * time.Second
+	DASHBOARD_BUILD_HASH_BYTES      = 6
+	DASHBOARD_ERR_DID_NOT_STOP_FMT  = "the running dashboard (pid %d) is from another acp build and did not stop; stop it with kill %d and run again"
+	DASHBOARD_ERR_PORT_HELD_FMT     = "port %d is held by a process acp did not record, probably a dashboard from an older acp; stop it with kill $(lsof -ti tcp:%d) and run again"
+	DASHBOARD_WARN_RESTART_FMT      = "warning: could not restart the dashboard on the new acp: %v"
+	DASHBOARD_RESTARTED_FMT         = "restarted dashboard %s"
 )

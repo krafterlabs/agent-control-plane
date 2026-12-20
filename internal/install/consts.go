@@ -1,6 +1,10 @@
 package install
 
-import "errors"
+import (
+	"errors"
+
+	"acp/internal/constants"
+)
 
 var ErrLocked = errors.New("install: another setup is running")
 
@@ -10,6 +14,6 @@ const acpHookPrefix = "acp hook "
 
 const installedHookPrefix = `"$HOME/.local/bin/acp" hook `
 
-const binaryRel = ".local/bin/acp"
+const binaryRel = constants.INSTALL_BINARY_REL
 
 const hookNeverBlocks = " || true"

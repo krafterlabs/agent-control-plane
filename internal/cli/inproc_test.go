@@ -55,11 +55,15 @@ type harness struct {
 	env  map[string]string
 	proc procMap
 	pid  int
+	in   string
 }
 
 func newHarness(t testing.TB) *harness {
 	t.Helper()
 	home := t.TempDir()
+	oldPower := powerOnBattery
+	powerOnBattery = func() (bool, bool) { return false, true }
+	t.Cleanup(func() { powerOnBattery = oldPower })
 	if err := os.WriteFile(filepath.Join(home, "config.yml"), []byte(testRules), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +77,7 @@ func newHarness(t testing.TB) *harness {
 func (h *harness) run(args ...string) (int, string, string) {
 	h.t.Helper()
 	var out, errb bytes.Buffer
-	io := IO{Out: &out, Err: &errb, In: strings.NewReader(""), Pid: h.pid, Proc: h.proc,
+	io := IO{Out: &out, Err: &errb, In: strings.NewReader(h.in), Pid: h.pid, Proc: h.proc,
 		Getenv: func(k string) string { return h.env[k] }}
 	code := Run(args, io)
 	return code, out.String(), errb.String()

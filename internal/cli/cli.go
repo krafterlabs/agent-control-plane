@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"acp/internal/app"
+	"acp/internal/constants"
 	"acp/internal/session"
 	"acp/internal/store"
 )
@@ -47,11 +48,11 @@ func Run(args []string, io IO) int {
 		return ExitOK
 	}
 
-	switch cmd {
-	case "pick":
-		cmd = "launch"
-	case "queue":
-		cmd = "status"
+	if cmd == constants.COMPLETION_HIDDEN_COMMAND {
+		return runComplete(rest, io)
+	}
+	if real, ok := constants.CLI_ALIASES[cmd]; ok {
+		cmd = real
 	}
 	if migrates(cmd, rest) {
 		if note, err := app.Migrate(ctx, io.Getenv); err != nil {
@@ -62,59 +63,14 @@ func Run(args []string, io IO) int {
 	}
 	var code int
 	var err error
-	switch cmd {
-	case "role":
-		code, err = cmdRole(ctx, rest, io)
-	case "launch":
-		code, err = cmdLaunch(ctx, rest, io)
-	case "status":
-		code, err = cmdStatus(ctx, rest, io)
-	case "watch":
-		code, err = cmdWatch(ctx, rest, io)
-	case "report":
-		code, err = cmdReport(ctx, rest, io)
-	case "close":
-		code, err = cmdClose(ctx, rest, io)
-	case "send":
-		code, err = cmdSend(ctx, rest, io)
-	case "stop":
-		code, err = cmdStop(ctx, rest, io)
-	case "state":
-		code, err = cmdState(ctx, rest, io)
-	case "doctor":
-		code, err = cmdDoctor(ctx, rest, io)
-	case "quota":
-		code, err = cmdQuota(ctx, rest, io)
-	case "rework":
-		code, err = cmdRework(ctx, rest, io)
-	case "tick":
-		code, err = cmdTick(ctx, rest, io)
-	case "hook":
-		code, err = cmdHook(ctx, rest, io)
-	case "setup":
-		code, err = cmdSetup(ctx, rest, io)
-	case "tui":
-		code, err = cmdTUI(ctx, rest, io)
-	case "dashboard":
-		code, err = cmdDashboard(ctx, rest, io)
-	case "version", "--version":
-		code, err = cmdVersion(ctx, rest, io)
-	case "config":
-		code, err = cmdConfig(ctx, rest, io)
-	case "roles":
-		code, err = cmdRoles(ctx, rest, io)
-	case "graph":
-		code, err = cmdGraph(ctx, rest, io)
-	case "completion":
-		code, err = cmdCompletion(ctx, rest, io)
-	case "update":
-		code, err = cmdUpdate(ctx, rest, io)
-	default:
+	handler, ok := commands[cmd]
+	if !ok {
 		err := fmt.Errorf("unknown command %q; run 'acp help' for the list", cmd)
 		fmt.Fprintf(io.Err, "acp: %v\n", err)
 		printErrorJSON(io, runArgs, cmd, err, ExitUsage, "usage")
 		return ExitUsage
 	}
+	code, err = handler(ctx, rest, io)
 	if errors.Is(err, errHelpShown) {
 		return ExitOK
 	}
@@ -134,6 +90,14 @@ func Run(args []string, io IO) int {
 	return code
 }
 
+var commands = map[string]func(context.Context, []string, IO) (int, error){
+	"role": cmdRole, "launch": cmdLaunch, "status": cmdStatus, "watch": cmdWatch, "report": cmdReport,
+	"close": cmdClose, "send": cmdSend, "stop": cmdStop, "state": cmdState, "doctor": cmdDoctor,
+	"quota": cmdQuota, "rework": cmdRework, "tick": cmdTick, "hook": cmdHook, "setup": cmdSetup,
+	"tui": cmdTUI, "dashboard": cmdDashboard, "version": cmdVersion, "config": cmdConfig,
+	"roles": cmdRoles, "graph": cmdGraph, "completion": cmdCompletion, "update": cmdUpdate,
+}
+
 func (u usageError) Error() string { return u.msg }
 
 func newFlags(name string, io IO) *flag.FlagSet {
@@ -144,6 +108,10 @@ func newFlags(name string, io IO) *flag.FlagSet {
 }
 
 func parse(fs *flag.FlagSet, io IO, args []string) error {
+	if io.probe != nil {
+		io.probe(fs)
+		return errHelpShown
+	}
 	for _, a := range args {
 		if a == "--" {
 			break

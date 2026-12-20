@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { apiGet } from "@/lib/api/client";
-import { BACKSTOP_REFETCH_MS, REFETCH_DEBOUNCE_MS } from "@/lib/api/constants";
+import { BACKSTOP_REFETCH_MS, QUOTA_REFRESH_MS, REFETCH_DEBOUNCE_MS } from "@/lib/api/constants";
 import { prependEventRing } from "@/lib/api/event-buffer";
 import { ApiTokenRejectedError, ApiUnavailableError } from "@/lib/api/errors";
 import { parseGraph } from "@/lib/api/parse-graph";
@@ -23,6 +23,8 @@ export type DashboardStore = {
   getSnapshot: () => DashboardSnapshot;
   start: () => void;
   stop: () => void;
+  retry: () => Promise<void>;
+  refreshQuota: () => Promise<boolean>;
 };
 
 type StoreDeps = {
@@ -52,6 +54,7 @@ export function createDashboardStore(deps: StoreDeps = {}): DashboardStore {
   const listeners = new Set<() => void>();
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
   let backstopTimer: ReturnType<typeof setTimeout> | null = null;
+  let quotaTimer: ReturnType<typeof setTimeout> | null = null;
   let stream: { abort: () => void } | null = null;
   let started = false;
   let pullGeneration = 0;
@@ -112,6 +115,26 @@ export function createDashboardStore(deps: StoreDeps = {}): DashboardStore {
     }
   };
 
+  const refreshQuota = async (): Promise<boolean> => {
+    const token = getToken();
+    if (!token) return false;
+    try {
+      await apiGet("/api/quota", { token, fetchImpl: deps.fetchImpl, method: "POST" });
+    } catch {
+      return false;
+    }
+    await pullAll("refetch");
+    return true;
+  };
+
+  const startQuota = () => {
+    void refreshQuota();
+    quotaTimer = setTimeoutImpl(() => {
+      quotaTimer = null;
+      if (started) startQuota();
+    }, QUOTA_REFRESH_MS);
+  };
+
   const scheduleRefetch = () => {
     if (debounceTimer !== null) {
       return;
@@ -147,6 +170,7 @@ export function createDashboardStore(deps: StoreDeps = {}): DashboardStore {
     started = true;
     void pullAll("refetch");
     startBackstop();
+    startQuota();
     stream = createEventStream(
       getToken(),
       {
@@ -173,6 +197,10 @@ export function createDashboardStore(deps: StoreDeps = {}): DashboardStore {
       clearTimeoutImpl(backstopTimer);
       backstopTimer = null;
     }
+    if (quotaTimer !== null) {
+      clearTimeoutImpl(quotaTimer);
+      quotaTimer = null;
+    }
     stream?.abort();
     stream = null;
   };
@@ -187,6 +215,8 @@ export function createDashboardStore(deps: StoreDeps = {}): DashboardStore {
     },
     start,
     stop,
+    retry: () => pullAll("refetch"),
+    refreshQuota,
   };
 }
 
@@ -202,9 +232,4 @@ export function getDashboardStore(): DashboardStore {
 export function useDashboardStore(): DashboardSnapshot {
   const store = getDashboardStore();
   return useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
-}
-
-export function resetDashboardStoreForTests(): void {
-  defaultStore?.stop();
-  defaultStore = null;
 }

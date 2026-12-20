@@ -73,6 +73,16 @@ func TestQuotaAsksClaudeToRefreshAStaleFile(t *testing.T) {
 	}
 }
 
+func TestQuotaReadsTheUsageCommandOutputWhenClaudeLeavesItsFileStale(t *testing.T) {
+	out := `{"is_error":false,"total_cost_usd":0,"result":"Current session: 39% used · resets 11pm (UTC)\nCurrent week (all models): 67% used · resets Dec 22 at 5:30pm (Asia/Calcutta)\n"}`
+	h, home, calls := quotaHarness(t, func(string, []string) ([]byte, error) { return []byte(out), nil })
+	claudeCache(t, home, time.Now().Add(-25*time.Hour), 10, 52)
+	_, got, _ := h.run("quota")
+	if len(*calls) != 1 || !strings.Contains(got, "67%") || !strings.Contains(got, "39%") || strings.Contains(got, "52%") {
+		t.Fatalf("the /usage output must replace the stale file reading (%v):\n%s", *calls, got)
+	}
+}
+
 func TestQuotaRefreshRunsOncePerIntervalEvenWhenItFails(t *testing.T) {
 	h, home, calls := quotaHarness(t, func(string, []string) ([]byte, error) { return nil, errors.New("offline") })
 	claudeCache(t, home, time.Now().Add(-48*time.Hour), 41, 54)

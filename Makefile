@@ -1,7 +1,8 @@
 GO ?= go
+TEST_PKGS = $(shell $(GO) list ./... $(if $(ACP_TUI_TESTS),,| grep -v '/internal/tui$$'))
 BIN := bin/acp
 
-.PHONY: build web-test test fmt vet setup rollback generate check-generated bench bench-baseline bench-compare dist test-scripts lint ci hooks cover verify ship web web-check
+.PHONY: build web-test test test-pkgs fmt vet setup rollback generate check-generated bench bench-baseline bench-compare dist test-scripts lint ci hooks cover verify ship web web-check
 
 build: web
 	@mkdir -p bin
@@ -18,7 +19,10 @@ lint: fmt vet
 	GOOS=darwin GOARCH=arm64 $(GO) vet ./...
 
 test: web fmt vet check-generated
-	$(GO) test -race -count=1 ./...
+	$(GO) test -race -count=1 $(TEST_PKGS)
+
+test-pkgs:
+	@echo $(TEST_PKGS)
 
 GENERATED := internal/app/wire_gen.go internal/tui/mock_source_test.go internal/terminal/terminalmock/host.go
 
@@ -71,6 +75,7 @@ test-scripts:
 	sh scripts/test-ci.sh
 	sh scripts/test-cover-check.sh
 	sh scripts/test-release-version.sh
+	sh scripts/test-release-notes.sh
 	sh scripts/test-truncation.sh
 	@if command -v shellcheck >/dev/null 2>&1; then shellcheck -s sh install.sh uninstall.sh scripts/*.sh; else echo "shellcheck not installed; skipped"; fi
 

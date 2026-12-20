@@ -1,5 +1,5 @@
 import { API_HEADER_TOKEN, STREAM_RECONNECT_CAP_MS, STREAM_RECONNECT_INITIAL_MS } from "./constants";
-import { parseWatchEvent, watchEventContentHash } from "./parse-event";
+import { watchEventContentHash } from "./parse-event";
 import { feedSseBuffer } from "./stream-parse";
 import type { ConnectionStatus, WatchEvent } from "./types";
 
@@ -204,16 +204,4 @@ export function acceptReplayEvent(
   }
   internalSeen.add(hash);
   return true;
-}
-
-export function parseWatchEventLine(line: string): WatchEvent | null {
-  const prefix = "data: ";
-  if (!line.startsWith(prefix)) {
-    return null;
-  }
-  try {
-    return parseWatchEvent(JSON.parse(line.slice(prefix.length)));
-  } catch {
-    return null;
-  }
 }
