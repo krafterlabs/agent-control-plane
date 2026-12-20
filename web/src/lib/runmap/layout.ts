@@ -9,6 +9,7 @@ export const PAD = 24;
 export const RULER_H = 28;
 const QUEUE_GAP_MS = 60_000;
 const MIN_DURATION_MS = 60_000;
+export const MAX_CARD_W = PX_PER_MINUTE * 60 * 4;
 
 export type MapNode = {
   id: string;
@@ -89,7 +90,7 @@ export function layoutRunMap(steps: Step[], now: number): RunMapLayout {
   const rowEnds: number[] = [];
   const nodes: MapNode[] = [];
   for (const span of ordered) {
-    const w = Math.max(CARD_MIN_W, ((span.end - span.start) / 60_000) * PX_PER_MINUTE);
+    const w = Math.min(MAX_CARD_W, Math.max(CARD_MIN_W, ((span.end - span.start) / 60_000) * PX_PER_MINUTE));
     const x = xOf(span.start, t0);
     let row = rowEnds.findIndex((end) => end + COL_GAP <= x);
     if (row === -1) row = rowEnds.length;

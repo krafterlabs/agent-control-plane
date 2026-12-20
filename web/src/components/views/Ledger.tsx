@@ -43,7 +43,10 @@ export function LedgerView() {
       return r === 0 ? a.id.localeCompare(b.id) : r * sort.dir;
     });
   }, [app.steps, app.view, sort]);
-  const events = app.snapshot.events.filter((e) => app.view.provider === null || app.steps.find((s) => s.id === e.ticket)?.provider === app.view.provider);
+  const events = app.snapshot.events.filter((e) => {
+    const s = app.steps.find((x) => x.id === e.ticket);
+    return s === undefined || matches(s, app.view);
+  });
   return (
     <Gate needsSteps>
       <FilterTags />
@@ -61,7 +64,7 @@ export function LedgerView() {
           </thead>
           <tbody>
             {rows.map((s) => (
-              <tr key={s.id} aria-selected={app.selectedId === s.id} onClick={() => app.select(s.id)}>
+              <tr key={s.id} data-selected={app.selectedId === s.id} onClick={() => app.select(s.id)}>
                 <td><button type="button" className="btn quiet sm mono" style={{ padding: 0 }} onClick={(e) => { e.stopPropagation(); app.select(s.id); }}>{s.id}</button></td>
                 <td className="hide-narrow">{s.role}</td>
                 <td className="hide-narrow"><ProviderMark family={s.provider} /></td>

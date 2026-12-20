@@ -19,7 +19,7 @@ function Row({ step }: { step: Step }) {
   const actions = app.actionsFor(step).filter((a) => a.primary && step.state !== "running");
   const off = app.health === "disconnected";
   return (
-    <li className="irow" data-s={step.state} aria-selected={app.selectedId === step.id} onClick={() => app.select(step.id)}>
+    <li className="irow" data-s={step.state} data-selected={app.selectedId === step.id} onClick={() => app.select(step.id)}>
       <StateGlyph state={step.state} />
       <button type="button" className="id btn quiet sm mono" style={{ justifyContent: "flex-start", padding: 0 }} onClick={(e) => { e.stopPropagation(); app.select(step.id); }} aria-label={`${step.id}, ${STATE_WORD[step.state]}. Open details`}>{step.id}</button>
       <span className="what">{latest(step)}</span>

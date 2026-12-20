@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useApp } from "@/app/AppContext";
 import { ProviderMark, StateGlyph } from "@/components/glyphs";
 import { Gate } from "@/components/views/Gate";
+import { PROVIDER_GLYPHS, providerGlyph } from "@/lib/domain/providers";
 import { STATE_GLYPH, STATE_WORD, STEP_STATES, type Step } from "@/lib/domain/steps";
 import { matches } from "@/lib/domain/view";
 import { clock, duration } from "@/lib/format";
@@ -139,7 +140,7 @@ export function PipelineView() {
           <div className="world" style={{ transform: `translate(${vp.tx}px, ${vp.ty}px) scale(${vp.scale})`, width: layout.width, height: layout.height }}>
             <svg className="edges" width={layout.width} height={layout.height} aria-hidden="true">
               {layout.edges.map((e) => (
-                <path key={`${e.from}-${e.to}`} className="edge" d={e.path} data-dashed={e.dashed} data-trace={traced ? (traced.has(e.from) && traced.has(e.to) ? "on" : "off") : undefined} />
+                <path key={`${e.from}\u0000${e.to}`} className="edge" d={e.path} data-dashed={e.dashed} data-trace={traced ? (traced.has(e.from) && traced.has(e.to) ? "on" : "off") : undefined} />
               ))}
             </svg>
             <div className="nowline" style={{ left: layout.nowX, top: 0, height: layout.height }} aria-hidden="true"><span>now</span></div>
@@ -174,7 +175,7 @@ export function PipelineView() {
         </div>
         <div className="legend">
           <span className="grp" aria-label="States">{STEP_STATES.filter((s) => s !== "paused").map((s) => (<span key={s} className="chip" data-s={s}>{STATE_GLYPH[s]} {STATE_WORD[s]}</span>))}</span>
-          <span className="grp" aria-label="Providers"><span>◆ claude</span><span>▲ grok</span><span>✦ gemini</span><span>■ codex</span></span>
+          <span className="grp" aria-label="Providers">{[...new Set([...Object.keys(PROVIDER_GLYPHS), ...app.steps.map((s) => s.provider)])].map((f) => (<span key={f}>{providerGlyph(f, app.steps.map((s) => s.provider))} {f}</span>))}</span>
           <span className="grp"><span>Card: state, id, provider, role, time taken. The bar along the foot is its duration.</span></span>
           <span className="grp"><span>— waits on</span><span>╌ not started yet</span><span>┆ now</span>{unknown > 0 ? <span>Dashed card: ACP recorded no time for it, so it sits after what it waited on.</span> : null}</span>
         </div>

@@ -101,6 +101,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => savePrefs(prefs), [prefs]);
+  useEffect(() => setPinned(null), [prefs.view]);
 
   useEffect(() => {
     const onHash = () => setRoute(parseRoute(window.location.hash));
@@ -136,19 +137,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
   const selected = steps.find((s) => s.id === selectedId) ?? null;
 
+  const selectedRef = useRef<string | null>(null);
   const select = useCallback((id: string | null) => {
-    setSelectedId((prev) => {
-      if (prev === null && id !== null) opener.current = document.activeElement as HTMLElement | null;
-      if (prev !== null && id === null) {
-        const el = opener.current;
-        opener.current = null;
-        window.setTimeout(() => {
-          if (el && el.isConnected) el.focus();
-          else document.getElementById("main")?.focus();
-        }, 0);
-      }
-      return id;
-    });
+    const prev = selectedRef.current;
+    selectedRef.current = id;
+    if (prev === null && id !== null) opener.current = document.activeElement as HTMLElement | null;
+    if (prev !== null && id === null) {
+      const el = opener.current;
+      opener.current = null;
+      window.setTimeout(() => {
+        if (el && el.isConnected) el.focus();
+        else document.getElementById("main")?.focus();
+      }, 0);
+    }
+    setSelectedId(id);
   }, []);
 
   const go = useCallback((next: Route) => {
@@ -172,8 +174,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
   const dismissToast = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
 
-  const ref = useRef({ visibleIds, selectedId, mode });
-  ref.current = { visibleIds, selectedId, mode };
+  const ref = useRef({ visibleIds, selectedId, mode, route });
+  ref.current = { visibleIds, selectedId, mode, route };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -201,7 +203,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       else if (k === "t") setMode(ref.current.mode === "dark" ? "light" : "dark");
       else if (k === "g") gPending.current = Date.now();
       else if (k === "Escape") { select(null); setDrawerOpen(false); }
-      else if (k === "j" || k === "k") {
+      else if ((k === "j" || k === "k") && ref.current.route === "inbox") {
         const ids = ref.current.visibleIds;
         if (ids.length === 0) return;
         const i = ids.indexOf(ref.current.selectedId ?? "");
@@ -221,9 +223,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!prefs.notify || fresh.length === 0 || typeof Notification === "undefined" || Notification.permission !== "granted") return;
     for (const step of fresh.slice(0, 3)) {
       const { title, body } = notificationText(step);
-      new Notification(title, { body, tag: `acp-${step.id}-${step.state}` });
+      try {
+        new Notification(title, { body, tag: `acp-${step.id}-${step.state}` });
+      } catch {
+        toast("This browser could not show a notification.", "warn");
+        break;
+      }
     }
-  }, [steps, snapshot.state, prefs.notify]);
+    if (fresh.length > 3) toast(`${fresh.length - 3} more steps need attention. Open the inbox.`, "warn");
+  }, [steps, snapshot.state, prefs.notify, toast]);
 
   const setNotify = useCallback(
     (on: boolean) => {

@@ -22,7 +22,7 @@ export function Palette() {
     app.setPaletteOpen(false);
     fn();
   };
-  const recent = app.steps.slice(0, 50);
+  const recent = [...app.steps].sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0));
   const families = [...new Set(app.steps.map((s) => s.provider))].sort();
   const stepActions = app.steps.flatMap((s) => app.actionsFor(s).map((a) => ({ s, a })));
   return (

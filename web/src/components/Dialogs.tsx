@@ -48,7 +48,7 @@ export function CommandDialog() {
           <div className="cmdline"><code>{command}</code></div>
           <div className="dlg-actions">
             <button type="button" className="btn" onClick={app.closePending}>Cancel</button>
-            <button type="button" className={`btn ${action.kind === "fail" ? "danger" : "primary"}`} onClick={copy} autoFocus={action.confirm && !needsText}>Copy command</button>
+            <button type="button" className={`btn ${action.kind === "fail" ? "danger" : "primary"}`} onClick={copy} disabled={action.kind === "send" && text.trim() === ""} autoFocus={action.confirm && !needsText}>Copy command</button>
           </div>
         </div>
       </DialogContent>

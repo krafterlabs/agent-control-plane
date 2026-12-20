@@ -203,6 +203,34 @@ describe("focus and sorting", () => {
   });
 });
 
+describe("review fixes", () => {
+  it("keeps the current view when the skip link is used", async () => {
+    const user = userEvent.setup();
+    window.location.hash = "#/usage";
+    render(<App />);
+    await user.click(screen.getByRole("link", { name: "Skip to content" }));
+    expect(window.location.hash).toBe("#/usage");
+    expect(document.activeElement?.id).toBe("main");
+  });
+
+  it("does not let an empty message be copied as a command to send", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole("button", { name: /^session-join, Running/ }));
+    await user.click(screen.getByRole("button", { name: "Send message" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("button", { name: "Copy command" })).toBeDisabled();
+    await user.type(within(dialog).getByRole("textbox"), "hello");
+    expect(within(dialog).getByRole("button", { name: "Copy command" })).toBeEnabled();
+  });
+
+  it("labels the five-hour meters as five-hour", () => {
+    window.location.hash = "#/usage";
+    render(<App />);
+    expect(screen.getAllByRole("meter", { name: /five-hour use/ }).length).toBeGreaterThan(0);
+  });
+});
+
 describe("other views", () => {
   it("lists every step in the ledger and says what happened", () => {
     window.location.hash = "#/ledger";

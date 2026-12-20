@@ -19,7 +19,7 @@ export function AppShell() {
   const View = { inbox: InboxView, pipeline: PipelineView, ledger: LedgerView, usage: UsageView }[app.route];
   return (
     <div className="app" data-sidebar={mode}>
-      <a className="skip" href="#main">Skip to content</a>
+      <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>Skip to content</a>
       <Sidebar mode={mode} />
       <div className="frame" data-narrow={mode === "drawer"}>
         <Header showMenu={mode === "drawer"} />

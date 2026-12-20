@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useApp } from "@/app/AppContext";
 import { ProviderMark, StateChip } from "@/components/glyphs";
-import { STATE_WORD, type Step } from "@/lib/domain/steps";
+import { pendingDeps, STATE_WORD, type Step } from "@/lib/domain/steps";
 import { clock, duration } from "@/lib/format";
 
 function scopeText(scope: Step["scope"]): string {
@@ -16,7 +16,7 @@ export function Inspector({ mode }: { mode: "docked" | "sheet" }) {
     closeRef.current?.focus();
   }, []);
   if (!step) return null;
-  const waiting = step.deps.filter((d) => app.steps.find((s) => s.id === d)?.state !== "done");
+  const waiting = pendingDeps(step, app.steps);
   const actions = app.actionsFor(step);
   const history = app.snapshot.events.filter((e) => e.ticket === step.id && (e.kind === "state" || e.kind === "new" || e.kind === "stalled")).slice(0, 8);
   const disabled = app.health === "disconnected";

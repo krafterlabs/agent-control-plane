@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { State, Ticket, WatchEvent } from "@/lib/api/types";
-import { buildSteps, countByState, providerFamily, seenFromEvents, stepStateOf } from "./steps";
+import { buildSteps, countByState, pendingDeps, providerFamily, seenFromEvents, stepStateOf } from "./steps";
 
 const ticket = (over: Partial<Ticket>): Ticket => ({
   id: "a",
@@ -151,5 +151,18 @@ describe("countByState", () => {
       0,
     );
     expect(countByState(steps)).toMatchObject({ needs: 1, done: 2, running: 0 });
+  });
+});
+
+describe("pendingDeps", () => {
+  it("lists only dependencies that exist and are not done", () => {
+    const steps = buildSteps(
+      stateOf([ticket({ id: "a", state: "closed" }), ticket({ id: "b", state: "running" }), ticket({ id: "c", deps: ["a", "b", "gone"] })]),
+      null,
+      [],
+      0,
+    );
+    const c = steps.find((s) => s.id === "c")!;
+    expect(pendingDeps(c, steps)).toEqual(["b"]);
   });
 });

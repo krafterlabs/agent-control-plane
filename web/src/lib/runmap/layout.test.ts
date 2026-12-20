@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Step } from "@/lib/domain/steps";
-import { CARD_MIN_W, edgePath, layoutRunMap, PAD, PX_PER_MINUTE } from "./layout";
+import { CARD_MIN_W, edgePath, layoutRunMap, MAX_CARD_W, PAD, PX_PER_MINUTE } from "./layout";
 
 const MIN = 60_000;
 const NOW = 100 * MIN;
@@ -74,6 +74,11 @@ describe("layoutRunMap", () => {
     );
     expect(l.edges).toHaveLength(1);
     expect(l.edges[0]).toMatchObject({ from: "a", to: "q", dashed: true });
+  });
+
+  it("caps the width of a step that has run for days so Fit can still show the run", () => {
+    const l = layoutRunMap([step({ id: "a", state: "running", startedAt: NOW - 3 * 24 * 60 * MIN })], NOW);
+    expect(l.nodes[0]?.w).toBe(MAX_CARD_W);
   });
 
   it("survives a dependency cycle", () => {

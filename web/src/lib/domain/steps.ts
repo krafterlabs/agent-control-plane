@@ -135,6 +135,14 @@ export function buildSteps(state: State | null, graph: Graph | null, events: Wat
   });
 }
 
+export function pendingDeps(step: Step, all: Step[]): string[] {
+  const byId = new Map(all.map((s) => [s.id, s]));
+  return step.deps.filter((d) => {
+    const dep = byId.get(d);
+    return dep !== undefined && dep.state !== "done";
+  });
+}
+
 export function countByState(steps: Step[]): Record<StepState, number> {
   const out: Record<StepState, number> = { needs: 0, blocked: 0, running: 0, queued: 0, paused: 0, done: 0 };
   for (const s of steps) out[s.state] += 1;

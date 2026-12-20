@@ -5,16 +5,16 @@ import { LEVEL_WORD, quotaByProvider, quotaLevel, type QuotaLevel } from "@/lib/
 import { providerFamily } from "@/lib/domain/steps";
 import { ago } from "@/lib/format";
 
-export function Meter({ label, glyph, percent, ceiling }: { label: string; glyph: string; percent: number; ceiling: number | null }) {
+export function Meter({ label, glyph, percent, ceiling, pool = "weekly" }: { label: string; glyph: string; percent: number; ceiling: number | null; pool?: string }) {
   const level: QuotaLevel = quotaLevel(percent, ceiling);
   return (
     <div className="meter" data-l={level}>
       <span><span className="pglyph" aria-hidden="true">{glyph}</span> {label}</span>
-      <span className="track" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-label={`${label} weekly use`}>
+      <span className="track" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-label={`${label} ${pool} use`}>
         <span className="fill" style={{ width: `${Math.min(100, percent)}%` }} />
         {ceiling !== null ? <span className="ceil" style={{ left: `${ceiling}%` }} /> : null}
       </span>
-      <span className="lv">{level === "under" ? `${percent}%` : `${level === "past" ? "▲" : "▲"} ${percent}% · ${LEVEL_WORD[level]}`}</span>
+      <span className="lv">{level === "under" ? `${percent}%` : `▲ ${percent}% · ${LEVEL_WORD[level]}`}</span>
     </div>
   );
 }
