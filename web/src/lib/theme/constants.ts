@@ -7,8 +7,8 @@ export type Density = "comfortable" | "compact";
 export const THEME_MODES: ThemeMode[] = ["light", "dark", "auto"];
 export const DENSITIES: Density[] = ["comfortable", "compact"];
 
-export const DEFAULT_THEME_MODE: ThemeMode = "auto";
-export const DEFAULT_DENSITY: Density = "comfortable";
+export const DEFAULT_THEME_MODE: ThemeMode = "dark";
+export const DEFAULT_DENSITY: Density = "compact";
 
 export function isThemeMode(value: string | null): value is ThemeMode {
   return value !== null && (THEME_MODES as string[]).includes(value);

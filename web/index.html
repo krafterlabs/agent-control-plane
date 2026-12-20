@@ -1,125 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-mode="dark" data-density="compact">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ACP dashboard</title>
-<style>
-:root{--paper:#E7ECE9;--panel:#F3F6F4;--ink:#17262B;--mute:#5B6C72;--line:#C5D0CB;--run:#0E8A8C;--wait:#C58A12;--block:#B23B2A;--pause:#5A5FC4;--done:#6E808A;--sel:#17262B}
-@media (prefers-color-scheme:dark){:root{--paper:#121C20;--panel:#1A272C;--ink:#E3EBE8;--mute:#91A3A9;--line:#2C3D43;--run:#3CC4C6;--wait:#E5AE3C;--block:#F0705E;--pause:#9094F0;--done:#8FA2AB;--sel:#E3EBE8}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--paper);color:var(--ink);font:400 15px/1.45 "Schibsted Grotesk",system-ui,sans-serif;font-variant-numeric:tabular-nums}
-#banner{background:var(--block);color:var(--paper);text-align:center;padding:6px;font-size:13px;font-weight:500}
-#banner[hidden]{display:none}
-header{display:flex;align-items:center;gap:24px;padding:12px 24px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--paper);z-index:2}
-h1{font-size:17px;margin:0;font-weight:700;letter-spacing:.01em}
-nav{display:flex;gap:2px;flex:1;flex-wrap:wrap}
-nav a{padding:6px 12px;color:var(--mute);text-decoration:none;border-radius:4px}
-nav a[aria-current=page]{color:var(--ink);background:var(--panel);box-shadow:inset 0 -2px 0 var(--ink)}
-nav a:focus-visible,button:focus-visible,.row:focus-visible{outline:2px solid var(--pause);outline-offset:2px}
-.tools{display:flex;gap:8px;align-items:center;color:var(--mute);font-size:13px}
-button{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:5px 12px;border-radius:4px;cursor:pointer}
-button:hover:enabled{border-color:var(--ink)}
-button:disabled{opacity:.55;cursor:not-allowed}
-button.danger{border-color:var(--block);color:var(--block)}
-main{padding:20px 24px;max-width:1280px;margin:0 auto}
-section[hidden]{display:none}
-.summary{display:flex;gap:28px;margin-bottom:16px;color:var(--mute);flex-wrap:wrap}
-.summary b{color:var(--ink);font-size:20px;margin-right:6px}
-.board{border:1px solid var(--line);background:var(--panel);border-radius:6px;overflow:hidden}
-.row{display:grid;grid-template-columns:230px 1fr 150px;align-items:center;border-bottom:1px solid var(--line);min-height:46px;cursor:pointer}
-.row:last-child{border-bottom:0}
-.row.head{color:var(--mute);font-size:12px;min-height:30px;cursor:default}
-.row[aria-selected=true]{background:color-mix(in srgb,var(--run) 9%,var(--panel))}
-.who{padding:6px 14px}
-.who b{display:block;font-weight:500}
-.who span{color:var(--mute);font-size:12px}
-.lane{padding:0 8px}
-.lane svg{display:block;width:100%;height:30px}
-.now{padding:6px 14px;font-size:13px}
-.tag{display:inline-flex;align-items:center;gap:6px;font-weight:500}
-.tag i{width:10px;height:10px;display:inline-block;flex-shrink:0}
-.s-running i{background:var(--run);border-radius:50%}
-.s-waiting i{background:var(--wait);transform:rotate(45deg)}
-.s-blocked i{background:var(--block);clip-path:polygon(50% 0,100% 100%,0 100%)}
-.s-paused i{background:var(--pause);clip-path:polygon(0 0,35% 0,35% 100%,0 100%,0 0,65% 0,65% 100%,100% 100%,100% 0)}
-.s-done i{background:var(--done);border-radius:2px}
-.s-queued i{background:var(--line);height:4px;width:14px;border-radius:2px}
-.detail{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;margin-top:16px}
-.box{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:14px 16px}
-.box h2{font-size:15px;margin:0 0 8px;font-weight:700}
-.kv{display:grid;grid-template-columns:120px 1fr;gap:4px 12px;margin:0;font-size:14px}
-.kv dt{color:var(--mute)}.kv dd{margin:0}
-pre{background:#10191C;color:#CFE0DB;padding:10px 12px;border-radius:4px;font:12.5px/1.5 ui-monospace,Menlo,monospace;margin:8px 0 0;overflow:auto;max-height:180px}
-.actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
-table{width:100%;border-collapse:collapse}
-th{text-align:left;color:var(--mute);font-weight:400;font-size:12px;padding:6px 10px;border-bottom:1px solid var(--line)}
-td{padding:8px 10px;border-bottom:1px solid var(--line)}
-tr:last-child td{border-bottom:0}
-.bar{height:8px;background:var(--line);border-radius:4px;position:relative;min-width:120px}
-.bar b{position:absolute;inset:0 auto 0 0;background:var(--run);border-radius:4px;max-width:100%}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.ev{display:grid;grid-template-columns:64px 130px 1fr;gap:12px;padding:7px 14px;border-bottom:1px solid var(--line);font-size:14px}
-.ev:last-child{border-bottom:0}.ev time{color:var(--mute)}
-.filters{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
-.filters button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
-.note{color:var(--mute);font-size:13px;margin:6px 0 0}
-.graph-host svg{width:100%;min-height:280px;background:var(--panel);border:1px solid var(--line);border-radius:6px}
-.graph-host text{font:12px "Schibsted Grotesk",sans-serif;fill:var(--ink)}
-@media (max-width:860px){.row{grid-template-columns:1fr}.detail,.grid2{grid-template-columns:1fr}.tools .hide-sm{display:none}header{flex-wrap:wrap;gap:8px}}
-@media (max-width:360px){main{padding:12px}nav a{padding:6px 8px;font-size:14px}}
-@media (prefers-reduced-motion:reduce){.pulse{animation:none!important}}
-@media (prefers-reduced-motion:no-preference){.pulse{animation:p 2.4s ease-in-out infinite}@keyframes p{50%{opacity:.55}}}
-</style>
+<title>ACP</title>
 </head>
 <body>
-<div id="banner" hidden role="status">Disconnected, retrying</div>
-<header>
-<h1>ACP</h1>
-<nav aria-label="Screens">
-<a href="#agents">Agents</a><a href="#queue">Queue</a><a href="#events">Events</a><a href="#graph">Graph</a><a href="#progress">Progress</a><a href="#config">Config</a>
-</nav>
-<div class="tools"><span id="clock"></span><span id="hostaddr"></span></div>
-</header>
-<main>
-<section id="agents">
-<div class="summary" id="asum"></div>
-<div class="board" id="board" role="list"></div>
-<div class="detail" id="detail"></div>
-</section>
-<section id="queue" hidden>
-<div class="box"><h2>Queue</h2>
-<table><thead><tr><th>Order</th><th>Ticket</th><th>Role</th><th>Scope</th><th>Why it waits</th></tr></thead>
-<tbody id="qbody"></tbody></table>
-<p class="note">Pausing the queue holds new work. Agents that are already running keep going.</p></div>
-</section>
-<section id="events" hidden>
-<div class="filters" role="group" aria-label="Filter events">
-<button type="button" data-evfilter="all" aria-pressed="true">All</button>
-<button type="button" data-evfilter="state" aria-pressed="false">State</button>
-<button type="button" data-evfilter="stalled" aria-pressed="false">Stalled</button>
-<button type="button" data-evfilter="quota" aria-pressed="false">Quota</button>
-</div>
-<div class="board" id="evlist"></div>
-</section>
-<section id="graph" hidden>
-<div class="graph-host" id="graphhost"></div>
-<p class="note">Columns are dependency layers. Click a box to open its agent. Outline shows state; the word is in the Agents screen.</p>
-</section>
-<section id="progress" hidden>
-<div class="grid2">
-<div class="box"><h2>Quota</h2><table><tbody id="quotabody"></tbody></table>
-<p class="note">Weekly and 5-hour pools per provider.</p></div>
-<div class="box"><h2>Ticket counts</h2><dl class="kv" id="countkv"></dl></div>
-</div>
-</section>
-<section id="config" hidden>
-<div class="box"><h2>Settings</h2>
-<p>Editing arrives in phase 5</p>
-<dl class="kv" id="cfgkv"></dl>
-</div>
-</section>
-</main>
-<script src="/assets/legacy.js" defer></script>
+<div id="root"></div>
+<script type="module" src="/src/main.tsx"></script>
 </body>
 </html>

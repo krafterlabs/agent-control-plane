@@ -4,6 +4,9 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
+### Changed
+- The web console is rebuilt to the Graphite and Indigo design (ADR 0065): sidebar shell, an inbox of steps grouped by state, a Pipeline run map on a shared time axis, a Ledger, a Usage view, one inspector, a command palette (Ctrl K) and keyboard shortcuts, in dark and light. It is read-only: row actions show the `acp` command to copy. The 0.13.0 page and React Flow are removed.
+
 ## [0.15.0] - 2026-12-19
 
 ### Added

@@ -1,0 +1,47 @@
+import type { Step } from "./steps";
+
+export type ActionKind = "accept" | "fail" | "rework" | "send";
+
+export type StepAction = {
+  kind: ActionKind;
+  label: string;
+  command: string;
+  confirm: boolean;
+  primary: boolean;
+};
+
+function shellQuote(text: string): string {
+  return `'${text.replace(/'/g, `'\\''`)}'`;
+}
+
+const SAFE_ID = /^[A-Za-z0-9._-]+$/;
+
+export function commandFor(kind: ActionKind, rawId: string, text = ""): string {
+  const id = SAFE_ID.test(rawId) ? rawId : shellQuote(rawId);
+  switch (kind) {
+    case "accept":
+      return `acp close ${id}`;
+    case "fail":
+      return `acp close ${id} --failed --reason ${shellQuote(text || "closed from the dashboard")}`;
+    case "rework":
+      return `acp rework ${id}`;
+    case "send":
+      return `acp send ${id} ${shellQuote(text || "your message")}`;
+  }
+}
+
+export function actionsFor(step: Step): StepAction[] {
+  const make = (kind: ActionKind, label: string, confirm: boolean, primary: boolean): StepAction => ({
+    kind,
+    label,
+    command: commandFor(kind, step.id),
+    confirm,
+    primary,
+  });
+  if (step.acpState === "reported") return [make("accept", "Accept", true, true), make("fail", "Close as failed", true, false)];
+  if (step.acpState === "failed" || step.acpState === "stale") return [make("rework", "Run again", false, true)];
+  if (step.state === "blocked") return [make("fail", "Close as failed", true, true)];
+  if (step.state === "running") return [make("send", "Send message", false, true)];
+  if (step.acpState === "closed") return [make("rework", "Run again", false, false)];
+  return [];
+}

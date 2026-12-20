@@ -1,277 +1,215 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { parseGraph } from "@/lib/api/parse-graph";
+import { parseState } from "@/lib/api/parse-state";
+import { TESTDATA } from "@/lib/api/testdata-path";
+import type { DashboardSnapshot } from "@/lib/store/dashboard-store";
+
+const read = (f: string) => JSON.parse(readFileSync(path.join(TESTDATA, f), "utf8"));
+const base: DashboardSnapshot = {
+  state: parseState(read("state.json")).state,
+  graph: parseGraph(read("graph.json")).graph,
+  events: [],
+  connection: { kind: "live" },
+  error: null,
+  droppedParseRecords: 0,
+};
+let snapshot: DashboardSnapshot = base;
+
+vi.mock("@/lib/store/dashboard-store", () => ({
+  useDashboardStore: () => snapshot,
+  getDashboardStore: () => ({ start: () => undefined, stop: () => undefined, subscribe: () => () => undefined, getSnapshot: () => snapshot }),
+}));
+
 import App from "./App";
-import {
-  DENSITY_STORAGE_KEY,
-  THEME_STORAGE_KEY,
-} from "./lib/theme/constants";
-import { parseRoute } from "./lib/theme/useRoute";
 
-const OVERVIEW_HEADING = /overview/i;
-const PIPELINE_HEADING = /pipeline/i;
-
-function clearThemeStorage() {
-  window.localStorage.removeItem(THEME_STORAGE_KEY);
-  window.localStorage.removeItem(DENSITY_STORAGE_KEY);
-}
-
-function resetDocumentAttrs() {
-  document.documentElement.removeAttribute("data-mode");
-  document.documentElement.removeAttribute("data-density");
-}
-
-describe("theme", () => {
-  beforeEach(() => {
-    clearThemeStorage();
-    resetDocumentAttrs();
-    window.location.hash = "#/overview";
-  });
-
-  afterEach(() => {
-    clearThemeStorage();
-    resetDocumentAttrs();
-  });
-
-  it("persists mode and density in localStorage and restores on load", async () => {
-    const user = userEvent.setup();
-    render(<App />);
-    const darkButton = screen.getAllByRole("button", { name: /^dark$/i })[0]!;
-    await user.click(darkButton);
-    await waitFor(() => {
-      expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
-    });
-    const compactButton = screen.getAllByRole("button", {
-      name: /^compact$/i,
-    })[0]!;
-    await user.click(compactButton);
-    await waitFor(() => {
-      expect(window.localStorage.getItem(DENSITY_STORAGE_KEY)).toBe("compact");
-    });
-
-    cleanup();
-    clearThemeStorage();
-    document.documentElement.removeAttribute("data-mode");
-    document.documentElement.removeAttribute("data-density");
-    window.localStorage.setItem(THEME_STORAGE_KEY, "dark");
-    window.localStorage.setItem(DENSITY_STORAGE_KEY, "compact");
-
-    render(<App />);
-    expect(document.documentElement.getAttribute("data-mode")).toBe("dark");
-    expect(document.documentElement.getAttribute("data-density")).toBe(
-      "compact",
-    );
-  });
-
-  it("auto mode follows a mocked prefers-color-scheme change", async () => {
-    let matches = false;
-    const listeners = new Set<(e: MediaQueryListEvent) => void>();
-    const mql = {
-      get matches() {
-        return matches;
-      },
-      media: "(prefers-color-scheme: dark)",
-      addEventListener: (
-        _type: string,
-        fn: (e: MediaQueryListEvent) => void,
-      ) => {
-        listeners.add(fn);
-      },
-      removeEventListener: (
-        _type: string,
-        fn: (e: MediaQueryListEvent) => void,
-      ) => {
-        listeners.delete(fn);
-      },
-      addListener: (fn: (e: MediaQueryListEvent) => void) => {
-        listeners.add(fn);
-      },
-      removeListener: (fn: (e: MediaQueryListEvent) => void) => {
-        listeners.delete(fn);
-      },
-      onchange: null as ((e: MediaQueryListEvent) => void) | null,
-      dispatchEvent: () => true,
-    };
-    vi.spyOn(window, "matchMedia").mockImplementation(() => mql as MediaQueryList);
-
-    window.localStorage.setItem(THEME_STORAGE_KEY, "auto");
-    render(<App />);
-    expect(document.documentElement.getAttribute("data-mode")).toBe("auto");
-
-    matches = true;
-    for (const fn of listeners) {
-      fn({ matches: true } as MediaQueryListEvent);
-    }
-    await waitFor(() => {
-      expect(document.documentElement.getAttribute("data-color-scheme")).toBe(
-        "dark",
-      );
-    });
-
-    vi.restoreAllMocks();
-  });
-
-  it("ignores invalid stored theme and density values", () => {
-    window.localStorage.setItem(THEME_STORAGE_KEY, "neon");
-    window.localStorage.setItem(DENSITY_STORAGE_KEY, "wide");
-    render(<App />);
-    expect(document.documentElement.getAttribute("data-mode")).toBe("auto");
-    expect(document.documentElement.getAttribute("data-density")).toBe(
-      "comfortable",
-    );
-  });
-
-  it("density toggles data-density on html", async () => {
-    const user = userEvent.setup();
-    render(<App />);
-    expect(document.documentElement.getAttribute("data-density")).toBe(
-      "comfortable",
-    );
-    const compactButton = screen.getAllByRole("button", {
-      name: /^compact$/i,
-    })[0]!;
-    await user.click(compactButton);
-    await waitFor(() => {
-      expect(document.documentElement.getAttribute("data-density")).toBe(
-        "compact",
-      );
-    });
-  });
+beforeEach(() => {
+  snapshot = base;
+  window.localStorage.clear();
+  window.location.hash = "#/inbox";
+  Object.defineProperty(window, "innerWidth", { value: 1440, configurable: true });
 });
+afterEach(cleanup);
 
-describe("routing", () => {
-  beforeEach(() => {
-    clearThemeStorage();
-    resetDocumentAttrs();
-  });
-
-  it("parseRoute resolves overview and pipeline hashes", () => {
-    expect(parseRoute("#/overview")).toBe("overview");
-    expect(parseRoute("#/pipeline")).toBe("pipeline");
-    expect(parseRoute("")).toBe("overview");
-    expect(parseRoute("#/unknown")).toBe("overview");
-  });
-
-  it("shows pipeline placeholder when hash is pipeline", () => {
-    window.location.hash = "#/pipeline";
+describe("Inbox", () => {
+  it("groups steps by state with the ones that need a human first", () => {
     render(<App />);
-    const main = screen.getByRole("main");
-    expect(
-      within(main).getByRole("heading", { name: PIPELINE_HEADING }),
-    ).toBeVisible();
+    const groups = screen.getAllByRole("button", { expanded: true }).map((h) => h.textContent ?? "");
+    expect(groups[0]).toContain("Needs you");
+    expect(groups[1]).toContain("Blocked");
+    expect(screen.getByText("1 step needs you, 1 blocked. 2 running.")).toBeInTheDocument();
   });
 
-  it("falls back to overview for unknown hash", () => {
-    window.location.hash = "#/nope";
+  it("shows the sidebar badge with the attention count", () => {
     render(<App />);
-    const main = screen.getByRole("main");
-    expect(
-      within(main).getByRole("heading", { name: OVERVIEW_HEADING }),
-    ).toBeVisible();
-  });
-});
-
-describe("command palette", () => {
-  beforeEach(() => {
-    clearThemeStorage();
-    resetDocumentAttrs();
-    window.location.hash = "#/overview";
+    expect(screen.getByLabelText("2 need attention")).toBeInTheDocument();
   });
 
-  it("opens with Ctrl+K, closes with Escape and returns focus to trigger", async () => {
+  it("offers the row action and shows the real acp command instead of acting", async () => {
     const user = userEvent.setup();
     render(<App />);
-    const trigger = screen.getByRole("button", { name: /command palette/i });
-    trigger.focus();
-    await user.keyboard("{Control>}k{/Control}");
-    expect(screen.getByRole("dialog")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Accept" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText("acp close pricing-config")).toBeInTheDocument();
+    expect(within(dialog).getByText(/read-only/)).toBeInTheDocument();
+  });
+
+  it("filters by the state tabs and shows a removable tag", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole("tab", { name: /Blocked/ }));
+    expect(screen.queryByText("pricing-config")).not.toBeInTheDocument();
+    expect(screen.getByText("cost-column")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Remove filter Blocked" }));
+    expect(screen.getByText("pricing-config")).toBeInTheDocument();
+  });
+
+  it("starts with Done folded", () => {
+    render(<App />);
+    expect(screen.getByRole("button", { name: /Done/ })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("legacy-drop")).not.toBeInTheDocument();
+  });
+
+  it("opens the inspector with only fields ACP provides", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole("button", { name: /^pricing-config, Needs you/ }));
+    const insp = screen.getByRole("complementary", { name: "Details of pricing-config" });
+    expect(within(insp).getByText("Write scope")).toBeInTheDocument();
+    expect(within(insp).queryByText("Context window")).not.toBeInTheDocument();
+    expect(within(insp).queryByText("Cost")).not.toBeInTheDocument();
     await user.keyboard("{Escape}");
-    await waitFor(() => {
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    });
-    expect(trigger).toHaveFocus();
+    expect(screen.queryByRole("complementary", { name: /Details of/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("states", () => {
+  it("shows skeletons while loading", () => {
+    snapshot = { ...base, state: null, graph: null };
+    render(<App />);
+    expect(screen.getByLabelText("Loading")).toBeInTheDocument();
   });
 
-  it("moves selection with arrow keys and runs a command with Enter", async () => {
+  it("explains an empty run and offers the command", () => {
+    snapshot = { ...base, state: { ...base.state!, tickets: [] } };
+    render(<App />);
+    expect(screen.getByText("No ACP run is active.", { selector: "h2" })).toBeInTheDocument();
+    expect(screen.getAllByText("acp launch").length).toBeGreaterThan(0);
+  });
+
+  it("keeps data on screen, says it is stale and disables actions when disconnected", () => {
+    snapshot = { ...base, connection: { kind: "offline" } };
+    render(<App />);
+    expect(screen.getByRole("alert")).toHaveTextContent(/Lost connection to ACP/);
+    expect(screen.getByRole("button", { name: "Accept" })).toBeDisabled();
+    expect(screen.getByText("pricing-config")).toBeInTheDocument();
+  });
+
+  it("shows a plain error with a retry when nothing loaded", () => {
+    snapshot = { ...base, state: null, graph: null, error: new Error("x") };
+    render(<App />);
+    expect(screen.getByRole("alert")).toHaveTextContent("ACP is not answering.");
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  });
+});
+
+describe("keyboard and palette", () => {
+  it("opens the palette with Ctrl+K and lists recent steps, actions and views", async () => {
     const user = userEvent.setup();
     render(<App />);
     await user.keyboard("{Control>}k{/Control}");
-    expect(screen.getByRole("dialog")).toBeVisible();
-    await user.keyboard("{ArrowDown}{Enter}");
-    await waitFor(() => {
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    });
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Recent steps")).toBeInTheDocument();
+    expect(within(dialog).getByText("Go to Pipeline")).toBeInTheDocument();
+  });
+
+  it("goes to a view with g then p", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.keyboard("gp");
     expect(window.location.hash).toBe("#/pipeline");
-    const main = screen.getByRole("main");
-    expect(
-      within(main).getByRole("heading", { name: PIPELINE_HEADING }),
-    ).toBeVisible();
+    expect(await screen.findByRole("application", { name: /Run map/ })).toBeInTheDocument();
+  });
+
+  it("lists shortcuts with ?", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.keyboard("?");
+    expect(await screen.findByText("Keyboard shortcuts")).toBeInTheDocument();
+  });
+
+  it("remembers the sidebar and view choices", async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<App />);
+    await user.click(screen.getByRole("tab", { name: /Running/ }));
+    unmount();
+    render(<App />);
+    expect(screen.getByRole("tab", { name: /Running/ })).toHaveAttribute("aria-selected", "true");
   });
 });
 
-describe("navigation", () => {
-  beforeEach(() => {
-    clearThemeStorage();
-    resetDocumentAttrs();
-    window.location.hash = "#/overview";
-  });
-
-  it("marks the active nav item with aria-current", () => {
+describe("notifications", () => {
+  it("is on by default and can be switched off and remembered", async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<App />);
+    const btn = screen.getByRole("button", { name: /Notify: on/ });
+    await user.click(btn);
+    expect(screen.getByRole("button", { name: /Notify: off/ })).toBeInTheDocument();
+    unmount();
     render(<App />);
-    const overview = screen.getByRole("button", { name: /^overview$/i });
-    expect(overview).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: /Notify: off/ })).toBeInTheDocument();
+  });
+});
+
+describe("run map keyboard", () => {
+  it("moves from a step to one that waits on it with the arrow keys", async () => {
+    const user = userEvent.setup();
     window.location.hash = "#/pipeline";
-    window.dispatchEvent(new HashChangeEvent("hashchange"));
-  });
-
-  it("updates aria-current when route changes", async () => {
     render(<App />);
-    const pipeline = screen.getByRole("button", { name: /^pipeline$/i });
-    await userEvent.setup().click(pipeline);
-    await waitFor(() => {
-      expect(pipeline).toHaveAttribute("aria-current", "page");
-    });
+    const from = await screen.findByRole("button", { name: /^pricing-config, Needs you/ });
+    from.focus();
+    await user.keyboard("{ArrowRight}");
+    await new Promise((r) => setTimeout(r, 20));
+    expect(document.activeElement?.getAttribute("data-node")).toBe("grok-session-usage");
   });
 });
 
-describe("security surface", () => {
-  it("renders no inline script or external URL in the document", () => {
+describe("focus and sorting", () => {
+  it("returns focus to the row that opened the inspector when it closes", async () => {
+    const user = userEvent.setup();
     render(<App />);
-    const all = document.querySelectorAll("*");
-    for (const el of all) {
-      for (const attr of el.attributes) {
-        expect(attr.name).not.toBe("onclick");
-        if (attr.name === "src" || attr.name === "href") {
-          const val = attr.value;
-          if (val.startsWith("#") || val === "" || val.startsWith("javascript:")) {
-            continue;
-          }
-          expect(val).not.toMatch(/^https?:\/\//);
-        }
-      }
-    }
-    expect(document.querySelectorAll("script").length).toBe(0);
+    const row = screen.getByRole("button", { name: /^cost-column, Blocked/ });
+    await user.click(row);
+    await user.keyboard("{Escape}");
+    await new Promise((r) => setTimeout(r, 20));
+    expect(document.activeElement).toBe(row);
+  });
+
+  it("sorts the ledger by start time even when most steps have none", async () => {
+    const user = userEvent.setup();
+    window.location.hash = "#/ledger";
+    render(<App />);
+    await user.click(screen.getByRole("button", { name: "Started" }));
+    const ids = screen.getAllByRole("row").slice(1).map((r) => r.querySelector("td")?.textContent ?? "");
+    expect(ids).toEqual([...ids].sort((a, b) => a.localeCompare(b)));
   });
 });
 
-describe("App shell", () => {
-  beforeEach(() => {
-    clearThemeStorage();
-    resetDocumentAttrs();
-    window.location.hash = "#/overview";
+describe("other views", () => {
+  it("lists every step in the ledger and says what happened", () => {
+    window.location.hash = "#/ledger";
+    render(<App />);
+    expect(screen.getByRole("table")).toBeInTheDocument();
+    expect(screen.getByText("What happened")).toBeInTheDocument();
   });
 
-  it("exposes landmarks and skip link to main", () => {
+  it("shows quota in usage and says cost is not reported", () => {
+    window.location.hash = "#/usage";
     render(<App />);
-    expect(screen.getByRole("navigation")).toBeInTheDocument();
-    expect(screen.getByRole("banner")).toBeInTheDocument();
-    expect(screen.getByRole("main")).toBeInTheDocument();
-    const skip = screen.getByRole("link", { name: /skip to main/i });
-    expect(skip).toHaveAttribute("href", "#main-content");
-  });
-
-  it("keeps shadcn Button working", () => {
-    render(<App />);
-    expect(screen.getByRole("button", { name: /continue/i })).toBeInTheDocument();
+    expect(screen.getAllByText(/76%/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Cost is not shown/)).toBeInTheDocument();
   });
 });

@@ -1,0 +1,260 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { type StepAction, actionsFor } from "@/lib/domain/actions";
+import { buildSteps, countByState, type Step } from "@/lib/domain/steps";
+import { type Group, type ViewState, layoutView, pinLayout, DEFAULT_VIEW } from "@/lib/domain/view";
+import { loadPrefs, parseRoute, savePrefs, type Prefs, type Route } from "@/lib/prefs";
+import { useDashboardStore, getDashboardStore, type DashboardSnapshot } from "@/lib/store/dashboard-store";
+import { useTheme } from "@/lib/theme/ThemeProvider";
+import { attentionIds, newAttention, notificationText } from "@/lib/notify";
+import { STALE_AFTER_MS } from "./constants";
+
+export type Toast = { id: number; message: string; tone: "info" | "warn" };
+export type Pending = { step: Step; action: StepAction } | null;
+
+export type Health = "loading" | "live" | "stale" | "disconnected" | "error";
+
+export type AppValue = {
+  snapshot: DashboardSnapshot;
+  steps: Step[];
+  now: number;
+  health: Health;
+  lastDataAt: number | null;
+  lostAt: number | null;
+  counts: ReturnType<typeof countByState>;
+  route: Route;
+  go: (route: Route) => void;
+  view: ViewState;
+  setView: (patch: Partial<ViewState>) => void;
+  clearView: () => void;
+  groups: Group[];
+  visibleIds: string[];
+  folded: string[];
+  toggleFold: (key: string) => void;
+  pinList: (on: boolean) => void;
+  selectedId: string | null;
+  selected: Step | null;
+  select: (id: string | null) => void;
+  notify: boolean;
+  setNotify: (on: boolean) => void;
+  sidebarCollapsed: boolean;
+  toggleSidebar: () => void;
+  drawerOpen: boolean;
+  setDrawerOpen: (open: boolean) => void;
+  paletteOpen: boolean;
+  setPaletteOpen: (open: boolean) => void;
+  shortcutsOpen: boolean;
+  setShortcutsOpen: (open: boolean) => void;
+  toasts: Toast[];
+  toast: (message: string, tone?: Toast["tone"]) => void;
+  dismissToast: (id: number) => void;
+  pending: Pending;
+  ask: (step: Step, action: StepAction) => void;
+  closePending: () => void;
+  actionsFor: typeof actionsFor;
+};
+
+const Ctx = createContext<AppValue | null>(null);
+
+export function useApp(): AppValue {
+  const v = useContext(Ctx);
+  if (!v) throw new Error("useApp outside AppProvider");
+  return v;
+}
+
+function useNow(everyMs: number): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), everyMs);
+    return () => window.clearInterval(id);
+  }, [everyMs]);
+  return now;
+}
+
+function isTyping(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
+}
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const snapshot = useDashboardStore();
+  const { mode, setMode } = useTheme();
+  const now = useNow(5000);
+  const [prefs, setPrefs] = useState<Prefs>(() => loadPrefs());
+  const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [pending, setPending] = useState<Pending>(null);
+  const [pinned, setPinned] = useState<Group[] | null>(null);
+  const toastId = useRef(0);
+  const lastData = useRef<{ at: number | null; ref: unknown }>({ at: null, ref: null });
+  const lost = useRef<number | null>(null);
+  const graphSeen = useRef<{ at: number; ref: unknown }>({ at: Date.now(), ref: null });
+  const opener = useRef<HTMLElement | null>(null);
+  const gPending = useRef(0);
+
+  useEffect(() => {
+    getDashboardStore().start();
+    return () => getDashboardStore().stop();
+  }, []);
+
+  useEffect(() => savePrefs(prefs), [prefs]);
+
+  useEffect(() => {
+    const onHash = () => setRoute(parseRoute(window.location.hash));
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  if (snapshot.state !== lastData.current.ref) lastData.current = { at: Date.now(), ref: snapshot.state };
+  const lastDataAt = snapshot.state ? lastData.current.at : null;
+
+  if (snapshot.graph !== graphSeen.current.ref) graphSeen.current = { at: Date.now(), ref: snapshot.graph };
+
+  const connected = snapshot.connection.kind === "live" && snapshot.error === null;
+  if (!connected && snapshot.state && lost.current === null) lost.current = Date.now();
+  if (connected) lost.current = null;
+
+  let health: Health = "live";
+  if (!snapshot.state) health = snapshot.error ? "error" : "loading";
+  else if (!connected) health = "disconnected";
+  else if (lastDataAt !== null && now - lastDataAt > STALE_AFTER_MS) health = "stale";
+
+  const steps = useMemo(
+    () => buildSteps(snapshot.state, snapshot.graph, snapshot.events, now, graphSeen.current.at),
+    [snapshot.state, snapshot.graph, snapshot.events, now],
+  );
+  const counts = useMemo(() => countByState(steps), [steps]);
+  const view = prefs.view;
+  const fresh = useMemo(() => layoutView(steps, view), [steps, view]);
+  const groups = useMemo(() => pinLayout(pinned, fresh), [pinned, fresh]);
+  const visibleIds = useMemo(
+    () => groups.filter((g) => !prefs.foldedGroups.includes(g.key)).flatMap((g) => g.steps.map((s) => s.id)),
+    [groups, prefs.foldedGroups],
+  );
+  const selected = steps.find((s) => s.id === selectedId) ?? null;
+
+  const select = useCallback((id: string | null) => {
+    setSelectedId((prev) => {
+      if (prev === null && id !== null) opener.current = document.activeElement as HTMLElement | null;
+      if (prev !== null && id === null) {
+        const el = opener.current;
+        opener.current = null;
+        window.setTimeout(() => {
+          if (el && el.isConnected) el.focus();
+          else document.getElementById("main")?.focus();
+        }, 0);
+      }
+      return id;
+    });
+  }, []);
+
+  const go = useCallback((next: Route) => {
+    window.location.hash = `#/${next}`;
+    setRoute(next);
+    setDrawerOpen(false);
+  }, []);
+  const setView = useCallback((patch: Partial<ViewState>) => setPrefs((p) => ({ ...p, view: { ...p.view, ...patch } })), []);
+  const clearView = useCallback(() => setPrefs((p) => ({ ...p, view: { ...DEFAULT_VIEW } })), []);
+  const toggleFold = useCallback(
+    (key: string) =>
+      setPrefs((p) => ({ ...p, foldedGroups: p.foldedGroups.includes(key) ? p.foldedGroups.filter((k) => k !== key) : [...p.foldedGroups, key] })),
+    [],
+  );
+  const toggleSidebar = useCallback(() => setPrefs((p) => ({ ...p, sidebarCollapsed: !p.sidebarCollapsed })), []);
+  const pinList = useCallback((on: boolean) => setPinned(on ? fresh : null), [fresh]);
+  const toast = useCallback((message: string, tone: Toast["tone"] = "info") => {
+    const id = ++toastId.current;
+    setToasts((t) => [...t.slice(-3), { id, message, tone }]);
+    window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 6000);
+  }, []);
+  const dismissToast = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
+
+  const ref = useRef({ visibleIds, selectedId, mode });
+  ref.current = { visibleIds, selectedId, mode };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen(true);
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
+      if (document.querySelector('[role="dialog"],[role="alertdialog"],[role="menu"]')) return;
+      const k = e.key;
+      if (gPending.current && Date.now() - gPending.current < 1200) {
+        gPending.current = 0;
+        const map: Record<string, Route> = { i: "inbox", p: "pipeline", l: "ledger", u: "usage" };
+        const target = map[k];
+        if (target) {
+          e.preventDefault();
+          go(target);
+          return;
+        }
+      }
+      if (k === "/") { e.preventDefault(); setPaletteOpen(true); }
+      else if (k === "?") { e.preventDefault(); setShortcutsOpen(true); }
+      else if (k === "[") toggleSidebar();
+      else if (k === "t") setMode(ref.current.mode === "dark" ? "light" : "dark");
+      else if (k === "g") gPending.current = Date.now();
+      else if (k === "Escape") { select(null); setDrawerOpen(false); }
+      else if (k === "j" || k === "k") {
+        const ids = ref.current.visibleIds;
+        if (ids.length === 0) return;
+        const i = ids.indexOf(ref.current.selectedId ?? "");
+        const next = k === "j" ? Math.min(ids.length - 1, i + 1) : Math.max(0, i === -1 ? 0 : i - 1);
+        select(ids[next] ?? null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [go, select, setMode, toggleSidebar]);
+
+  const seenAttention = useRef<string[] | null>(null);
+  useEffect(() => {
+    if (!snapshot.state) return;
+    const fresh = newAttention(seenAttention.current, steps);
+    seenAttention.current = attentionIds(steps);
+    if (!prefs.notify || fresh.length === 0 || typeof Notification === "undefined" || Notification.permission !== "granted") return;
+    for (const step of fresh.slice(0, 3)) {
+      const { title, body } = notificationText(step);
+      new Notification(title, { body, tag: `acp-${step.id}-${step.state}` });
+    }
+  }, [steps, snapshot.state, prefs.notify]);
+
+  const setNotify = useCallback(
+    (on: boolean) => {
+      setPrefs((p) => ({ ...p, notify: on }));
+      if (!on) return;
+      if (typeof Notification === "undefined") {
+        toast("This browser cannot show notifications.", "warn");
+        return;
+      }
+      if (Notification.permission === "default") {
+        void Notification.requestPermission().then((r) => {
+          if (r !== "granted") toast("Notifications are blocked. Allow them in the browser's site settings.", "warn");
+        });
+      } else if (Notification.permission === "denied") {
+        toast("Notifications are blocked. Allow them in the browser's site settings.", "warn");
+      }
+    },
+    [toast],
+  );
+
+  useEffect(() => {
+    const need = counts.needs + counts.blocked;
+    document.title = need > 0 ? `(${need}) ACP` : "ACP";
+  }, [counts.needs, counts.blocked]);
+
+  const value: AppValue = {
+    snapshot, steps, now, health, lastDataAt, lostAt: lost.current, counts, route, go, view, setView, clearView, groups, visibleIds,
+    folded: prefs.foldedGroups, toggleFold, pinList, selectedId, selected, select,
+    notify: prefs.notify, setNotify, sidebarCollapsed: prefs.sidebarCollapsed, toggleSidebar, drawerOpen, setDrawerOpen, paletteOpen, setPaletteOpen,
+    shortcutsOpen, setShortcutsOpen, toasts, toast, dismissToast, pending,
+    ask: (step, action) => setPending({ step, action }), closePending: () => setPending(null), actionsFor,
+  };
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
