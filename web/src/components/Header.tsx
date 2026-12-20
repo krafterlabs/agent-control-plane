@@ -1,4 +1,6 @@
 import { useApp } from "@/app/AppContext";
+import { Icon } from "@/components/icons";
+import { Logo } from "@/components/Logo";
 import { clock } from "@/lib/format";
 import type { Route } from "@/lib/prefs";
 
@@ -16,21 +18,25 @@ export function statusSentence(needs: number, blocked: number, running: number, 
 export function Header({ showMenu }: { showMenu: boolean }) {
   const app = useApp();
   const sentence = statusSentence(app.counts.needs, app.counts.blocked, app.counts.running, app.steps.length);
+  const mac = /Mac|iPhone/.test(navigator.platform);
   return (
     <>
-      <header className="header">
+      <header className="topbar">
         {showMenu ? (
-          <button type="button" className="btn icon" aria-label="Open menu" onClick={() => app.setDrawerOpen(true)}>☰</button>
+          <button type="button" className="btn icon quiet" aria-label="Open menu" onClick={() => app.setDrawerOpen(true)}><Icon name="menu" /></button>
         ) : null}
-        <h1>{TITLES[app.route]}</h1>
-        <p className="status-sentence" role="status" aria-live="polite">{app.snapshot.state ? sentence : ""}</p>
-        <button type="button" className="btn" onClick={() => app.setPaletteOpen(true)} aria-label="Open command palette">
-          <span>Jump to…</span> <span className="kbd">{/Mac|iPhone/.test(navigator.platform) ? "⌘K" : "Ctrl K"}</span>
+        {showMenu ? <Logo /> : null}
+        <div className="crumb">
+          <h1>{TITLES[app.route]}</h1>
+          <p className="status-sentence" role="status" aria-live="polite">{app.snapshot.state ? sentence : ""}</p>
+        </div>
+        <button type="button" className="pal-btn" onClick={() => app.setPaletteOpen(true)} aria-label="Open command palette" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K">
+          <span>Search or run a command…</span><kbd className="kbd">{mac ? "⌘K" : "Ctrl K"}</kbd>
         </button>
       </header>
       {app.health === "disconnected" ? (
         <div className="banner" role="alert">
-          <span className="g d" aria-hidden="true">✕</span>
+          <Icon name="warn" className="d" />
           <span>Lost connection to ACP{app.lostAt ? ` at ${clock(app.lostAt)}` : ""}. Retrying. Data below is stale and actions are off.</span>
         </div>
       ) : null}

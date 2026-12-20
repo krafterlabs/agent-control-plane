@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Step } from "@/lib/domain/steps";
-import { CARD_MIN_W, edgePath, layoutRunMap, MAX_CARD_W, PAD, PX_PER_MINUTE } from "./layout";
+import { CARD_MIN_W, edgePath, layoutRunMap, linkPath, MAX_CARD_W, PAD, PX_PER_MINUTE, TARGET_W } from "./layout";
 
 const MIN = 60_000;
 const NOW = 100 * MIN;
@@ -76,9 +76,41 @@ describe("layoutRunMap", () => {
     expect(l.edges[0]).toMatchObject({ from: "a", to: "q", dashed: true });
   });
 
-  it("caps the width of a step that has run for days so Fit can still show the run", () => {
+  it("compresses the time axis for a step that has run for days so Fit can still show the run", () => {
     const l = layoutRunMap([step({ id: "a", state: "running", startedAt: NOW - 3 * 24 * 60 * MIN })], NOW);
-    expect(l.nodes[0]?.w).toBe(MAX_CARD_W);
+    expect(l.nodes[0]?.w).toBeLessThanOrEqual(Math.min(MAX_CARD_W, TARGET_W));
+    expect(l.width).toBeLessThanOrEqual(TARGET_W + 2 * PAD);
+  });
+
+  it("keeps a run that spans two days readable: both ends fit and the foot bar shows the true duration", () => {
+    const start = NOW - 55 * 60 * MIN;
+    const l = layoutRunMap(
+      [step({ id: "old", startedAt: start, endedAt: start + 5 * MIN }), step({ id: "new", state: "running", startedAt: NOW - 10 * MIN })],
+      NOW,
+    );
+    expect(l.pxPerMinute).toBeLessThan(PX_PER_MINUTE);
+    expect(l.width).toBeLessThanOrEqual(TARGET_W + CARD_MIN_W + 2 * PAD);
+    const old = l.nodes.find((n) => n.id === "old")!;
+    expect(old.w).toBe(CARD_MIN_W);
+    expect(old.durW).toBeLessThan(old.w);
+  });
+
+  it("fits the time axis to the width it is given", () => {
+    const start = NOW - 55 * 60 * MIN;
+    const l = layoutRunMap([step({ id: "a", startedAt: start, endedAt: start + MIN }), step({ id: "b", state: "running", startedAt: NOW - MIN })], NOW, 1000);
+    expect(l.nowX).toBeCloseTo(PAD + 1000, 0);
+  });
+
+  it("draws a link to a step that started before its dependency ended as a vertical connector, never a loop", () => {
+    const d = linkPath({ x: 0, y: 0, w: 400, h: 50 }, { x: 100, y: 100, w: 200, h: 50 });
+    const xs = [...d.matchAll(/(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g)].map((m) => Number(m[1]));
+    expect(new Set(xs).size).toBe(1);
+    expect(xs[0]).toBeGreaterThanOrEqual(100);
+    expect(xs[0]).toBeLessThanOrEqual(400);
+  });
+
+  it("keeps the full 24 px per minute for a short run", () => {
+    expect(layoutRunMap([step({ id: "a", startedAt: 10 * MIN, endedAt: 30 * MIN })], NOW).pxPerMinute).toBe(PX_PER_MINUTE);
   });
 
   it("survives a dependency cycle", () => {

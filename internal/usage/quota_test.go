@@ -1,6 +1,7 @@
 package usage
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -108,6 +109,69 @@ func TestCodexQuotaPicksTheNewestFileByModTime(t *testing.T) {
 	write("2026/12/16/rollout-newer.jsonl", "20", now)
 	if got := CodexQuota(dir); len(got) != 1 || got[0].Percent != 20 {
 		t.Fatalf("%+v", got)
+	}
+}
+
+func claudeUsageOutput(text string) []byte {
+	b, _ := json.Marshal(map[string]any{"is_error": false, "total_cost_usd": 0, "result": text})
+	return b
+}
+
+func TestClaudeUsageQuotaReadsTheUsageCommandOutput(t *testing.T) {
+	ist := time.FixedZone("IST", 5*3600+1800)
+	now := time.Date(2026, 12, 21, 1, 30, 0, 0, ist)
+	text := "You are currently using your subscription to power your Claude Code usage\n\n" +
+		"Current session: 39% used · resets Dec 21 at 2am (Asia/Calcutta)\n" +
+		"Current week (all models): 67% used · resets Dec 22 at 5:30pm (Asia/Calcutta)\n" +
+		"Current week (Fable): 0% used · resets Dec 22 at 5:30pm (Asia/Calcutta)\n\n" +
+		"What's contributing to your usage?\n  70%  Start fresh when you switch tasks\n"
+	got := ClaudeUsageQuota(claudeUsageOutput(text), now)
+	want := []types.UsageQuota{
+		quota("five_hour", 39, now, time.Date(2026, 12, 20, 20, 30, 0, 0, time.UTC)),
+		quota("seven_day", 67, now, time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)),
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %+v\nwant %+v", got, want)
+	}
+}
+
+func TestClaudeUsageQuotaResetTimes(t *testing.T) {
+	ist := time.FixedZone("IST", 5*3600+1800)
+	for name, tc := range map[string]struct {
+		now  time.Time
+		line string
+		want time.Time
+	}{
+		"next year":       {time.Date(2026, 12, 31, 10, 0, 0, 0, ist), "Current week (all models): 5% used · resets Jan 2 at 9am (Asia/Calcutta)", time.Date(2027, 1, 2, 3, 30, 0, 0, time.UTC)},
+		"time only":       {time.Date(2026, 12, 21, 10, 0, 0, 0, ist), "Current week (all models): 5% used · resets 2:15pm (Asia/Calcutta)", time.Date(2026, 12, 21, 8, 45, 0, 0, time.UTC)},
+		"time only, wrap": {time.Date(2026, 12, 21, 23, 0, 0, 0, ist), "Current week (all models): 5% used · resets 1am (Asia/Calcutta)", time.Date(2026, 12, 21, 19, 30, 0, 0, time.UTC)},
+	} {
+		got := ClaudeUsageQuota(claudeUsageOutput(tc.line), tc.now)
+		if len(got) != 1 || !got[0].Resets.Equal(tc.want) {
+			t.Errorf("%s: got %+v want resets %v", name, got, tc.want)
+		}
+	}
+}
+
+func TestClaudeUsageQuotaGivesNothingForOtherOutput(t *testing.T) {
+	now := time.Date(2026, 12, 21, 1, 30, 0, 0, time.UTC)
+	for name, body := range map[string][]byte{
+		"not json":   []byte("Unknown command: /usage"),
+		"error":      []byte(`{"is_error":true,"result":"Current week (all models): 5% used · resets 1am (UTC)"}`),
+		"api key":    claudeUsageOutput("You are using an API key; usage limits do not apply"),
+		"bad reset":  claudeUsageOutput("Current week (all models): 5% used · resets someday (Mars/Base)"),
+		"no percent": claudeUsageOutput("Current week (all models): lots used"),
+	} {
+		got := ClaudeUsageQuota(body, now)
+		if name == "bad reset" {
+			if len(got) != 1 || got[0].Percent != 5 || !got[0].Resets.IsZero() {
+				t.Errorf("%s: want the percent without a reset, got %+v", name, got)
+			}
+			continue
+		}
+		if got != nil {
+			t.Errorf("%s: want no reading, got %+v", name, got)
+		}
 	}
 }
 

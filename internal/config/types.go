@@ -40,6 +40,7 @@ type Dashboard struct {
 type Ruleset struct {
 	Version       int                            `mapstructure:"version"`
 	RetentionDays int                            `mapstructure:"retention_days"`
+	KeepAwake     string                         `mapstructure:"keep_awake"`
 	Dashboard     Dashboard                      `mapstructure:"dashboard"`
 	Scoring       Scoring                        `mapstructure:"scoring"`
 	Providers     map[string]Provider            `mapstructure:"providers"`

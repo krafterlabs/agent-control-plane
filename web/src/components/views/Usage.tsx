@@ -1,4 +1,5 @@
 import { useApp } from "@/app/AppContext";
+import { RefreshQuotaButton } from "@/components/ui/RefreshQuotaButton";
 import { Gate } from "@/components/views/Gate";
 import { Meter, QuotaTile } from "@/components/views/Strip";
 import { ProviderMark, StateGlyph } from "@/components/glyphs";
@@ -23,7 +24,7 @@ export function UsageView() {
               {quota.map((q) => q.fiveHour === null ? null : <Meter key={q.provider} label={q.provider} glyph={providerGlyph(providerFamily(q.provider), families)} percent={q.fiveHour} ceiling={null} pool="five-hour" />)}
             </div>
           ) : <p className="muted" style={{ margin: 0 }}>No five-hour usage recorded.</p>}
-          {quota.length > 0 ? <div className="foot-note">Recorded {ago(Math.max(...quota.map((q) => Date.parse(q.recordedAt))), app.now)}</div> : null}
+          {quota.length > 0 ? <div className="foot-note flex items-center justify-between gap-2"><span>Recorded {ago(Math.max(...quota.map((q) => Date.parse(q.recordedAt))), app.now)}</span><RefreshQuotaButton /></div> : null}
         </section>
       </div>
       <h2 className="sect">Queue</h2>

@@ -7,7 +7,9 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -120,6 +122,27 @@ func GrokQuota(output []byte, now time.Time) []types.UsageQuota {
 	return []types.UsageQuota{{Pool: constants.QUOTA_POOL_SEVEN_DAY, Percent: usedPercent(*doc.UsedPercent), At: now.UTC(), Resets: resets.UTC()}}
 }
 
+func ClaudeUsageQuota(output []byte, now time.Time) []types.UsageQuota {
+	var doc struct {
+		IsError bool   `json:"is_error"`
+		Result  string `json:"result"`
+	}
+	if json.Unmarshal(output, &doc) != nil || doc.IsError {
+		return nil
+	}
+	line := regexp.MustCompile(constants.QUOTA_CLAUDE_USAGE_LINE)
+	var got []types.UsageQuota
+	for _, text := range strings.Split(doc.Result, "\n") {
+		m := line.FindStringSubmatch(strings.TrimSpace(text))
+		if m == nil {
+			continue
+		}
+		pct, _ := strconv.Atoi(m[2])
+		got = append(got, types.UsageQuota{Pool: constants.QUOTA_CLAUDE_USAGE_POOLS[m[1]], Percent: usedPercent(float64(pct)), At: now.UTC(), Resets: claudeResetTime(m[3], m[4], now)})
+	}
+	return got
+}
+
 func usedPercent(v float64) int {
 	return int(math.Ceil(min(max(v, 0), 100) - 1e-9))
 }
@@ -179,4 +202,31 @@ func codexLineQuota(line []byte) []types.UsageQuota {
 		out = append(out, types.UsageQuota{Pool: pools[w.Minutes], Percent: usedPercent(*w.Used), At: ev.At.UTC(), Resets: resets.UTC()})
 	}
 	return out
+}
+
+func claudeResetTime(when, zone string, now time.Time) time.Time {
+	loc, err := time.LoadLocation(zone)
+	if when == "" || err != nil {
+		return time.Time{}
+	}
+	local := now.In(loc)
+	for _, layout := range constants.QUOTA_CLAUDE_RESET_DATED {
+		if t, err := time.ParseInLocation(layout, when, loc); err == nil {
+			at := time.Date(local.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), 0, 0, loc)
+			if at.Before(now.Add(-24 * time.Hour)) {
+				at = at.AddDate(1, 0, 0)
+			}
+			return at.UTC()
+		}
+	}
+	for _, layout := range constants.QUOTA_CLAUDE_RESET_TIME {
+		if t, err := time.ParseInLocation(layout, when, loc); err == nil {
+			at := time.Date(local.Year(), local.Month(), local.Day(), t.Hour(), t.Minute(), 0, 0, loc)
+			if !at.After(now) {
+				at = at.AddDate(0, 0, 1)
+			}
+			return at.UTC()
+		}
+	}
+	return time.Time{}
 }

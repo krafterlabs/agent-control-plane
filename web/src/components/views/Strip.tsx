@@ -2,7 +2,7 @@ import { useApp } from "@/app/AppContext";
 import { STALE_AFTER_MS } from "@/app/constants";
 import { providerGlyph } from "@/lib/domain/providers";
 import { LEVEL_WORD, quotaByProvider, quotaLevel, type QuotaLevel } from "@/lib/domain/quota";
-import { providerFamily } from "@/lib/domain/steps";
+import { pendingDeps, providerFamily } from "@/lib/domain/steps";
 import { ago } from "@/lib/format";
 
 export function Meter({ label, glyph, percent, ceiling, pool = "weekly" }: { label: string; glyph: string; percent: number; ceiling: number | null; pool?: string }) {
@@ -26,13 +26,13 @@ export function QuotaTile({ wide = true }: { wide?: boolean }) {
   const stale = app.lastDataAt !== null && app.now - app.lastDataAt > STALE_AFTER_MS;
   return (
     <section className={`tile${wide ? " wide" : ""}`} aria-labelledby="t-quota">
-      <h2 id="t-quota">Weekly quota</h2>
+      <h2 id="t-quota"><span>Weekly quota</span>{rows.some((r) => r.ceiling !== null) ? <span className="cap">the mark is the ceiling</span> : null}</h2>
       {rows.length === 0 ? <p className="muted" style={{ margin: 0 }}>ACP has not recorded any provider quota yet.</p> : (
         <div className="meters">
           {rows.map((r) => r.weekly === null ? null : <Meter key={r.provider} label={r.provider} glyph={providerGlyph(providerFamily(r.provider), families)} percent={r.weekly} ceiling={r.ceiling} />)}
         </div>
       )}
-      <div className={`foot-note${stale ? " stale" : ""}`}>{stale && app.lastDataAt ? `▲ Updated ${ago(app.lastDataAt, app.now)}` : (rows.some((r) => r.ceiling !== null) ? "The line on a bar is that provider's ceiling." : "No ceiling is configured, so the warning starts at 70%.")}</div>
+      <div className={`foot-note${stale ? " stale" : ""}`}>{stale && app.lastDataAt ? `▲ Updated ${ago(app.lastDataAt, app.now)}` : (rows.some((r) => r.ceiling !== null) ? "" : "No ceiling is configured, so the warning starts at 70%.")}</div>
     </section>
   );
 }
@@ -42,9 +42,21 @@ export function QueueTile() {
   const q = app.steps.filter((s) => s.state === "queued");
   return (
     <section className="tile" aria-labelledby="t-queue">
-      <h2 id="t-queue">Queue</h2>
-      <div className="big">{q.length}</div>
-      <div className="foot-note">{q.length === 0 ? "Nothing is waiting." : `${q.filter((s) => s.deps.length > 0).length} wait on another step.`}</div>
+      <h2 id="t-queue"><span>Queue</span><span className="cap">{q.length} waiting</span></h2>
+      {q.length === 0 ? <p className="muted" style={{ margin: 0 }}>Nothing is waiting.</p> : (
+        <ul className="qlist">
+          {q.slice(0, 3).map((s) => {
+            const waits = pendingDeps(s, app.steps);
+            return (
+              <li key={s.id}>
+                <button type="button" className="btn quiet sm mono qid" onClick={() => app.select(s.id)}>{s.id}</button>
+                <span className="muted">{waits.length > 0 ? `starts when ${waits.join(", ")} ${waits.length === 1 ? "reports" : "report"}` : s.reason || "ready to launch"}</span>
+              </li>
+            );
+          })}
+          {q.length > 3 ? <li className="muted">and {q.length - 3} more in Usage</li> : null}
+        </ul>
+      )}
     </section>
   );
 }

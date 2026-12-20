@@ -69,7 +69,13 @@ Every design decision in one place, compressed. Each entry has a number, title, 
 | [0061](#0061-the-codecov-upload-is-removed-the-coverage-floor-stays) | The Codecov upload is removed; the coverage floor stays | Accepted |
 | [0062](#0062-for-claude-the-acp-driver-skill-comes-from-the-marketplace) | For Claude, the acp-driver skill comes from the marketplace | Accepted |
 | [0063](#0063-ci-is-two-jobs-with-no-merge-run-and-built-in-caching) | CI is two jobs, with no merge run and built-in caching | Accepted |
-| [0064](#0064-acp-dashboard---ensure-starts-the-dashboard-in-the-background) | `acp dashboard --ensure` starts the dashboard in the background | Accepted |
+| [0064](#0064-acp-dashboard---ensure-starts-the-dashboard-in-the-background) | `acp dashboard --ensure` starts the dashboard in the background | Accepted, amended by 0067 |
+| [0065](#0065-the-web-console-follows-the-graphite-and-indigo-design-pack-as-an-inbox-over-the-read-only-api) | The web console follows the Graphite and Indigo design pack, as an inbox over the read-only API | Accepted |
+| [0066](#0066-the-web-console-is-built-never-committed-supersedes-the-committed-webdist-of-adr-0059) | The web console is built, never committed | Accepted |
+| [0067](#0067-the-web-console-is-light-rem-units-plain-css-on-tokens-and-a-dashboard-that-follows-its-build) | The web console is light: rem units, plain CSS on tokens, and a dashboard that follows its build; setup and update are idempotent | Accepted |
+| [0068](#0068-the-tui-tests-are-frozen-and-skipped) | The TUI tests are frozen and skipped | Accepted |
+| [0069](#0069-workers-can-keep-the-computer-awake) | Workers can keep the computer awake | Accepted |
+| [0070](#0070-tailwind-shared-components-and-rem-only-lengths) | Tailwind, shared components and rem-only lengths | Accepted |
 
 ## 0001 Python core behind a backend adapter
 
@@ -589,7 +595,7 @@ Consequence: the binary is smaller by the plugin files. A user with the band fro
 
 ## 0059 The dashboard page becomes a React app built with Vite, shadcn/ui and React Flow
 
-Status: Accepted. Amends [0057](#0057-a-local-web-dashboard-on-port-6900-replaces-the-tui-the-cli-is-its-only-api): the page is no longer one hand-written file. The server, its security rules and the CLI-only API of 0057 do not change.
+Status: Accepted. Amends [0057](#0057-a-local-web-dashboard-on-port-6900-replaces-the-tui-the-cli-is-its-only-api): the page is no longer one hand-written file. The server, its security rules and the CLI-only API of 0057 do not change. Its Tailwind and shadcn/ui stack is replaced by 0067.
 
 Design reference: the interactive concept at https://claude.ai/artifact/N8kvqwmgXVNongtvGUhRPX (sample data only, no information from a real ledger). It is the visual target; where the build differs, the concept is updated or the difference is recorded here.
 
@@ -654,7 +660,7 @@ Decision: the dashboard writes `<state>/dashboard.json` (`pid`, `port`, `url`; 0
 
 Why: the button opened `http://localhost:6900` with no token and nothing started the server, so it showed a dead page until the user ran `acp dashboard` by hand. The token is per run, so only the process that started the server can know it; the state file is how a later command finds it.
 
-Consequence: the token is in a user-only file for as long as the dashboard runs, which is the same exposure as the process environment of a local user and no more. The dashboard is not stopped by `acp setup` or by the band; it stops with `kill PID` or when the machine restarts (a stale file is replaced on the next `--ensure`). `--ensure` never uses a shell; the executable is the running `acp`. Old `acp` versions have no `--ensure`; the band then falls back to opening the address and shows a hint.
+Consequence: the token is in a user-only file for as long as the dashboard runs, which is the same exposure as the process environment of a local user and no more. The band never stops the dashboard; since 0067 `acp setup -g` restarts it when it replaces the binary, and `--ensure` restarts one from another build. Otherwise it stops with `kill PID` or when the machine restarts (a stale file is replaced on the next `--ensure`). `--ensure` never uses a shell; the executable is the running `acp`. Old `acp` versions have no `--ensure`; the band then falls back to opening the address and shows a hint.
 
 ## 0065 The web console follows the Graphite and Indigo design pack, as an inbox over the read-only API
 
@@ -686,3 +692,57 @@ Limits, recorded as accepted:
 - `go test ./web` skips the bundle checks when `dist/index.html` is missing and fails when `CI` is set, so a CI run that forgot the build step cannot pass.
 - The offline `make setup DRY_RUN=1` check covers Go modules only; the npm packages come from the lock file and a prior `make web`.
 
+## 0067 The web console is light: rem units, plain CSS on tokens, and a dashboard that follows its build
+
+Status: Accepted. Amends [0059](#0059-the-dashboard-page-becomes-a-react-app-built-with-vite-shadcnui-and-react-flow) (the stack), [0064](#0064-acp-dashboard---ensure-starts-the-dashboard-in-the-background) (restart) and [0065](#0065-the-web-console-follows-the-graphite-and-indigo-design-pack-as-an-inbox-over-the-read-only-api) (layout).
+
+Decision:
+- Stack: React, Vite, TypeScript strict, Radix (dialog, dropdown menu) and cmdk, nothing more at run time. Tailwind, shadcn/ui's class layer (`cn`, clsx, tailwind-merge, `components.json`), icon packages and table libraries are not used. Styles are plain CSS in `web/src/styles/app.css` over the custom properties in `tokens.css`; icons are a few inline SVG paths in `components/icons.tsx`; the Ledger is a plain `<table>`. `tsconfig` sets `noUnusedLocals` and `noUnusedParameters`.
+- Units: lengths are `rem` (16 px root). `tokens.json` keeps the design pack's px values; `build-css.ts` writes them to `tokens.css` as rem (`toRem`), and a test fails on any px there. In `app.css` only 1 to 3 px hairlines stay px, and the one `@media (max-width: 899px)` that mirrors `BREAKPOINT_RAIL` in JS. Run map world coordinates (card size, time axis) are px, because they are SVG and transform units, not type.
+- Layout follows `preview.html`: the top bar holds the title, the status sentence and the palette button; one filter bar under it (Inbox, Pipeline, Ledger); the sidebar holds providers, the connection, Notify, Theme and Density. Quota alerts name the line crossed and link to Usage. The page dims after 30 s without data (the spec), not 45.
+- Run map: the time scale is `min(24 px per minute, canvas width / run length)`, so a run of many hours fits its canvas, and a link whose target starts left of its source is drawn as a vertical connector instead of a loop.
+- Setup and update are idempotent: running `acp setup -g` or `acp update` again changes nothing that is already current. Files ACP owns are rewritten in place (same path, compared by SHA-256). In `settings.json` and the other hook files ACP finds its own hooks by the program name `acp` followed by `hook`, whatever the path (`$HOME/.local/bin/acp`, an absolute path, `~`, bare `acp`), removes every copy, also from a group it shares with the user's commands, and writes one entry per event; every other key and hook is kept. After replacing the binary, `acp update` runs the new binary's `acp setup -g` when the home was installed by `setup -g`, so roles, skills, hooks and the dashboard follow the new version; if that fails it warns and the update stands.
+- Dashboard build: `dashboard.json` records `build` (version plus a hash of the embedded page). `--ensure` reuses a live dashboard only from the same build; otherwise it stops it (SIGTERM, 3 s) and starts the current binary. When the port is held by a process with no state file (a dashboard from before 0064), it fails and says how to stop it, never prints a dead URL. `acp setup -g` restarts a running dashboard on the installed binary when it replaced `~/.local/bin/acp` or the dashboard is from another build (for example after `install.sh` or `acp update`).
+
+Why: the owner asked for a light stack that is simple to read; the design pack already defines every token, so a utility framework added a second vocabulary and about 30 packages for no screen that needs it. rem lets the page follow the browser's font size. After `acp setup -g` the old dashboard kept serving the old page from memory, because `--ensure` reused any live server.
+
+Consequence: `web/dist` is about 140 KB gzip (JS 134, CSS 6). A new component copies an existing pattern in `app.css`, not a library. A dashboard started by an older `acp` is restarted once by hand (`kill PID`), then `--ensure` keeps it current. Restarting changes the token, so an open tab must be reopened through `--ensure` or the band.
+
+## 0068 The TUI tests are frozen and skipped
+
+Status: Accepted. Amends [0057](#0057-a-local-web-dashboard-on-port-6900-replaces-the-tui-the-cli-is-its-only-api).
+
+Decision: the TUI is frozen (0057), so its tests no longer run by default. `make test` and the `unit` and `race` stages of `scripts/verify.sh` test the packages listed by `make test-pkgs`, which leaves out `internal/tui`; the four terminal dashboard PTY tests in `cmd/acp` skip. Setting `ACP_TUI_TESTS=1` runs both again. The tests and their goldens stay in the repository unchanged.
+
+Why: `internal/tui` was the slowest package of the race stage (22 s of 53 s on a pull request) and the PTY tests ran three times in the nightly `cmd-race`, all for code that no longer changes.
+
+Consequence: the coverage floor is measured without `internal/tui`. A change to the TUI must be tested by hand with `ACP_TUI_TESTS=1 make test`, and plain `go test ./...` still runs the package. The TUI is deleted, not unfrozen, if it ever breaks.
+
+## 0069 Workers can keep the computer awake
+
+Status: Accepted (owner decision 2026-12-21: ask once and remember).
+
+Decision: `config.yml` has `keep_awake: ask | yes | no` (default `ask`). `acp setup -g` on a terminal asks once ("Keep the computer awake while acp workers run?", Enter means yes) and writes the answer; without a terminal or with `--json` it never asks. With `yes` the scheduler starts each worker under an inhibitor: `caffeinate -i --` on macOS, `systemd-inhibit --what=idle:sleep --who=acp --` on Linux, nothing elsewhere or when the tool is missing. The inhibitor is the worker's parent, so it lives exactly as long as the worker; nothing is tracked or left behind. `acp state --json` reports `power` (`on_battery`, `known`, `keep_awake`, `warn`, `detail`), `acp doctor` shows a "keep awake" line, `acp launch` prints one hint on stderr when on battery and `keep_awake` is not `yes`, and the web console shows a banner while steps run.
+
+Why: a sleeping laptop pauses tmux workers and a dead battery or shutdown ends them; the owner wanted ACP to offer to prevent it.
+
+Limits, recorded as accepted:
+- Sleep only pauses tmux sessions; they resume on wake, though an agent's network calls may fail in the gap. Shutdown and a dead battery still end them.
+- `caffeinate -i` stops idle sleep only: closing the lid on battery still sleeps a Mac. ACP never runs `sudo pmset`.
+- Battery state comes from `pmset -g batt` (macOS) and `/sys/class/power_supply` (Linux); elsewhere it is reported as unknown and never warns.
+- Session identity follows the process tree to the tmux pane, so a worker under an inhibitor is identified as before.
+
+## 0070 Tailwind, shared components and rem-only lengths
+
+Status: Accepted (2026-12-21). Changes the "no Tailwind" and px-exception parts of 0067.
+
+Context: the owner prefers Tailwind for writing React views, wants reusable components, and wants every length in rem.
+
+Decision:
+- Tailwind 4.3.5 (`tailwindcss`, `@tailwindcss/vite`, exact pins) imports only its theme and utilities layers, never preflight, so existing styles do not shift. `web/src/styles/tailwind.css` maps the design tokens to utility names (`text-muted`, `bg-raised`, `text-bad`, `text-sm`); the token spacing already matches Tailwind's 0.25rem scale. ACP's tokens are unlayered and win over Tailwind's layered defaults.
+- Shared components live in `web/src/components/ui` (`Button`, `StatePanel`, `RefreshQuotaButton`, `dialog`). Views use them for empty, error and action states. `app.css` moves to utilities gradually, a view at a time; no big-bang rewrite.
+- Every length in `web/src` is rem (hairlines 0.0625rem). `web/src/styles/rem-only.test.ts` fails on any `px` in CSS, TSX or JSON sources. Run-map geometry computed at run time in JavaScript is exempt.
+- Density: compact is 2rem rows with sm text, comfortable is 2.5rem rows with md text and labels (`--row-h`, `--text`, `--label`), checked by `density.test.ts`.
+- `npm --prefix web run dev` proxies `/api` to a running dashboard (`ACP_DASHBOARD_URL`, default `http://127.0.0.1:6900`) for hot reload; open `http://localhost:5173/?t=<token>`.
+
+Quota freshness (same change): the web page asks for a quota reading once a minute and from a Refresh button (`POST /api/quota`, which runs `acp quota --json`). Reading rules are unchanged: the agent's own file first, and a CLI call at most once per 10 minutes. For Claude, ACP now parses the `claude -p /usage` output (free, no tokens) instead of relying only on `~/.claude.json`. Accepted limit: that output is human text, so a format change drops back to the file reading.

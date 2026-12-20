@@ -122,7 +122,7 @@ Everything ACP owns lives in one directory, `~/.acp/` (or `$ACP_HOME`): `config.
 - Roles are enforced: only an orchestrator launches, closes, reworks or sends messages, a managed worker cannot enroll as orchestrator, and acceptance is owner-only.
 - The ledger and its `-wal` and `-shm` files are mode 0600.
 - Configuration is strict (unknown keys, wrong types and duplicates fail) and the environment never becomes configuration; `ACP_TICKET`, `ACP_ROLE`, `ACP_ATTEMPT` and `ACP_BRIEF_FILE` are set for workers only.
-- `acp setup -g` is the only way to write the real home; without `-g` or `--home`, `acp setup --apply` refuses. Writes are journaled and backed up, and rollback refuses on drift.
+- `acp setup -g` is the only way to write the real home; without `-g` or `--home`, `acp setup --apply` refuses. Writes are journaled and backed up, and rollback refuses on drift. Running it again is a no-op when nothing changed: owned files are replaced in place and ACP hooks are found by program name, so `settings.json` keeps one ACP entry per event (ADR 0067).
 - A vanished Running worker is Blocked, never auto-relaunched, and rework never frees the scope of a live (Running, Reported, Uncertain) process.
 
 ## Added in 0.4
@@ -133,7 +133,7 @@ Everything ACP owns lives in one directory, `~/.acp/` (or `$ACP_HOME`): `config.
 | config commands | `acp config path/show/validate/edit/init/set` and `acp roles`, strict validation and atomic 0600 writes |
 | `usage` | Read-only, opt-in usage collector for Claude (and Gemini, unverified); cached for a minute, shown in the Config view, not fed to quota severity (ADR 0033) |
 | `graph` | One pure model and renderers (text, Mermaid, DOT, JSON) for `acp graph` and the dashboard Graph view (ADR 0034) |
-| `update` | `acp update`: release check, SHA-256 verified download, atomic replace (ADR 0028) |
+| `update` | `acp update`: release check, SHA-256 verified download, atomic replace (ADR 0028); then the new binary runs `acp setup -g` when the home was installed by it (ADR 0067) |
 
 Still planned: a command registry in `cli` that also drives dispatch (ADR 0025; the help table already exists) and the stepwise migration of the remaining packages into the foundation layout (ADR 0024). The order and open items are in [TODO.md](TODO.md).
 
@@ -177,6 +177,8 @@ Built-in roles are orchestrator, implementer, writer, reviewer, explorer, resear
 | `ACP_BACKEND` | `fake` selects the in-memory terminal (tests); default is tmux |
 | `ACP_TMUX_SOCKET` | tmux socket name for isolated runs |
 | `ACP_INSTALL_HOME` | With `acp setup -g`, install into this scratch directory instead of the real home (used by tests and `make setup DRY_RUN=1`) |
+| (config) `keep_awake` | `ask`, `yes` or `no`: with `yes` each worker runs under `caffeinate -i` (macOS) or `systemd-inhibit` (Linux) so the computer does not idle-sleep while it works (ADR 0069) |
+| `ACP_TUI_TESTS` | Set to `1` to run the frozen TUI tests (`internal/tui` in `make test`, the PTY dashboard tests in `cmd/acp`; ADR 0068) |
 | `ACP_TICKET`, `ACP_ROLE`, `ACP_ATTEMPT`, `ACP_BRIEF_FILE` | Set for workers by the scheduler; never read as configuration |
 | `ACP_AGENT_SCAN` | Dashboard: `off` stops it listing agent processes that run without an ACP role |
 | `ACP_THEME`, `ACP_ASCII` | Dashboard: `light` or `dark` theme; `1` for ASCII borders and glyphs |
@@ -233,7 +235,7 @@ Status: the read-only version is built (`acp dashboard`: Agents, Queue, Events, 
 - `internal/cli/dashboard.go`: `acp dashboard [--port N] [--open] [--json]`. Prints the URL with the token. It is the only place that joins `dashserver` and `web`.
 - `internal/archtest` learns the two packages: backend packages never import `dashserver` or `web`; `dashserver` imports no backend package; `web` imports only `embed`.
 
-**Page stack (ADR 0059).** `web/src` is a Vite app (React, TypeScript, Tailwind v4, shadcn/ui, React Flow); `web/dist` is built output, git-ignored, produced by `make web` (ADR 0066) and embedded; a checkout without it still compiles and serves a "not built" page. The server serves `index.html` and `/assets/*` from it. Design reference: https://claude.ai/artifact/N8kvqwmgXVNongtvGUhRPX.
+**Page stack (ADR 0059).** `web/src` is a Vite app (React, TypeScript, Radix, cmdk, plain CSS over the tokens in rem; ADR 0065 and 0067); `web/dist` is built output, git-ignored, produced by `make web` (ADR 0066) and embedded; a checkout without it still compiles and serves a "not built" page. The server serves `index.html` and `/assets/*` from it. Design reference: https://claude.ai/artifact/N8kvqwmgXVNongtvGUhRPX.
 
 **Background start (ADR 0064).** A foreground `acp dashboard` writes `<state>/dashboard.json` (`pid`, `port`, `url` with the token; file 0600 in a 0700 folder) once it listens and removes it on exit. `acp dashboard --ensure` reads it: if the pid is alive and the page answers, it prints that URL and starts nothing; otherwise it starts the same executable detached (own session, no terminal, the worker environment names removed), waits up to 5 seconds for the file, and prints the URL. The Claude Code band's Dashboard button runs `acp dashboard --ensure --open`.
 
@@ -641,7 +643,7 @@ Print a human-readable control-plane summary, or a machine-readable JSON snapsho
 - `acp config [show|path|validate|init|set KEY VALUE|edit]`: manage `config.yml` with strict validation before atomic `0600` writes. `show --effective` prints the merged ruleset with real key names. `set` splits KEY on `.`, or on `::` when present (`models::gpt-5.1`), and rewrites the file without comments. `edit` keeps a rejected edit and prints its path.
 - `acp roles [list|path|add NAME|edit NAME]`: manage built-in and custom Markdown roles (`~/.acp/roles/`).
 - `acp graph [--mermaid | --dot | --json | --layers]`: render ticket dependency layers and edges; ticket text is stripped of control characters (ADR 0034).
-- `acp completion [--print] bash|zsh|fish`: on a terminal, install the completion script (ADR 0045); piped or with `--print`, print it.
+- `acp completion [--print] bash|zsh|fish`: on a terminal, install the completion script (ADR 0045); piped or with `--print`, print it. The scripts are thin: each Tab runs the hidden `acp __complete WORDS...`, which offers commands, the flags each command really declares (read from its flag set, so a new flag completes without editing a script), roles, ticket names from the ledger (read-only), subcommands and shells. The zsh script works from `fpath` and when sourced before or after `compinit`.
 - `acp update [--check] [--force] [--json]`: verify SHA-256 and atomically replace `acp` from GitHub Releases (backing up to `.acp.prev`). `ACP_UPDATE_LATEST_URL` and `ACP_UPDATE_BASE_URL` must be https or loopback http.
 
 ### `acp hook`

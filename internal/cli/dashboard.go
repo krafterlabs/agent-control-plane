@@ -98,7 +98,7 @@ func cmdDashboard(ctx context.Context, args []string, io IO) (int, error) {
 			boundPort = ta.Port
 		}
 		url := fmt.Sprintf("http://%s:%d/?t=%s", constants.DASHBOARD_WANT_HOST_PREFIX, boundPort, token)
-		_ = dashSaveState(statePath, types.DashboardState{PID: myPid, Port: boundPort, URL: url})
+		_ = dashSaveState(statePath, types.DashboardState{PID: myPid, Port: boundPort, URL: url, Build: dashCurrentBuild()})
 		if *asJSON {
 			printJSON(io, map[string]any{"url": url, "port": boundPort})
 		} else {

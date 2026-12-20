@@ -58,6 +58,7 @@ jobs:
               - '.github/workflows/**'
             web:
               - 'web/**'
+              - 'testdata/web/**'
               - 'Makefile'
               - '.github/workflows/ci.yml'
       - name: plan
@@ -89,6 +90,11 @@ jobs:
       - name: web-build
         if: steps.plan.outputs.code == 'true' || steps.plan.outputs.web == 'true' || steps.plan.outputs.release == 'true'
         run: make web
+      - name: web-tests
+        if: steps.plan.outputs.web == 'true'
+        run: |
+          npm --prefix web test
+          npm --prefix web audit --audit-level=high
       - name: tmux
         if: steps.plan.outputs.code == 'true'
         run: command -v tmux || { s=; [ "$(id -u)" = 0 ] || s=sudo; $s apt-get update -qq && $s apt-get install -y -qq tmux; }
@@ -112,11 +118,6 @@ jobs:
         run: sh scripts/verify.sh goreleaser-snapshot
       - if: steps.plan.outputs.release == 'true'
         uses: raven-actions/actionlint@v2
-      - name: web-tests
-        if: steps.plan.outputs.web == 'true'
-        run: |
-          make web-test
-          npm --prefix web audit --audit-level=high
 
   ci-ok:
     if: always()

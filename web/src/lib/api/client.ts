@@ -3,6 +3,7 @@ import { ApiParseError, ApiTokenRejectedError, ApiUnavailableError } from "./err
 
 export type ApiGetOptions = {
   token: string;
+  method?: "GET" | "POST";
   fetchImpl?: typeof fetch;
   signal?: AbortSignal;
 };
@@ -14,6 +15,7 @@ export async function apiGet(path: string, options: ApiGetOptions): Promise<unkn
   const signal = options.signal ?? controller.signal;
   try {
     const response = await fetchImpl(path, {
+      method: options.method ?? "GET",
       headers: {
         Accept: "application/json",
         [API_HEADER_TOKEN]: options.token,
@@ -23,11 +25,8 @@ export async function apiGet(path: string, options: ApiGetOptions): Promise<unkn
     if (response.status === 401 || response.status === 403) {
       throw new ApiTokenRejectedError();
     }
-    if (response.status >= 500) {
-      throw new ApiUnavailableError();
-    }
     if (!response.ok) {
-      throw new ApiUnavailableError();
+      throw new ApiUnavailableError(await serverError(response));
     }
     try {
       return await response.json();
@@ -37,4 +36,15 @@ export async function apiGet(path: string, options: ApiGetOptions): Promise<unkn
   } finally {
     clearTimeout(timeout);
   }
+}
+async function serverError(response: Response): Promise<string | undefined> {
+  try {
+    const body: unknown = await response.json();
+    if (typeof body === "object" && body !== null && typeof (body as { error?: unknown }).error === "string") {
+      return (body as { error: string }).error;
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
 }

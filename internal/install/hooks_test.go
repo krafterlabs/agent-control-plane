@@ -1,9 +1,11 @@
 package install
 
 import (
+	"bytes"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"acp/internal/constants"
@@ -50,6 +52,46 @@ func TestTurnHooksCannotBlockASessionEvenWithAnOldBinary(t *testing.T) {
 		out, err := c.CombinedOutput()
 		if err != nil {
 			t.Errorf("%s: an acp that exits 2 (blocking in Claude) leaked through: %v %s", ev, err, out)
+		}
+	}
+}
+
+func TestMergeHooksReplacesEveryFormOfAnACPHookInPlace(t *testing.T) {
+	want := map[string]string{"SubagentStart": installedHookPrefix + "claude subagent-start"}
+	cases := map[string]string{
+		"mixed group":    `{"hooks":{"SubagentStart":[{"hooks":[{"type":"command","command":"echo mine"},{"type":"command","command":"\"$HOME/.local/bin/acp\" hook claude subagent-start"}]}]}}`,
+		"absolute path":  `{"hooks":{"SubagentStart":[{"hooks":[{"type":"command","command":"/Users/someone/.local/bin/acp hook claude subagent-start"}]}]}}`,
+		"tilde path":     `{"hooks":{"SubagentStart":[{"hooks":[{"type":"command","command":"~/.local/bin/acp hook claude subagent-start"}]}]}}`,
+		"quoted path":    `{"hooks":{"SubagentStart":[{"hooks":[{"type":"command","command":"\"/opt/bin/acp\" hook claude subagent-start || true"}]}]}}`,
+		"repeated entry": `{"hooks":{"SubagentStart":[{"hooks":[{"type":"command","command":"acp hook claude subagent-start"}]},{"hooks":[{"type":"command","command":"acp hook claude subagent-start"}]}]}}`,
+	}
+	for name, existing := range cases {
+		t.Run(name, func(t *testing.T) {
+			once, err := mergeHooks(".claude/settings.json", []byte(existing), want)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if n := strings.Count(string(once), "hook claude subagent-start"); n != 1 {
+				t.Fatalf("want one acp hook, got %d:\n%s", n, once)
+			}
+			if strings.Contains(existing, "echo mine") && !strings.Contains(string(once), "echo mine") {
+				t.Fatalf("the user's own command was lost:\n%s", once)
+			}
+			twice, err := mergeHooks(".claude/settings.json", once, want)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(once, twice) {
+				t.Fatalf("second merge changed the file:\n%s\n---\n%s", once, twice)
+			}
+		})
+	}
+}
+
+func TestIsACPCommandLeavesOtherToolsAlone(t *testing.T) {
+	for _, c := range []string{"rtk hook claude", "echo acp hook", "/usr/bin/acpx hook claude", "node acp.js hook"} {
+		if isACPCommand(c) {
+			t.Errorf("%q was taken for an acp hook", c)
 		}
 	}
 }

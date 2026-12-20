@@ -1,26 +1,3 @@
-@import "tailwindcss";
 @import "./tokens/tokens.css";
+@import "./styles/tailwind.css";
 @import "./styles/app.css";
-
-@theme inline {
-  --font-sans: var(--font-family-sans);
-  --color-background: var(--color-bg-base);
-  --color-foreground: var(--color-text-primary);
-  --color-card: var(--color-bg-raised);
-  --color-card-foreground: var(--color-text-primary);
-  --color-popover: var(--color-bg-raised);
-  --color-popover-foreground: var(--color-text-primary);
-  --color-primary: var(--color-accent-base);
-  --color-primary-foreground: var(--color-accent-on);
-  --color-secondary: var(--color-bg-base);
-  --color-secondary-foreground: var(--color-text-primary);
-  --color-muted: var(--color-bg-base);
-  --color-muted-foreground: var(--color-text-muted);
-  --color-accent: var(--color-bg-base);
-  --color-accent-foreground: var(--color-text-primary);
-  --color-destructive: var(--color-danger);
-  --color-destructive-foreground: var(--color-bg-raised);
-  --color-border: var(--color-border-subtle);
-  --color-input: var(--color-border-subtle);
-  --color-ring: var(--color-focus-ring);
-}

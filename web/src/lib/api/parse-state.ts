@@ -1,7 +1,7 @@
 import { asBoolean, asNumber, asString, isRecord } from "./guards";
 import { parseTicket } from "./parse-ticket";
 import { buildSummary } from "./summary";
-import type { AdvisorSnapshot, ParseBatch, QuotaRow, State, StateCounts, TerminalSession } from "./types";
+import type { AdvisorSnapshot, ParseBatch, PowerStatus, QuotaRow, State, StateCounts, TerminalSession } from "./types";
 
 function parseCounts(raw: unknown): StateCounts | null {
   if (!isRecord(raw)) {
@@ -118,6 +118,16 @@ export type StateParseResult = {
   droppedRecords: number;
 };
 
+function parsePower(raw: unknown): PowerStatus | undefined {
+  if (!isRecord(raw)) return undefined;
+  const on_battery = asBoolean(raw.on_battery);
+  const warn = asBoolean(raw.warn);
+  const keep_awake = asString(raw.keep_awake);
+  const detail = asString(raw.detail);
+  if (on_battery === null || warn === null || keep_awake === null || detail === null) return undefined;
+  return { on_battery, warn, keep_awake, detail };
+}
+
 export function parseState(raw: unknown): StateParseResult {
   if (!isRecord(raw)) {
     return { state: null, droppedRecords: 0 };
@@ -145,6 +155,7 @@ export function parseState(raw: unknown): StateParseResult {
   const terminals = parseTerminals(raw.terminals);
   const native = Array.isArray(raw.native) ? raw.native : [];
   const droppedRecords = tickets.dropped + quota.dropped + terminals.dropped;
+  const power = parsePower(raw.power);
   return {
     state: {
       schema,
@@ -159,6 +170,7 @@ export function parseState(raw: unknown): StateParseResult {
       native,
       advisor,
       summary: buildSummary(counts),
+      ...(power ? { power } : {}),
     },
     droppedRecords,
   };

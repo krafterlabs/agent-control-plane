@@ -192,6 +192,42 @@ func TestHandlerAPI405(t *testing.T) {
 	}
 }
 
+func TestHandlerQuotaRefreshIsAGuardedPost(t *testing.T) {
+	run := &fakeRun{stdout: []byte(`[]`)}
+	h := Handler(testCfg(), run, nil, nil)
+	send := func(method, token, origin string) *httptest.ResponseRecorder {
+		run.lastArgs = nil
+		req := httptest.NewRequest(method, constants.DASHBOARD_ROUTE_API_QUOTA, nil)
+		req.Host = wantHostPort()
+		if token != "" {
+			req.Header.Set(constants.DASHBOARD_HEADER_X_ACP_TOKEN, token)
+		}
+		if origin != "" {
+			req.Header.Set("Origin", origin)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	rec := send(http.MethodPost, "tok", "http://"+wantHostPort())
+	if rec.Code != http.StatusOK || strings.Join(run.lastArgs, " ") != constants.DASHBOARD_CMD_QUOTA+" "+constants.DASHBOARD_FLAG_JSON {
+		t.Fatalf("post: %d argv %v", rec.Code, run.lastArgs)
+	}
+	for name, tc := range map[string]struct {
+		method, token, origin string
+		code                  int
+	}{
+		"get":          {http.MethodGet, "tok", "", http.StatusMethodNotAllowed},
+		"no token":     {http.MethodPost, "", "", http.StatusForbidden},
+		"bad token":    {http.MethodPost, "nope", "", http.StatusForbidden},
+		"other origin": {http.MethodPost, "tok", "http://evil.example", http.StatusForbidden},
+	} {
+		if rec := send(tc.method, tc.token, tc.origin); rec.Code != tc.code || run.lastArgs != nil {
+			t.Errorf("%s: status %d argv %v, want %d and nothing run", name, rec.Code, run.lastArgs, tc.code)
+		}
+	}
+}
+
 func TestHandlerNotFound(t *testing.T) {
 	h := Handler(testCfg(), &fakeRun{}, nil, nil)
 	req := httptest.NewRequest(constants.DASHBOARD_METHOD_GET, "/nope", nil)

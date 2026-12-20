@@ -4,8 +4,8 @@ export const DENSITY_STORAGE_KEY = "acp.density";
 export type ThemeMode = "light" | "dark" | "auto";
 export type Density = "comfortable" | "compact";
 
-export const THEME_MODES: ThemeMode[] = ["light", "dark", "auto"];
-export const DENSITIES: Density[] = ["comfortable", "compact"];
+const THEME_MODES: ThemeMode[] = ["light", "dark", "auto"];
+const DENSITIES: Density[] = ["comfortable", "compact"];
 
 export const DEFAULT_THEME_MODE: ThemeMode = "dark";
 export const DEFAULT_DENSITY: Density = "compact";

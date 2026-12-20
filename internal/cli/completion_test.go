@@ -8,12 +8,12 @@ import (
 func TestCompletionAndExtraPositionalRejection(t *testing.T) {
 	h := newHarness(t)
 	for _, c := range []struct{ sh, want string }{
-		{"bash", "complete -F _acp_complete acp"},
+		{"bash", "complete -o default -F _acp acp"},
 		{"zsh", "#compdef acp"},
 		{"fish", "complete -c acp -f"},
 	} {
 		code, out, errs := h.run("completion", c.sh)
-		if code != ExitOK || errs != "" || !strings.Contains(out, c.want) || !strings.Contains(out, "launch") {
+		if code != ExitOK || errs != "" || !strings.Contains(out, c.want) || !strings.Contains(out, "acp __complete") {
 			t.Fatalf("%s: %d %q %q", c.sh, code, out, errs)
 		}
 	}

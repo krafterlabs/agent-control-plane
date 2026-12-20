@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -10,6 +12,15 @@ import (
 	"acp/internal/types"
 	"acp/internal/utils"
 )
+
+func dashBuildID(version string, page []byte) string {
+	sum := sha256.Sum256(page)
+	return version + "-" + hex.EncodeToString(sum[:constants.DASHBOARD_BUILD_HASH_BYTES])
+}
+
+func dashCurrentBuild() string {
+	return dashBuildID(Version, dashboardPage())
+}
 
 func dashStateFilePath(getenv func(string) string) (string, error) {
 	paths, err := app.ResolvePaths(getenv)

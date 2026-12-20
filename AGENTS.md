@@ -29,11 +29,11 @@ internal/monitor/    native subagent summaries and advisor view
 internal/install/    manifest, generations, hooks, rollback, embedded assets (no plugin code; the Claude Code band comes from the skills marketplace, ADR 0060)
 internal/tui/        Bubble Tea v2 dashboard (front end; frozen, see ADR 0057)
 internal/dashserver/ web dashboard HTTP server; runs `acp ... --json`, no backend imports (front end)
-web/                 the dashboard app: Vite, React, shadcn/ui in src/, build output in dist/ (git-ignored, built by `make web`), embed.go (package web)
+web/                 the dashboard app: Vite, React, Radix in src/, build output in dist/ (git-ignored, built by `make web`), embed.go (package web)
 internal/cli/        commands; the only package that prints for users (front end)
 internal/app/        composition root (wire)
 internal/archtest/   repository-wide convention checks
-scripts/             verify.sh, cover-check.sh, release-version.sh, no-python.sh, apply-ruleset.sh, apply-settings.sh, test-*.sh (POSIX sh; test-truncation.sh checks install.sh and uninstall.sh run nothing when cut short)
+scripts/             verify.sh, cover-check.sh, release-version.sh, release-notes.sh, no-python.sh, apply-ruleset.sh, apply-settings.sh, test-*.sh (POSIX sh; test-truncation.sh checks install.sh and uninstall.sh run nothing when cut short)
 .githooks/           pre-commit, pre-push (enable with make hooks)
 .github/             workflows/ci.yml, workflows/release.yml, dependabot.yml
 .claude/             rules/ (go, tests, tui, web, docs, ci) and skills/

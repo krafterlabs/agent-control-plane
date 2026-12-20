@@ -2,6 +2,7 @@ import { useApp } from "@/app/AppContext";
 import { BREAKPOINT_DOCK } from "@/app/constants";
 import { useWidth } from "@/app/useWidth";
 import { CommandDialog, ShortcutsDialog, Toasts } from "@/components/Dialogs";
+import { FilterBar } from "@/components/FilterBar";
 import { Header } from "@/components/Header";
 import { Inspector } from "@/components/Inspector";
 import { Palette } from "@/components/Palette";
@@ -17,15 +18,17 @@ export function AppShell() {
   const width = useWidth();
   const docked = width >= BREAKPOINT_DOCK;
   const View = { inbox: InboxView, pipeline: PipelineView, ledger: LedgerView, usage: UsageView }[app.route];
+  const flush = app.route === "pipeline";
   return (
     <div className="app" data-sidebar={mode}>
       <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>Skip to content</a>
       <Sidebar mode={mode} />
-      <div className="frame" data-narrow={mode === "drawer"}>
+      <div className="content" data-narrow={mode === "drawer"} data-stale={app.health === "disconnected"}>
         <Header showMenu={mode === "drawer"} />
+        {app.route === "usage" ? null : <FilterBar full={app.route === "inbox"} />}
         <div className="body">
-          <main id="main" className={`card${app.route === "pipeline" ? " flush" : ""}`} data-stale={app.health === "disconnected"} tabIndex={-1}>
-            <div className="stale-dim" style={app.route === "pipeline" ? { display: "contents" } : undefined}><View /></div>
+          <main id="main" className={`main${flush ? " flush" : ""}`} tabIndex={-1}>
+            <div className="stale-dim" style={flush ? { display: "contents" } : undefined}><View /></div>
           </main>
           {app.selected ? <Inspector mode={docked ? "docked" : "sheet"} /> : null}
         </div>

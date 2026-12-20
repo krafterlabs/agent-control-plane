@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"strings"
+
+	"acp/internal/constants"
 )
 
 var errHelpShown = fmt.Errorf("help shown")
@@ -55,13 +57,8 @@ func topHelp() string {
 }
 
 func helpEntryFor(name string) (helpEntry, bool) {
-	switch name {
-	case "pick":
-		name = "launch"
-	case "queue":
-		name = "status"
-	case "--version":
-		name = "version"
+	if real, ok := constants.CLI_ALIASES[name]; ok {
+		name = real
 	}
 	for _, e := range commandTable {
 		if e.Name == name {

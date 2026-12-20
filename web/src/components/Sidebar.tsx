@@ -1,13 +1,16 @@
 import { useApp } from "@/app/AppContext";
 import { BREAKPOINT_FULL, BREAKPOINT_RAIL } from "@/app/constants";
 import { useWidth } from "@/app/useWidth";
-import { ProviderMark } from "@/components/glyphs";
+import { Icon, type IconName } from "@/components/icons";
+import { Logo } from "@/components/Logo";
+import { RadioMenu } from "@/components/Menu";
 import { providerGlyph } from "@/lib/domain/providers";
 import { quotaByProvider, quotaLevel } from "@/lib/domain/quota";
 import { providerFamily } from "@/lib/domain/steps";
 import { ago, clock } from "@/lib/format";
 import type { Route } from "@/lib/prefs";
 import { useTheme } from "@/lib/theme/ThemeProvider";
+import type { Density, ThemeMode } from "@/lib/theme/constants";
 
 export type SidebarMode = "full" | "rail" | "drawer";
 
@@ -18,12 +21,15 @@ export function useSidebarMode(collapsed: boolean): SidebarMode {
   return "full";
 }
 
-const NAV: { route: Route; label: string; icon: string; key: string }[] = [
-  { route: "inbox", label: "Inbox", icon: "▤", key: "g i" },
-  { route: "pipeline", label: "Pipeline", icon: "⇢", key: "g p" },
-  { route: "ledger", label: "Ledger", icon: "☰", key: "g l" },
-  { route: "usage", label: "Usage", icon: "◔", key: "g u" },
+const NAV: { route: Route; label: string; icon: IconName; key: string }[] = [
+  { route: "inbox", label: "Inbox", icon: "inbox", key: "g i" },
+  { route: "pipeline", label: "Pipeline", icon: "pipeline", key: "g p" },
+  { route: "ledger", label: "Ledger", icon: "ledger", key: "g l" },
+  { route: "usage", label: "Usage", icon: "usage", key: "g u" },
 ];
+
+const THEME_LABEL: Record<ThemeMode, string> = { dark: "Dark", light: "Light", auto: "Auto" };
+const DENSITY_LABEL: Record<Density, string> = { compact: "Compact", comfortable: "Comfortable" };
 
 export function Sidebar({ mode }: { mode: SidebarMode }) {
   const app = useApp();
@@ -32,70 +38,64 @@ export function Sidebar({ mode }: { mode: SidebarMode }) {
   const rows = app.snapshot.state?.quota ?? [];
   const families = [...new Set([...app.steps.map((s) => s.provider), ...rows.map((r) => providerFamily(r.provider))])].sort();
   const quota = quotaByProvider(rows);
-  const conn =
-    app.health === "live" ? "Connected" : app.health === "loading" ? "Connecting" : app.health === "stale" ? "Stale" : "Disconnected";
+  const live = app.health === "live";
+  const conn = live ? "Connected" : app.health === "loading" ? "Connecting" : app.health === "stale" ? "Stale" : "Disconnected";
+  const updated = app.lastDataAt ? ` · updated ${clock(app.lastDataAt)}` : "";
   const open = mode === "drawer" ? app.drawerOpen : true;
+  const rail = mode === "rail";
 
   return (
     <>
       {mode === "drawer" && app.drawerOpen ? <div className="scrim" onClick={() => app.setDrawerOpen(false)} aria-hidden="true" /> : null}
       <aside className="sidebar" data-mode={mode} data-open={open} aria-label="Sidebar" {...(mode === "drawer" && !open ? { inert: true } : {})}>
         <div className="brand">
-          <span className="logo" aria-hidden="true">A</span>
-          <span className="brand-name">ACP Console</span>
+          <Logo size={1.75} />
+          <span className="brand-name">ACP Console<small className="mono">{window.location.host}</small></span>
           {mode === "full" ? (
-            <button type="button" className="btn quiet icon sidebar-toggle" onClick={app.toggleSidebar} aria-label="Collapse sidebar" title="Collapse sidebar ([)">«</button>
+            <button type="button" className="btn quiet icon sidebar-toggle" onClick={app.toggleSidebar} aria-label="Collapse sidebar" title="Collapse sidebar ([)"><Icon name="side" /></button>
           ) : null}
         </div>
-        {mode === "rail" && app.sidebarCollapsed ? (
+        {rail && app.sidebarCollapsed ? (
           <button type="button" className="navitem" onClick={app.toggleSidebar} aria-label="Expand sidebar" title="Expand sidebar ([)">
-            <span className="ico" aria-hidden="true">»</span>
+            <span className="ico"><Icon name="side" /></span>
           </button>
         ) : null}
         <nav className="nav" aria-label="Views">
           {NAV.map((n) => (
-            <button key={n.route} type="button" className="navitem" aria-current={app.route === n.route ? "page" : undefined} onClick={() => app.go(n.route)} title={`${n.label} (${n.key})`} aria-label={mode === "rail" ? n.label : undefined}>
-              <span className="ico" aria-hidden="true">{n.icon}</span>
+            <button key={n.route} type="button" className="navitem" aria-current={app.route === n.route ? "page" : undefined} onClick={() => app.go(n.route)} title={`${n.label} (${n.key})`} aria-label={rail ? n.label : undefined}>
+              <span className="ico"><Icon name={n.icon} /></span>
               <span className="label">{n.label}</span>
               {n.route === "inbox" && attention > 0 ? <span className="badge" aria-label={`${attention} need attention`}>{attention}</span> : null}
             </button>
           ))}
         </nav>
-        <div className="navgroup nav-extra" role="group" aria-label="Providers">
+        <div className="navgroup nav-prov" role="group" aria-label="Providers">
           <div className="navlabel">Providers</div>
-          {families.length === 0 ? <div className="navlabel">None yet</div> : null}
+          {families.length === 0 ? <div className="navlabel muted">None yet</div> : null}
           {families.map((f) => {
             const q = quota.find((x) => providerFamily(x.provider) === f);
             const past = q?.weekly != null && quotaLevel(q.weekly, q.ceiling) !== "under";
             return (
-              <button key={f} type="button" className="navitem" aria-pressed={app.view.provider === f} onClick={() => app.setView({ provider: app.view.provider === f ? null : f })}>
-                <span className="ico" aria-hidden="true">{providerGlyph(f, families)}</span>
+              <button key={f} type="button" className="navitem" aria-pressed={app.view.provider === f} onClick={() => app.setView({ provider: app.view.provider === f ? null : f })} title={rail ? `${f}${q?.weekly != null ? ` ${q.weekly}%` : ""}` : undefined} aria-label={rail ? f : undefined}>
+                <span className="ico pglyph" aria-hidden="true">{providerGlyph(f, families)}</span>
                 <span className="label">{f}</span>
-                {q?.weekly != null ? <span className="pq" style={past ? { color: "var(--color-warning)" } : undefined}>{past ? "▲ " : ""}{q.weekly}%</span> : null}
+                {q?.weekly != null ? <span className="pq" data-past={past}>{past ? "▲ " : ""}{q.weekly}%</span> : null}
               </button>
             );
           })}
         </div>
         <div className="spacer" />
         <div className="foot">
-          <div className="foot-text" role="status">
-            <div><span className="sg" data-s={app.health === "live" ? "done" : "blocked"} aria-hidden="true">{app.health === "live" ? "✓" : "✕"}</span> {conn}</div>
-            <div className="mono muted">{window.location.host}</div>
-            {app.lastDataAt ? <div className="muted">Updated {ago(app.lastDataAt, app.now)} ({clock(app.lastDataAt)})</div> : null}
+          <div className="navitem conn" role="status" title={app.lastDataAt ? `Updated ${ago(app.lastDataAt, app.now)}` : conn}>
+            <span className="ico"><span className="dotc" data-live={live} aria-hidden="true" /></span>
+            <span className="label">{conn}{updated}</span>
           </div>
-          <button type="button" className="btn sm" aria-pressed={app.notify} onClick={() => app.setNotify(!app.notify)} title="Browser notifications for Needs you and Blocked">
-            <span aria-hidden="true">{app.notify ? "◉" : "○"}</span> Notify: {app.notify ? "on" : "off"}
+          <button type="button" className="navitem" aria-pressed={app.notify} onClick={() => app.setNotify(!app.notify)} title="Browser notifications for Needs you and Blocked" aria-label={`Notify: ${app.notify ? "on" : "off"}`}>
+            <span className="ico"><Icon name="bell" /></span>
+            <span className="label">Notify <b>{app.notify ? "on" : "off"}</b></span>
           </button>
-          <div className="seg" role="group" aria-label="Theme">
-            {(["light", "dark", "auto"] as const).map((m) => (
-              <button key={m} type="button" aria-pressed={theme === m} onClick={() => setMode(m)}>{m === "auto" ? "Auto" : m === "dark" ? "Dark" : "Light"}</button>
-            ))}
-          </div>
-          <div className="seg" role="group" aria-label="Density">
-            {(["compact", "comfortable"] as const).map((d) => (
-              <button key={d} type="button" aria-pressed={density === d} onClick={() => setDensity(d)}>{d === "compact" ? "Compact" : "Comfortable"}</button>
-            ))}
-          </div>
+          <RadioMenu label="Theme" icon="theme" value={theme} display={THEME_LABEL[theme]} options={(["dark", "light", "auto"] as const).map((m) => ({ value: m, label: THEME_LABEL[m] }))} onChange={(x) => setMode(x as ThemeMode)} />
+          <RadioMenu label="Density" icon="density" value={density} display={DENSITY_LABEL[density]} options={(["compact", "comfortable"] as const).map((d) => ({ value: d, label: DENSITY_LABEL[d] }))} onChange={(x) => setDensity(x as Density)} />
         </div>
       </aside>
     </>

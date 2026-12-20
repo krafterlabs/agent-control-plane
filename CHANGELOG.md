@@ -2,9 +2,27 @@
 
 All notable changes are listed here. Releases are cut on merge: when `master` gets a `## [X.Y.Z] - date` section that has no `vX.Y.Z` tag yet, the release workflow tags it and GoReleaser builds the archives and writes the GitHub release notes from the commit history (ADR 0041). Format: [Keep a Changelog](https://keepachangelog.com/), versions follow [SemVer](https://semver.org/).
 
+Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed** or **Removed** lists, one line per change a user can see. That section is the text of the GitHub release (`scripts/release-notes.sh`), followed by the install and update commands.
+
 ## [Unreleased]
 
+### Added
+- Web console: Refresh button for quota on Usage; quota is read once a minute while the page is open. Logo and favicon. `npm --prefix web run dev` hot reload against a running dashboard (ADR 0070).
+- `keep_awake` in `config.yml`: `acp setup -g` asks once whether to keep the computer awake while workers run. With `yes`, each worker runs under `caffeinate -i` (macOS) or `systemd-inhibit` (Linux). `acp doctor`, `acp state --json` (`power`), `acp launch` and the web console warn when on battery (ADR 0069).
+
+### Fixed
+- Claude quota no longer goes stale: ACP reads the `/usage` output directly, and the web page now triggers quota reads.
+- Web console: Retry re-reads instead of reloading the page (a reload lost the token); errors show what `acp` said; empty and error panels are centred with padding on every page, including Pipeline; compact and comfortable density now change row height and text size.
+- After `acp setup -g` or `acp update` the dashboard showed the old page: `--ensure` reused any running dashboard. The dashboard now records its build; `--ensure` and `setup -g` restart one from another build, and a port held by an old dashboard is named with the command to stop it (ADR 0067).
+- `acp setup -g` replaces ACP's hooks in `settings.json` wherever they are, including a hook written with a full path or inside a group shared with your own commands, so the file keeps exactly one ACP entry per event and every other setting.
+- Shell completion works in zsh (it failed with "command not found: compdef" when loaded before `compinit`) and now completes every command's flags, role names, ticket names and subcommands in bash, zsh and fish. Run `acp completion zsh` (or bash, fish) again to update the installed script.
+- `acp update` refreshes the installed agents, skills and hooks by running the new binary's `acp setup -g` when you installed with it.
+
 ### Changed
+- The GitHub release text is the CHANGELOG section of that version, with its date and the install and update commands, instead of a list of commit subjects.
+- The web console follows the design pack layout, uses rem units and plain CSS over the tokens (no Tailwind), fits long runs on the run map and dims after 30 s without data (ADR 0067).
+- The TUI tests are frozen: `make test` and CI skip `internal/tui` and the terminal dashboard PTY tests; `ACP_TUI_TESTS=1` runs them (ADR 0068).
+- CI runs the web tests right after the web build and also when `testdata/web` changes; Dependabot watches `web/` with a 14-day cooldown.
 - `web/dist` is no longer committed (ADR 0066). `make web` builds it, and `make build`, `make test`, `make cover`, `make setup`, CI and GoReleaser run it first. A checkout that did not build it still compiles and shows a "not built" page.
 
 ## [0.16.0] - 2026-12-20

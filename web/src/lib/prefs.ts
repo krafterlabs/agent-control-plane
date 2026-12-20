@@ -3,7 +3,7 @@ import { DEFAULT_VIEW, type ViewState } from "@/lib/domain/view";
 export const PREFS_KEY = "acp.prefs.v1";
 
 export type Route = "inbox" | "pipeline" | "ledger" | "usage";
-export const ROUTES: Route[] = ["inbox", "pipeline", "ledger", "usage"];
+const ROUTES: Route[] = ["inbox", "pipeline", "ledger", "usage"];
 
 export type Prefs = {
   view: ViewState;

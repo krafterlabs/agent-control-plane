@@ -34,21 +34,4 @@ release:
     - glob: uninstall.sh
 
 changelog:
-  sort: asc
-  filters:
-    exclude:
-      - '^docs'
-      - '^test'
-      - '^chore'
-  groups:
-    - title: Features
-      regexp: '^feat'
-      order: 0
-    - title: Fixes
-      regexp: '^fix'
-      order: 1
-    - title: Docs
-      regexp: '^docs'
-      order: 2
-    - title: Other
-      order: 3
+  disable: true

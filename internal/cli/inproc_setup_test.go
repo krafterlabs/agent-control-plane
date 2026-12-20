@@ -5,6 +5,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"acp/internal/types"
 )
 
 func TestDefaultIOWiresTheProcess(t *testing.T) {
@@ -110,5 +113,51 @@ func TestSetupGlobalAndHomeTogetherIsUsageError(t *testing.T) {
 	code, _, errs := h.run("setup", "--plan", "-g", "--home", t.TempDir())
 	if code != ExitUsage || !strings.Contains(errs, "-g") {
 		t.Fatalf("%d %q", code, errs)
+	}
+}
+
+func TestSetupGlobalRestartsADashboardThatIsNotCurrent(t *testing.T) {
+	h := newHarness(t)
+	scratch := t.TempDir()
+	h.env["ACP_INSTALL_HOME"] = scratch
+	writeDashState(t, h.home, types.DashboardState{PID: 42, Port: 6930, URL: "http://127.0.0.1:6930/?t=old", Build: "old"})
+	k := &dashKillSpy{alive: map[int]bool{42: true}}
+	var bins []string
+	var argvs [][]string
+	start := func(bin string, argv []string) error {
+		bins = append(bins, bin)
+		argvs = append(argvs, argv)
+		writeDashState(t, h.home, types.DashboardState{PID: 43, Port: 6930, URL: "http://127.0.0.1:6930/?t=new", Build: dashCurrentBuild()})
+		k.alive[43] = true
+		return nil
+	}
+	stubDashboard(t, start, k.isAlive, func(p int) bool { return p == 6930 }, k.kill, func(time.Duration) {})
+	bin := filepath.Join(t.TempDir(), "acp-fake")
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, errs := h.run("setup", "-g", "--binary", bin); code != ExitOK {
+		t.Fatalf("apply %d %q", code, errs)
+	}
+	want := filepath.Join(scratch, ".local", "bin", "acp")
+	if len(k.killed) != 1 || k.killed[0] != 42 || len(bins) != 1 || bins[0] != want {
+		t.Fatalf("killed %v started %v, want 42 stopped and %s started", k.killed, bins, want)
+	}
+	if got := strings.Join(argvs[0], " "); got != "dashboard --port 6930" {
+		t.Fatalf("argv %q", got)
+	}
+	if code, _, errs := h.run("setup", "-g", "--binary", bin); code != ExitOK {
+		t.Fatalf("second apply %d %q", code, errs)
+	}
+	if len(k.killed) != 1 || len(bins) != 1 {
+		t.Fatalf("a current dashboard was restarted: killed %v started %v", k.killed, bins)
+	}
+	writeDashState(t, h.home, types.DashboardState{PID: 44, Port: 6930, URL: "http://127.0.0.1:6930/?t=older", Build: "older"})
+	k.alive[44] = true
+	if code, _, errs := h.run("setup", "-g", "--binary", bin); code != ExitOK {
+		t.Fatalf("third apply %d %q", code, errs)
+	}
+	if len(k.killed) != 2 || k.killed[1] != 44 || len(bins) != 2 {
+		t.Fatalf("a dashboard from another build kept running after setup with an unchanged binary: killed %v started %v", k.killed, bins)
 	}
 }

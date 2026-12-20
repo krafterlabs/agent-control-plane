@@ -1,8 +1,8 @@
 export type Viewport = { scale: number; tx: number; ty: number };
 
-export const MIN_SCALE = 0.2;
+const MIN_SCALE = 0.2;
 export const MAX_SCALE = 2.5;
-export const ICON_ONLY_BELOW = 0.55;
+const ICON_ONLY_BELOW = 0.55;
 
 export type Size = { w: number; h: number };
 

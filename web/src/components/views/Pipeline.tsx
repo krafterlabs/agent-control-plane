@@ -3,12 +3,14 @@ import { useApp } from "@/app/AppContext";
 import { ProviderMark, StateGlyph } from "@/components/glyphs";
 import { Gate } from "@/components/views/Gate";
 import { PROVIDER_GLYPHS, providerGlyph } from "@/lib/domain/providers";
-import { STATE_GLYPH, STATE_WORD, STEP_STATES, type Step } from "@/lib/domain/steps";
+import { STATE_WORD, STEP_STATES, type Step } from "@/lib/domain/steps";
 import { matches } from "@/lib/domain/view";
 import { clock, duration } from "@/lib/format";
-import { layoutRunMap } from "@/lib/runmap/layout";
+import { layoutRunMap, PAD } from "@/lib/runmap/layout";
 import { neighbour, type Dir } from "@/lib/runmap/navigate";
 import { centerOn, fitViewport, isIconOnly, panBy, toContent, visibleRect, zoomAt, type Viewport } from "@/lib/runmap/viewport";
+
+const MIN_TARGET_W = 600;
 
 function trace(steps: Step[], id: string): Set<string> {
   const byId = new Map(steps.map((s) => [s.id, s]));
@@ -26,13 +28,14 @@ function trace(steps: Step[], id: string): Set<string> {
   return out;
 }
 
-function ticks(t0: number, scale: number, width: number, tx: number): { x: number; label: string }[] {
-  const minutes = [1, 5, 10, 15, 30, 60, 120, 240];
-  const stepMin = minutes.find((m) => m * 24 * scale >= 80) ?? 240;
-  const first = Math.floor((-tx / scale - 24) / (stepMin * 24));
+function ticks(t0: number, ppm: number, scale: number, width: number, tx: number): { x: number; label: string }[] {
+  const minutes = [1, 5, 10, 15, 30, 60, 120, 240, 360, 720, 1440];
+  const stepMin = minutes.find((m) => m * ppm * scale >= 80) ?? 1440;
+  const stepPx = stepMin * ppm;
+  const first = Math.floor((-tx / scale - PAD) / stepPx);
   const out = [];
-  for (let i = Math.max(0, first); i < first + width / (stepMin * 24 * scale) + 3; i += 1) {
-    out.push({ x: 24 + i * stepMin * 24, label: clock(t0 + i * stepMin * 60_000) });
+  for (let i = Math.max(0, first); i < first + width / (stepPx * scale) + 3; i += 1) {
+    out.push({ x: PAD + i * stepPx, label: clock(t0 + i * stepMin * 60_000) });
   }
   return out;
 }
@@ -45,7 +48,7 @@ export function PipelineView() {
   const [auto, setAuto] = useState(true);
   const [hover, setHover] = useState<string | null>(null);
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
-  const layout = useMemo(() => layoutRunMap(app.steps, app.now), [app.steps, app.now]);
+  const layout = useMemo(() => layoutRunMap(app.steps, app.now, Math.max(MIN_TARGET_W, size.w - 2 * PAD)), [app.steps, app.now, size.w]);
   const fit = useCallback(() => fitViewport({ w: layout.width, h: layout.height }, size), [layout.width, layout.height, size]);
 
   useLayoutEffect(() => {
@@ -154,13 +157,13 @@ export function PipelineView() {
                   <span className="l1"><StateGlyph state={s.state} /><span className="mono">{s.id}</span></span>
                   <span className="l2"><ProviderMark family={s.provider} /><span>{s.role}</span></span>
                   <span className="l3"><span>{STATE_WORD[s.state]}</span>{s.elapsedMs !== null ? <span>· {duration(s.elapsedMs)}</span> : null}{!n.timeKnown ? <span>· time unknown</span> : null}</span>
-                  <span className="dur" />
+                  <span className="dur" style={{ width: n.durW }} />
                 </button>
               );
             })}
           </div>
           <div className="ruler" aria-hidden="true">
-            {layout.hasData ? ticks(start, vp.scale, size.w, vp.tx).map((t) => (<span key={t.x} className="tick" style={{ left: vp.tx + t.x * vp.scale }}>{t.label}</span>)) : null}
+            {layout.hasData ? ticks(start, layout.pxPerMinute, vp.scale, size.w, vp.tx).map((t) => (<span key={t.x} className="tick" style={{ left: vp.tx + t.x * vp.scale }}>{t.label}</span>)) : null}
           </div>
           <div className="minimap" aria-hidden="true" onPointerDown={(e) => { const r = e.currentTarget.getBoundingClientRect(); manual(centerOn(vp, size, (e.clientX - r.left) / k, (e.clientY - r.top) / k)); }}>
             {layout.nodes.map((n) => (<i key={n.id} style={{ left: n.x * k, top: n.y * k, width: Math.max(2, n.w * k), height: Math.max(2, n.h * k) }} />))}
@@ -174,7 +177,7 @@ export function PipelineView() {
           </div>
         </div>
         <div className="legend">
-          <span className="grp" aria-label="States">{STEP_STATES.filter((s) => s !== "paused").map((s) => (<span key={s} className="chip" data-s={s}>{STATE_GLYPH[s]} {STATE_WORD[s]}</span>))}</span>
+          <span className="grp" aria-label="States">{STEP_STATES.filter((s) => s !== "paused").map((s) => (<span key={s} className="chip" data-s={s}><StateGlyph state={s} pulse={false} />{STATE_WORD[s]}</span>))}</span>
           <span className="grp" aria-label="Providers">{[...new Set([...Object.keys(PROVIDER_GLYPHS), ...app.steps.map((s) => s.provider)])].map((f) => (<span key={f}>{providerGlyph(f, app.steps.map((s) => s.provider))} {f}</span>))}</span>
           <span className="grp"><span>Card: state, id, provider, role, time taken. The bar along the foot is its duration.</span></span>
           <span className="grp"><span>— waits on</span><span>╌ not started yet</span><span>┆ now</span>{unknown > 0 ? <span>Dashed card: ACP recorded no time for it, so it sits after what it waited on.</span> : null}</span>

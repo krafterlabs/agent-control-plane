@@ -1,3 +1,5 @@
+<p align="center"><img src="web/public/assets/favicon.svg" width="96" height="96" alt="ACP logo: a hub routing to three agents"></p>
+
 # ACP
 
 [![ci](https://github.com/krafterlabs/agent-control-plane/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/krafterlabs/agent-control-plane/actions/workflows/ci.yml)
@@ -84,7 +86,7 @@ Exit codes: 0 ok, 1 refused or failed (do not retry blindly), 2 bad usage, 3 que
 
 ## Web dashboard
 
-`acp dashboard --open` serves a local page on `http://127.0.0.1:6900` (`--port` or `dashboard.port` changes it) and prints the URL with a per-run token. `acp dashboard --ensure --open` starts it in the background if it is not already running and opens it (the Claude Code band's Dashboard button does this). It is read-only and local: it binds to loopback, checks Host and Origin, needs the token, and shows only what `acp ... --json` returns. The page is being rebuilt as a React app (ADR 0059); the terminal dashboard (`acp tui`, press `?` for keys) is frozen until the web one has actions (ADR 0057).
+`acp dashboard --open` serves a local page on `http://127.0.0.1:6900` (`--port` or `dashboard.port` changes it) and prints the URL with a per-run token. `acp dashboard --ensure --open` starts it in the background if it is not already running and opens it (the Claude Code band's Dashboard button does this). It is read-only and local: it binds to loopback, checks Host and Origin, needs the token, and shows only what `acp ... --json` returns. The Usage page has a Refresh button and reads quota once a minute while open. To work on the page with hot reload, keep a dashboard running and run `ACP_DASHBOARD_URL=<its URL> npm --prefix web run dev`, then open `http://localhost:5173/?t=<token>` (ADR 0070). The terminal dashboard (`acp tui`, press `?` for keys) is frozen until the web one has actions (ADR 0057).
 
 ## Configuration
 
