@@ -78,14 +78,14 @@ export function FilterTags() {
 
 export function InboxView() {
   const app = useApp();
-  const high = quotaByProvider(app.snapshot.state?.quota ?? []).filter((q) => q.weekly !== null && quotaLevel(q.weekly, null) !== "under");
+  const high = quotaByProvider(app.snapshot.state?.quota ?? []).filter((q) => q.weekly !== null && quotaLevel(q.weekly, q.ceiling) !== "under");
   const total = app.groups.reduce((n, g) => n + g.steps.length, 0);
   return (
     <Gate needsSteps>
       {high.length > 0 ? (
         <div className="banner warn" role="status" style={{ margin: "0 0 var(--space-4)" }}>
           <span className="g w" aria-hidden="true">▲</span>
-          <span>{high.map((h) => `${h.provider} weekly use is ${h.weekly}%`).join(", ")}. Over the 70% warning line (ACP's own ceiling is not sent to this page).</span>
+          <span>{high.map((h) => (quotaLevel(h.weekly ?? 0, h.ceiling) === "past" ? `${h.provider} is at ${h.weekly}%, past its ceiling of ${h.ceiling}%. New ${h.provider} work waits.` : `${h.provider} is at ${h.weekly}%${h.ceiling !== null ? `, near its ceiling of ${h.ceiling}%` : ", over the 70% warning line"}.`)).join(" ")}</span>
         </div>
       ) : null}
       <div className="strip"><QuotaTile /><QueueTile /></div>

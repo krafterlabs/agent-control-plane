@@ -29,10 +29,10 @@ export function QuotaTile({ wide = true }: { wide?: boolean }) {
       <h2 id="t-quota">Weekly quota</h2>
       {rows.length === 0 ? <p className="muted" style={{ margin: 0 }}>ACP has not recorded any provider quota yet.</p> : (
         <div className="meters">
-          {rows.map((r) => r.weekly === null ? null : <Meter key={r.provider} label={r.provider} glyph={providerGlyph(providerFamily(r.provider), families)} percent={r.weekly} ceiling={null} />)}
+          {rows.map((r) => r.weekly === null ? null : <Meter key={r.provider} label={r.provider} glyph={providerGlyph(providerFamily(r.provider), families)} percent={r.weekly} ceiling={r.ceiling} />)}
         </div>
       )}
-      <div className={`foot-note${stale ? " stale" : ""}`}>{stale && app.lastDataAt ? `▲ Updated ${ago(app.lastDataAt, app.now)}` : "ACP does not send its ceiling to this page, so the warning starts at 70%."}</div>
+      <div className={`foot-note${stale ? " stale" : ""}`}>{stale && app.lastDataAt ? `▲ Updated ${ago(app.lastDataAt, app.now)}` : (rows.some((r) => r.ceiling !== null) ? "The line on a bar is that provider's ceiling." : "No ceiling is configured, so the warning starts at 70%.")}</div>
     </section>
   );
 }

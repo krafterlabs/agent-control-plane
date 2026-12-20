@@ -67,6 +67,11 @@ describe("Inbox", () => {
     expect(screen.getByText("pricing-config")).toBeInTheDocument();
   });
 
+  it("warns when a provider is past the ceiling ACP sends, and marks it on the bar", () => {
+    render(<App />);
+    expect(screen.getByText(/claude is at 76%, past its ceiling of 70%\. New claude work waits\./)).toBeInTheDocument();
+  });
+
   it("starts with Done folded", () => {
     render(<App />);
     expect(screen.getByRole("button", { name: /Done/ })).toHaveAttribute("aria-expanded", "false");

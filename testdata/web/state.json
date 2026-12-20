@@ -19,14 +19,16 @@
       "pool": "seven_day",
       "percent": 76,
       "recorded_at": "2026-12-18T12:00:00Z",
-      "expires_at": "2026-12-25T12:00:00Z"
+      "expires_at": "2026-12-25T12:00:00Z",
+      "ceiling_pct": 70
     },
     {
       "provider": "claude",
       "pool": "five_hour",
       "percent": 42,
       "recorded_at": "2026-12-18T12:00:00Z",
-      "expires_at": "2026-12-18T17:00:00Z"
+      "expires_at": "2026-12-18T17:00:00Z",
+      "ceiling_pct": 70
     },
     {
       "provider": "grok",
@@ -80,8 +82,12 @@
       "owner": "orch",
       "provider": "grok-impl",
       "profile": "default",
-      "scope": ["internal/usage/**"],
-      "deps": ["pricing-config"],
+      "scope": [
+        "internal/usage/**"
+      ],
+      "deps": [
+        "pricing-config"
+      ],
       "generation": 3,
       "attempt": "att-02",
       "activity": {
@@ -100,7 +106,9 @@
       "owner": "orch",
       "provider": "grok-impl",
       "profile": "default",
-      "scope": ["internal/config/**"],
+      "scope": [
+        "internal/config/**"
+      ],
       "deps": [],
       "generation": 3,
       "attempt": "att-03"
@@ -114,7 +122,9 @@
       "owner": "orch",
       "provider": "grok-write",
       "profile": "default",
-      "scope": ["internal/tui/**"],
+      "scope": [
+        "internal/tui/**"
+      ],
       "deps": [],
       "generation": 3,
       "attempt": "att-04"
@@ -128,7 +138,9 @@
       "owner": "orch",
       "provider": "grok-fast",
       "profile": "default",
-      "scope": ["docs/**"],
+      "scope": [
+        "docs/**"
+      ],
       "deps": [],
       "generation": 3,
       "attempt": ""
@@ -170,7 +182,9 @@
       "owner": "orch",
       "provider": "grok-fast",
       "profile": "default",
-      "scope": ["internal/**"],
+      "scope": [
+        "internal/**"
+      ],
       "deps": [],
       "generation": 1,
       "attempt": ""

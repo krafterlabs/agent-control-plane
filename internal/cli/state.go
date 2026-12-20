@@ -297,7 +297,11 @@ func quotaJSON(ctx context.Context, a *app.App) []map[string]any {
 	a.Store.View(ctx, func(tx *store.Tx) error {
 		rows, err := tx.Quotas(time.Now())
 		for _, r := range rows {
-			out = append(out, map[string]any{"provider": r.Provider, "pool": r.Pool, "percent": r.Percent, "recorded_at": r.RecordedAt, "expires_at": r.ExpiresAt})
+			row := map[string]any{"provider": r.Provider, "pool": r.Pool, "percent": r.Percent, "recorded_at": r.RecordedAt, "expires_at": r.ExpiresAt}
+			if c := a.Rules.Providers[r.Provider].QuotaCeilingPct; c > 0 {
+				row["ceiling_pct"] = c
+			}
+			out = append(out, row)
 		}
 		return err
 	})

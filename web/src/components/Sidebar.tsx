@@ -66,7 +66,7 @@ export function Sidebar({ mode }: { mode: SidebarMode }) {
           {families.length === 0 ? <div className="navlabel">None yet</div> : null}
           {families.map((f) => {
             const q = quota.find((x) => providerFamily(x.provider) === f);
-            const past = q?.weekly != null && quotaLevel(q.weekly, null) !== "under";
+            const past = q?.weekly != null && quotaLevel(q.weekly, q.ceiling) !== "under";
             return (
               <button key={f} type="button" className="navitem" aria-pressed={app.view.provider === f} onClick={() => app.setView({ provider: app.view.provider === f ? null : f })}>
                 <span className="ico" aria-hidden="true">{providerGlyph(f, families)}</span>

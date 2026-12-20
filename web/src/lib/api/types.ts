@@ -47,6 +47,7 @@ export type QuotaRow = {
   percent: number;
   recorded_at: string;
   expires_at: string;
+  ceiling_pct?: number;
 };
 
 export type StateCounts = Record<string, number>;
