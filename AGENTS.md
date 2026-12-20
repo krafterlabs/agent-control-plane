@@ -6,7 +6,7 @@ Each rule says how it is checked: **checked by** a named test or make target, or
 
 ## 1. What this is
 
-ACP is a local control plane for coding agents, written in Go as one `acp` binary. It routes scoped tasks to providers, tracks ownership and write scopes in SQLite, runs workers in tmux, and shows a Bubble Tea dashboard. Design decisions are in `docs/ADR.md`, structure in `docs/HLD.md`, status in `docs/TODO.md`. Those three are the only files in `docs/`.
+ACP is a local control plane for coding agents, written in Go as one `acp` binary. It routes scoped tasks to providers, tracks ownership and write scopes in SQLite, runs workers in tmux, and shows a Bubble Tea dashboard. Design decisions are in `docs/ADR.md`, structure in `docs/HLD.md`, status in `docs/TODO.md`. Those three are the only documents in `docs/`; `docs/design/web-console/` also keeps the web console design pack (ADR 0065) as the owner supplied it.
 
 ## 2. Layout
 
