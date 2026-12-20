@@ -80,6 +80,15 @@ jobs:
           go-version-file: go.mod
           cache: true
           cache-dependency-path: go.sum
+      - uses: actions/setup-node@v7
+        if: steps.plan.outputs.code == 'true' || steps.plan.outputs.web == 'true' || steps.plan.outputs.release == 'true'
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: web-build
+        if: steps.plan.outputs.code == 'true' || steps.plan.outputs.web == 'true' || steps.plan.outputs.release == 'true'
+        run: make web
       - name: tmux
         if: steps.plan.outputs.code == 'true'
         run: command -v tmux || { s=; [ "$(id -u)" = 0 ] || s=sudo; $s apt-get update -qq && $s apt-get install -y -qq tmux; }
@@ -103,19 +112,10 @@ jobs:
         run: sh scripts/verify.sh goreleaser-snapshot
       - if: steps.plan.outputs.release == 'true'
         uses: raven-actions/actionlint@v2
-      - uses: actions/setup-node@v7
-        if: steps.plan.outputs.web == 'true'
-        with:
-          node-version-file: web/.nvmrc
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - name: web
+      - name: web-tests
         if: steps.plan.outputs.web == 'true'
         run: |
-          npm --prefix web ci
-          npm --prefix web run typecheck
-          npm --prefix web test
-          make web-check
+          make web-test
           npm --prefix web audit --audit-level=high
 
   ci-ok:

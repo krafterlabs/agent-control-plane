@@ -29,7 +29,7 @@ internal/monitor/    native subagent summaries and advisor view
 internal/install/    manifest, generations, hooks, rollback, embedded assets (no plugin code; the Claude Code band comes from the skills marketplace, ADR 0060)
 internal/tui/        Bubble Tea v2 dashboard (front end; frozen, see ADR 0057)
 internal/dashserver/ web dashboard HTTP server; runs `acp ... --json`, no backend imports (front end)
-web/                 the dashboard app: Vite, React, shadcn/ui in src/, committed build in dist/, embed.go (package web)
+web/                 the dashboard app: Vite, React, shadcn/ui in src/, build output in dist/ (git-ignored, built by `make web`), embed.go (package web)
 internal/cli/        commands; the only package that prints for users (front end)
 internal/app/        composition root (wire)
 internal/archtest/   repository-wide convention checks

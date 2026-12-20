@@ -233,7 +233,7 @@ Status: the read-only version is built (`acp dashboard`: Agents, Queue, Events, 
 - `internal/cli/dashboard.go`: `acp dashboard [--port N] [--open] [--json]`. Prints the URL with the token. It is the only place that joins `dashserver` and `web`.
 - `internal/archtest` learns the two packages: backend packages never import `dashserver` or `web`; `dashserver` imports no backend package; `web` imports only `embed`.
 
-**Page stack (ADR 0059).** `web/src` is a Vite app (React, TypeScript, Tailwind v4, shadcn/ui, React Flow); `web/dist` is built output, committed and embedded. The server serves `index.html` and `/assets/*` from it. Design reference: https://claude.ai/artifact/N8kvqwmgXVNongtvGUhRPX.
+**Page stack (ADR 0059).** `web/src` is a Vite app (React, TypeScript, Tailwind v4, shadcn/ui, React Flow); `web/dist` is built output, git-ignored, produced by `make web` (ADR 0066) and embedded; a checkout without it still compiles and serves a "not built" page. The server serves `index.html` and `/assets/*` from it. Design reference: https://claude.ai/artifact/N8kvqwmgXVNongtvGUhRPX.
 
 **Background start (ADR 0064).** A foreground `acp dashboard` writes `<state>/dashboard.json` (`pid`, `port`, `url` with the token; file 0600 in a 0700 folder) once it listens and removes it on exit. `acp dashboard --ensure` reads it: if the pid is alive and the page answers, it prints that URL and starts nothing; otherwise it starts the same executable detached (own session, no terminal, the worker environment names removed), waits up to 5 seconds for the file, and prints the URL. The Claude Code band's Dashboard button runs `acp dashboard --ensure --open`.
 

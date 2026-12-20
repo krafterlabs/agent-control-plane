@@ -4,6 +4,9 @@ All notable changes are listed here. Releases are cut on merge: when `master` ge
 
 ## [Unreleased]
 
+### Changed
+- `web/dist` is no longer committed (ADR 0066). `make web` builds it, and `make build`, `make test`, `make cover`, `make setup`, CI and GoReleaser run it first. A checkout that did not build it still compiles and shows a "not built" page.
+
 ## [0.16.0] - 2026-12-20
 
 ### Changed

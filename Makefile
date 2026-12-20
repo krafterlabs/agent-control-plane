@@ -1,9 +1,9 @@
 GO ?= go
 BIN := bin/acp
 
-.PHONY: build test fmt vet setup rollback generate check-generated bench bench-baseline bench-compare dist test-scripts lint ci hooks cover verify ship web web-check
+.PHONY: build web-test test fmt vet setup rollback generate check-generated bench bench-baseline bench-compare dist test-scripts lint ci hooks cover verify ship web web-check
 
-build:
+build: web
 	@mkdir -p bin
 	$(GO) build -o $(BIN) ./cmd/acp
 
@@ -17,7 +17,7 @@ lint: fmt vet
 	GOOS=darwin GOARCH=amd64 $(GO) vet ./...
 	GOOS=darwin GOARCH=arm64 $(GO) vet ./...
 
-test: fmt vet check-generated
+test: web fmt vet check-generated
 	$(GO) test -race -count=1 ./...
 
 GENERATED := internal/app/wire_gen.go internal/tui/mock_source_test.go internal/terminal/terminalmock/host.go
@@ -32,7 +32,7 @@ check-generated:
 	$(MAKE) -s generate >/dev/null; \
 	for f in $(GENERATED); do cmp -s $$f "$$tmp/$$f" || { echo "stale generated file: $$f (run make generate)"; exit 1; }; done
 
-setup:
+setup: web
 	@mkdir -p bin
 	$(if $(DRY_RUN),GOPROXY=off GOFLAGS=-mod=mod) $(GO) build -o $(BIN) ./cmd/acp
 	$(BIN) setup -g $(if $(DRY_RUN),--plan,--apply)
@@ -57,7 +57,7 @@ hooks:
 	git config core.hooksPath .githooks
 	@echo "git hooks enabled: .githooks/pre-commit and pre-push"
 
-cover:
+cover: web
 	@mkdir -p bin
 	$(GO) test -count=1 -covermode=atomic -coverprofile=bin/cover.out ./...
 	sh scripts/cover-check.sh bin/cover.out
@@ -79,12 +79,20 @@ verify:
 
 ci: verify
 
-web:
+WEB_SOURCES := $(shell find web/src web/scripts web/public -type f 2>/dev/null) web/index.html web/package.json web/vite.config.ts web/tsconfig.json
+
+web: web/dist/index.html
+
+web/node_modules: web/package-lock.json
 	npm --prefix web ci
+	@touch web/node_modules
+
+web/dist/index.html: web/node_modules $(WEB_SOURCES)
 	npm --prefix web run build
 
-web-check: web
-	@out="$$(git status --porcelain web/dist)"; if [ -n "$$out" ]; then echo "stale web/dist:"; echo "$$out"; exit 1; fi
+web-test: web/node_modules
+	npm --prefix web run typecheck
+	npm --prefix web test
 
 ship:
 	@b=$$(git rev-parse --abbrev-ref HEAD); \

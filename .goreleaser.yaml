@@ -2,6 +2,10 @@
 version: 2
 project_name: acp
 
+before:
+  hooks:
+    - make web
+
 builds:
   - main: ./cmd/acp
     binary: acp
