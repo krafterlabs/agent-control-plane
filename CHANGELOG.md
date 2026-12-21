@@ -6,6 +6,8 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-21
+
 ### Added
 - Role files take an optional `tools` list (ADR 0075).
 - `acp quota --refresh` reads every provider now, and the web Refresh button uses it.
