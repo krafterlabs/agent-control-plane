@@ -836,3 +836,5 @@ Consequences and limits:
 - A worktree inside a repository (such as `.claude/worktrees/`) is still under it: a `**` scope or a directory scope of the parent that covers it overlaps its tickets.
 - Scope paths are compared as text: symlinks are not resolved.
 - Tickets recorded before this change without a working directory block anchored scopes until closed.
+
+If the pane list cannot be read, the command is refused only when the caller descends from a `tmux` process, so a broken `tmux` never blocks the owner from setup rollback or uninstall.

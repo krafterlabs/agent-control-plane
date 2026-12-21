@@ -22,8 +22,9 @@ func (h inventoryHost) Inventory(context.Context) ([]terminal.Observation, error
 func TestRefuseManaged(t *testing.T) {
 	pane := []terminal.Observation{{Birth: "20:1"}}
 	proc := fakeProc{
-		parent: map[int]int{30: 20, 20: 1, 11: 10, 10: 1, 41: 40, 40: 1},
-		birth:  map[int]string{20: "20:1", 30: "30:1", 10: "10:1"},
+		parent: map[int]int{30: 20, 20: 1, 11: 10, 10: 1, 41: 40, 40: 1, 51: 50, 50: 1},
+		birth:  map[int]string{20: "20:1", 30: "30:1", 10: "10:1", 50: "50:1"},
+		cmd:    map[int][]string{10: {"bash"}, 50: {"/usr/bin/tmux", "-L", "acp"}},
 	}
 	cases := []struct {
 		name    string
@@ -37,7 +38,8 @@ func TestRefuseManaged(t *testing.T) {
 		{"unreadable ancestor", inventoryHost{obs: pane}, 41, true},
 		{"no panes", inventoryHost{}, 41, false},
 		{"tmux not installed", inventoryHost{err: exec.ErrNotFound}, 30, false},
-		{"inventory fails", inventoryHost{err: errors.New("boom")}, 11, true},
+		{"inventory fails outside tmux", inventoryHost{err: errors.New("boom")}, 11, false},
+		{"inventory fails under tmux", inventoryHost{err: errors.New("boom")}, 51, true},
 	}
 	for _, c := range cases {
 		m := &Manager{Host: c.host}

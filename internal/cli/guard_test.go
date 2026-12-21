@@ -85,7 +85,8 @@ func TestManagedWorkerCannotWrite(t *testing.T) {
 			useGuardHost(t, fake.New())
 			h.env[constants.ENV_ACP_TICKET] = "T1"
 		},
-		"unreadable inventory": func(t *testing.T, _ *harness) {
+		"unreadable inventory under tmux": func(t *testing.T, h *harness) {
+			h.proc.cmd[200] = []string{"tmux", "-L", "acp"}
 			useGuardHost(t, brokenHost{err: errors.New("boom")})
 		},
 	}
