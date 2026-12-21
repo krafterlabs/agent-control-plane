@@ -17,7 +17,7 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noUncheckedIndexedAccess": true,
-    "baseUrl": ".",
+    "types": ["node", "vite/client"],
     "paths": {
       "@/*": ["./src/*"]
     }
