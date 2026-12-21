@@ -88,4 +88,10 @@ grep -q 'cancel-in-progress: false' "$rel" || fail "a release in progress must n
 grep -q 'GITHUB_REF" != refs/heads/master' "$rel" || fail "a manual run on a branch must never tag a release; only master or a v* tag may release"
 [ "$(awk '/^  version:$/{v=1} v && /^    runs-on:/{sub(/^    runs-on: */, ""); print; exit}' "$rel")" = ubuntu-slim ] || fail "the version check runs on every merge and must use ubuntu-slim"
 grep -q 'persist-credentials: true' "$rel" && fail "release.yml must not persist git credentials"
+tpl="$root/.github/pull_request_template.md"
+[ -f "$tpl" ] || fail ".github/pull_request_template.md is missing"
+for heading in What Why How Impact; do
+	grep -qx "## $heading" "$tpl" || fail "the pull request template lacks the '## $heading' heading"
+done
+grep -q 'at most 4 bullets' "$tpl" || fail "the pull request template must say 'at most 4 bullets'"
 echo "ok: ci cost rules hold"
