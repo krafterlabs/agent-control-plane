@@ -44,6 +44,43 @@ Owner feedback on the preview (port 6911). Do these before the P items below. Sa
 - [ ] `setup --rollback` still removes files through a symlinked folder (it no longer unlinks the symlink).
 - [ ] A native Claude subagent that runs `acp role worker` may overwrite the parent orchestrator's session.
 
+## Audit findings (P8, 2026-12-21)
+
+Found by reading the code; reproduce each with a failing test before fixing.
+
+Must:
+
+- [ ] P8.1 `scheduler/launch.go:71` a ticket closed or dropped while launching leaves its worker running -> kill the handle and continue.
+- [ ] P8.2 `store/tx.go:105` `Move` ignores the attempt, so a requeued ticket can get two workers -> check state and attempt before and after launch.
+- [ ] P8.3 `scheduler/close.go:34` closing an Uncertain or Reserved ticket frees its scope while the pane may live -> find the pane by attempt and kill it.
+- [ ] P8.4 `scheduler/close.go:79` rework never refreshes dependency generations, so a reworked dependent goes Stale again -> refresh deps on rework.
+- [ ] P8.5 `cli/completion_install.go:55` the shell rc is rewritten non-atomically -> resolve symlinks, then write atomically.
+- [ ] P8.6 `web/src/lib/store/dashboard-store.ts:115` the 10 s web timeout can kill `acp quota` before it stores a reading -> long timeout, kill the process group.
+- [ ] P8.7 `cli/dashboard_ensure.go:155` a slow dashboard loses its state file and can no longer be found -> remove only when the PID or birth differs, and lock.
+
+Should:
+
+- [ ] P8.8 `store/tx.go:90` one deps query per ticket; `:207` JSON errors dropped -> one query; return the error.
+- [ ] P8.9 `scheduler/launch.go:117` write transaction only to read -> `View` first.
+- [ ] P8.10 `scheduler/message.go:116` a message stuck in `sending` is never recovered.
+- [ ] P8.11 `provider/provider_test.go:132` argv test covers only claude; Gemini puts the pointer before no `--`.
+- [ ] P8.12 `update/update.go:173` the 15 s client timeout covers the whole download.
+- [ ] P8.13 `install/apply.go:124` a crash between manifest save and pending removal reports modified files.
+- [ ] P8.14 `uninstall.sh:225` a failed rollback still removes the binary and, with `--purge`, the backups (owner decision).
+- [ ] P8.15 dead code: `install.go:17,21`, `session/identity.go:11,27`, `config/pricing.go:9`; duplicate list `scheduler/scheduler.go:62`.
+- [ ] P8.16 `cli/dashboard_ensure.go:126` reuse does not check the process birth.
+- [ ] P8.17 `cli/quota_refresh.go:126` two processes can both run a vendor CLI -> lock file.
+- [ ] P8.18 `usage/quota.go:131` every refresh walks all Codex sessions; scanner error ignored.
+- [ ] P8.19 `web` refetches state and graph on every event, every minute and in hidden tabs.
+- [ ] P8.20 `dashserver/events.go:19` each tab runs a `watch` that loads all history every 5 s.
+- [ ] P8.21 `web/src/app/AppContext.tsx:81` the 5 s tick re-sorts events and re-renders everything.
+- [ ] P8.22 `web/src/lib/api/stream.ts:25` seen sets grow forever and `pump` recurses.
+- [ ] P8.23 `dashboard-store.ts:87` a rejected payload wipes good data with no error.
+- [ ] P8.24 `parse-state.ts:58` dead `calls_remaining` and `native` fields.
+- [ ] P8.25 `power/power.go:105` a mouse battery reads as "on battery" -> skip `Device` scope.
+- [ ] P8.26 `cli/config.go:187` writing `config.yml` replaces a dotfiles symlink.
+- [ ] P8.27 `cli/state.go:305` and `quota.go:47` build quota rows twice and have drifted.
+
 ## Plan: faster, safer, easier to use (2026-12-21)
 
 Owner decisions (2026-12-21): no MCP server, improve the CLI instead; ask once about keeping the computer awake and remember it; fixes first; the remaining items are implemented by a separate session (Sonnet, medium effort) from this section alone.
