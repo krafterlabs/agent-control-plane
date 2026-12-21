@@ -10,20 +10,20 @@ func (s Scope) ReadOnly() bool { return s.Paths != nil && len(s.Paths) == 0 }
 
 func (s Scope) Unbounded() bool { return s.Paths == nil }
 
-func Overlaps(a, b Scope) bool {
-	if a.ReadOnly() || b.ReadOnly() {
+func Overlaps(a, b Brief) bool {
+	if a.Scope.ReadOnly() || b.Scope.ReadOnly() {
 		return false
 	}
-	if a.Unbounded() || b.Unbounded() {
+	if a.Scope.Unbounded() || b.Scope.Unbounded() {
 		return true
 	}
-	for _, x := range a.Paths {
-		px, err := normalizePattern(x)
+	for _, x := range a.Scope.Paths {
+		px, err := anchorPattern(a.CWD, x)
 		if err != nil {
 			return true
 		}
-		for _, y := range b.Paths {
-			py, err := normalizePattern(y)
+		for _, y := range b.Scope.Paths {
+			py, err := anchorPattern(b.CWD, y)
 			if err != nil {
 				return true
 			}
@@ -33,6 +33,19 @@ func Overlaps(a, b Scope) bool {
 		}
 	}
 	return false
+}
+
+func anchorPattern(cwd, p string) (pattern, error) {
+	q, err := normalizePattern(p)
+	if err != nil {
+		return pattern{}, err
+	}
+	q.rooted = path.IsAbs(p)
+	if !q.rooted && path.IsAbs(cwd) {
+		dir := strings.FieldsFunc(path.Clean(cwd), func(r rune) bool { return r == '/' })
+		q.comps, q.rooted = append(dir, q.comps...), true
+	}
+	return q, nil
 }
 
 func normalizePattern(p string) (pattern, error) {
@@ -76,6 +89,8 @@ func ancestorOrEqual(a, b []string) bool {
 
 func (p pattern) overlaps(q pattern) bool {
 	switch {
+	case p.rooted != q.rooted:
+		return true
 	case p.prefix && q.prefix:
 		return ancestorOrEqual(p.comps, q.comps) || ancestorOrEqual(q.comps, p.comps)
 	case p.prefix:

@@ -8,7 +8,7 @@ import (
 	"acp/internal/constants"
 )
 
-func cmdCompletion(_ context.Context, args []string, io IO) (int, error) {
+func cmdCompletion(ctx context.Context, args []string, io IO) (int, error) {
 	fs := newFlags("completion", io)
 	printOnly := fs.Bool("print", false, "print the script instead of installing it")
 	if err := parse(fs, io, args); err != nil {
@@ -25,6 +25,9 @@ func cmdCompletion(_ context.Context, args []string, io IO) (int, error) {
 	if *printOnly || !completionTTY(io.Out) {
 		fmt.Fprint(io.Out, script)
 		return ExitOK, nil
+	}
+	if err := refuseManagedWorker(ctx, io); err != nil {
+		return ExitError, err
 	}
 	if err := installCompletion(shell, script, runtime.GOOS, io.Getenv, io.Out); err != nil {
 		return ExitError, err

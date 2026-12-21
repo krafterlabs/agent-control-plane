@@ -69,6 +69,12 @@ func cmdSetup(ctx context.Context, args []string, io IO) (int, error) {
 		}
 	}
 
+	if !*plan && !(*rollback && *dry) {
+		if err := refuseManagedWorker(ctx, io); err != nil {
+			return ExitError, err
+		}
+	}
+
 	scratchHomeRollback := *home != ""
 	if *rollback {
 		var target *int

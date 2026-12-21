@@ -34,7 +34,8 @@ func Argv(s Spec, briefFile string) ([]string, error) {
 		return nil, fmt.Errorf("claude: unsupported effort %q", s.Effort)
 	}
 
-	a = append(a, "--allowedTools", "Bash(acp *)")
+	a = append(a, "--allowedTools")
+	a = append(a, workerRules...)
 	if rule := readRule(briefFile); rule != "" {
 		a = append(a, rule)
 	}

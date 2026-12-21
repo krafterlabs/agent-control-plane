@@ -8,11 +8,11 @@ import (
 func BenchmarkOverlapsAgainstLeases(b *testing.B) {
 	for _, n := range []int{100, 1000} {
 		b.Run(fmt.Sprint(n), func(b *testing.B) {
-			leases := make([]Scope, n)
+			leases := make([]Brief, n)
 			for i := range leases {
-				leases[i] = Scope{Paths: []string{fmt.Sprintf("pkg%d/sub/**", i), fmt.Sprintf("docs/page%d.md", i)}}
+				leases[i] = Brief{CWD: "/repo", Scope: Scope{Paths: []string{fmt.Sprintf("pkg%d/sub/**", i), fmt.Sprintf("docs/page%d.md", i)}}}
 			}
-			candidate := Scope{Paths: []string{"pkg-new/**", "internal/store/*.go"}}
+			candidate := Brief{CWD: "/repo", Scope: Scope{Paths: []string{"pkg-new/**", "internal/store/*.go"}}}
 			b.ReportAllocs()
 			b.ResetTimer()
 			for i := 0; i < b.N; i++ {

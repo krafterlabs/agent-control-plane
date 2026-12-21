@@ -1,9 +1,14 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 
+	"acp/internal/app"
 	"acp/internal/task"
 )
 
@@ -110,6 +115,37 @@ func TestTicketRowTimesFollowTheCurrentAttempt(t *testing.T) {
 		}
 		if _, ok := row["ended_at"]; ok != c.wantEnd {
 			t.Errorf("%s: ended_at present %v, want %v", c.name, ok, c.wantEnd)
+		}
+	}
+}
+
+func TestLaunchRecordsAnAbsoluteWorkingDirectory(t *testing.T) {
+	h := newHarness(t)
+	if code, _, errs := h.run("role", "orchestrator"); code != ExitOK {
+		t.Fatal(errs)
+	}
+	here, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, c := range []struct{ flag, want string }{{"", here}, {"sub", filepath.Join(here, "sub")}, {"/repo", "/repo"}} {
+		args := []string{"launch", "implementer", "--text", "x", "--read-only", "--name", fmt.Sprintf("n%d", i), "--json"}
+		if c.flag != "" {
+			args = append(args, "--cwd", c.flag)
+		}
+		code, out, errs := h.run(args...)
+		var rec struct{ Ticket string }
+		if (code != ExitOK && code != ExitQueued) || json.Unmarshal([]byte(out), &rec) != nil {
+			t.Fatalf("code %d out %q err %q", code, out, errs)
+		}
+		a, err := app.Open(context.Background(), func(k string) string { return h.env[k] }, app.Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		tk, err := getTicket(context.Background(), a, rec.Ticket)
+		a.Close()
+		if err != nil || tk.Brief.CWD != c.want {
+			t.Fatalf("cwd %q: recorded %q (%v)", c.flag, tk.Brief.CWD, err)
 		}
 	}
 }
