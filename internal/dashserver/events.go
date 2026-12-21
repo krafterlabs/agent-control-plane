@@ -16,7 +16,7 @@ func serveEvents(w http.ResponseWriter, r *http.Request, run types.Runner, pingE
 }
 
 func serveEventsWithRestart(w http.ResponseWriter, r *http.Request, run types.Runner, pingEvery, restartDelay time.Duration) {
-	reader, err := run.Stream(r.Context(), constants.DASHBOARD_CMD_WATCH, constants.DASHBOARD_FLAG_JSON)
+	reader, err := run.Stream(r.Context(), constants.DASHBOARD_CMD_WATCH, constants.DASHBOARD_FLAG_JSON, constants.DASHBOARD_FLAG_FOLLOW)
 	if err != nil {
 		dashWriteJSONError(w, http.StatusBadGateway, err.Error(), 0)
 		return
@@ -43,7 +43,7 @@ func serveEventsWithRestart(w http.ResponseWriter, r *http.Request, run types.Ru
 			if !waitRestart(w, r, restartDelay, tick, fl) {
 				return
 			}
-			reader, err = run.Stream(r.Context(), constants.DASHBOARD_CMD_WATCH, constants.DASHBOARD_FLAG_JSON)
+			reader, err = run.Stream(r.Context(), constants.DASHBOARD_CMD_WATCH, constants.DASHBOARD_FLAG_JSON, constants.DASHBOARD_FLAG_FOLLOW)
 			if err == nil {
 				break
 			}

@@ -22,7 +22,7 @@ var quotaCommand = func(ctx context.Context, dir, name string, args ...string) (
 	return cmd.Output()
 }
 
-func refreshQuota(ctx context.Context, a *app.App, getenv func(string) string) {
+func refreshQuota(ctx context.Context, a *app.App, getenv func(string) string, force bool) {
 	home := getenv(constants.ENV_HOME)
 	if a.Store == nil || home == "" {
 		return
@@ -38,13 +38,13 @@ func refreshQuota(ctx context.Context, a *app.App, getenv func(string) string) {
 			source = p.QuotaSource
 		}
 		if _, done := read[source]; !done {
-			read[source] = readQuota(ctx, a.Paths.State, home, source, getenv)
+			read[source] = readQuota(ctx, a.Paths.State, home, source, getenv, force)
 		}
 		storeQuota(ctx, a.Store, n, read[source])
 	}
 }
 
-func readQuota(ctx context.Context, state, home, adapter string, getenv func(string) string) []types.UsageQuota {
+func readQuota(ctx context.Context, state, home, adapter string, getenv func(string) string, force bool) []types.UsageQuota {
 	switch adapter {
 	case constants.QUOTA_ADAPTER_CODEX:
 		dir := getenv(constants.ENV_CODEX_HOME)
@@ -57,23 +57,23 @@ func readQuota(ctx context.Context, state, home, adapter string, getenv func(str
 		if dir == "" {
 			dir = home
 		}
-		return readClaudeQuota(ctx, state, filepath.Join(dir, ".claude.json"))
+		return readClaudeQuota(ctx, state, filepath.Join(dir, ".claude.json"), force)
 	case constants.QUOTA_ADAPTER_GROK:
-		if out, ran := runQuotaCommand(ctx, state, adapter, "grok", "usage", "--json"); ran {
+		if out, ran := runQuotaCommand(ctx, state, adapter, force, "grok", "usage", "--json"); ran {
 			return usage.GrokQuota(out, time.Now())
 		}
 	case constants.QUOTA_ADAPTER_GEMINI:
 		if _, err := os.Stat(filepath.Join(home, ".gemini", "antigravity-cli")); err != nil {
 			return nil
 		}
-		if out, ran := runQuotaCommand(ctx, state, adapter, "agy", "-p", "/quota", "--output-format", "json"); ran {
+		if out, ran := runQuotaCommand(ctx, state, adapter, force, "agy", "-p", "/quota", "--output-format", "json"); ran {
 			return usage.AgyQuota(out, time.Now())
 		}
 	}
 	return nil
 }
 
-func readClaudeQuota(ctx context.Context, state, path string) []types.UsageQuota {
+func readClaudeQuota(ctx context.Context, state, path string, force bool) []types.UsageQuota {
 	live := readStatusLineQuota(filepath.Join(state, constants.QUOTA_DIR, constants.QUOTA_STATUSLINE_FILE))
 	b, err := os.ReadFile(path)
 	var cached []types.UsageQuota
@@ -86,10 +86,10 @@ func readClaudeQuota(ctx context.Context, state, path string) []types.UsageQuota
 			windows++
 		}
 	}
-	if err != nil || windows == 2 || (len(cached) > 0 && time.Since(cached[0].At) < constants.QUOTA_COMMAND_EVERY) {
+	if err != nil || windows == 2 || (!force && len(cached) > 0 && time.Since(cached[0].At) < constants.QUOTA_COMMAND_EVERY) {
 		return usage.NewestQuota(cached, live)
 	}
-	if out, ran := runQuotaCommand(ctx, state, constants.QUOTA_ADAPTER_CLAUDE, "claude", "-p", "/usage", "--output-format", "json", "--no-session-persistence"); ran {
+	if out, ran := runQuotaCommand(ctx, state, constants.QUOTA_ADAPTER_CLAUDE, force, "claude", "-p", "/usage", "--output-format", "json", "--no-session-persistence"); ran {
 		if fresh := usage.ClaudeUsageQuota(out, time.Now()); len(fresh) > 0 {
 			return usage.NewestQuota(usage.NewestQuota(fresh, cached), live)
 		}
@@ -117,13 +117,13 @@ func readStatusLineQuota(path string) []types.UsageQuota {
 	})
 }
 
-func runQuotaCommand(ctx context.Context, state, adapter, name string, args ...string) ([]byte, bool) {
+func runQuotaCommand(ctx context.Context, state, adapter string, force bool, name string, args ...string) ([]byte, bool) {
 	dir := filepath.Join(state, constants.QUOTA_DIR)
 	if os.MkdirAll(dir, 0o700) != nil {
 		return nil, false
 	}
 	stamp := filepath.Join(dir, adapter+".stamp")
-	if fi, err := os.Stat(stamp); err == nil && time.Since(fi.ModTime()) < constants.QUOTA_COMMAND_EVERY {
+	if fi, err := os.Stat(stamp); !force && err == nil && time.Since(fi.ModTime()) < constants.QUOTA_COMMAND_EVERY {
 		return nil, false
 	}
 	if os.WriteFile(stamp, nil, 0o600) != nil {
@@ -134,6 +134,10 @@ func runQuotaCommand(ctx context.Context, state, adapter, name string, args ...s
 	ctx, cancel := context.WithTimeout(ctx, constants.QUOTA_COMMAND_TIMEOUT)
 	defer cancel()
 	out, err := quotaCommand(ctx, dir, name, args...)
+	if err != nil {
+		retry := time.Now().Add(constants.QUOTA_COMMAND_RETRY - constants.QUOTA_COMMAND_EVERY)
+		_ = os.Chtimes(stamp, retry, retry)
+	}
 	return out, err == nil
 }
 

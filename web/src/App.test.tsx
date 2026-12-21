@@ -288,6 +288,42 @@ describe("review fixes", () => {
   });
 });
 
+describe("web fixes", () => {
+  it("shows at-ceiling on the five-hour and Sonnet meters", () => {
+    const at = { recorded_at: "2026-12-21T10:00:00Z", expires_at: "2026-12-28T10:00:00Z", provider: "codex", percent: 95, ceiling_pct: 90 };
+    snapshot = { ...base, state: { ...base.state!, quota: [{ ...at, pool: "five_hour" }, { ...at, pool: "seven_day_sonnet" }] } };
+    window.location.hash = "#/usage";
+    render(<App />);
+    for (const name of ["codex five-hour use", "codex · Sonnet weekly use"]) {
+      expect(screen.getByRole("meter", { name }).closest(".meter")).toHaveTextContent("Past ceiling");
+    }
+  });
+
+  it("stops the run timer and drops the now line for finished history", () => {
+    const tickets = base.state!.tickets
+      .filter((t) => t.state === "closed" || t.state === "dropped")
+      .map((t) => ({ ...t, started_at: "2026-12-01T10:00:00Z", ended_at: "2026-12-01T10:05:00Z" }));
+    snapshot = { ...base, graph: null, state: { ...base.state!, tickets } };
+    window.location.hash = "#/pipeline";
+    const { container } = render(<App />);
+    expect(screen.getByText("Run", { selector: "span" })).toHaveTextContent(/^Run 5 min$/);
+    expect(container.querySelector(".nowline")).toBeNull();
+  });
+
+  it("keeps keyboard focus when an empty pressed state filter goes away", async () => {
+    const user = userEvent.setup();
+    const view = render(<App />);
+    const filters = () => within(screen.getByRole("group", { name: "State" }));
+    await user.click(filters().getByRole("button", { name: /^Blocked/ }));
+    snapshot = { ...base, state: { ...base.state!, tickets: base.state!.tickets.filter((t) => !["blocked", "uncertain", "failed"].includes(t.state)) } };
+    view.rerender(<App />);
+    filters().getByRole("button", { name: /^Blocked 0/ }).focus();
+    await user.keyboard("{Enter}");
+    expect(filters().queryByRole("button", { name: /^Blocked/ })).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(filters().getByRole("button", { name: /^All/ }));
+  });
+});
+
 describe("other views", () => {
   it("lists every step in the ledger and says what happened", () => {
     window.location.hash = "#/ledger";

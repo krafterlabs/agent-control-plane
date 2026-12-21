@@ -346,3 +346,31 @@ func TestHandlerRoutesRefuseOtherSites(t *testing.T) {
 		}
 	}
 }
+
+func TestHandlerForcedQuotaRefreshIsAGuardedPost(t *testing.T) {
+	run := &fakeRun{stdout: []byte(`[]`)}
+	h := Handler(testCfg(), run, nil, nil)
+	for name, tc := range map[string]struct {
+		method, host, origin string
+		code                 int
+		argv                 string
+	}{
+		"ok":           {http.MethodPost, wantHostPort(), "http://" + wantHostPort(), http.StatusOK, "quota --json --refresh"},
+		"get":          {http.MethodGet, wantHostPort(), "", http.StatusMethodNotAllowed, ""},
+		"no origin":    {http.MethodPost, wantHostPort(), "", http.StatusForbidden, ""},
+		"other origin": {http.MethodPost, wantHostPort(), "http://evil.example", http.StatusForbidden, ""},
+		"other host":   {http.MethodPost, "evil.example", "http://" + wantHostPort(), http.StatusForbidden, ""},
+	} {
+		run.lastArgs = nil
+		req := httptest.NewRequest(tc.method, "/api/quota/refresh", nil)
+		req.Host = tc.host
+		if tc.origin != "" {
+			req.Header.Set("Origin", tc.origin)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != tc.code || strings.Join(run.lastArgs, " ") != tc.argv {
+			t.Errorf("%s: %d argv %v", name, rec.Code, run.lastArgs)
+		}
+	}
+}

@@ -21,7 +21,7 @@ export function UsageView() {
           <h2 id="t-5h">Five-hour window</h2>
           {quota.some((q) => q.fiveHour !== null) ? (
             <div className="meters">
-              {quota.map((q) => q.fiveHour === null ? null : <Meter key={q.provider} label={q.provider} glyph={providerGlyph(providerFamily(q.provider), families)} percent={q.fiveHour} ceiling={null} pool="five-hour" />)}
+              {quota.map((q) => q.fiveHour === null ? null : <Meter key={q.provider} label={q.provider} glyph={providerGlyph(providerFamily(q.provider), families)} percent={q.fiveHour} ceiling={q.ceiling} pool="five-hour" />)}
             </div>
           ) : <p className="muted">No five-hour usage recorded.</p>}
           {quota.length > 0 ? <div className="foot-note flex items-center justify-between gap-2"><span>Recorded {ago(Math.max(...quota.map((q) => Date.parse(q.recordedAt))), app.now)}</span><RefreshQuotaButton /></div> : null}
@@ -30,7 +30,7 @@ export function UsageView() {
           <section className="tile" aria-labelledby="t-sonnet">
             <h2 id="t-sonnet">Sonnet week</h2>
             <div className="meters">
-              {quota.map((q) => q.sonnetWeekly === null ? null : <Meter key={q.provider} label={`${q.provider} · Sonnet`} glyph={providerGlyph(providerFamily(q.provider), families)} percent={q.sonnetWeekly} ceiling={null} />)}
+              {quota.map((q) => q.sonnetWeekly === null ? null : <Meter key={q.provider} label={`${q.provider} · Sonnet`} glyph={providerGlyph(providerFamily(q.provider), families)} percent={q.sonnetWeekly} ceiling={q.ceiling} />)}
             </div>
             <div className="foot-note">Counts only against Sonnet work.</div>
           </section>

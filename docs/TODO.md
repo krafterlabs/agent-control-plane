@@ -22,12 +22,8 @@ Owner feedback on the preview (port 6911). Do these before the P items below. Sa
 | W7 | Where each agent keeps its quota (research) | [x] |
 | W8 | `?t=` token in the URL | [x] token removed (ADR 0072) |
 
-**W1 Quota refresh.** Cause: the web dashboard only runs `acp state --json`, which never calls `refreshQuota`; only `acp quota`, `acp tick`, launches and the frozen TUI do. Readings stay stale until someone runs `acp quota` (seen: Claude weekly 52%, recorded 24 h ago, real value 66%). A 10-minute stamp in `runQuotaCommand` also blocks a manual re-read.
-- Add `acp quota --refresh`, which skips the stamp for that run (failing test first in `internal/cli`).
-- Add a guarded `POST /api/quota/refresh` in `internal/dashserver` that runs `acp quota --refresh --json`, with guard tests (Host, Origin, method).
-- Add a Refresh button on Usage and in the sidebar provider block, showing the busy, done and failed states.
-- The web app calls the plain refresh (no `--refresh`) once a minute while open, matching the TUI's `QUOTA_DASHBOARD_EVERY`.
-- Check: the button updates the shown percentage and its "recorded" time; the tests pass.
+**W1 Quota refresh.** Open:
+- Check in a real browser: the button updates the shown percentage and its "recorded" time; the tests pass.
 
 **W2 Density.** `web/src/styles/app.css` sets 2.5rem and 3rem rows and the same label size for both. Spec (`docs/design/web-console/preview.html`): compact is 2rem rows with sm text; comfortable is 2.5rem rows with md text, for rows, table cells and labels. Check: an App test reads the root variables for each density.
 
@@ -40,9 +36,7 @@ Owner feedback on the preview (port 6911). Do these before the P items below. Sa
 ## Open from the 2026-12-21 review
 
 - [ ] Owner: add the status line snippet (HLD, under `acp quota`) to `~/.claude/statusline.sh`; until then ACP has no live Claude reading.
-- [ ] Usage meters for the five-hour and Sonnet windows never show "at ceiling"; pass the ceiling.
-- [ ] Run map: for finished history the time axis and "Run" timer still run to now.
-- [ ] A state filter that drops to 0 while pressed disappears and loses keyboard focus.
+- [ ] An orchestrator session that is resumed or forked gets a new identity and can no longer close its own tickets, which then hold their write scope.
 - [ ] The sleep-block probe may run in another login session than the worker.
 
 ## Open from the #77 review

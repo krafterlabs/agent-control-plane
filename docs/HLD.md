@@ -242,7 +242,7 @@ Status: the read-only version is built (`acp dashboard`: Agents, Queue, Events, 
 
 **Background start (ADR 0064).** A foreground `acp dashboard` writes `<state>/dashboard.json` (`pid`, `port`, `url`, `build`, `birth`; file 0600 in a 0700 folder) once it listens and removes it on exit. `acp dashboard --ensure` reads it: if the pid is alive and the page answers, it prints that URL and starts nothing; otherwise it starts the same executable detached (own session, no terminal, the worker environment names removed), waits up to 5 seconds for the file, and prints the URL. It stops an old dashboard only when the process at `pid` still has the recorded `birth` (start time); otherwise it signals nothing and says the port is held. The Claude Code band's Dashboard button runs `acp dashboard --ensure --open`.
 
-**Process model.** `acp dashboard` is one foreground process. It binds `127.0.0.1:PORT` (default `dashboard.port`, 6900; the flag wins). There is no way to bind another address: the dashboard is local only by decision (a request on any other Host is refused anyway). It stops on Ctrl-C: open event streams are cancelled with the server, which kills the `acp watch --json` children. `acp watch` exits when every ticket has settled, so the server restarts it after 5 seconds on the same open stream; a fresh child replays a `new` event per ticket, which the page ignores for tickets it already knows.
+**Process model.** `acp dashboard` is one foreground process. It binds `127.0.0.1:PORT` (default `dashboard.port`, 6900; the flag wins). There is no way to bind another address: the dashboard is local only by decision (a request on any other Host is refused anyway). It stops on Ctrl-C: open event streams are cancelled with the server, which kills the `acp watch --json` children. The server runs `acp watch --json --follow`, which stays quiet and alive when every ticket has settled. It exits at once only while there is no ledger, or on an error; the server then restarts it after 5 seconds on the same open stream.
 
 **HTTP contract (the only endpoints).**
 
@@ -251,7 +251,8 @@ Status: the read-only version is built (`acp dashboard`: Agents, Queue, Events, 
 - `GET /api/graph`: stdout of `acp graph --json`.
 - `GET /api/config`: stdout of `acp config show --effective --json`; `GET /api/config/keys`: stdout of `acp config keys --json` (phase 5).
 - `GET /api/tail?ticket=NAME`: stdout of `acp tail NAME --json` (phase 4).
-- `GET /api/events`: `text/event-stream`. Each line of `acp watch --json` is one `data:` event; a `: ping` comment every 15 seconds; the child is killed when the browser disconnects.
+- `GET /api/events`: `text/event-stream`. Each line of `acp watch --json --follow` is one `data:` event; a `: ping` comment every 15 seconds; the child is killed when the browser disconnects.
+- `POST /api/quota`: stdout of `acp quota --json`; the page calls it once a minute. `POST /api/quota/refresh`: stdout of `acp quota --json --refresh`, for the Refresh button.
 - `POST /api/do` (phase 4): body `{"cmd": "stop|pause|resume|hold|release|priority|send|close|rework|queue-pause|queue-resume|config-set", "args": [...]}`. The server holds a fixed table from `cmd` to an argv template; it never runs a free-form command, and user text is passed after `--` as the CLI rules require. The response is the command's own `--json` output.
 - There is no token (ADR 0072). Host must be `127.0.0.1:PORT` or `localhost:PORT`; Origin, when present, must equal `http://<Host>`, and a POST must carry it; a `Sec-Fetch-Site` header, when present, must be `same-origin` or `none`; no CORS headers. Anything else is 403. A failing command is 502 with `{"error": first line of stderr, "exit_code": N}`. Text from tickets and terminals is already cleaned by the CLI (`safe()`); the page still inserts it with `textContent`, never `innerHTML`.
 
@@ -478,18 +479,19 @@ Force-stop queued or live tickets you own: kills the worker and drops the ticket
 
 Monitor tickets and print an event per change.
 
-- **Usage**: `acp watch [--json] [--interval 5s] [--stall 10m] [--timeout D] [TICKET...]`
+- **Usage**: `acp watch [--json] [--interval 5s] [--stall 10m] [--timeout D | --follow] [TICKET...]`
 - **Flags**:
   - `--json` (`bool`, default `false`): one JSON object per line `{"time","ticket","name","kind","from","to"}`.
   - `--interval` (`duration`, default `5s`): how often the ledger is read.
   - `--stall` (`duration`, default `10m`): a Running ticket that keeps one activity longer than this gets one `stalled` event.
   - `--timeout` (`duration`, unset): stop after this long while a watched ticket is still live; exit `3` if one is queued or reserved, otherwise `1`.
 - **Event kinds**: `state`, `activity`, `new`, `stalled`, `done`.
+  - `--follow` (`bool`, default `false`): keep watching when every ticket has settled, and print no `done` lines; not allowed with `--timeout`. Exits as usual while there is no ledger.
 - **Behaviour**:
   - Read-only; never writes the ledger or kills anything.
   - The first read prints each watched ticket's current state.
   - With no `TICKET`, watches every ticket that is not `closed` or `dropped`.
-- **Exit codes**: `0` every watched ticket is settled (`closed`, `dropped`, `failed`, `reported`, `blocked` or `stale`); `1` errors, or `--timeout` elapsed with only running tickets; `2` non-positive durations; `3` `--timeout` elapsed while a watched ticket is still queued or reserved.
+- **Exit codes**: `0` every watched ticket is settled (`closed`, `dropped`, `failed`, `reported`, `blocked` or `stale`); `1` errors, or `--timeout` elapsed with only running tickets; `2` non-positive durations or `--follow` with `--timeout`; `3` `--timeout` elapsed while a watched ticket is still queued or reserved.
 - **Who may run it**: anyone.
 - **Example**:
   ```
@@ -515,9 +517,11 @@ Bump a ticket's generation, requeue it for another attempt, mark or block depend
 
 Display current non-expired provider quota readings.
 
-- **Usage**: `acp quota [status] [--json]`
+- **Usage**: `acp quota [status] [--json] [--refresh]`
+- **Reading**: a provider command runs at most once per 10 minutes, and again after 1 minute when it failed.
 - **Flags**:
   - `--json` (`bool`, default `false`): output JSON array of `provider`, `pool`, `percent`, `recorded_at`, `expires_at`.
+  - `--refresh` (`bool`, default `false`): read every provider now, even if it was read in the last 10 minutes.
 - **Required arguments**: none (`status` is optional; extra positional arguments exit `2`).
 - **Exit codes**: `0` displayed (including when no current readings exist); `1` store/config error; `2` extra positional argument or invalid flag.
 - **Who may run it**: anyone (operator, orchestrator, worker).

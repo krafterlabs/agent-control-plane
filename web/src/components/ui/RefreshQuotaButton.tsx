@@ -8,12 +8,12 @@ export function RefreshQuotaButton() {
   const [busy, setBusy] = useState(false);
   const refresh = async () => {
     setBusy(true);
-    const ok = await getDashboardStore().refreshQuota();
+    const ok = await getDashboardStore().refreshQuota(true);
     setBusy(false);
     app.toast(ok ? "Quota read again." : "Could not read quota. Run acp quota to see why.", ok ? "info" : "warn");
   };
   return (
-    <Button size="sm" busy={busy} onClick={refresh} title="Read every agent's quota now (Claude at most once per 10 minutes)">
+    <Button size="sm" busy={busy} onClick={refresh} title="Read every agent's quota now">
       {busy ? "Reading…" : "Refresh"}
     </Button>
   );

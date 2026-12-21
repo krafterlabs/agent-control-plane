@@ -226,7 +226,7 @@ func TestQuotaReadsTheUsageCommandOutputWhenClaudeLeavesItsFileStale(t *testing.
 	}
 }
 
-func TestQuotaRefreshRunsOncePerIntervalEvenWhenItFails(t *testing.T) {
+func TestQuotaDoesNotRetryAFailedReadAtOnce(t *testing.T) {
 	h, home, calls := quotaHarness(t, func(string, []string) ([]byte, error) { return nil, errors.New("offline") })
 	claudeCache(t, home, time.Now().Add(-48*time.Hour), 41, 54)
 	h.run("quota")
@@ -236,6 +236,66 @@ func TestQuotaRefreshRunsOncePerIntervalEvenWhenItFails(t *testing.T) {
 	}
 	if !strings.Contains(out, "41%") || !strings.Contains(out, "as of 48h") {
 		t.Fatalf("a failed refresh must keep the old reading and its real age:\n%s", out)
+	}
+}
+
+func TestQuotaRetriesAFailedReadAfterAShortWaitOnly(t *testing.T) {
+	for name, tc := range map[string]struct {
+		err  error
+		want int
+	}{"failed": {errors.New("offline"), 2}, "succeeded": {nil, 1}} {
+		t.Run(name, func(t *testing.T) {
+			h, home, calls := quotaHarness(t, func(string, []string) ([]byte, error) { return nil, tc.err })
+			claudeCache(t, home, time.Now().Add(-48*time.Hour), 41, 54)
+			h.run("quota")
+			stamp := filepath.Join(h.env["ACP_HOME"], "quota", "claude.stamp")
+			fi, err := os.Stat(stamp)
+			if err != nil {
+				t.Fatal(err)
+			}
+			earlier := fi.ModTime().Add(-2 * time.Minute)
+			if err := os.Chtimes(stamp, earlier, earlier); err != nil {
+				t.Fatal(err)
+			}
+			h.run("quota")
+			if len(*calls) != tc.want {
+				t.Fatalf("want %d calls, got %v", tc.want, *calls)
+			}
+		})
+	}
+}
+
+func TestQuotaRefreshFlagSkipsTheStampAndTheCacheAge(t *testing.T) {
+	h, home, calls := quotaHarness(t, func(string, []string) ([]byte, error) { return nil, nil })
+	claudeCache(t, home, time.Now().Add(-48*time.Hour), 41, 54)
+	h.run("quota")
+	h.run("quota", "--refresh")
+	claudeCache(t, home, time.Now().Add(-time.Minute), 62, 57)
+	if code, _, errs := h.run("quota", "--json", "--refresh"); code != ExitOK {
+		t.Fatal(errs)
+	}
+	if len(*calls) != 3 {
+		t.Fatalf("want three reads, got %v", *calls)
+	}
+}
+
+func TestQuotaRefreshFlagStillTrustsAFreshStatusLine(t *testing.T) {
+	h, home, calls := quotaHarness(t, func(string, []string) ([]byte, error) { return nil, nil })
+	claudeCache(t, home, time.Now().Add(-48*time.Hour), 1, 2)
+	statusLineFile(t, h.env["ACP_HOME"], statusLineBody(31, 44), time.Now().Add(-time.Minute))
+	_, out, _ := h.run("quota", "--refresh")
+	if !strings.Contains(out, "44%") || len(*calls) != 0 {
+		t.Fatalf("(%v):\n%s", *calls, out)
+	}
+}
+
+func TestQuotaRefreshFlagIsInHelpAndCompletion(t *testing.T) {
+	h := newHarness(t)
+	if _, out, _ := h.run("quota", "-h"); !strings.Contains(out, "[--refresh]") || !strings.Contains(out, "-refresh") {
+		t.Fatalf("help:\n%s", out)
+	}
+	if _, out, _ := h.run("__complete", "quota", "--r"); strings.TrimSpace(out) != "--refresh" {
+		t.Fatalf("completion %q", out)
 	}
 }
 
