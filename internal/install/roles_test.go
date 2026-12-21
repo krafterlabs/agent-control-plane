@@ -154,7 +154,7 @@ func TestEmbeddedRoleTools(t *testing.T) {
 	write := []string{"Read", "Grep", "Glob", "Edit", "Write", "Bash"}
 	want := map[string][]string{
 		"explorer": read, "reviewer": read, "orchestrator": read,
-		"researcher": {"Read", "Grep", "Glob", "Bash", "WebFetch", "WebSearch"},
+		"researcher": {"Read", "Grep", "Glob", "Edit", "Write", "Bash", "WebFetch", "WebSearch"},
 		"designer":   write, "writer": write, "implementer": write,
 	}
 	rs, err := Roles()

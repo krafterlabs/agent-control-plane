@@ -7,7 +7,7 @@ What is left, by who can unblock it. Finished work is in [CHANGELOG.md](../CHANG
 Owner feedback on the preview (port 6911). Do these before the P items below. Same Rules as below (no git, test first, scratch homes only).
 
 **Next, in priority order** (checkpoint 2026-12-21: web 180/180; `make test`, `./cmd/...` three times, dry-run setup and script tests green):
-1. Owner: restart the real dashboard to get the new UI: run `acp dashboard --ensure --open` (a new build restarts the old one). Nothing else to do for the UI; `make web` runs as part of `make build` and `make setup`.
+1. Owner: restart the real dashboard to get the new UI: stop the old one by hand once (it recorded no process birth, so ACP will not signal it), then run `acp dashboard --ensure --open`. Nothing else to do for the UI; `make web` runs as part of `make build` and `make setup`.
 2. Look at Pipeline, Inbox, Ledger and Usage in both densities in a real browser.
 3. W5 rest: move the remaining `app.css` styles (see the W5 row) to Tailwind utilities, one view per change.
 4. Then the P plan below: P1, P3, P6, P4, P8.
@@ -43,13 +43,11 @@ Owner feedback on the preview (port 6911). Do these before the P items below. Sa
 - [ ] Usage meters for the five-hour and Sonnet windows never show "at ceiling"; pass the ceiling.
 - [ ] Run map: for finished history the time axis and "Run" timer still run to now.
 - [ ] A state filter that drops to 0 while pressed disappears and loses keyboard focus.
-- [ ] Probe the sleep block once per process; the probe may also run in another login session than the worker.
-- [ ] `dashboard --ensure`: do not signal a reused PID.
+- [ ] The sleep-block probe may run in another login session than the worker.
 
 ## Open from the #77 review
 
-- [ ] Setup removing a stale file can unlink a user's symlinked skills folder; stop pruning at symlinks.
-- [ ] The researcher role has write access but no edit tool: it only reports.
+- [ ] `setup --rollback` still removes files through a symlinked folder (it no longer unlinks the symlink).
 - [ ] A native Claude subagent that runs `acp role worker` may overwrite the parent orchestrator's session.
 
 ## Plan: faster, safer, easier to use (2026-12-21)

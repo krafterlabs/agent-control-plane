@@ -11,6 +11,7 @@ import (
 
 	"acp/internal/constants"
 	"acp/internal/dashserver"
+	"acp/internal/proc"
 	"acp/internal/types"
 )
 
@@ -22,6 +23,7 @@ var (
 	dashboardNow           = time.Now
 	dashboardSleep         = time.Sleep
 	dashboardGetpid        = os.Getpid
+	dashboardBirth         = proc.Birth
 )
 
 func init() {
@@ -77,7 +79,7 @@ func dashEnsure(port int, portSet, open, asJSON bool, io IO) (int, error) {
 		return dashEnsurePrint(st.URL, st.Port, false, open, asJSON, io)
 	}
 	if running {
-		if err := dashStop(st.PID); err != nil {
+		if err := dashStop(st); err != nil {
 			return ExitError, err
 		}
 	}
@@ -104,7 +106,7 @@ func dashRestartAfterSetup(bin string, replaced, asJSON bool, io IO) {
 	if err != nil || !running || (!replaced && st.Build == dashCurrentBuild()) {
 		return
 	}
-	if err = dashStop(st.PID); err == nil {
+	if err = dashStop(st); err == nil {
 		st, err = dashStart(statePath, bin, dashArgv(st.Port, true), st.Port)
 	}
 	if err != nil {
@@ -131,7 +133,11 @@ func dashArgv(port int, portSet bool) []string {
 	return []string{"dashboard", "--port", strconv.Itoa(port)}
 }
 
-func dashStop(pid int) error {
+func dashStop(st types.DashboardState) error {
+	pid := st.PID
+	if birth, err := dashboardBirth(pid); err != nil || birth != st.Birth {
+		return fmt.Errorf(constants.DASHBOARD_ERR_PORT_HELD_FMT, st.Port, st.Port)
+	}
 	if err := dashboardKill(pid); err != nil && dashboardPidAlive(pid) {
 		return err
 	}

@@ -127,7 +127,9 @@ func (l Layout) Plan(items []Item) ([]Action, error) {
 	sort.Strings(stale)
 	for _, rel := range stale {
 		a := Action{Rel: rel, Op: "remove"}
-		if disk, err := os.ReadFile(l.abs(rel)); err == nil && sha(disk) != m.Files[rel].SHA && rel != binaryRel {
+		if fi, err := os.Lstat(l.abs(rel)); l.symlinkedAncestor(rel) != "" || err == nil && fi.Mode()&fs.ModeSymlink != 0 {
+			a.Op, a.Reason = "noop", "behind a symlink, left alone"
+		} else if disk, err := os.ReadFile(l.abs(rel)); err == nil && sha(disk) != m.Files[rel].SHA && rel != binaryRel {
 			a.Op, a.Reason = "conflict", "owned file was modified on disk"
 		} else if err != nil {
 			a.Op = "noop"

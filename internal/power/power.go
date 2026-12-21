@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 
 	"acp/internal/constants"
 )
@@ -39,9 +40,8 @@ func KeepAwakeArgv(mode, goos string, lookPath func(string) (string, error), all
 }
 
 func CanInhibit(path, what string) bool {
-	ctx, cancel := context.WithTimeout(context.Background(), constants.POWER_PROBE_TIMEOUT)
-	defer cancel()
-	return exec.CommandContext(ctx, path, append(inhibitArgv(path, what)[1:], "true")...).Run() == nil
+	probe, _ := probes.LoadOrStore([2]string{path, what}, sync.OnceValue(func() bool { return runProbe(path, what) }))
+	return probe.(func() bool)()
 }
 
 func Refused(mode, goos string, lookPath func(string) (string, error), allowed func(path, what string) bool) bool {
@@ -74,6 +74,14 @@ func OnBattery() (onBattery, known bool) {
 		return readSysfs(constants.POWER_SUPPLY_DIR)
 	}
 	return false, false
+}
+
+var probes sync.Map
+
+func runProbe(path, what string) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), constants.POWER_PROBE_TIMEOUT)
+	defer cancel()
+	return exec.CommandContext(ctx, path, append(inhibitArgv(path, what)[1:], "true")...).Run() == nil
 }
 
 func inhibitArgv(path, what string) []string {
