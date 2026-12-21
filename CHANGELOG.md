@@ -8,6 +8,8 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ### Added
 - Role files take an optional `tools` list (ADR 0075).
+- `acp quota --refresh` reads every provider now, and the web Refresh button uses it.
+- `acp watch --follow` keeps watching when every ticket has settled.
 
 ### Changed
 - The `acp-driver` skill is split into `acp-worker` and `acp-orchestrator`; `acp setup` removes the old copy it wrote.
@@ -21,6 +23,11 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 - `acp dashboard --ensure` and `acp setup -g` no longer signal a process that reused the dashboard's process id. A dashboard started by an older `acp` has to be stopped by hand once.
 - The check for whether Linux allows a sleep block runs once per `acp` process.
 - The researcher agent can write its note, inside its assigned write scope.
+- Open web dashboard tabs no longer reload state every 5 seconds when no ticket is live.
+- A failed quota read is retried after 1 minute, not 10.
+- The five-hour and Sonnet meters on the web Usage page show the ceiling.
+- The run map's time axis and Run timer stop when every step is done.
+- Turning off a state filter that has no steps left keeps keyboard focus in the filter bar.
 
 ## [0.18.0] - 2026-12-21
 

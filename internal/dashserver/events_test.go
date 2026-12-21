@@ -119,7 +119,7 @@ func TestServeEventsLines(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d", rec.Code)
 	}
-	if len(run.lastArgs) != 2 || run.lastArgs[0] != constants.DASHBOARD_CMD_WATCH || run.lastArgs[1] != constants.DASHBOARD_FLAG_JSON {
+	if len(run.lastArgs) != 3 || run.lastArgs[0] != constants.DASHBOARD_CMD_WATCH || run.lastArgs[1] != constants.DASHBOARD_FLAG_JSON || run.lastArgs[2] != "--follow" {
 		t.Fatalf("argv %v", run.lastArgs)
 	}
 	if len(events) != 3 || events[0] != "a" || events[1] != "b" || events[2] != "c" {

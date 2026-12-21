@@ -32,7 +32,7 @@ func scopeString(s task.Scope) string {
 func (d dashSource) Snapshot(ctx context.Context) (tui.Snapshot, error) {
 	snap := tui.Snapshot{At: time.Now(), Host: d.a.Host.Name(), Version: Version}
 	if d.quota != nil {
-		d.quota.start(func() { refreshQuota(context.Background(), d.a, d.getenv) })
+		d.quota.start(func() { refreshQuota(context.Background(), d.a, d.getenv, false) })
 	}
 	var native []store.NativeEvent
 	var ts []task.Ticket

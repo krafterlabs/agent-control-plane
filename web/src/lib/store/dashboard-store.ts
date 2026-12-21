@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { apiGet } from "@/lib/api/client";
-import { BACKSTOP_REFETCH_MS, QUOTA_REFRESH_MS, REFETCH_DEBOUNCE_MS } from "@/lib/api/constants";
+import { BACKSTOP_REFETCH_MS, QUOTA_FORCE_TIMEOUT_MS, QUOTA_REFRESH_MS, REFETCH_DEBOUNCE_MS } from "@/lib/api/constants";
 import { prependEventRing } from "@/lib/api/event-buffer";
 import { ApiForbiddenError, ApiUnavailableError } from "@/lib/api/errors";
 import { parseGraph } from "@/lib/api/parse-graph";
@@ -23,7 +23,7 @@ export type DashboardStore = {
   start: () => void;
   stop: () => void;
   retry: () => Promise<void>;
-  refreshQuota: () => Promise<boolean>;
+  refreshQuota: (force?: boolean) => Promise<boolean>;
 };
 
 type StoreDeps = {
@@ -107,9 +107,13 @@ export function createDashboardStore(deps: StoreDeps = {}): DashboardStore {
     }
   };
 
-  const refreshQuota = async (): Promise<boolean> => {
+  const refreshQuota = async (force = false): Promise<boolean> => {
     try {
-      await apiGet("/api/quota", { fetchImpl: deps.fetchImpl, method: "POST" });
+      await apiGet(force ? "/api/quota/refresh" : "/api/quota", {
+        fetchImpl: deps.fetchImpl,
+        method: "POST",
+        timeoutMs: force ? QUOTA_FORCE_TIMEOUT_MS : undefined,
+      });
     } catch {
       return false;
     }

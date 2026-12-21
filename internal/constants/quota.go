@@ -31,6 +31,7 @@ const (
 	QUOTA_ADAPTER_GEMINI  = "gemini"
 	QUOTA_ADAPTER_GROK    = "grok"
 	QUOTA_COMMAND_EVERY   = 10 * time.Minute
+	QUOTA_COMMAND_RETRY   = time.Minute
 	QUOTA_COMMAND_TIMEOUT = 20 * time.Second
 	QUOTA_DASHBOARD_EVERY = time.Minute
 	QUOTA_CODEX_FILES     = 5

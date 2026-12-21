@@ -5,12 +5,13 @@ export type ApiGetOptions = {
   method?: "GET" | "POST";
   fetchImpl?: typeof fetch;
   signal?: AbortSignal;
+  timeoutMs?: number;
 };
 
 export async function apiGet(path: string, options: ApiGetOptions = {}): Promise<unknown> {
   const fetchImpl = options.fetchImpl ?? fetch;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
+  const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? API_TIMEOUT_MS);
   const signal = options.signal ?? controller.signal;
   try {
     const response = await fetchImpl(path, {

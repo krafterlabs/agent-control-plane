@@ -18,22 +18,23 @@ func cmdQuota(ctx context.Context, args []string, io IO) (int, error) {
 	}
 	fs := newFlags("quota", io)
 	asJSON := fs.Bool("json", false, "JSON output")
+	force := fs.Bool("refresh", false, "read every provider now, even if it was read in the last 10 minutes")
 	if err := parse(fs, io, rest); err != nil {
 		return ExitUsage, err
 	}
 	if fs.NArg() > 0 {
-		return ExitUsage, usageError{"usage: acp quota [status] [--json]"}
+		return ExitUsage, usageError{"usage: acp quota [status] [--json] [--refresh]"}
 	}
-	return quotaStatus(ctx, io, *asJSON)
+	return quotaStatus(ctx, io, *asJSON, *force)
 }
 
-func quotaStatus(ctx context.Context, io IO, asJSON bool) (int, error) {
+func quotaStatus(ctx context.Context, io IO, asJSON, force bool) (int, error) {
 	a, err := app.Open(ctx, io.Getenv, app.Options{NoCreate: true})
 	if err != nil {
 		return ExitError, err
 	}
 	defer a.Close()
-	refreshQuota(ctx, a, io.Getenv)
+	refreshQuota(ctx, a, io.Getenv, force)
 	var rows []store.QuotaRow
 	if a.Store != nil {
 		if err := a.Store.View(ctx, func(tx *store.Tx) (e error) { rows, e = tx.Quotas(time.Now()); return }); err != nil {

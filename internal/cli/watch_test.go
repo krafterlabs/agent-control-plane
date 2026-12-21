@@ -53,6 +53,7 @@ func TestWatchUsage(t *testing.T) {
 		{"watch", "--interval", "0s"},
 		{"watch", "--stall", "0s"},
 		{"watch", "--timeout", "0s"},
+		{"watch", "--follow", "--timeout", "1s"},
 		{"watch", "--interval", "nope"},
 		{"watch", "--bogus"},
 	} {
@@ -322,4 +323,60 @@ func launchNamed(t *testing.T, h *harness, name string) task.Ticket {
 		t.Fatalf("no running ticket %s", name)
 	}
 	return got
+}
+
+func TestWatchFollowStaysQuietAndAliveWhenNothingIsLive(t *testing.T) {
+	h := newHarness(t)
+	h.run("role", "orchestrator")
+	tk := launchNamed(t, h, "gone")
+	st := ledger(t, h)
+	if err := st.Tx(context.Background(), func(tx *store.Tx) error {
+		return tx.Move(tk.ID, task.Running, task.Dropped, "")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	sleeps := stopWatchAfter(t, 3)
+	code, out, _ := h.run("watch", "--json", "--follow")
+	if *sleeps != 3 || out != "" || code != ExitError {
+		t.Fatalf("code %d sleeps %d out %q", code, *sleeps, out)
+	}
+}
+
+func TestWatchFollowNeverPrintsDone(t *testing.T) {
+	h := newHarness(t)
+	h.run("role", "orchestrator")
+	tk := launchNamed(t, h, "parser")
+	st := ledger(t, h)
+	if err := st.Tx(context.Background(), func(tx *store.Tx) error {
+		return tx.Move(tk.ID, task.Running, task.Reported, "")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	sleeps := stopWatchAfter(t, 3)
+	_, out, _ := h.run("watch", "--follow")
+	if *sleeps != 3 || strings.Count(out, "parser state reported") != 1 || strings.Contains(out, " done ") {
+		t.Fatalf("sleeps %d out %q", *sleeps, out)
+	}
+}
+
+func TestWatchFollowExitsWithoutALedger(t *testing.T) {
+	h := newHarness(t)
+	sleeps := stopWatchAfter(t, 1)
+	code, out, errs := h.run("watch", "--follow")
+	if code != ExitOK || out != "" || errs != "" || *sleeps != 0 {
+		t.Fatalf("%d %q %q", code, out, errs)
+	}
+}
+
+func stopWatchAfter(t *testing.T, n int) *int {
+	t.Helper()
+	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	sleeps := 0
+	setWatchClock(t, &now, func(context.Context, time.Duration) error {
+		if sleeps++; sleeps == n {
+			return context.Canceled
+		}
+		return nil
+	})
+	return &sleeps
 }

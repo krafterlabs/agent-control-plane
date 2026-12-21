@@ -123,7 +123,7 @@ export function PipelineView() {
   const view = visibleRect(vp, size);
   const mm = { w: 160, h: 72 };
   const k = layout.width > 0 && layout.height > 0 ? Math.min(mm.w / layout.width, mm.h / layout.height) : 1;
-  const runElapsed = app.steps.some((s) => s.startedAt !== null) ? app.now - start : null;
+  const runElapsed = app.steps.some((s) => s.startedAt !== null) ? layout.runEndMs - start : null;
   const unknown = layout.nodes.filter((n) => !n.timeKnown).length;
 
   return (
@@ -146,7 +146,7 @@ export function PipelineView() {
                 <path key={`${e.from}\u0000${e.to}`} className="edge" d={e.path} data-dashed={e.dashed} data-trace={traced ? (traced.has(e.from) && traced.has(e.to) ? "on" : "off") : undefined} />
               ))}
             </svg>
-            <div className="nowline" style={{ left: layout.nowX, top: 0, height: layout.height }} aria-hidden="true"><span>now</span></div>
+            {layout.finished ? null : <div className="nowline" style={{ left: layout.nowX, top: 0, height: layout.height }} aria-hidden="true"><span>now</span></div>}
             {layout.nodes.map((n) => {
               const s = byId.get(n.id)!;
               const dim = !matches(s, app.view);
@@ -180,7 +180,7 @@ export function PipelineView() {
           <span className="flex flex-wrap items-center gap-3" aria-label="States">{STEP_STATES.filter((s) => s !== "paused").map((s) => (<span key={s} className="chip" data-s={s}><StateGlyph state={s} pulse={false} />{STATE_WORD[s]}</span>))}</span>
           <span className="flex flex-wrap items-center gap-3" aria-label="Providers">{[...new Set([...Object.keys(PROVIDER_GLYPHS), ...app.steps.map((s) => s.provider)])].map((f) => (<span key={f}>{providerGlyph(f, app.steps.map((s) => s.provider))} {f}</span>))}</span>
           <span className="flex flex-wrap items-center gap-3"><span>Card: state, id, provider, role, time taken. The bar along the foot is its duration.</span></span>
-          <span className="flex flex-wrap items-center gap-3"><span>— waits on</span><span>╌ not started yet</span><span>┆ now</span>{unknown > 0 ? <span>Dashed card: ACP recorded no time for it, so it sits after what it waited on.</span> : null}</span>
+          <span className="flex flex-wrap items-center gap-3"><span>— waits on</span><span>╌ not started yet</span>{layout.finished ? null : <span>┆ now</span>}{unknown > 0 ? <span>Dashed card: ACP recorded no time for it, so it sits after what it waited on.</span> : null}</span>
         </div>
       </div>
     </Gate>

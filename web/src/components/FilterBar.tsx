@@ -17,7 +17,7 @@ export function FilterBar({ full }: { full: boolean }) {
     <div className="subbar" role="toolbar" aria-label="Filter steps">
       <div className="tabs" role="group" aria-label="State">
         {tabs.map((t) => (
-          <button key={t.key} type="button" className="tab" aria-pressed={v.tab === t.key} onClick={() => app.setView({ tab: v.tab === t.key ? "all" : (t.key as typeof v.tab) })}>{t.label} <span className="n">{t.n}</span></button>
+          <button key={t.key} type="button" className="tab" aria-pressed={v.tab === t.key} onClick={(e) => { if (t.n === 0) (e.currentTarget.parentElement?.lastElementChild as HTMLElement | null)?.focus(); app.setView({ tab: v.tab === t.key ? "all" : (t.key as typeof v.tab) }); }}>{t.label} <span className="n">{t.n}</span></button>
         ))}
       </div>
       <div className="sp">

@@ -37,6 +37,7 @@ func cmdWatch(ctx context.Context, args []string, io IO) (int, error) {
 	interval := fs.Duration("interval", constants.WATCH_INTERVAL_DEFAULT, "how often to read the ledger")
 	stall := fs.Duration("stall", constants.WATCH_STALL_DEFAULT, "report a running ticket that keeps one activity longer than this")
 	timeout := fs.Duration("timeout", 0, "stop after this long while a ticket is still live")
+	follow := fs.Bool("follow", false, "keep watching when every ticket has settled")
 	if err := parse(fs, io, args); err != nil {
 		return ExitUsage, err
 	}
@@ -45,15 +46,18 @@ func cmdWatch(ctx context.Context, args []string, io IO) (int, error) {
 	if *interval <= 0 || *stall <= 0 || (timeoutSet && *timeout <= 0) {
 		return ExitUsage, usageError{"--interval, --stall and --timeout must be positive"}
 	}
+	if *follow && timeoutSet {
+		return ExitUsage, usageError{"--follow and --timeout cannot be used together"}
+	}
 	a, err := app.Open(ctx, io.Getenv, app.Options{NoCreate: true})
 	if err != nil {
 		return ExitError, err
 	}
 	defer a.Close()
-	return watchRun(ctx, a, io, fs.Args(), *asJSON, *interval, *stall, timeoutSet, *timeout)
+	return watchRun(ctx, a, io, fs.Args(), *asJSON, *interval, *stall, *follow, timeoutSet, *timeout)
 }
 
-func watchRun(ctx context.Context, a *app.App, io IO, names []string, asJSON bool, interval, stall time.Duration, timeoutSet bool, timeout time.Duration) (int, error) {
+func watchRun(ctx context.Context, a *app.App, io IO, names []string, asJSON bool, interval, stall time.Duration, follow, timeoutSet bool, timeout time.Duration) (int, error) {
 	var prev snapshot
 	var deadline time.Time
 	if timeoutSet {
@@ -96,7 +100,7 @@ func watchRun(ctx context.Context, a *app.App, io IO, names []string, asJSON boo
 			return ExitError, err
 		}
 		prev = watchMark(cur, events)
-		if watchAllSettled(cur) {
+		if watchAllSettled(cur) && (!follow || a.Store == nil) {
 			return ExitOK, writeWatch(io, watchDone(cur, watchNow()), asJSON)
 		}
 		if timeoutSet && !watchNow().Before(deadline) {

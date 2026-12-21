@@ -39,6 +39,8 @@ export type RunMapLayout = {
   height: number;
   t0: number;
   nowX: number;
+  finished: boolean;
+  runEndMs: number;
   hasData: boolean;
   pxPerMinute: number;
 };
@@ -87,7 +89,7 @@ function spanOf(step: Step, now: number, ends: Map<string, number>, t0: number):
 
 export function layoutRunMap(steps: Step[], now: number, targetW = TARGET_W): RunMapLayout {
   if (steps.length === 0) {
-    return { nodes: [], edges: [], width: 0, height: 0, t0: now, nowX: PAD, hasData: false, pxPerMinute: PX_PER_MINUTE };
+    return { nodes: [], edges: [], width: 0, height: 0, t0: now, nowX: PAD, finished: false, runEndMs: now, hasData: false, pxPerMinute: PX_PER_MINUTE };
   }
   const knownStarts = steps.map((s) => s.startedAt).filter((v): v is number => v !== null);
   const t0 = knownStarts.length > 0 ? Math.min(...knownStarts) : now;
@@ -107,7 +109,11 @@ export function layoutRunMap(steps: Step[], now: number, targetW = TARGET_W): Ru
     }
   }
   const ordered = [...spans.values()].sort((a, b) => a.start - b.start || a.id.localeCompare(b.id));
-  const ppm = timeScale(t0, Math.max(now, ...ordered.map((sp) => sp.end)), targetW);
+  const finished = steps.every((s) => s.state === "done");
+  const runEndMs = finished ? Math.max(t0, ...steps.map((s) => s.endedAt ?? s.startedAt ?? t0)) : now;
+  const axisEnd = Math.max(finished ? t0 : now, ...ordered.map((sp) => sp.end));
+  const ppm = timeScale(t0, axisEnd, targetW);
+  const markMs = finished ? axisEnd : now;
   const rowEnds: number[] = [];
   const nodes: MapNode[] = [];
   for (const span of ordered) {
@@ -146,7 +152,7 @@ export function layoutRunMap(steps: Step[], now: number, targetW = TARGET_W): Ru
       });
     }
   }
-  const width = Math.max(...nodes.map((n) => n.x + n.w), xOf(now, t0, ppm)) + PAD;
+  const width = Math.max(...nodes.map((n) => n.x + n.w), xOf(markMs, t0, ppm)) + PAD;
   const height = RULER_H + PAD * 2 + rowEnds.length * (CARD_H + ROW_GAP) - ROW_GAP;
-  return { nodes, edges, width, height, t0, nowX: xOf(now, t0, ppm), hasData: true, pxPerMinute: ppm };
+  return { nodes, edges, width, height, t0, nowX: xOf(markMs, t0, ppm), finished, runEndMs, hasData: true, pxPerMinute: ppm };
 }

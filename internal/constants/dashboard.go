@@ -17,6 +17,7 @@ const (
 	DASHBOARD_ROUTE_API_GRAPH     = "/api/graph"
 	DASHBOARD_ROUTE_API_EVENTS    = "/api/events"
 	DASHBOARD_ROUTE_API_QUOTA     = "/api/quota"
+	DASHBOARD_ROUTE_API_REFRESH   = "/api/quota/refresh"
 
 	DASHBOARD_CONTENT_TYPE_HTML  = "text/html; charset=utf-8"
 	DASHBOARD_CONTENT_TYPE_JSON  = "application/json"
@@ -41,11 +42,13 @@ const (
 	DASHBOARD_HEADER_CONTENT_SECURITY_POLICY = "Content-Security-Policy"
 	DASHBOARD_VALUE_CSP                      = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 
-	DASHBOARD_CMD_STATE = "state"
-	DASHBOARD_CMD_GRAPH = "graph"
-	DASHBOARD_CMD_WATCH = "watch"
-	DASHBOARD_CMD_QUOTA = "quota"
-	DASHBOARD_FLAG_JSON = "--json"
+	DASHBOARD_CMD_STATE    = "state"
+	DASHBOARD_CMD_GRAPH    = "graph"
+	DASHBOARD_CMD_WATCH    = "watch"
+	DASHBOARD_CMD_QUOTA    = "quota"
+	DASHBOARD_FLAG_JSON    = "--json"
+	DASHBOARD_FLAG_FOLLOW  = "--follow"
+	DASHBOARD_FLAG_REFRESH = "--refresh"
 
 	DASHBOARD_RUNNER_STDERR_LIMIT = 4096
 

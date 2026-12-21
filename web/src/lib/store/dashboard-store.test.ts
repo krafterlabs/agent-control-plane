@@ -120,6 +120,24 @@ describe("retry and quota refresh", () => {
     expect(log).toContain("GET /api/state");
   });
 
+  it("a forced refresh uses its own route and outlasts the normal request timeout", async () => {
+    vi.useFakeTimers();
+    const log: string[] = [];
+    const inner = serve(log, { on: false });
+    const fetchImpl: typeof fetch = (url, init) =>
+      String(url) !== "/api/quota/refresh"
+        ? inner(url, init)
+        : new Promise((resolve, reject) => {
+            init?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+            setTimeout(() => resolve(inner(url, init)), 30_000);
+          });
+    const store = createDashboardStore({ fetchImpl });
+    const done = store.refreshQuota(true);
+    await vi.advanceTimersByTimeAsync(30_000);
+    await expect(done).resolves.toBe(true);
+    expect(log[0]).toBe("POST /api/quota/refresh");
+  });
+
   it("asks for a quota reading once a minute while started", async () => {
     vi.useFakeTimers();
     const log: string[] = [];

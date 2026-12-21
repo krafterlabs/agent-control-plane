@@ -23,7 +23,7 @@ func cmdTick(ctx context.Context, args []string, io IO) (int, error) {
 	if a.Store == nil {
 		return ExitOK, nil
 	}
-	refreshQuota(ctx, a, io.Getenv)
+	refreshQuota(ctx, a, io.Getenv, false)
 	if err := a.Sched.Reconcile(ctx); err != nil {
 		return ExitError, err
 	}

@@ -124,3 +124,20 @@ describe("edgePath", () => {
     expect(edgePath(0, 0, 100, 50)).toBe("M 0 0 C 50 0, 50 50, 100 50");
   });
 });
+
+describe("finished history", () => {
+  const done = [step({ id: "a", startedAt: 10 * MIN, endedAt: 30 * MIN }), step({ id: "b", startedAt: 40 * MIN, endedAt: 50 * MIN })];
+
+  it("ends the axis and the run at the last step, whatever the time is now", () => {
+    const l = layoutRunMap(done, NOW);
+    expect(layoutRunMap(done, NOW * 100)).toEqual(l);
+    expect(l.finished).toBe(true);
+    expect(l.runEndMs).toBe(50 * MIN);
+  });
+
+  it("runs to now while a step is not done", () => {
+    const l = layoutRunMap([...done, step({ id: "c", state: "running", startedAt: 45 * MIN })], NOW);
+    expect(l.finished).toBe(false);
+    expect(l.runEndMs).toBe(NOW);
+  });
+});
