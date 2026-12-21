@@ -10,11 +10,13 @@ const (
 	CLAUDE_PLUGIN_MARKETPLACE         = "marketplace"
 	CLAUDE_PLUGIN_MARKETPLACE_ADD     = "add"
 	CLAUDE_PLUGIN_INSTALL             = "install"
+	CLAUDE_PLUGIN_UPDATE              = "update"
 	CLAUDE_PLUGIN_UNINSTALL           = "uninstall"
 	MARKETPLACE_CMD_TIMEOUT           = 60 * time.Second
 	MARKETPLACE_WOULD_RUN_PREFIX      = "would run: "
 	MARKETPLACE_WARN_INSTALL_FMT      = "warning: could not install %s: run: %s"
 	MARKETPLACE_WARN_ADD_FMT          = "warning: could not add marketplace: run: %s"
+	MARKETPLACE_WARN_UPDATE_FMT       = "warning: could not update %s: run: %s"
 	MARKETPLACE_WARN_UNINSTALL_FMT    = "warning: could not uninstall %s: run: %s"
 	MARKETPLACE_WARN_MISSING_FMT      = "warning: claude not found on PATH: run: %s"
 	MARKETPLACE_WARN_ACP_FALLBACK_FMT = "warning: could not install acp: installed the embedded ACP skills instead; run: %s"

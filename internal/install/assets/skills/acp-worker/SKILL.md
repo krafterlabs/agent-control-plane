@@ -18,7 +18,7 @@ ACP routes scoped tasks between coding agents. You were handed one. To delegate 
 
 ## Steps
 
-1. Run `acp role worker`. ACP verifies your live process; a name you choose proves nothing.
+1. Run `acp role worker`. ACP verifies your live process; a name you choose proves nothing. An `acp` older than 0.19 rejects `worker`: run `acp role driver` there.
 2. Read your brief with your file-reading tool: your first message names the file, and `acp` commands already know your ticket, so there is no need to read environment variables. Format: [references/brief.md](references/brief.md).
 3. Run one command per call, without `;`, `&&` or `|`: a chained command may stop for a human to approve it.
 4. Do the work inside the write scope the brief names, and run the checks it asks for.
@@ -35,6 +35,7 @@ ACP routes scoped tasks between coding agents. You were handed one. To delegate 
 
 - `not permitted`: your role does not allow that command. Do not try to change roles to get around it.
 - `ticket changed` or a stale attempt: someone else acted first. Re-read `acp status` before doing anything.
+- Run `acp doctor` when the environment looks wrong.
 - Lines that start `[acp message from your orchestrator]` come from your ticket's owner.
 
 ## Discover commands

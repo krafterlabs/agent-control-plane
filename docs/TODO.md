@@ -46,6 +46,12 @@ Owner feedback on the preview (port 6911). Do these before the P items below. Sa
 - [ ] Probe the sleep block once per process; the probe may also run in another login session than the worker.
 - [ ] `dashboard --ensure`: do not signal a reused PID.
 
+## Open from the #77 review
+
+- [ ] Setup removing a stale file can unlink a user's symlinked skills folder; stop pruning at symlinks.
+- [ ] The researcher role has write access but no edit tool: it only reports.
+- [ ] A native Claude subagent that runs `acp role worker` may overwrite the parent orchestrator's session.
+
 ## Plan: faster, safer, easier to use (2026-12-21)
 
 Owner decisions (2026-12-21): no MCP server, improve the CLI instead; ask once about keeping the computer awake and remember it; fixes first; the remaining items are implemented by a separate session (Sonnet, medium effort) from this section alone.

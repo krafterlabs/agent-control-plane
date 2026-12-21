@@ -20,7 +20,7 @@ ACP routes scoped tasks between coding agents. You delegate and accept. If you w
 
 1. Run `acp role orchestrator`. Only an orchestrator launches, closes or reworks.
 2. Use one agent unless the work splits into independent pieces with disjoint write paths.
-3. Preview each launch: `acp launch --preview ROLE --text "..." --paths "a/**"` is read-only and shows the chosen provider, the score and why other candidates were skipped. `acp roles` lists the roles.
+3. Preview each launch: `acp launch --preview ROLE --text "..." --paths "a/**"` is read-only and shows the chosen provider, the score and why other candidates were skipped. `acp roles` lists the roles. Write the brief and scores as in [references/brief.md](references/brief.md); a score you leave out counts as 0.
 4. Before launching, show the user a table (agent, task, why, write paths, order) and wait for their OK.
 5. Launch: `acp launch ROLE --text "..." --paths "a/**" --score scope=1:reason`. Use `--receipt ID` so a retry cannot create a second ticket.
 6. Never block on a wait. Run `acp launch --wait --timeout 20m --receipt ID ...` or `acp watch --json` in the background and keep doing work that does not collide with any worker's paths.
@@ -50,7 +50,7 @@ ACP routes scoped tasks between coding agents. You delegate and accept. If you w
 - `ticket changed` or a stale attempt: someone else acted first. Re-read `acp status` before doing anything.
 - A worker whose terminal vanished is Blocked, never relaunched automatically. Its owner decides: close it as failed or dropped, then rework if needed.
 - `acp quota` shows how much of the provider's quota is used. `acp tick` notices vanished workers and admits queued work. Run `acp doctor` when the environment looks wrong.
-- `acp help --json` lists commands and exit codes. With `--json`, `send`, `report`, `close` and `rework` print machine-readable output.
+- `acp help --json` lists commands and exit codes. With `--json`, `send`, `report`, `close` and `rework` print machine-readable output, and a failed command prints one JSON error object with `error`, `exit_code`, `command` and `kind` on stderr.
 
 ## Grok via a generic provider
 
