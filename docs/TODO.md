@@ -10,7 +10,7 @@ Owner feedback on the preview (port 6911). Do these before the P items below. Sa
 1. Owner: restart the real dashboard to get the new UI: stop the old one by hand once (it recorded no process birth, so ACP will not signal it), then run `acp dashboard --ensure --open`. Nothing else to do for the UI; `make web` runs as part of `make build` and `make setup`.
 2. Look at Pipeline, Inbox, Ledger and Usage in both densities in a real browser.
 3. W5 rest: move the remaining `app.css` styles (see the W5 row) to Tailwind utilities, one view per change.
-4. Then the P plan below: P1, P3, P6, P4, P8.
+4. Then the P plan below: P3, P6, P4, P8.
 
 | Item | What | Status |
 |---|---|---|
@@ -50,7 +50,6 @@ Owner decisions (2026-12-21): no MCP server, improve the CLI instead; ask once a
 
 | Item | What | Status | Who |
 |---|---|---|---|
-| [P1](#p1-pull-request-template) | Pull request template and its CI check | template done; CI check and AGENTS line open | next session |
 | [P2](#p2-release-notes-say-what-and-when) | Release text from the CHANGELOG section | done | - |
 | [P3](#p3-faster-build) | Faster build, measured before and after | open | next session |
 | [P4](#p4-five-decisions-instead-of-69-adrs) | 69 ADRs into five decisions, no context lost | open | next session |
@@ -74,13 +73,7 @@ Status marks: `[ ]` pending, `[x]` done (its acceptance check passed), `[-]` dro
 - After each item run its acceptance check, then `go test ./internal/archtest`, and update this file. At the end run the full set: `npm --prefix web run build && npm --prefix web test`, `make test`, `go test -race -count=3 ./cmd/...`, `make setup DRY_RUN=1 ACP_INSTALL_HOME=<scratch>`, `make -s test-scripts`.
 - If a step needs a decision that changes shared behavior, the owner's goal or anything outside the worktree, stop and write the question at the top of this section.
 
-Order: P1, P3, P6, P4, P8. P4 rewrites `docs/ADR.md`, so do it after the code items, which may add ADR lines.
-
-### P1 Pull request template
-- [x] `.github/pull_request_template.md` with **What**, **Why**, **How**, **Impact**; each section at most 4 bullets, each bullet at most 300 words.
-- [ ] `scripts/test-ci.sh`: fail when `.github/pull_request_template.md` is missing or lacks any of the headings `## What`, `## Why`, `## How`, `## Impact`, or the line saying "at most 4 bullets". Add the check near the other `.github` checks, with a message that says what is missing.
-- [ ] AGENTS.md section 11 (Boundaries): one line, "Pull requests use `.github/pull_request_template.md` (What, Why, How, Impact; at most 4 bullets per section)."
-- Acceptance: `sh scripts/test-ci.sh` passes; deleting a heading from a copy of the template makes the check fail (prove it once by hand, then restore).
+Order: P3, P6, P4, P8. P4 rewrites `docs/ADR.md`, so do it after the code items, which may add ADR lines.
 
 ### P2 Release notes say what and when
 - [x] `scripts/release-notes.sh VERSION CHANGELOG` prints the version's section with its date, the install line and the update line; tested by `scripts/test-release-notes.sh` (in `make test-scripts`).
@@ -158,7 +151,6 @@ Already true (verify, do not redo): with `--json`, errors are one JSON object on
 
 ## Owner actions
 
-- [ ] **Skills repository** (ADR 0075): in `plugins/acp`, replace `acp-driver` with copies of `internal/install/assets/skills/acp-worker` and `acp-orchestrator`, and release it with the next `acp`. Until then Claude gets the old `acp-driver` from the plugin while ACP asks for `acp-worker`.
 - [ ] **Dashboard**: `acp dashboard --ensure` is released in 0.15.0 and the band (skills #11) calls it. Next: C4 overview, then C5 pipeline (one worker at a time: three at once killed the tmux server on this 3 GB machine), then C6 and the page switch.
 
 Repository settings are the owner's; agents do not apply them.
