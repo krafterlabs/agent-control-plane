@@ -3,8 +3,6 @@ package constants
 import "time"
 
 const (
-	DASHBOARD_HEADER_X_ACP_TOKEN = "X-ACP-Token"
-
 	DASHBOARD_DEFAULT_PORT = 6900
 
 	DASHBOARD_PING_INTERVAL = 15 * time.Second
@@ -51,14 +49,16 @@ const (
 
 	DASHBOARD_RUNNER_STDERR_LIMIT = 4096
 
-	DASHBOARD_GUARD_REASON_HOST          = "host not allowed"
-	DASHBOARD_GUARD_REASON_ORIGIN        = "origin not allowed"
-	DASHBOARD_GUARD_REASON_TOKEN_MISSING = "token missing"
-	DASHBOARD_GUARD_REASON_TOKEN_INVALID = "token invalid"
+	DASHBOARD_GUARD_REASON_HOST   = "host not allowed"
+	DASHBOARD_GUARD_REASON_ORIGIN = "origin not allowed"
 
-	DASHBOARD_METHOD_GET  = "GET"
-	DASHBOARD_METHOD_HEAD = "HEAD"
-	DASHBOARD_METHOD_POST = "POST"
+	DASHBOARD_METHOD_GET        = "GET"
+	DASHBOARD_METHOD_HEAD       = "HEAD"
+	DASHBOARD_PROBE_TIMEOUT     = 2 * time.Second
+	DASHBOARD_HEADER_FETCH_SITE = "Sec-Fetch-Site"
+	DASHBOARD_SITE_SAME         = "same-origin"
+	DASHBOARD_SITE_NONE         = "none"
+	DASHBOARD_METHOD_POST       = "POST"
 
 	DASHBOARD_SERVE_READ_HEADER_TIMEOUT = 10 * time.Second
 	DASHBOARD_SERVE_SHUTDOWN_TIMEOUT    = 5 * time.Second
@@ -66,7 +66,6 @@ const (
 	DASHBOARD_WANT_HOST_PREFIX = "127.0.0.1"
 	DASHBOARD_LOCALHOST        = "localhost"
 
-	DASHBOARD_TOKEN_BYTES           = 16
 	DASHBOARD_ERR_PORT_IN_USE_FMT   = "port %d is in use; pass --port or set dashboard.port"
 	DASHBOARD_ERR_PORT_RANGE_FMT    = "port %d outside 1..65535"
 	DASHBOARD_ERR_OPEN_BROWSER      = "could not open a browser; open the URL yourself"

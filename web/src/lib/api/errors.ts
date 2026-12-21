@@ -1,7 +1,7 @@
-export class ApiTokenRejectedError extends Error {
+export class ApiForbiddenError extends Error {
   constructor() {
-    super("token or host rejected");
-    this.name = "ApiTokenRejectedError";
+    super("host or origin rejected");
+    this.name = "ApiForbiddenError";
   }
 }
 

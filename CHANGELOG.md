@@ -1,10 +1,29 @@
 # Changelog
 
-All notable changes are listed here. Releases are cut on merge: when `master` gets a `## [X.Y.Z] - date` section that has no `vX.Y.Z` tag yet, the release workflow tags it and GoReleaser builds the archives and writes the GitHub release notes from the commit history (ADR 0041). Format: [Keep a Changelog](https://keepachangelog.com/), versions follow [SemVer](https://semver.org/).
+All notable changes are listed here. Releases are cut on merge: when `master` gets a `## [X.Y.Z] - date` section that has no `vX.Y.Z` tag yet, the release workflow tags it and GoReleaser builds the archives and publishes that section as the GitHub release notes (ADR 0041). Format: [Keep a Changelog](https://keepachangelog.com/), versions follow [SemVer](https://semver.org/).
 
 Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed** or **Removed** lists, one line per change a user can see. That section is the text of the GitHub release (`scripts/release-notes.sh`), followed by the install and update commands.
 
 ## [Unreleased]
+
+## [0.18.0] - 2026-12-21
+
+### Added
+- Live Claude quota: ACP reads `quota/claude-statusline.json` in the ACP home, a copy of the status line's `rate_limits` that your own status line script writes. While it is under 10 minutes old no `claude -p /usage` call is needed (ADR 0073).
+- Claude's Sonnet weekly limit is shown in `acp quota` as `week (Sonnet)` and on the web Usage page when Claude reports it. It only holds Sonnet profiles.
+
+### Changed
+- Web console: the empty-run and error screens are now centred with a larger title.
+- `acp dashboard` has no access token any more: open `http://127.0.0.1:6900/` directly, and a reload works. Old `?t=` links still load. Other users and processes on the machine can now read the dashboard API (ADR 0072).
+- Web console: the state filters are toggle buttons, not tabs, so screen readers announce them correctly. Press the active filter again to show all steps.
+
+### Fixed
+- `acp state` and `acp doctor` say when sleep cannot be blocked, and `acp dashboard --ensure` no longer hangs on a port that never answers.
+- With `keep_awake: yes`, Linux workers no longer die at a password prompt over SSH or on a headless machine: ACP blocks sleep only as far as the session is allowed to (sleep and idle, idle only, or not at all).
+- The dashboard refuses `/api` requests that a browser marks as coming from another site.
+- Web console: tickets with no dependencies were missing from every view, so a finished ledger could show "No ACP run is active." `acp state --json` and `acp status --json` now send `"deps": []`, not `null`.
+
+## [0.17.0] - 2026-12-21
 
 ### Added
 - Web console: Refresh button for quota on Usage; quota is read once a minute while the page is open. Logo and favicon. `npm --prefix web run dev` hot reload against a running dashboard (ADR 0070).

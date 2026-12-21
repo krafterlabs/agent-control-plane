@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"acp/internal/config"
 	"acp/internal/store"
 	"acp/internal/task"
 )
@@ -49,9 +50,13 @@ func (s *Scheduler) grace() time.Duration {
 	return 30 * time.Second
 }
 
-func (s *Scheduler) quotaIn(tx *store.Tx) (map[string]int, map[string]int, error) {
+func (s *Scheduler) quotaIn(tx *store.Tx) (config.RouteInput, error) {
 	rows, err := tx.Quotas(s.now())
-	return store.MaxQuota(rows), store.PoolQuota(rows, constants.QUOTA_POOL_SEVEN_DAY), err
+	return config.RouteInput{
+		Quota:  store.MaxQuota(rows),
+		Weekly: store.PoolQuota(rows, constants.QUOTA_POOL_SEVEN_DAY),
+		Sonnet: store.PoolQuota(rows, constants.QUOTA_POOL_SEVEN_DAY_SONNET),
+	}, err
 }
 
 var holding = []task.State{task.Reserved, task.Running, task.Reported, task.Uncertain, task.Blocked}

@@ -16,7 +16,7 @@ func (s *Scheduler) Preview(ctx context.Context, b task.Brief, optedIn map[strin
 		return config.Explanation{}, err
 	}
 	live := map[string]int{}
-	var quota, weekly map[string]int
+	var in config.RouteInput
 	if s.Store != nil {
 		err := s.Store.View(ctx, func(tx *store.Tx) error {
 			held, err := tx.List(holding...)
@@ -24,14 +24,15 @@ func (s *Scheduler) Preview(ctx context.Context, b task.Brief, optedIn map[strin
 			if err != nil {
 				return err
 			}
-			quota, weekly, err = s.quotaIn(tx)
+			in, err = s.quotaIn(tx)
 			return err
 		})
 		if err != nil {
 			return config.Explanation{}, err
 		}
 	}
-	return s.Rules.Route(config.RouteInput{Role: b.Role, Scores: b.Scores, Quota: quota, Weekly: weekly, Live: live, OptedIn: optedIn, Launchable: s.Launchable})
+	in.Role, in.Scores, in.Live, in.OptedIn, in.Launchable = b.Role, b.Scores, live, optedIn, s.Launchable
+	return s.Rules.Route(in)
 }
 
 func (s *Scheduler) Submit(ctx context.Context, r SubmitRequest) (task.Ticket, bool, error) {

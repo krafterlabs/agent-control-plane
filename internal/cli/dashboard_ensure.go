@@ -56,7 +56,7 @@ func dashDefaultKill(pid int) error {
 
 func dashDefaultHTTPProbe(port int) bool {
 	addr := fmt.Sprintf("http://%s:%d%s", constants.DASHBOARD_WANT_HOST_PREFIX, port, constants.DASHBOARD_ROUTE_INDEX)
-	resp, err := http.Get(addr)
+	resp, err := (&http.Client{Timeout: constants.DASHBOARD_PROBE_TIMEOUT}).Get(addr)
 	if err != nil {
 		return false
 	}

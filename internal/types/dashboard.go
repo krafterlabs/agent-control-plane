@@ -11,8 +11,7 @@ type Runner interface {
 }
 
 type DashConfig struct {
-	Port  int
-	Token string
+	Port int
 }
 
 type DashboardState struct {

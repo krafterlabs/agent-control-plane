@@ -15,7 +15,7 @@ export function UsageView() {
   const queued = app.steps.filter((s) => s.state === "queued");
   return (
     <Gate>
-      <div className="ugrid">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,21.25rem),1fr))] gap-4">
         <QuotaTile wide={false} />
         <section className="tile" aria-labelledby="t-5h">
           <h2 id="t-5h">Five-hour window</h2>
@@ -23,17 +23,26 @@ export function UsageView() {
             <div className="meters">
               {quota.map((q) => q.fiveHour === null ? null : <Meter key={q.provider} label={q.provider} glyph={providerGlyph(providerFamily(q.provider), families)} percent={q.fiveHour} ceiling={null} pool="five-hour" />)}
             </div>
-          ) : <p className="muted" style={{ margin: 0 }}>No five-hour usage recorded.</p>}
+          ) : <p className="muted">No five-hour usage recorded.</p>}
           {quota.length > 0 ? <div className="foot-note flex items-center justify-between gap-2"><span>Recorded {ago(Math.max(...quota.map((q) => Date.parse(q.recordedAt))), app.now)}</span><RefreshQuotaButton /></div> : null}
         </section>
+        {quota.some((q) => q.sonnetWeekly !== null) ? (
+          <section className="tile" aria-labelledby="t-sonnet">
+            <h2 id="t-sonnet">Sonnet week</h2>
+            <div className="meters">
+              {quota.map((q) => q.sonnetWeekly === null ? null : <Meter key={q.provider} label={`${q.provider} · Sonnet`} glyph={providerGlyph(providerFamily(q.provider), families)} percent={q.sonnetWeekly} ceiling={null} />)}
+            </div>
+            <div className="foot-note">Counts only against Sonnet work.</div>
+          </section>
+        ) : null}
       </div>
-      <h2 className="sect">Queue</h2>
+      <h2 className="mt-6 mb-3 text-md">Queue</h2>
       {queued.length === 0 ? <p className="muted">Nothing is waiting.</p> : (
-        <ul className="plist" style={{ listStyle: "none", padding: 0, margin: 0 }}>
+        <ul className="flex flex-col gap-4">
           {queued.map((s, i) => {
             const waits = pendingDeps(s, app.steps);
             return (
-              <li key={s.id} className="pcost">
+              <li key={s.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-b-[0.0625rem] border-line py-2 text-(length:--text)">
                 <span><span className="muted">{i + 1}.</span> <StateGlyph state="queued" /> <button type="button" className="btn quiet sm mono" onClick={() => app.select(s.id)}>{s.id}</button> <ProviderMark family={s.provider} /></span>
                 <span className="muted">{waits.length > 0 ? `Waits for ${waits.join(", ")}` : s.reason || "Ready to launch"}</span>
               </li>
@@ -41,7 +50,7 @@ export function UsageView() {
           })}
         </ul>
       )}
-      <p className="muted" style={{ marginTop: "var(--space-6)" }}>Cost is not shown: ACP does not report it to the dashboard yet.</p>
+      <p className="muted mt-6">Cost is not shown: ACP does not report it to the dashboard yet.</p>
     </Gate>
   );
 }

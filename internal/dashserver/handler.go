@@ -27,20 +27,20 @@ func Handler(cfg types.DashConfig, run types.Runner, page []byte, assets fs.FS) 
 			dashWriteIndex(w, page)
 			return
 		case constants.DASHBOARD_ROUTE_API_STATE:
-			dashAPI(w, r, run, cfg, wantHost, constants.DASHBOARD_METHOD_GET, []string{constants.DASHBOARD_CMD_STATE, constants.DASHBOARD_FLAG_JSON})
+			dashAPI(w, r, run, wantHost, constants.DASHBOARD_METHOD_GET, []string{constants.DASHBOARD_CMD_STATE, constants.DASHBOARD_FLAG_JSON})
 			return
 		case constants.DASHBOARD_ROUTE_API_GRAPH:
-			dashAPI(w, r, run, cfg, wantHost, constants.DASHBOARD_METHOD_GET, []string{constants.DASHBOARD_CMD_GRAPH, constants.DASHBOARD_FLAG_JSON})
+			dashAPI(w, r, run, wantHost, constants.DASHBOARD_METHOD_GET, []string{constants.DASHBOARD_CMD_GRAPH, constants.DASHBOARD_FLAG_JSON})
 			return
 		case constants.DASHBOARD_ROUTE_API_QUOTA:
-			dashAPI(w, r, run, cfg, wantHost, constants.DASHBOARD_METHOD_POST, []string{constants.DASHBOARD_CMD_QUOTA, constants.DASHBOARD_FLAG_JSON})
+			dashAPI(w, r, run, wantHost, constants.DASHBOARD_METHOD_POST, []string{constants.DASHBOARD_CMD_QUOTA, constants.DASHBOARD_FLAG_JSON})
 			return
 		case constants.DASHBOARD_ROUTE_API_EVENTS:
 			if r.Method != constants.DASHBOARD_METHOD_GET {
 				dashMethodNotAllowed(w, constants.DASHBOARD_METHOD_GET)
 				return
 			}
-			if ok, reason := Allowed(r.Host, r.Header.Get("Origin"), r.Header.Get(constants.DASHBOARD_HEADER_X_ACP_TOKEN), wantHost, cfg.Token); !ok {
+			if ok, reason := Allowed(r.Method, r.Host, r.Header.Get("Origin"), r.Header.Get(constants.DASHBOARD_HEADER_FETCH_SITE), wantHost); !ok {
 				dashWriteJSONError(w, http.StatusForbidden, reason, 0)
 				return
 			}
@@ -60,12 +60,12 @@ func Handler(cfg types.DashConfig, run types.Runner, page []byte, assets fs.FS) 
 	})
 }
 
-func dashAPI(w http.ResponseWriter, r *http.Request, run types.Runner, cfg types.DashConfig, wantHost, method string, argv []string) {
+func dashAPI(w http.ResponseWriter, r *http.Request, run types.Runner, wantHost, method string, argv []string) {
 	if r.Method != method {
 		dashMethodNotAllowed(w, method)
 		return
 	}
-	if ok, reason := Allowed(r.Host, r.Header.Get("Origin"), r.Header.Get(constants.DASHBOARD_HEADER_X_ACP_TOKEN), wantHost, cfg.Token); !ok {
+	if ok, reason := Allowed(r.Method, r.Host, r.Header.Get("Origin"), r.Header.Get(constants.DASHBOARD_HEADER_FETCH_SITE), wantHost); !ok {
 		dashWriteJSONError(w, http.StatusForbidden, reason, 0)
 		return
 	}

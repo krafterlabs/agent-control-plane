@@ -128,11 +128,11 @@ export function PipelineView() {
 
   return (
     <Gate needsSteps>
-      <div className="mapwrap">
-        <div className="sumbar">
-          <span>Run <b>{runElapsed !== null ? duration(runElapsed) : "not started"}</b></span>
-          {runElapsed !== null ? <span>Started <b className="mono">{clock(start)}</b></span> : null}
-          <span>Cost so far <b className="muted">not reported</b></span>
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b-[0.0625rem] border-line px-4 py-3 text-(length:--text)">
+          <span>Run <b className="font-semibold">{runElapsed !== null ? duration(runElapsed) : "not started"}</b></span>
+          {runElapsed !== null ? <span>Started <b className="mono font-semibold">{clock(start)}</b></span> : null}
+          <span>Cost so far <b className="muted font-semibold">not reported</b></span>
           {STEP_STATES.filter((s) => counts[s] > 0).map((s) => (<span key={s} className="chip" data-s={s}><StateGlyph state={s} pulse={false} />{counts[s]} {STATE_WORD[s]}</span>))}
         </div>
         <div className="canvas" ref={host} tabIndex={0} role="application" aria-label="Run map. Arrow keys pan; on a step they move to the step it waits on or that waits on it, plus and minus zoom, 0 fits the whole run. The Ledger lists the same steps as a table." data-drag={drag !== null}
@@ -176,11 +176,11 @@ export function PipelineView() {
             <button type="button" className={`btn sm${auto ? " primary" : ""}`} aria-pressed={auto} onClick={() => { setAuto(true); setVp(fit()); }}>Fit</button>
           </div>
         </div>
-        <div className="legend">
-          <span className="grp" aria-label="States">{STEP_STATES.filter((s) => s !== "paused").map((s) => (<span key={s} className="chip" data-s={s}><StateGlyph state={s} pulse={false} />{STATE_WORD[s]}</span>))}</span>
-          <span className="grp" aria-label="Providers">{[...new Set([...Object.keys(PROVIDER_GLYPHS), ...app.steps.map((s) => s.provider)])].map((f) => (<span key={f}>{providerGlyph(f, app.steps.map((s) => s.provider))} {f}</span>))}</span>
-          <span className="grp"><span>Card: state, id, provider, role, time taken. The bar along the foot is its duration.</span></span>
-          <span className="grp"><span>— waits on</span><span>╌ not started yet</span><span>┆ now</span>{unknown > 0 ? <span>Dashed card: ACP recorded no time for it, so it sits after what it waited on.</span> : null}</span>
+        <div className="flex flex-wrap gap-x-6 gap-y-2 border-t-[0.0625rem] border-line px-4 py-3 text-xs text-muted">
+          <span className="flex flex-wrap items-center gap-3" aria-label="States">{STEP_STATES.filter((s) => s !== "paused").map((s) => (<span key={s} className="chip" data-s={s}><StateGlyph state={s} pulse={false} />{STATE_WORD[s]}</span>))}</span>
+          <span className="flex flex-wrap items-center gap-3" aria-label="Providers">{[...new Set([...Object.keys(PROVIDER_GLYPHS), ...app.steps.map((s) => s.provider)])].map((f) => (<span key={f}>{providerGlyph(f, app.steps.map((s) => s.provider))} {f}</span>))}</span>
+          <span className="flex flex-wrap items-center gap-3"><span>Card: state, id, provider, role, time taken. The bar along the foot is its duration.</span></span>
+          <span className="flex flex-wrap items-center gap-3"><span>— waits on</span><span>╌ not started yet</span><span>┆ now</span>{unknown > 0 ? <span>Dashed card: ACP recorded no time for it, so it sits after what it waited on.</span> : null}</span>
         </div>
       </div>
     </Gate>

@@ -17,13 +17,14 @@ export const LEVEL_WORD: Record<QuotaLevel, string> = {
   past: "Past ceiling",
 };
 
-export type ProviderQuota = { provider: string; weekly: number | null; fiveHour: number | null; recordedAt: string; ceiling: number | null };
+export type ProviderQuota = { provider: string; weekly: number | null; sonnetWeekly: number | null; fiveHour: number | null; recordedAt: string; ceiling: number | null };
 
 export function quotaByProvider(rows: QuotaRow[]): ProviderQuota[] {
   const map = new Map<string, ProviderQuota>();
   for (const r of rows) {
-    const cur = map.get(r.provider) ?? { provider: r.provider, weekly: null, fiveHour: null, recordedAt: r.recorded_at, ceiling: null };
+    const cur = map.get(r.provider) ?? { provider: r.provider, weekly: null, sonnetWeekly: null, fiveHour: null, recordedAt: r.recorded_at, ceiling: null };
     if (r.pool === "seven_day") cur.weekly = r.percent;
+    if (r.pool === "seven_day_sonnet") cur.sonnetWeekly = r.percent;
     if (r.pool === "five_hour") cur.fiveHour = r.percent;
     if (r.ceiling_pct !== undefined) cur.ceiling = r.ceiling_pct;
     if (r.recorded_at > cur.recordedAt) cur.recordedAt = r.recorded_at;

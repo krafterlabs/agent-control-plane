@@ -33,7 +33,7 @@ export function Palette() {
         <Command label="Command palette" loop>
           <Command.Input ref={input} className="pal-input" placeholder="Type a step id, a view or an action" />
           <Command.List className="pal-list">
-            <Command.Empty className="pal-empty">No match. Try a step id, or “inbox”.</Command.Empty>
+            <Command.Empty className="p-3 text-xs text-muted">No match. Try a step id, or “inbox”.</Command.Empty>
             <Command.Group heading="Recent steps">
               {recent.map((s) => (
                 <Command.Item key={`s-${s.id}`} value={`step ${s.id} ${STATE_WORD[s.state]}`} className="pal-item" onSelect={run(() => { app.go("inbox"); app.select(s.id); })}>
@@ -65,7 +65,7 @@ export function Palette() {
               </Command.Group>
             ) : null}
           </Command.List>
-          <div className="pal-foot">↑ ↓ move · Enter runs · Esc closes · ? lists shortcuts</div>
+          <div className="p-3 text-xs text-muted">↑ ↓ move · Enter runs · Esc closes · ? lists shortcuts</div>
         </Command>
       </DialogContent>
     </Dialog>

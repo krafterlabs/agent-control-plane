@@ -6,47 +6,45 @@ What is left, by who can unblock it. Finished work is in [CHANGELOG.md](../CHANG
 
 Owner feedback on the preview (port 6911). Do these before the P items below. Same Rules as below (no git, test first, scratch homes only).
 
-**Next, in priority order** (checkpoint 2026-12-21: everything below the line is built and tested; web 173/173, `make test` green except one e2e test, now fixed and rerun):
-1. Owner: restart the real dashboard to get the new UI: `kill 68969`, then `acp dashboard --ensure --open`. Nothing else to do for the UI; `make web` runs as part of `make build` and `make setup`.
-2. Owner decision W8 (no cookie): (a) drop the token and rely on the Host and Origin checks, which already stop other websites (recommended for a single-user tool; changes AGENTS.md section 7, needs an ADR); or (b) keep it and store it in sessionStorage so a reload works.
-3. Owner decision: let `agents.py statusline` save Claude's `rate_limits` to `~/.acp/quota/claude-statusline.json` so ACP reads live Claude quota with no `/usage` call. Then add that reader (test first).
-4. W3 rest: show ledger history (dropped and done tickets) when no run is active.
-5. Run the review loop not yet run on this change: `make test`, `go test -race -count=3 ./cmd/...`, `make setup DRY_RUN=1 ACP_INSTALL_HOME=<scratch>`, `make -s test-scripts`, `/ponytail-review`; look at Pipeline, Inbox and Usage in both densities in a browser.
-6. W7 rest: write the quota-source table (Claude, Codex, Gemini, Grok, Cursor) into HLD's quota row; show Claude's Sonnet weekly limit (`seven_day_sonnet`) when present.
-7. W5 rest: move `app.css` view styles to Tailwind utilities, one view per change.
-8. Then the P plan below: P1, P3, P6, P4, P8.
+**Next, in priority order** (checkpoint 2026-12-21: web 180/180; `make test`, `./cmd/...` three times, dry-run setup and script tests green):
+1. Owner: restart the real dashboard to get the new UI: run `acp dashboard --ensure --open` (a new build restarts the old one). Nothing else to do for the UI; `make web` runs as part of `make build` and `make setup`.
+2. Look at Pipeline, Inbox, Ledger and Usage in both densities in a real browser.
+3. W5 rest: move the remaining `app.css` styles (see the W5 row) to Tailwind utilities, one view per change.
+4. Then the P plan below: P1, P3, P6, P4, P8.
 
 | Item | What | Status |
 |---|---|---|
 | W1 | Quota is stale on the web page; add a Refresh button | [x] |
 | W2 | Compact and comfortable density do nothing useful | [x] |
-| W3 | One reusable empty, error and offline state | [x] centred panels, real error text, retry without reload; history-without-run still open |
 | W4 | Pipeline page: centred, padded, fits the canvas | [x] empty state; canvas fit unchanged |
-| W5 | Tailwind v4 back, reusable components in `web/src/components/ui` | [x] set up (ADR 0070); app.css moves to utilities view by view |
+| W5 | Tailwind v4 back, reusable components in `web/src/components/ui` | [x] set up (ADR 0070); Usage, Ledger (not the table), Pipeline bars, Inspector, dialogs, toasts, palette footer and filter tags moved; left: shell, header, strip tiles and meters, inbox rows, table, run map, menu, dialog and palette frames |
 | W6 | rem only: guide, ADR, and a check that fails on `px` | [x] |
-| W7 | Where each agent keeps its quota (research) | [x] researched in chat; HLD row still to write; owner to decide on the status-line file option |
-| W8 | `?t=` token in the URL: owner to choose (cookie or keep) | [ ] owner |
+| W7 | Where each agent keeps its quota (research) | [x] |
+| W8 | `?t=` token in the URL | [x] token removed (ADR 0072) |
 
 **W1 Quota refresh.** Cause: the web dashboard only runs `acp state --json`, which never calls `refreshQuota`; only `acp quota`, `acp tick`, launches and the frozen TUI do. Readings stay stale until someone runs `acp quota` (seen: Claude weekly 52%, recorded 24 h ago, real value 66%). A 10-minute stamp in `runQuotaCommand` also blocks a manual re-read.
 - Add `acp quota --refresh`, which skips the stamp for that run (failing test first in `internal/cli`).
-- Add a token-guarded `POST /api/quota/refresh` in `internal/dashserver` that runs `acp quota --refresh --json`, with guard tests (token, Host, Origin, method).
+- Add a guarded `POST /api/quota/refresh` in `internal/dashserver` that runs `acp quota --refresh --json`, with guard tests (Host, Origin, method).
 - Add a Refresh button on Usage and in the sidebar provider block, showing the busy, done and failed states.
 - The web app calls the plain refresh (no `--refresh`) once a minute while open, matching the TUI's `QUOTA_DASHBOARD_EVERY`.
 - Check: the button updates the shown percentage and its "recorded" time; the tests pass.
 
 **W2 Density.** `web/src/styles/app.css` sets 2.5rem and 3rem rows and the same label size for both. Spec (`docs/design/web-console/preview.html`): compact is 2rem rows with sm text; comfortable is 2.5rem rows with md text, for rows, table cells and labels. Check: an App test reads the root variables for each density.
 
-**W3 States.** Build one `EmptyState` (icon, title, detail, optional action) and one `ErrorState` (what failed, the `acp` error text, Retry) to use in every view and for a lost connection. Views show the ledger history (for example a dropped ticket) even when no run is active. Check: a test for each view's empty and error rendering.
-
-**W4 Pipeline.** In `.main.flush` the empty text sits in the top-left corner with no padding. Use W3's EmptyState centred in the canvas, and fit the graph to the view. Check: a headless screenshot at 1280 and 800 width.
+**W4 Pipeline.** In `.main.flush` the empty text sits in the top-left corner with no padding. Use the shared `StatePanel` centred in the canvas, and fit the graph to the view. Check: a headless screenshot at 1280 and 800 width.
 
 **W5 Tailwind.** The owner prefers Tailwind (this replaces the "no Tailwind" part of ADR 0067; write a new ADR). Pin `tailwindcss` and `@tailwindcss/vite` 4.3.5, map the design tokens in `@theme` in rem, and move view styling to shared components (Button, Card, Badge, Alert, EmptyState, ErrorState, Menu). Check: build plus tests; `web/dist` stays within its budget.
 
 **W6 rem only.** Convert every `px` in `web/src` (91 today, including hairlines as 0.0625rem and media queries). Write the rule in `.claude/rules/web.md` and in the ADR. Add a web test that fails on `[0-9]px` in `src/**/*.{css,ts,tsx}`. Check: the test passes and `grep -rE '[0-9]px' web/src` is empty.
 
-**W7 Quota sources.** Using primary docs, record for Claude Code, Codex, Gemini CLI, Cursor and Grok where each keeps its usage or limit data, the command that refreshes it, and what ACP reads today (`~/.claude.json` `cachedUsageUtilization`, `~/.codex` session files, `agy /quota`, `grok usage --json`; Cursor: none). Put the result in HLD's quota row.
+## Open from the 2026-12-21 review
 
-**W8 Token.** The per-run token is in the URL so a link opens the page, and the page then removes it from the address bar. Option: swap it for an HttpOnly, SameSite=Strict cookie on the first load so the URL stays clean and a reload works. Waiting on the owner's choice.
+- [ ] Owner: add the status line snippet (HLD, under `acp quota`) to `~/.claude/statusline.sh`; until then ACP has no live Claude reading.
+- [ ] Usage meters for the five-hour and Sonnet windows never show "at ceiling"; pass the ceiling.
+- [ ] Run map: for finished history the time axis and "Run" timer still run to now.
+- [ ] A state filter that drops to 0 while pressed disappears and loses keyboard focus.
+- [ ] Probe the sleep block once per process; the probe may also run in another login session than the worker.
+- [ ] `dashboard --ensure`: do not signal a reused PID.
 
 ## Plan: faster, safer, easier to use (2026-12-21)
 
@@ -142,7 +140,7 @@ Already true (verify, do not redo): with `--json`, errors are one JSON object on
 
 ### P7 Keep the computer awake
 - [x] `keep_awake: ask | yes | no` in `config.yml` (default `ask`, validated); `acp setup -g` asks once on a terminal (Enter means yes) and saves the answer (ADR 0069).
-- [x] With `yes`, each worker runs under `caffeinate -i --` (macOS) or `systemd-inhibit --what=idle:sleep --` (Linux), the worker's parent, so it ends with the worker.
+- [x] With `yes`, each worker runs under `caffeinate -i --` (macOS) or `systemd-inhibit` (Linux, only as far as polkit allows), the worker's parent, so it ends with the worker.
 - [x] `acp state --json` reports `power`; `acp doctor` shows "keep awake"; `acp launch` hints on battery; the web console shows a banner while steps run.
 
 ### P8 Audit for speed, security and gaps
@@ -183,11 +181,11 @@ Design reference (interactive, sample data only): https://claude.ai/artifact/N8k
 - [x] **C3 data-layer**: typed client for `/api/state`, `/api/graph`, `/api/events` (token from the URL, then removed from the address bar), SSE with backoff and the replay filter, fixtures in `testdata/web`. Built on branch dash/ensure.
 - [x] **C4 inbox, Ledger, Usage** (ADR 0065): sidebar shell, grouped inbox with the row action (shows the `acp` command), strip, filter bar shared by every view, inspector, palette, shortcuts, toasts, states (loading, empty, calm, disconnected, stale, error).
 - [x] **C5 run map** (ADR 0065): one time-axis canvas with curved dependency arrows, hover trace, minimap, zoom, fit-until-moved, legend; layout and viewport are tested pure functions.
-- [ ] **C6 polish-release**: PR #69 is ready with CI green and 0.16.0 prepared in CHANGELOG; it cuts when the owner merges. The owner still runs the real-ACP, screen-reader and macOS pass, and the README and HLD mention is not written yet.
+- [ ] **C6 polish-release**: PR #69 is ready with CI green and 0.16.0 prepared in CHANGELOG; it cuts when the owner merges. The owner still runs the real-ACP, screen-reader and macOS pass.
 - [x] **Console fixes** (ADR 0067): layout aligned with `preview.html`, rem units, light stack (no Tailwind), run map fits long runs, 30 s stale, dashboard restarts on a new build and after `acp setup -g`; CI runs web tests before `verify` and Dependabot watches `web/`.
 - [x] **TUI tests frozen** (ADR 0068): left out of `make test` and CI; `ACP_TUI_TESTS=1` runs them.
 - [ ] **Console follow-ups** (need ACP backend work, so the console leaves them out): cost, context use, model, working directory and last message per step (T8); Pause, Resume, Undo and the Paused state, which need new commands and an actions endpoint (T9).
-- [ ] **Console polish left from review**: give the state filters full tab semantics or switch them to toggle buttons; `acp send` and `acp close` argument parsing for text that starts with `-`; after a rework the event-based start fallback keeps the first "running" time (only for an older `acp`).
+- [ ] **Console polish left from review**: `acp send` and `acp close` argument parsing for text that starts with `-`; after a rework the event-based start fallback keeps the first "running" time (only for an older `acp`).
 - [ ] **Delegation setup**: independent reviews by Grok, Gemini and Cursor need the folder trusted in Grok (done for one run), `agy` signed in and `cursor-agent` logged in; Claude workers wait while the weekly quota is above its 90% ceiling.
 Order: C0, then C1, then C2 and C3, then C4 and C5 in parallel, then C6.
 
@@ -195,7 +193,7 @@ Done: C0 to C5. `acp dashboard` serves the React console; the 0.13.0 page is del
 
 ## Local web dashboard (ADR 0057)
 
-`acp dashboard` is built and released read-only (0.13.0): server, token and Host/Origin checks, `/api/state`, `/api/graph`, `/api/events`. The page is being rebuilt as the web console below. Not built, by decision (no new features in this wave); each is a separate ticket with tests first:
+`acp dashboard` is built and released read-only (0.13.0): server, Host/Origin checks, `/api/state`, `/api/graph`, `/api/events`. The page is being rebuilt as the web console below. Not built, by decision (no new features in this wave); each is a separate ticket with tests first:
 
 - [ ] **Queue control** (T1, T5): `held` and queue pause in the store and scheduler, `acp pause|resume|queue`, priorities. Pause holds queued work only, never freezes a running process.
 - [ ] **`acp tail TICKET`** (T6): last lines of a worker's terminal, cleaned by `safe()`, 200 at most.
@@ -204,7 +202,7 @@ Done: C0 to C5. `acp dashboard` serves the React console; the 0.13.0 page is del
 - [ ] **Actions in the page** (T9): `POST /api/do` with a fixed command table, an explicit "act as orchestrator" switch, a confirm step naming the ticket for force stop.
 - [ ] **Retire the TUI** (T11): parity checklist, deprecation line, then removal of `internal/tui` in a release the owner dates.
 
-Out of scope for version 1: freezing a running process (it would keep its scope lease and quota slot), remote or multi-user access, authentication beyond the per-run token.
+Out of scope for version 1: freezing a running process (it would keep its scope lease and quota slot), remote or multi-user access, any authentication (ADR 0072).
 
 ## Agent activity and CAO review
 

@@ -62,20 +62,24 @@ Every design decision in one place, compressed. Each entry has a number, title, 
 | [0054](#0054-the-acp-band-ships-with-setup-as-a-claude-code-plugin) | The ACP band ships with setup as a Claude Code plugin | Superseded by 0058 |
 | [0055](#0055-cost-per-agent-is-read-from-the-agents-own-session) | Cost per agent is read from the agent's own session | Accepted, partly built |
 | [0056](#0056-a-weekly-ceiling-per-model-routes-are-the-quality-of-service-model) | A weekly ceiling per model; routes are the quality-of-service model | Accepted |
-| [0057](#0057-a-local-web-dashboard-on-port-6900-replaces-the-tui-the-cli-is-its-only-api) | A local web dashboard on port 6900 replaces the TUI; the CLI is its only API | Accepted (read-only version built) |
+| [0057](#0057-a-local-web-dashboard-on-port-6900-replaces-the-tui-the-cli-is-its-only-api) | A local web dashboard on port 6900 replaces the TUI; the CLI is its only API | Accepted (read-only version built), amended by 0072 |
 | [0058](#0058-the-claude-code-band-moves-to-the-skills-repo) | The Claude Code band moves to the skills repo | Accepted |
 | [0059](#0059-the-dashboard-page-becomes-a-react-app-built-with-vite-shadcnui-and-react-flow) | The dashboard page becomes a React app built with Vite, shadcn/ui and React Flow | Accepted |
 | [0060](#0060-acp-setup-installs-the-krafterlabs-plugins-from-the-skills-marketplace) | `acp setup` installs the Krafterlabs plugins from the skills marketplace | Accepted |
 | [0061](#0061-the-codecov-upload-is-removed-the-coverage-floor-stays) | The Codecov upload is removed; the coverage floor stays | Accepted |
 | [0062](#0062-for-claude-the-acp-driver-skill-comes-from-the-marketplace) | For Claude, the acp-driver skill comes from the marketplace | Accepted |
 | [0063](#0063-ci-is-two-jobs-with-no-merge-run-and-built-in-caching) | CI is two jobs, with no merge run and built-in caching | Accepted |
-| [0064](#0064-acp-dashboard---ensure-starts-the-dashboard-in-the-background) | `acp dashboard --ensure` starts the dashboard in the background | Accepted, amended by 0067 |
+| [0064](#0064-acp-dashboard---ensure-starts-the-dashboard-in-the-background) | `acp dashboard --ensure` starts the dashboard in the background | Accepted, amended by 0067, 0072 |
 | [0065](#0065-the-web-console-follows-the-graphite-and-indigo-design-pack-as-an-inbox-over-the-read-only-api) | The web console follows the Graphite and Indigo design pack, as an inbox over the read-only API | Accepted |
 | [0066](#0066-the-web-console-is-built-never-committed-supersedes-the-committed-webdist-of-adr-0059) | The web console is built, never committed | Accepted |
 | [0067](#0067-the-web-console-is-light-rem-units-plain-css-on-tokens-and-a-dashboard-that-follows-its-build) | The web console is light: rem units, plain CSS on tokens, and a dashboard that follows its build; setup and update are idempotent | Accepted |
 | [0068](#0068-the-tui-tests-are-frozen-and-skipped) | The TUI tests are frozen and skipped | Accepted |
-| [0069](#0069-workers-can-keep-the-computer-awake) | Workers can keep the computer awake | Accepted |
-| [0070](#0070-tailwind-shared-components-and-rem-only-lengths) | Tailwind, shared components and rem-only lengths | Accepted |
+| [0069](#0069-workers-can-keep-the-computer-awake) | Workers can keep the computer awake | Accepted, amended by 0074 |
+| [0070](#0070-tailwind-shared-components-and-rem-only-lengths) | Tailwind, shared components and rem-only lengths | Accepted, amended by 0072 |
+| [0071](#0071-a-release-run-warns-about-unreleased-entries) | A release run warns about unreleased entries | Accepted |
+| [0072](#0072-the-web-dashboard-has-no-token) | The web dashboard has no token | Accepted |
+| [0073](#0073-claude-quota-from-a-status-line-copy-and-a-sonnet-week) | Claude quota from a status line copy, and a Sonnet week | Accepted |
+| [0074](#0074-cross-site-requests-are-refused-and-sleep-is-blocked-only-as-far-as-allowed) | Cross-site requests are refused and sleep is blocked only as far as allowed | Accepted |
 
 ## 0001 Python core behind a backend adapter
 
@@ -740,9 +744,57 @@ Context: the owner prefers Tailwind for writing React views, wants reusable comp
 
 Decision:
 - Tailwind 4.3.5 (`tailwindcss`, `@tailwindcss/vite`, exact pins) imports only its theme and utilities layers, never preflight, so existing styles do not shift. `web/src/styles/tailwind.css` maps the design tokens to utility names (`text-muted`, `bg-raised`, `text-bad`, `text-sm`); the token spacing already matches Tailwind's 0.25rem scale. ACP's tokens are unlayered and win over Tailwind's layered defaults.
-- Shared components live in `web/src/components/ui` (`Button`, `StatePanel`, `RefreshQuotaButton`, `dialog`). Views use them for empty, error and action states. `app.css` moves to utilities gradually, a view at a time; no big-bang rewrite.
+- Shared components live in `web/src/components/ui` (`Button`, `StatePanel`, `RefreshQuotaButton`, `dialog`). Views use them for empty, error and action states. `app.css` moves to utilities gradually, a view at a time; no big-bang rewrite. The element reset in `app.css` sits in `@layer base` (order declared in `tailwind.css`), because an unlayered reset silently cancels margin, padding, border, font and colour utilities.
 - Every length in `web/src` is rem (hairlines 0.0625rem). `web/src/styles/rem-only.test.ts` fails on any `px` in CSS, TSX or JSON sources. Run-map geometry computed at run time in JavaScript is exempt.
 - Density: compact is 2rem rows with sm text, comfortable is 2.5rem rows with md text and labels (`--row-h`, `--text`, `--label`), checked by `density.test.ts`.
-- `npm --prefix web run dev` proxies `/api` to a running dashboard (`ACP_DASHBOARD_URL`, default `http://127.0.0.1:6900`) for hot reload; open `http://localhost:5173/?t=<token>`.
+- `npm --prefix web run dev` proxies `/api` to a running dashboard (`ACP_DASHBOARD_URL`, default `http://127.0.0.1:6900`) for hot reload; open `http://localhost:5173/?t=<token>` (no token since 0072).
 
 Quota freshness (same change): the web page asks for a quota reading once a minute and from a Refresh button (`POST /api/quota`, which runs `acp quota --json`). Reading rules are unchanged: the agent's own file first, and a CLI call at most once per 10 minutes. For Claude, ACP now parses the `claude -p /usage` output (free, no tokens) instead of relying only on `~/.claude.json`. Accepted limit: that output is human text, so a format change drops back to the file reading.
+
+## 0071 A release run warns about unreleased entries
+
+Status: Accepted (2026-12-21), owner request. Adds to 0041.
+
+Context: four pull requests merged with their entries under `[Unreleased]`. The release run was green with `release` skipped, so nothing said why no release followed.
+
+Decision: when the newest version is already tagged and `[Unreleased]` has entries, the `version` job prints a warning and writes it to the run summary (`scripts/release-pending.sh`). The run still succeeds: ordinary merges release nothing, as 0041 decides. Accepted limit: the warning shows only on runs of `release.yml`, so only after a change to `CHANGELOG.md` or a run by hand.
+
+## 0072 The web dashboard has no token
+
+Status: Accepted (2026-12-21, owner). Amends [0057](#0057-a-local-web-dashboard-on-port-6900-replaces-the-tui-the-cli-is-its-only-api) (the per-run token) and [0064](#0064-acp-dashboard---ensure-starts-the-dashboard-in-the-background) (the URL in the state file) and [0070](#0070-tailwind-shared-components-and-rem-only-lengths) (the dev URL).
+
+Context: the token travelled in the URL and the page then removed it. Opening `http://127.0.0.1:<port>/` directly, or reloading the page, showed an error.
+
+Decision: `acp dashboard` has no token and prints the plain URL. The server still binds `127.0.0.1` only, checks Host on every request (DNS rebinding), rejects a foreign or `null` Origin on `/api`, requires a matching Origin on every POST, sends the Content-Security-Policy and no CORS header. An old link with `?t=` still loads and the page drops the query. The dev proxy rewrites Origin only for the dev page's own requests, so the server still sees and refuses a foreign one.
+
+Accepted risk:
+- Any other local user or process that can reach the port can read the API (tickets, quota, activity). A process can also forge Host and Origin, so it can call the quota refresh.
+- A browser that sends no `Sec-Fetch-Site` header can still be made to send a GET with no Origin; the page cannot read the answer (ADR 0074).
+
+This must be revisited before any action endpoint such as `POST /api/do` exists: the Origin rule alone does not stop a local process.
+
+## 0073 Claude quota from a status line copy, and a Sonnet week
+
+Status: Accepted (2026-12-21, owner).
+
+Claude Code hands `rate_limits` to the status line script after each answer, while ACP's other sources are a cache file that goes stale and a `claude -p /usage` call. The owner's script may copy that object to `quota/claude-statusline.json` in the ACP home. ACP only reads it: a regular file of at most 64 KiB, under 10 minutes old, judged by its modification time. For each window the newer reading wins. Anything else is ignored.
+
+The Sonnet week (`seven_day_sonnet`) is its own pool. It is left out of the provider's highest reading and holds only profiles whose model name contains `sonnet`, under their `weekly_ceiling_pct` and the provider ceiling.
+
+Accepted risk:
+- The age is that of the file, not of the figures. A script run by an idle session can rewrite old `rate_limits` and make them look new.
+- A `model_ref` or full model ID without `sonnet` in it is not held by the Sonnet week.
+- While the status line file is fresh ACP skips `/usage`, so the Sonnet reading is only as new as Claude Code's own cache.
+- `acp watch` quota events still compare the overall week only.
+
+## 0074 Cross-site requests are refused and sleep is blocked only as far as allowed
+
+Status: Accepted (2026-12-21). Amends 0069 and 0072.
+
+Decision:
+- The dashboard refuses an `/api` request whose `Sec-Fetch-Site` is neither `same-origin` nor `none`. A request without the header passes, so curl and the `--ensure` probe work.
+- On Linux, ACP passes `--no-ask-password` to `systemd-inhibit` and probes `idle:sleep`, then `idle`. If both are refused the worker runs unwrapped.
+
+Why: without a token, any page could make the server run `acp`. polkit refuses a sleep block to sessions that are not local and active (SSH, headless) and asked for a password, which killed every worker.
+
+`acp state` and `acp doctor` say so when sleep cannot be blocked.
