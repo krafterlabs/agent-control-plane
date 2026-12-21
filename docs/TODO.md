@@ -10,7 +10,7 @@ Owner feedback on the preview (port 6911). Do these before the P items below. Sa
 1. Owner: restart the real dashboard to get the new UI: stop the old one by hand once (it recorded no process birth, so ACP will not signal it), then run `acp dashboard --ensure --open`. Nothing else to do for the UI; `make web` runs as part of `make build` and `make setup`.
 2. Look at Pipeline, Inbox, Ledger and Usage in both densities in a real browser.
 3. W5 rest: move the remaining `app.css` styles (see the W5 row) to Tailwind utilities, one view per change.
-4. Then the P plan below: P3, P6, P4, P8.
+4. Then the P plan below: P3, P4, P8.
 
 | Item | What | Status |
 |---|---|---|
@@ -54,7 +54,6 @@ Owner decisions (2026-12-21): no MCP server, improve the CLI instead; ask once a
 | [P3](#p3-faster-build) | Faster build, measured before and after | open | next session |
 | [P4](#p4-five-decisions-instead-of-69-adrs) | 69 ADRs into five decisions, no context lost | open | next session |
 | [P5](#p5-shell-completion-that-works) | Shell completion (zsh fix, flags, roles, tickets) | done | - |
-| [P6](#p6-a-command-surface-agents-can-rely-on) | Command surface agents can rely on | open | next session |
 | [P7](#p7-keep-the-computer-awake) | Keep the computer awake while workers run | done | - |
 | [P8](#p8-audit-for-speed-security-and-gaps) | Audit for speed, security and gaps | open | next session |
 
@@ -73,7 +72,7 @@ Status marks: `[ ]` pending, `[x]` done (its acceptance check passed), `[-]` dro
 - After each item run its acceptance check, then `go test ./internal/archtest`, and update this file. At the end run the full set: `npm --prefix web run build && npm --prefix web test`, `make test`, `go test -race -count=3 ./cmd/...`, `make setup DRY_RUN=1 ACP_INSTALL_HOME=<scratch>`, `make -s test-scripts`.
 - If a step needs a decision that changes shared behavior, the owner's goal or anything outside the worktree, stop and write the question at the top of this section.
 
-Order: P3, P6, P4, P8. P4 rewrites `docs/ADR.md`, so do it after the code items, which may add ADR lines.
+Order: P3, P4, P8. P4 rewrites `docs/ADR.md`, so do it after the code items, which may add ADR lines.
 
 ### P2 Release notes say what and when
 - [x] `scripts/release-notes.sh VERSION CHANGELOG` prints the version's section with its date, the install line and the update line; tested by `scripts/test-release-notes.sh` (in `make test-scripts`).
@@ -118,16 +117,6 @@ Goal: shorter local and CI builds without dropping any check.
 - [x] Generated from `commandTable` and each command's own flag set (a private `probe` on `IO` makes `parse` return the flag set before any work); hidden `acp __complete WORDS...`.
 - [x] Completes flags, roles (`launch`, `roles edit`), ticket names (read-only ledger), subcommands and shells; skips the value after a flag that takes one.
 - [x] zsh works from `fpath` and when sourced before or after `compinit`; bash quotes names with spaces; fish calls the same helper. Tested in real `bash` and `zsh`.
-
-### P6 A command surface agents can rely on
-Already true (verify, do not redo): with `--json`, errors are one JSON object on stdout plus the exit code (`printErrorJSON` in `internal/cli/errors_json.go`); `acp help --json` prints the command table (`helpManifest` in `internal/cli/help.go`); `setup -g` asks its one question only on a terminal.
-- [ ] `--json` on every command an agent calls. Missing today: `tick` (add `--json` printing what `Sched.Tick` returns as one object) and `completion` (leave it: it prints a script for people; say so in its help). `tui` is frozen: leave it, but list it under a "Frozen" help group.
-- [ ] `acp help --json` includes each command's flags (name, bool or value, default, usage) from the same probe as completion (`commandFlagSet` in `internal/cli/complete.go`), so agents and completion share one source.
-- [ ] Commands that open an editor (`config edit`, `roles edit`) fail fast with a clear usage error when stdin is not a terminal, instead of starting an editor an agent cannot drive. Test with the harness (its stdin is not a terminal).
-- [ ] Aliases `pick` and `queue`: keep them, list each once in help as an alias line under its command, and add a test that completion's command list never offers them.
-- [ ] The ACP skills live in the separate skills repository: write here the paragraph it should add (discover commands and flags with `acp help --json`; pass `--json` everywhere; exit 3 means queued) for the owner to apply.
-- [ ] One table test over `commandTable`: for every command with a group, `-h` exits 0, an unknown flag exits 2, and with `--json` (where supported) a usage error prints one JSON object with `error` and `code`.
-- Acceptance: the table test passes; the `docs/HLD.md` command table is updated; `make test` green.
 
 ### P7 Keep the computer awake
 - [x] `keep_awake: ask | yes | no` in `config.yml` (default `ask`, validated); `acp setup -g` asks once on a terminal (Enter means yes) and saves the answer (ADR 0069).

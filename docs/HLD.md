@@ -331,10 +331,10 @@ Flags may appear before or after positional arguments on commands that use the f
 | `acp stop` | | Force-stop queued or live tickets you own: kills the worker and drops the ticket | Orchestrator (ticket owner) |
 | `acp watch` | | Monitor tickets and print an event per change | Anyone |
 | `acp quota` | `acp quota status` | Display current non-expired provider quota readings | Anyone (operator, orchestrator, worker) |
-| `acp tui` | | Open the interactive dashboard | Operator (interactive terminal) |
+| `acp tui` | | Open the terminal dashboard (frozen) | Operator (interactive terminal) |
 | `acp dashboard` | | Serve the local web dashboard | Anyone (read-only in this version) |
 | `acp doctor` | | Check config, ledger, terminal host, providers, roles, tmux, and PATH | Anyone (operator, orchestrator, worker) |
-| `acp tick` | | Run one scheduler pass (reconcile terminals, admit queued tickets, deliver pending messages) | Anyone (operator, orchestrator, worker) |
+| `acp tick` | | Run one scheduler pass (reconcile terminals, admit queued tickets, deliver pending messages; `--json`) | Anyone (operator, orchestrator, worker) |
 | `acp version` | `--version` | Print the `acp` version (`--json` for build metadata) | Anyone |
 | `acp config` | | Show, validate, initialize, set, or edit `config.yml` | Operator |
 | `acp roles` | | List, add, or edit agent roles | Operator |
@@ -607,14 +607,14 @@ Check ruleset validity, SQLite ledger status, terminal host reachability, enable
 
 Run one scheduler pass: reconcile live terminals with active tickets, admit and launch eligible queued tickets, then deliver pending `acp send` messages to idle workers. It prints `launched N`, and `delivered N` when a message went out.
 
-- **Usage**: `acp tick`
-- **Flags**: none.
+- **Usage**: `acp tick [--json]`. `--json` prints `{"launched": [ticket...], "delivered": N}`; `launched` holds rows shaped like `acp status --json`.
+- **Flags**: `--json` (`bool`, default `false`).
 - **Required arguments**: none.
 - **Exit codes**: `0` pass completed (or no ledger exists yet); `1` config/store open, reconcile, tick or delivery error; `2` invalid flag.
 - **Who may run it**: anyone (operator, orchestrator, worker).
 - **Example**:
   ```
-  acp tick
+  acp tick --json
   ```
 
 ### `acp version` (alias `acp --version`)
@@ -673,6 +673,7 @@ Print a human-readable control-plane summary, or a machine-readable JSON snapsho
 ### `acp config` / `acp roles` / `acp graph` / `acp completion` / `acp update`
 
 - `acp config [show|path|validate|init|set KEY VALUE|edit]`: manage `config.yml` with strict validation before atomic `0600` writes. `show --effective` prints the merged ruleset with real key names. `set` splits KEY on `.`, or on `::` when present (`models::gpt-5.1`), and rewrites the file without comments. `edit` keeps a rejected edit and prints its path.
+- `config edit` and `roles edit NAME` need stdin to be a terminal; otherwise they exit `2` without starting an editor, even with `EDITOR` set.
 - `acp roles [list|path|add NAME|edit NAME]`: manage built-in and custom Markdown roles (`~/.acp/roles/`).
 - `acp graph [--mermaid | --dot | --json | --layers]`: render ticket dependency layers and edges; ticket text is stripped of control characters (ADR 0034).
 - `acp completion [--print] bash|zsh|fish`: on a terminal, install the completion script (ADR 0045); piped or with `--print`, print it. The scripts are thin: each Tab runs the hidden `acp __complete WORDS...`, which offers commands, the flags each command really declares (read from its flag set, so a new flag completes without editing a script), roles, ticket names from the ledger (read-only), subcommands and shells. The zsh script works from `fpath` and when sourced before or after `compinit`.
@@ -695,10 +696,12 @@ Ingest a host subagent or advisor hook JSON payload from stdin, or a managed wor
 
 ### `acp help`
 
-Print the grouped top-level summary, or the help block of one command. `acp help --json` prints every command (name, group, description, usage, example) and the exit codes as JSON (next release).
+Print the grouped top-level summary, or the help block of one command. `acp help --json` prints every command (name, group, description, usage, example, aliases, and each flag's name, `bool` or `value` type, default and usage) and the exit codes as JSON. The flags come from the same probe completion uses.
 
-- **Usage**: `acp help [COMMAND]`
-- **Flags**: none.
+The commands an agent calls take `--json`. Under `config` only `show` does, and under `roles` only `list`; `completion` (a script for people) and the frozen `tui` do not. A failed command with `--json` also prints one JSON object (`error`, `exit_code`, `command`, `kind`) on stderr.
+
+- **Usage**: `acp help [COMMAND]` or `acp help --json`
+- **Flags**: `--json`.
 - **Exit codes**: `0` printed; `2` unknown `COMMAND` (stderr points to `acp help`).
 - **Example**:
   ```

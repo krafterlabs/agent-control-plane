@@ -148,3 +148,14 @@ func TestZshCompletionRegistersBeforeAndAfterCompinit(t *testing.T) {
 		}
 	}
 }
+
+func TestCompletionNeverOffersAliases(t *testing.T) {
+	for _, words := range [][]string{{""}, {"p"}, {"q"}, {"help", ""}, {"help", "p"}} {
+		got := completeWords(words, testCompleteSource())
+		for alias := range constants.CLI_ALIASES {
+			if slices.Contains(got, alias) {
+				t.Errorf("%q offers alias %q", words, alias)
+			}
+		}
+	}
+}

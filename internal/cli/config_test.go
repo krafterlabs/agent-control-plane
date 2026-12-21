@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -46,6 +47,7 @@ func TestConfigCommands(t *testing.T) {
 	}
 	ed := filepath.Join(t.TempDir(), "ed.sh")
 	os.WriteFile(ed, []byte("#!/bin/sh\nprintf 'version: 1\\nretention_days: 45\\n' >\"$1\"\n"), 0o755)
+	atTerminal(t)
 	h.env["EDITOR"] = ed
 	if code, _, errs := h.run("config", "edit"); code != ExitOK {
 		t.Fatalf("edit failed: %d %q", code, errs)
@@ -71,6 +73,7 @@ func TestEditInEditorKeepsRejectedEdit(t *testing.T) {
 	h := newHarness(t)
 	script := filepath.Join(t.TempDir(), "ed.sh")
 	os.WriteFile(script, []byte("#!/bin/sh\nprintf 'not: [valid' > \"$1\"\n"), 0o700)
+	atTerminal(t)
 	h.env["EDITOR"] = script
 	code, _, errs := h.run("config", "edit")
 	if code != ExitError || !strings.Contains(errs, "kept in") {
@@ -84,4 +87,27 @@ func TestEditInEditorKeepsRejectedEdit(t *testing.T) {
 		t.Fatalf("rejected edit not preserved at %q: %v %q", kept, err, b)
 	}
 	os.Remove(kept)
+}
+
+func TestEditCommandsNeedATerminal(t *testing.T) {
+	for _, args := range [][]string{{"config", "edit"}, {"roles", "edit", "writer"}} {
+		h := newHarness(t)
+		marker := filepath.Join(t.TempDir(), "ran")
+		ed := filepath.Join(t.TempDir(), "ed.sh")
+		os.WriteFile(ed, []byte("#!/bin/sh\n: >"+marker+"\n"), 0o700)
+		h.env["EDITOR"] = ed
+		code, _, errs := h.run(args...)
+		if code != ExitUsage || !strings.Contains(errs, "needs a terminal") {
+			t.Errorf("%v: %d %q", args, code, errs)
+		}
+		if _, err := os.Stat(marker); !os.IsNotExist(err) {
+			t.Errorf("%v started the editor", args)
+		}
+	}
+}
+
+func atTerminal(t *testing.T) {
+	old := editorTTY
+	editorTTY = func(io.Reader) bool { return true }
+	t.Cleanup(func() { editorTTY = old })
 }

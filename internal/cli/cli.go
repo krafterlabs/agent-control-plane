@@ -151,10 +151,7 @@ func needsValue(fs *flag.FlagSet, a string) bool {
 	if f == nil {
 		return false
 	}
-	if b, ok := f.Value.(interface{ IsBoolFlag() bool }); ok && b.IsBoolFlag() {
-		return false
-	}
-	return true
+	return !isBoolFlag(f)
 }
 
 func printJSON(io IO, v any) {

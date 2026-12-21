@@ -207,3 +207,16 @@ func jsonEqual(a, b any) bool {
 	y, _ := json.Marshal(b)
 	return string(x) == string(y)
 }
+
+func TestSkillsTellAgentsHowToDiscoverCommands(t *testing.T) {
+	for _, it := range items(t, "bin") {
+		if !strings.HasSuffix(it.Rel, "/SKILL.md") {
+			continue
+		}
+		for _, want := range []string{"`acp help --json`", "flags", "Pass `--json`", "3 | queued"} {
+			if !strings.Contains(string(it.Content), want) {
+				t.Errorf("%s lacks %q", it.Rel, want)
+			}
+		}
+	}
+}

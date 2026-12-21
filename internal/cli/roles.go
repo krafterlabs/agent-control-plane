@@ -75,6 +75,9 @@ func cmdRoles(ctx context.Context, args []string, io IO) (int, error) {
 		if fs.NArg() != 1 {
 			return ExitUsage, usageError{"usage: acp roles edit NAME"}
 		}
+		if !editorTTY(io.In) {
+			return ExitUsage, usageError{"acp roles edit needs a terminal; use acp roles add NAME --force with --access, --description and --body"}
+		}
 		return rolesEdit(ctx, io, dir, fs.Arg(0))
 	default:
 		return ExitUsage, usageError{"usage: acp roles [list|path|add|edit]"}
