@@ -76,6 +76,7 @@ Every design decision in one place, compressed. Each entry has a number, title, 
 | [0068](#0068-the-tui-tests-are-frozen-and-skipped) | The TUI tests are frozen and skipped | Accepted |
 | [0069](#0069-workers-can-keep-the-computer-awake) | Workers can keep the computer awake | Accepted |
 | [0070](#0070-tailwind-shared-components-and-rem-only-lengths) | Tailwind, shared components and rem-only lengths | Accepted |
+| [0071](#0071-a-release-run-warns-about-unreleased-entries) | A release run warns about unreleased entries | Accepted |
 
 ## 0001 Python core behind a backend adapter
 
@@ -746,3 +747,11 @@ Decision:
 - `npm --prefix web run dev` proxies `/api` to a running dashboard (`ACP_DASHBOARD_URL`, default `http://127.0.0.1:6900`) for hot reload; open `http://localhost:5173/?t=<token>`.
 
 Quota freshness (same change): the web page asks for a quota reading once a minute and from a Refresh button (`POST /api/quota`, which runs `acp quota --json`). Reading rules are unchanged: the agent's own file first, and a CLI call at most once per 10 minutes. For Claude, ACP now parses the `claude -p /usage` output (free, no tokens) instead of relying only on `~/.claude.json`. Accepted limit: that output is human text, so a format change drops back to the file reading.
+
+## 0071 A release run warns about unreleased entries
+
+Status: Accepted (2026-12-21), owner request. Adds to 0041.
+
+Context: four pull requests merged with their entries under `[Unreleased]`. The release run was green with `release` skipped, so nothing said why no release followed.
+
+Decision: when the newest version is already tagged and `[Unreleased]` has entries, the `version` job prints a warning and writes it to the run summary (`scripts/release-pending.sh`). The run still succeeds: ordinary merges release nothing, as 0041 decides. Accepted limit: the warning shows only on runs of `release.yml`, so only after a change to `CHANGELOG.md` or a run by hand.

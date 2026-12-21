@@ -46,4 +46,14 @@ out=$(sh "$root/scripts/release-version.sh" "$tmp/CHANGELOG.md" "$tmp/none") || 
 out=$(sh "$root/scripts/release-version.sh" "$root/CHANGELOG.md" "$tmp/none")
 case "$out" in v[0-9]*.[0-9]*.[0-9]*) ;; *) fail "the repository CHANGELOG has no release version: '$out'" ;; esac
 
+printf '## [Unreleased]\n\n### Added\n- a\n- b\n\n## [0.4.0] - 2026-12-16\n- old\n' >"$tmp/CHANGELOG.md"
+out=$(sh "$root/scripts/release-pending.sh" "$tmp/CHANGELOG.md") || fail "pending entries must not be an error"
+case "$out" in "2 "*) ;; *) fail "want 2 pending entries, got '$out'" ;; esac
+
+printf '## [Unreleased]\n\n## [0.4.0] - 2026-12-16\n- old\n' >"$tmp/CHANGELOG.md"
+out=$(sh "$root/scripts/release-pending.sh" "$tmp/CHANGELOG.md") || fail "an empty Unreleased section must not be an error"
+[ -z "$out" ] || fail "nothing pending must print nothing, got '$out'"
+
+if sh "$root/scripts/release-pending.sh" "$tmp/missing.md" >/dev/null 2>&1; then fail "a missing changelog was accepted"; fi
+
 echo "ok: release version verified"
