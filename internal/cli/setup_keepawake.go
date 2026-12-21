@@ -3,10 +3,7 @@ package cli
 import (
 	"bufio"
 	"fmt"
-	"os"
 	"strings"
-
-	"golang.org/x/term"
 
 	"acp/internal/app"
 	"acp/internal/config"
@@ -14,8 +11,7 @@ import (
 )
 
 var setupAskTTY = func(io IO) bool {
-	f, ok := io.In.(*os.File)
-	return ok && term.IsTerminal(int(f.Fd())) && isTerminal(io.Out)
+	return isInputTerminal(io.In) && isTerminal(io.Out)
 }
 
 func setupAskKeepAwake(io IO) {

@@ -6,12 +6,13 @@ Usage: acp <command> [options]
 Start here:
   doctor                 Check ruleset, ledger, tmux, provider flags and PATH
   setup -g               Install agents, skills and hooks for every host (--plan to preview, --rollback to undo)
-  tui                    Open the terminal dashboard
   dashboard              Serve the web dashboard on the local machine
 
 Work on tickets:
-  launch                 Submit a ticket or preview its routing; --wait blocks until it is reported (alias: pick)
-  status [TICKET]        Show one ticket or the queue (alias: queue)
+  launch                 Submit a ticket or preview its routing; --wait blocks until it is reported
+    alias: pick
+  status [TICKET]        Show one ticket or the queue
+    alias: queue
   watch [TICKET...]      Poll state and activity until each watched ticket is finished or waiting on its owner
   graph                  Show the ticket dependency graph
   report [TICKET]        Report work done with verification evidence (TICKET defaults to $ACP_TICKET)
@@ -32,6 +33,9 @@ Session and tools:
   update                 Check for or install a newer acp release
   config                 Show, validate, edit or update config.yml
   roles                  List, add or edit the agent roles you can launch (implementer, writer, ...)
+
+Frozen:
+  tui                    Open the terminal dashboard
 
 Exit codes: 0 ok, 1 error, 2 usage, 3 ticket queued.
 Run 'acp <command> -h' for the flags of one command.

@@ -5,15 +5,17 @@ import (
 	"fmt"
 
 	"acp/internal/app"
+	"acp/internal/task"
 )
 
 func cmdTick(ctx context.Context, args []string, io IO) (int, error) {
 	fs := newFlags("tick", io)
+	asJSON := fs.Bool("json", false, "JSON output")
 	if err := parse(fs, io, args); err != nil {
 		return ExitUsage, err
 	}
 	if fs.NArg() > 0 {
-		return ExitUsage, usageError{"usage: acp tick"}
+		return ExitUsage, usageError{"usage: acp tick [--json]"}
 	}
 	a, err := app.Open(ctx, io.Getenv, app.Options{NoCreate: true})
 	if err != nil {
@@ -21,6 +23,9 @@ func cmdTick(ctx context.Context, args []string, io IO) (int, error) {
 	}
 	defer a.Close()
 	if a.Store == nil {
+		if *asJSON {
+			printTick(io, nil, 0)
+		}
 		return ExitOK, nil
 	}
 	refreshQuota(ctx, a, io.Getenv, false)
@@ -35,9 +40,21 @@ func cmdTick(ctx context.Context, args []string, io IO) (int, error) {
 	if err != nil {
 		return ExitError, err
 	}
+	if *asJSON {
+		printTick(io, launched, delivered)
+		return ExitOK, nil
+	}
 	fmt.Fprintf(io.Out, "launched %d\n", len(launched))
 	if delivered > 0 {
 		fmt.Fprintf(io.Out, "delivered %d\n", delivered)
 	}
 	return ExitOK, nil
+}
+
+func printTick(io IO, launched []task.Ticket, delivered int) {
+	rows := []map[string]any{}
+	for _, t := range launched {
+		rows = append(rows, ticketRow(t))
+	}
+	printJSON(io, map[string]any{"launched": rows, "delivered": delivered})
 }
