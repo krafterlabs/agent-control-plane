@@ -3,8 +3,11 @@ package install
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"acp/internal/constants"
 )
 
 func TestEmbeddedRolesParse(t *testing.T) {
@@ -112,5 +115,87 @@ func TestExtraRoleIsAddedAndOverridesBuiltin(t *testing.T) {
 	}
 	if len(AssetHookSet("cursor")) != 2 || len(AssetHookSet("codex")) != 2 {
 		t.Fatal("asset hook sets missing")
+	}
+}
+
+const TEST_ROLE_MAX_LINES = 40
+
+func TestEmbeddedRolesKeepTheSameSections(t *testing.T) {
+	want := []string{"## Use when", "## Steps", "## Must not", "## Report", "## Done when"}
+	rs, err := Roles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rs {
+		var got []string
+		for _, line := range strings.Split(r.Body, "\n") {
+			if strings.HasPrefix(line, "## ") {
+				got = append(got, line)
+			}
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s sections: %q", r.Name, got)
+		}
+		if !strings.Contains(r.Body, "- [ ] ") {
+			t.Errorf("%s: Done when is not a checklist", r.Name)
+		}
+		src, err := assetFS.ReadFile("assets/roles/" + r.Name + ".md")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n := strings.Count(strings.TrimRight(string(src), "\n"), "\n") + 1; n > TEST_ROLE_MAX_LINES {
+			t.Errorf("%s has %d lines, limit %d", r.Name, n, TEST_ROLE_MAX_LINES)
+		}
+	}
+}
+
+func TestEmbeddedRoleTools(t *testing.T) {
+	read := []string{"Read", "Grep", "Glob", "Bash"}
+	write := []string{"Read", "Grep", "Glob", "Edit", "Write", "Bash"}
+	want := map[string][]string{
+		"explorer": read, "reviewer": read, "orchestrator": read,
+		"researcher": {"Read", "Grep", "Glob", "Bash", "WebFetch", "WebSearch"},
+		"designer":   write, "writer": write, "implementer": write,
+	}
+	rs, err := Roles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rs {
+		if !slices.Equal(r.Tools, want[r.Name]) {
+			t.Errorf("%s tools: %v, want %v", r.Name, r.Tools, want[r.Name])
+		}
+		for _, tool := range r.Tools {
+			if _, ok := constants.ROLE_GEMINI_TOOLS[tool]; !ok {
+				t.Errorf("%s: tool %q is not allowlisted", r.Name, tool)
+			}
+			if r.ReadOnly && (tool == "Edit" || tool == "Write") {
+				t.Errorf("%s is read-only but has %s", r.Name, tool)
+			}
+		}
+	}
+}
+
+func TestParseRoleValidatesTools(t *testing.T) {
+	role := func(access, tools string) error {
+		_, err := ParseRole("x.md", []byte("---\nname: x\ndescription: d\naccess: "+access+"\n"+tools+"---\nbody"))
+		return err
+	}
+	cases := []struct {
+		name, access, tools string
+		ok                  bool
+	}{
+		{"omitted", "read", "", true},
+		{"known", "write", "tools: [Read, Edit, WebFetch]\n", true},
+		{"unknown", "write", "tools: [Read, Delete]\n", false},
+		{"pattern", "read", "tools: [Bash(acp *)]\n", false},
+		{"empty list", "write", "tools: []\n", false},
+		{"read with edit", "read", "tools: [Read, Edit]\n", false},
+		{"read with write", "read", "tools: [Write]\n", false},
+	}
+	for _, c := range cases {
+		if err := role(c.access, c.tools); (err == nil) != c.ok {
+			t.Errorf("%s: err=%v, want ok=%v", c.name, err, c.ok)
+		}
 	}
 }

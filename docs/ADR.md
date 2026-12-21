@@ -80,6 +80,7 @@ Every design decision in one place, compressed. Each entry has a number, title, 
 | [0072](#0072-the-web-dashboard-has-no-token) | The web dashboard has no token | Accepted |
 | [0073](#0073-claude-quota-from-a-status-line-copy-and-a-sonnet-week) | Claude quota from a status line copy, and a Sonnet week | Accepted |
 | [0074](#0074-cross-site-requests-are-refused-and-sleep-is-blocked-only-as-far-as-allowed) | Cross-site requests are refused and sleep is blocked only as far as allowed | Accepted |
+| [0075](#0075-two-acp-skills-the-worker-role-and-a-tool-list-per-agent) | Two ACP skills, the worker role and a tool list per agent | Accepted |
 
 ## 0001 Python core behind a backend adapter
 
@@ -798,3 +799,21 @@ Decision:
 Why: without a token, any page could make the server run `acp`. polkit refuses a sleep block to sessions that are not local and active (SSH, headless) and asked for a password, which killed every worker.
 
 `acp state` and `acp doctor` say so when sleep cannot be blocked.
+
+## 0075 Two ACP skills, the worker role and a tool list per agent
+
+Status: Accepted (2026-12-21, owner). Amends 0062.
+
+Decision:
+- The `acp-driver` skill is split into `acp-worker` (do a ticket, with the brief and report references) and `acp-orchestrator` (delegate). `setup` removes the `acp-driver` files it owns and the folders they leave empty.
+- The session role is `worker`. `driver` is accepted as an alias, is stored as `worker`, and an old stored `driver` reads as `worker`.
+- A role file may list `tools` from a fixed allowlist. A `read` role cannot list `Edit` or `Write`. Omitted, the tools are as before, except that Claude's read-only shell is plain `Bash`: `Bash(acp *)` is not a documented form in an agent's tool list. Gemini keeps `run_shell_command(acp)` for read roles.
+- The seven built-in roles share the sections Use when, Steps, Must not, Report and Done when, and are at most 40 lines. Tests check this.
+
+Why: a worker does not need the delegation text and an orchestrator does not need the ticket text. Agents had more tools than their job needs.
+
+Consequences and limits:
+- A Claude read-only agent can run any shell command its permission mode allows. Its read-only rule is the role text and the missing edit tools.
+- Orchestrator and researcher keep `access: write` although they have no edit tools, so Cursor and Codex, which have no tool list, do not treat them as read-only.
+- An edited `acp-driver` copy stops `setup` with a conflict, like any edited file ACP owns.
+- The `skills` repository still ships `acp-driver` until it copies the two new skills. This replaces the skill names in 0062.

@@ -6,6 +6,15 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+### Added
+- Role files take an optional `tools` list (ADR 0075).
+
+### Changed
+- The `acp-driver` skill is split into `acp-worker` and `acp-orchestrator`; `acp setup` removes the old copy it wrote.
+- `acp role worker` replaces `acp role driver`, which still works. In `acp tui` the role picker key is `w`.
+- The seven built-in agents are rewritten with the same sections, and each has only the tools it needs. Explorer, reviewer, researcher and orchestrator have no edit tools.
+- A read-only Claude agent's shell tool is now `Bash`, not `Bash(acp *)`.
+
 ## [0.18.0] - 2026-12-21
 
 ### Added

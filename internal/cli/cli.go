@@ -13,6 +13,7 @@ import (
 	"acp/internal/constants"
 	"acp/internal/session"
 	"acp/internal/store"
+	"acp/internal/utils"
 )
 
 func DefaultIO() IO {
@@ -176,7 +177,7 @@ func orchestrator(ctx context.Context, a *app.App, io IO) (string, error) {
 		return "", err
 	}
 	if s.Role != "orchestrator" {
-		return "", fmt.Errorf("session %s is enrolled as %q; launching and closing need the orchestrator role (acp role orchestrator)", s.ID, s.Role)
+		return "", fmt.Errorf("session %s is enrolled as %q; launching and closing need the orchestrator role (acp role orchestrator)", s.ID, utils.SessionRole(s.Role))
 	}
 	return s.ID, nil
 }
@@ -190,15 +191,16 @@ func cmdRole(ctx context.Context, args []string, io IO) (int, error) {
 	if fs.NArg() == 0 {
 		return showRole(ctx, io, *asJSON)
 	}
-	if fs.NArg() != 1 || (fs.Arg(0) != "driver" && fs.Arg(0) != "orchestrator") {
-		return ExitUsage, usageError{"usage: acp role [driver|orchestrator]"}
+	role := utils.SessionRole(fs.Arg(0))
+	if fs.NArg() != 1 || (role != constants.SESSION_ROLE_WORKER && role != constants.SESSION_ROLE_ORCHESTRATOR) {
+		return ExitUsage, usageError{"usage: acp role [worker|orchestrator]"}
 	}
 	a, err := app.Open(ctx, io.Getenv, app.Options{})
 	if err != nil {
 		return ExitError, err
 	}
 	defer a.Close()
-	s, err := a.Sess.EnrollCaller(ctx, io.Proc, io.Pid, fs.Arg(0))
+	s, err := a.Sess.EnrollCaller(ctx, io.Proc, io.Pid, role)
 	if err != nil {
 		return ExitError, err
 	}
@@ -283,12 +285,13 @@ func showRole(ctx context.Context, io IO, asJSON bool) (int, error) {
 		if asJSON {
 			printJSON(io, map[string]any{"role": ""})
 		} else {
-			fmt.Fprintln(io.Out, "not enrolled; run acp role driver (to do work) or acp role orchestrator (to delegate)")
+			fmt.Fprintln(io.Out, "not enrolled; run acp role worker (to do work) or acp role orchestrator (to delegate)")
 		}
 		return ExitOK, nil
 	case err != nil:
 		return ExitError, err
 	}
+	s.Role = utils.SessionRole(s.Role)
 	caps := capabilities(s.Role)
 	if asJSON {
 		printJSON(io, map[string]any{"session": s.ID, "role": s.Role, "capabilities": caps})

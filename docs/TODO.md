@@ -134,7 +134,7 @@ Already true (verify, do not redo): with `--json`, errors are one JSON object on
 - [ ] `acp help --json` includes each command's flags (name, bool or value, default, usage) from the same probe as completion (`commandFlagSet` in `internal/cli/complete.go`), so agents and completion share one source.
 - [ ] Commands that open an editor (`config edit`, `roles edit`) fail fast with a clear usage error when stdin is not a terminal, instead of starting an editor an agent cannot drive. Test with the harness (its stdin is not a terminal).
 - [ ] Aliases `pick` and `queue`: keep them, list each once in help as an alias line under its command, and add a test that completion's command list never offers them.
-- [ ] The `acp-driver` skill lives in the separate skills repository: write here the paragraph it should add (discover commands and flags with `acp help --json`; pass `--json` everywhere; exit 3 means queued) for the owner to apply.
+- [ ] The ACP skills live in the separate skills repository: write here the paragraph it should add (discover commands and flags with `acp help --json`; pass `--json` everywhere; exit 3 means queued) for the owner to apply.
 - [ ] One table test over `commandTable`: for every command with a group, `-h` exits 0, an unknown flag exits 2, and with `--json` (where supported) a usage error prints one JSON object with `error` and `code`.
 - Acceptance: the table test passes; the `docs/HLD.md` command table is updated; `make test` green.
 
@@ -155,11 +155,12 @@ Already true (verify, do not redo): with `--json`, errors are one JSON object on
 - [ ] **Check the CI savings** on the first pull request after this merges: compare its run against run 50392133871 (5 jobs, about 6 billed minutes) and record the numbers in ADR 0063.
 - [ ] **Same consolidation for the `skills` repository** (6 jobs, a two-version Python matrix for a suite that runs in under a second).
 - [ ] **Habit:** open pull requests as drafts (the `ci` job skips drafts), push once, then mark ready; many pushes were a large share of the minutes.
-- [ ] **Real Claude install:** run `acp setup -g --plan`, then `acp setup -g` on a machine with `claude`, and confirm `claude plugin list` shows `acp` and `krafterlabs-core` and that `/acp:acp-driver` loads. Only fakes have run so far.
+- [ ] **Real Claude install:** run `acp setup -g --plan`, then `acp setup -g` on a machine with `claude`, and confirm `claude plugin list` shows `acp` and `krafterlabs-core` and that `/acp:acp-worker` and `/acp:acp-orchestrator` load. Only fakes have run so far.
 - [ ] **Web console C6** (below): C2 to C5 are built (ADR 0065); the owner does the real-ACP and screen-reader pass, then releases.
 
 ## Owner actions
 
+- [ ] **Skills repository** (ADR 0075): in `plugins/acp`, replace `acp-driver` with copies of `internal/install/assets/skills/acp-worker` and `acp-orchestrator`, and release it with the next `acp`. Until then Claude gets the old `acp-driver` from the plugin while ACP asks for `acp-worker`.
 - [ ] **Dashboard**: `acp dashboard --ensure` is released in 0.15.0 and the band (skills #11) calls it. Next: C4 overview, then C5 pipeline (one worker at a time: three at once killed the tmux server on this 3 GB machine), then C6 and the page switch.
 
 Repository settings are the owner's; agents do not apply them.
@@ -217,7 +218,7 @@ Open, by who unblocks them:
 - [ ] **Unverified providers show `unknown`:** Gemini, Codex and Cursor turn hooks and screens, and generic commands. Each needs its CLI installed here and real captures.
 - [ ] **Needs a logged-in Claude:** confirm a pasted message is submitted (the Enter after 200 ms is not swallowed) and that `UserPromptSubmit` fires for it.
 - [ ] **herdr backend (blocked on a real herdr):** herdr is not installable in the build environment (its site is not reachable). CAO's backend starts agents by typing a command into a pane shell (`herdr pane run`), which breaks the argv rule (ADR 0016); verify a herdr way to start an argv array with a custom environment first, then make the adapter pass `internal/terminal/terminaltest.Contract`, which the fake and tmux hosts already run (ADR 0040).
-- [ ] **MCP front (rejected for now):** no evidence that agents fail or waste tokens with the CLI and the `acp-driver` skill. Revisit with transcripts that show it.
+- [ ] **MCP front (rejected for now):** no evidence that agents fail or waste tokens with the CLI and the ACP skills. Revisit with transcripts that show it.
 - [ ] `waiting_input` stays until the next turn event after a permission is granted, and an interrupted turn stays `working` (`Interrupt` and `StopFailure` hooks are newer than some installed Claude versions).
 
 ## AI-native CLI (0.12.0)

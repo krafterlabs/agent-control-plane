@@ -131,7 +131,7 @@ func TestRoleIsAssignedFromTheList(t *testing.T) {
 	m.act = spy
 	m.sel = "s:pid-77"
 	drive(m, key("R"))
-	wants(t, m.Render(), []string{"Role for Gemini", "orchestrator", "driver"}, nil)
+	wants(t, m.Render(), []string{"Role for Gemini", "orchestrator", "worker"}, nil)
 	drive(m, key("o"))
 	if len(spy.got) != 1 || spy.got[0] != (RoleRequest{PID: 77, Birth: "77:1", Role: "orchestrator"}) {
 		t.Fatalf("got %+v", spy.got)

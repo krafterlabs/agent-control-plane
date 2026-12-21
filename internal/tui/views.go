@@ -61,7 +61,7 @@ func (m *Model) setupLines() []string {
 	}
 	return append(out, "",
 		" ROLES   the acp-* agent definitions that app can use",
-		" SKILLS  the acp-driver skill that teaches the app to take and report tickets",
+		" SKILLS  the ACP skills that teach the app to delegate and do tickets",
 		" HOOKS   what lets ACP see sub-agents and whether an agent is busy",
 		"",
 		" Something missing or out of date? Preview with  acp setup -g --plan  then run  acp setup -g")

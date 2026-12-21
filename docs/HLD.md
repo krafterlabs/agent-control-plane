@@ -56,7 +56,7 @@ flowchart TD
 - **terminal** defines the `Host` contract with a tmux backend and an in-memory fake used by scheduler, CLI and the existing end-to-end tests.
 - **provider** turns a ticket into a vendor command line (Claude, Gemini, generic) and runs flag canaries, so brief text never reaches argv and vendor flag drift is detected. It also holds the per-adapter pane hint (`PaneHint`), which cleans and caps pane text and today only recognises Claude input dialogs.
 - **monitor** summarizes native subagents and the advisor from hook events, and decides each live ticket's activity (hook reading for the current attempt, else a labelled pane hint, else `unknown`); observation is never counted as managed work and never moves a ticket.
-- **install** writes agents, the driver skill and subagent hooks for each host with a manifest, generations and rollback. The Claude Code band is not installed by ACP any more (ADR 0058).
+- **install** writes agents, the two ACP skills and subagent hooks for each host with a manifest, generations and rollback. The Claude Code band is not installed by ACP any more (ADR 0058).
 
 ## A ticket from launch to close
 
@@ -144,11 +144,11 @@ Still planned: a command registry in `cli` that also drives dispatch (ADR 0025; 
 | | Claude Code | Gemini CLI | Cursor | Codex CLI |
 |---|---|---|---|---|
 | Agents | `~/.claude/agents/acp-<role>.md` | `~/.gemini/agents/acp-<role>.md` | `~/.cursor/agents/acp-<role>.md` | `~/.codex/agents/acp-<role>.toml` |
-| Skill `acp-driver` | `~/.claude/skills/` | `~/.agents/skills/` (shared) | `~/.agents/skills/` (shared) | `~/.agents/skills/` (shared) |
+| Skills `acp-orchestrator`, `acp-worker` | `~/.claude/skills/` | `~/.agents/skills/` (shared) | `~/.agents/skills/` (shared) | `~/.agents/skills/` (shared) |
 | Hooks file | `~/.claude/settings.json` | none | `~/.cursor/hooks.json` | `~/.codex/hooks.json` |
 | Hook events | `SubagentStart`, `SubagentStop`, `UserPromptSubmit`, `Stop`, `PermissionRequest` | none (no documented subagent hook) | `subagentStart`, `subagentStop` | `SubagentStart`, `SubagentStop` |
 
-- The Claude Code band (`krafterlabs-core`) is a plugin in the `skills` marketplace, not part of ACP; `acp setup -g` installs it, and the `acp` plugin with the driver skill, through `claude plugin` (ADR 0060, 0062). It reads `acp state --json`, `acp quota status --json` and runs `acp tui`.
+- The Claude Code band (`krafterlabs-core`) is a plugin in the `skills` marketplace, not part of ACP; `acp setup -g` installs it, and the `acp` plugin with the ACP skills, through `claude plugin` (ADR 0060, 0062). It reads `acp state --json`, `acp quota status --json` and runs `acp tui`.
 - Hook entries are merged, never replaced: foreign hooks are kept and rollback restores them. Hook commands call `$HOME/.local/bin/acp`, not `acp` from `PATH`.
 - Codex agent files cannot enforce read-only, so reviewer and explorer carry a read-only instruction there. Cursor enforces `readonly: true`.
 - `acp hook` never stores the `user_email` Cursor sends on stdin.
@@ -156,16 +156,19 @@ Still planned: a command registry in `cli` that also drives dispatch (ADR 0025; 
 
 ### Custom roles
 
-A role is one Markdown file with a one-line `description`, `access: read|write` and a body:
+A role is one Markdown file with a one-line `description`, `access: read|write`, an optional `tools` list and a body:
 
 ```
 ---
 name: security
 description: Audits a change for vulnerabilities. Read-only.
 access: read
+tools: [Read, Grep, Glob, Bash]
 ---
 You are the ACP security reviewer. ...
 ```
+
+`tools` may hold `Read`, `Grep`, `Glob`, `Edit`, `Write`, `Bash`, `WebFetch` and `WebSearch`; a `read` role cannot list `Edit` or `Write`. Claude gets the names as they are, Gemini gets its own names (and `run_shell_command(acp)` for a read role's shell). Cursor and Codex have no tool list and follow `access`. Omitted, a write role gets `Read, Grep, Glob, Edit, Write, Bash` and a read role `Read, Grep, Glob, Bash`.
 
 Built-in roles are orchestrator, implementer, writer, reviewer, explorer, researcher and designer. Put your own in `~/.acp/roles/` (or `$ACP_HOME/roles/`); `acp setup` installs them as `acp-<name>` for every host above, and a file with a built-in's name replaces it. `acp doctor` reports a malformed file.
 
@@ -317,20 +320,20 @@ Flags may appear before or after positional arguments on commands that use the f
 
 | Command | Aliases | Purpose | Who may run it |
 |---|---|---|---|
-| `acp role` | | Enroll the caller process as `driver` or `orchestrator` | Driver, orchestrator, worker (`driver` only), operator |
+| `acp role` | | Enroll the caller process as `worker` or `orchestrator` | Orchestrator, worker (`worker` only), operator |
 | `acp launch` | `pick` | Submit a scoped ticket or preview routing | Orchestrator (`--preview`: anyone) |
-| `acp status` | `queue` | Show one ticket or list all tickets | Anyone (operator, orchestrator, driver, worker) |
-| `acp report` | | Report work done and verification evidence for a ticket | Worker (owning `driver` session `run-<TICKET>`) |
+| `acp status` | `queue` | Show one ticket or list all tickets | Anyone (operator, orchestrator, worker) |
+| `acp report` | | Report work done and verification evidence for a ticket | Worker (owning `worker` session `run-<TICKET>`) |
 | `acp close` | | Accept, fail, or drop a ticket and run a scheduler pass | Orchestrator (ticket owner) |
 | `acp rework` | | Bump ticket generation, requeue it, and update dependents | Orchestrator (ticket owner) |
 | `acp send` | | Queue one line for a running worker; delivered at its next idle turn | Orchestrator (ticket owner) |
 | `acp stop` | | Force-stop queued or live tickets you own: kills the worker and drops the ticket | Orchestrator (ticket owner) |
 | `acp watch` | | Monitor tickets and print an event per change | Anyone |
-| `acp quota` | `acp quota status` | Display current non-expired provider quota readings | Anyone (operator, orchestrator, driver, worker) |
+| `acp quota` | `acp quota status` | Display current non-expired provider quota readings | Anyone (operator, orchestrator, worker) |
 | `acp tui` | | Open the interactive dashboard | Operator (interactive terminal) |
 | `acp dashboard` | | Serve the local web dashboard | Anyone (read-only in this version) |
-| `acp doctor` | | Check config, ledger, terminal host, providers, roles, tmux, and PATH | Anyone (operator, orchestrator, driver) |
-| `acp tick` | | Run one scheduler pass (reconcile terminals, admit queued tickets, deliver pending messages) | Anyone (operator, orchestrator, driver) |
+| `acp doctor` | | Check config, ledger, terminal host, providers, roles, tmux, and PATH | Anyone (operator, orchestrator, worker) |
+| `acp tick` | | Run one scheduler pass (reconcile terminals, admit queued tickets, deliver pending messages) | Anyone (operator, orchestrator, worker) |
 | `acp version` | `--version` | Print the `acp` version (`--json` for build metadata) | Anyone |
 | `acp config` | | Show, validate, initialize, set, or edit `config.yml` | Operator |
 | `acp roles` | | List, add, or edit agent roles | Operator |
@@ -338,20 +341,20 @@ Flags may appear before or after positional arguments on commands that use the f
 | `acp completion` | | Install or print shell completions (`bash`, `zsh`, `fish`) | Anyone |
 | `acp update` | | Check for or install a newer `acp` release | Operator |
 | `acp setup` | | Preview, install, or roll back agents, skills, and hooks for every host (`-g`) | Operator |
-| `acp state` | | Print a human summary or schema v1 JSON snapshot of control-plane state | Anyone (operator, orchestrator, driver) |
+| `acp state` | | Print a human summary or schema v1 JSON snapshot of control-plane state | Anyone (operator, orchestrator, worker) |
 | `acp hook` | | Ingest a host subagent or advisor hook payload from stdin | Host agent hooks (not run manually) |
 | `acp help` | `-h`, `--help` | Print the grouped summary or one command's help | Anyone |
 
 ### `acp role`
 
-Enroll the calling process's agent ancestor as `driver` or `orchestrator` and print its session ID and capabilities.
+Enroll the calling process's agent ancestor as `worker` or `orchestrator` and print its session ID and capabilities. `driver` is accepted as an alias of `worker`.
 
-- **Usage**: `acp role [--json] driver|orchestrator`
+- **Usage**: `acp role [--json] worker|orchestrator`
 - **Flags**:
   - `--json` (`bool`, default `false`): output JSON (`session`, `role`, `capabilities`).
-- **Required arguments**: `driver|orchestrator` (exactly one positional argument).
+- **Required arguments**: `worker|orchestrator` (exactly one positional argument).
 - **Exit codes**: `0` enrolled; `1` no agent ancestor found, terminal host error, or managed worker attempted `orchestrator`; `2` missing, extra, or invalid role argument, or invalid flag.
-- **Who may run it**: operator or external agent (`driver` or `orchestrator`); managed worker (`driver` only).
+- **Who may run it**: operator or external agent (`worker` or `orchestrator`); managed worker (`worker` only).
 - **Example**:
   ```
   acp role orchestrator
@@ -395,7 +398,7 @@ Show one ticket or list all tickets in the ledger.
   - `--json` (`bool`, default `false`): output JSON (single ticket object if `TICKET` is given, or array of ticket objects).
 - **Required arguments**: none (`TICKET` is optional; if more than one positional argument is passed, all tickets are listed).
 - **Exit codes**: `0` queue listed, or `TICKET` found and not `queued`; `1` `TICKET` not found or store/config error; `2` invalid flag; `3` `TICKET` given and its state is `queued`.
-- **Who may run it**: anyone (operator, orchestrator, driver, worker).
+- **Who may run it**: anyone (operator, orchestrator, worker).
 - **Example**:
   ```
   acp status --json
@@ -411,7 +414,7 @@ Record work completion and verification evidence for a ticket owned by the calli
   - `--json` (`bool`, default `false`): print `{"ticket":ID,"action":"report","state":STATE}` (next release).
 - **Required arguments**: `--evidence` is required; `TICKET` is required as a positional argument unless `$ACP_TICKET` is set and no positional argument is passed.
 - **Exit codes**: `0` reported; `1` unknown caller, caller is not the ticket's worker session (`run-<TICKET>`), invalid state transition, or store/config error; `2` missing `TICKET` (and `$ACP_TICKET` unset), >1 positional arg, missing/blank `--evidence`, or invalid flag.
-- **Who may run it**: the worker (`driver`) owning the active session for `TICKET`.
+- **Who may run it**: the worker owning the active session for `TICKET`.
 - **Example**:
   ```
   acp report parser --evidence "go test -race ./internal/cli/... passed"
@@ -517,7 +520,7 @@ Display current non-expired provider quota readings.
   - `--json` (`bool`, default `false`): output JSON array of `provider`, `pool`, `percent`, `recorded_at`, `expires_at`.
 - **Required arguments**: none (`status` is optional; extra positional arguments exit `2`).
 - **Exit codes**: `0` displayed (including when no current readings exist); `1` store/config error; `2` extra positional argument or invalid flag.
-- **Who may run it**: anyone (operator, orchestrator, driver, worker).
+- **Who may run it**: anyone (operator, orchestrator, worker).
 - **Example**:
   ```
   acp quota --json
@@ -590,7 +593,7 @@ Check ruleset validity, SQLite ledger status, terminal host reachability, enable
   - `--json` (`bool`, default `false`): output JSON `{"ok": bool, "checks": [{"name", "ok", "detail"}, ...]}`.
 - **Required arguments**: none.
 - **Exit codes**: `0` all required checks passed (`acp on PATH` and `rtk (standard setup)` are advisory and do not fail exit status); `1` one or more required checks failed or path resolution error; `2` invalid flag.
-- **Who may run it**: anyone (operator, orchestrator, driver).
+- **Who may run it**: anyone (operator, orchestrator, worker).
 - **Example**:
   ```
   acp doctor --json
@@ -604,7 +607,7 @@ Run one scheduler pass: reconcile live terminals with active tickets, admit and 
 - **Flags**: none.
 - **Required arguments**: none.
 - **Exit codes**: `0` pass completed (or no ledger exists yet); `1` config/store open, reconcile, tick or delivery error; `2` invalid flag.
-- **Who may run it**: anyone (operator, orchestrator, driver).
+- **Who may run it**: anyone (operator, orchestrator, worker).
 - **Example**:
   ```
   acp tick
@@ -627,7 +630,7 @@ Print the `acp` binary version string, or build metadata as JSON.
 
 ### `acp setup`
 
-Preview, install, or roll back the `acp` binary, built-in and custom roles, the `acp-driver` skill, and host subagent hooks, for every supported host.
+Preview, install, or roll back the `acp` binary, built-in and custom roles, the `acp-orchestrator` and `acp-worker` skills, and host subagent hooks, for every supported host.
 
 - **Usage**: `acp setup -g|--global [--plan|--rollback]` or `acp setup --home DIR --plan|--apply|--rollback`
 - **Flags**:
@@ -657,7 +660,7 @@ Print a human-readable control-plane summary, or a machine-readable JSON snapsho
   - `--json` (`bool`, default `false`): emit the schema v1 JSON snapshot. Each live ticket (`running`, `reported`, `uncertain`) has an `activity` object: `state` (`working`, `idle`, `waiting_input`, `unknown`), `source` (`hook` or `pane`), `heuristic` (true for a pane-text guess) and `since` (hook readings). The human form prints an `activity:` count line.
 - **Required arguments**: none positional.
 - **Exit codes**: `0` state printed (including when no ledger exists yet or terminal inventory degraded); `1` config or store error; `2` extra positional argument or invalid flag.
-- **Who may run it**: anyone (operator, orchestrator, driver, external tools).
+- **Who may run it**: anyone (operator, orchestrator, worker, external tools).
 - **Example**:
   ```
   acp state --json

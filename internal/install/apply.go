@@ -103,6 +103,7 @@ func (l Layout) Apply(items []Item, opt Options) ([]Action, error) {
 				return acts, err
 			}
 			delete(next.Files, a.Rel)
+			l.pruneEmptyDirs(filepath.Dir(l.abs(a.Rel)))
 		}
 	}
 

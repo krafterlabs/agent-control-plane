@@ -21,7 +21,7 @@ func (m *Model) hintItems() (head, tail []string) {
 	case m.modal != nil:
 		return []string{"Enter confirm", "Esc cancel"}, nil
 	case m.picker != nil:
-		return []string{"o orchestrator", "d driver", "n no role", "Esc cancel"}, nil
+		return []string{"o orchestrator", "w worker", "n no role", "Esc cancel"}, nil
 	case m.help:
 		return nil, []string{"? close"}
 	}

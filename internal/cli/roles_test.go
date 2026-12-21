@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"acp/internal/app"
 )
 
 func TestRolesCommands(t *testing.T) {
@@ -54,5 +56,21 @@ func TestRolesEditRejectsBadNameBeforeOpeningEditor(t *testing.T) {
 	code, _, errs := h.run("roles", "edit", "../evil")
 	if code != ExitUsage || strings.Contains(errs, "exit status") {
 		t.Fatalf("code=%d errs=%q", code, errs)
+	}
+}
+
+func TestRolesEditOfABuiltinKeepsItsTools(t *testing.T) {
+	h := newHarness(t)
+	h.env["EDITOR"] = "true"
+	if code, _, errs := h.run("roles", "edit", "orchestrator"); code != ExitOK {
+		t.Fatalf("edit: %d %q", code, errs)
+	}
+	paths, err := app.ResolvePaths(func(k string) string { return h.env[k] })
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(paths.RolesDir(), "orchestrator.md"))
+	if err != nil || !strings.Contains(string(b), "tools: [Read, Grep, Glob, Bash]") {
+		t.Fatalf("seeded role lost its tools: %v\n%s", err, b)
 	}
 }

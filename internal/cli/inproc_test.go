@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -9,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"acp/internal/app"
+	"acp/internal/store"
 	"acp/internal/utils"
 )
 
@@ -167,8 +170,8 @@ func TestRoleEnforcement(t *testing.T) {
 		t.Fatalf("unenrolled launch: %d %q", code, errs)
 	}
 
-	code, out, errs := h.run("role", "driver")
-	if code != ExitOK || !strings.Contains(out, "as driver") || strings.Contains(out, "launch") {
+	code, out, errs := h.run("role", "worker")
+	if code != ExitOK || !strings.Contains(out, "as worker") || strings.Contains(out, "launch") {
 		t.Fatalf("enroll driver: %d %q %q", code, out, errs)
 	}
 	code, out, _ = h.run("role", "--json", "driver")
@@ -179,7 +182,7 @@ func TestRoleEnforcement(t *testing.T) {
 		Role string   `json:"role"`
 		Caps []string `json:"capabilities"`
 	}
-	if err := json.Unmarshal([]byte(out), &j); err != nil || j.Role != "driver" || len(j.Caps) != 2 {
+	if err := json.Unmarshal([]byte(out), &j); err != nil || j.Role != "worker" || len(j.Caps) != 2 {
 		t.Fatalf("role json %q %v", out, err)
 	}
 
@@ -382,5 +385,34 @@ func TestStatusAlignsColumnsForLongNames(t *testing.T) {
 	}
 	if col(lines[0]) != col(lines[1]) || col(lines[0]) < 0 {
 		t.Fatalf("role column not aligned:\n%s", out)
+	}
+}
+
+func TestOldDriverSessionsShowAsWorker(t *testing.T) {
+	h := newHarness(t)
+	if code, _, errs := h.run("role", "worker"); code != ExitOK {
+		t.Fatalf("enroll: %d %q", code, errs)
+	}
+	a, err := app.Open(context.Background(), func(k string) string { return h.env[k] }, app.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+	err = a.Store.Tx(context.Background(), func(tx *store.Tx) error {
+		all, err := tx.Sessions()
+		for _, s := range all {
+			s.Role = "driver"
+			if err := tx.PutSession(s); err != nil {
+				return err
+			}
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, out, errs := h.run("role")
+	if code != ExitOK || !strings.Contains(out, "enrolled as worker") || strings.Contains(out, "launch") {
+		t.Fatalf("stored driver: %d %q %q", code, out, errs)
 	}
 }

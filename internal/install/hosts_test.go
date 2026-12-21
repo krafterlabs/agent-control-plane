@@ -2,6 +2,7 @@ package install
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"strings"
 	"testing"
@@ -47,15 +48,68 @@ func TestAgentFormatsPerHost(t *testing.T) {
 	}
 }
 
+func TestToolsAreRenderedPerHost(t *testing.T) {
+	cases := []struct {
+		name           string
+		role           Role
+		claude, gemini string
+	}{
+		{"default write", Role{Name: "a"}, "tools: Read, Grep, Glob, Edit, Write, Bash\n",
+			"tools:\n  - read_file\n  - grep_search\n  - glob\n  - replace\n  - write_file\n  - run_shell_command\n---"},
+		{"default read", Role{Name: "a", ReadOnly: true}, "tools: Read, Grep, Glob, Bash\n",
+			"tools:\n  - read_file\n  - grep_search\n  - glob\n  - run_shell_command(acp)\n---"},
+		{"listed", Role{Name: "a", Tools: []string{"Read", "Bash", "WebFetch", "WebSearch"}}, "tools: Read, Bash, WebFetch, WebSearch\n",
+			"tools:\n  - read_file\n  - run_shell_command\n  - web_fetch\n  - google_web_search\n---"},
+		{"listed read", Role{Name: "a", ReadOnly: true, Tools: []string{"Grep", "Bash"}}, "tools: Grep, Bash\n",
+			"tools:\n  - grep_search\n  - run_shell_command(acp)\n---"},
+	}
+	for _, c := range cases {
+		if got := string(renderClaude(c.role)); !strings.Contains(got, c.claude) {
+			t.Errorf("claude %s:\n%s", c.name, got)
+		}
+		if got := string(renderGemini(c.role)); !strings.Contains(got, c.gemini) {
+			t.Errorf("gemini %s:\n%s", c.name, got)
+		}
+	}
+}
+
 func TestSkillsAreInstalledOncePerDirectory(t *testing.T) {
 	count := map[string]int{}
 	for _, it := range items(t, "bin") {
-		if strings.HasSuffix(it.Rel, "/acp-driver/SKILL.md") {
+		if strings.HasSuffix(it.Rel, "/SKILL.md") {
 			count[it.Rel]++
 		}
 	}
-	if len(count) != 2 || count[".claude/skills/acp-driver/SKILL.md"] != 1 || count[".agents/skills/acp-driver/SKILL.md"] != 1 {
+	want := map[string]int{
+		".claude/skills/acp-orchestrator/SKILL.md": 1, ".claude/skills/acp-worker/SKILL.md": 1,
+		".agents/skills/acp-orchestrator/SKILL.md": 1, ".agents/skills/acp-worker/SKILL.md": 1,
+	}
+	if !maps.Equal(count, want) {
 		t.Fatalf("skill copies: %v", count)
+	}
+}
+
+func TestStaleDriverSkillIsRemoved(t *testing.T) {
+	l := scratch(t)
+	old := items(t, "bin")
+	for i := range old {
+		old[i].Rel = strings.Replace(old[i].Rel, "skills/acp-worker/", "skills/acp-driver/", 1)
+	}
+	if _, err := l.Apply(old, Options{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.Apply(items(t, "bin"), Options{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{".claude/skills/acp-driver", ".agents/skills/acp-driver"} {
+		if _, err := os.Stat(l.abs(dir)); err == nil {
+			t.Errorf("%s left behind", dir)
+		}
+	}
+	for _, p := range []string{".claude/skills/acp-worker/references/report.md", ".agents/skills/acp-orchestrator/SKILL.md"} {
+		if _, err := os.Stat(l.abs(p)); err != nil {
+			t.Errorf("%s missing", p)
+		}
 	}
 }
 
@@ -140,10 +194,10 @@ func TestGeminiSkillsMoveToSharedDirectory(t *testing.T) {
 	if _, err := l.Apply(items(t, "bin"), Options{}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(l.abs(".gemini/skills/acp-driver/SKILL.md")); err == nil {
+	if _, err := os.Stat(l.abs(".gemini/skills/acp-worker/SKILL.md")); err == nil {
 		t.Error("old gemini skill copy not removed")
 	}
-	if _, err := os.Stat(l.abs(".agents/skills/acp-driver/SKILL.md")); err != nil {
+	if _, err := os.Stat(l.abs(".agents/skills/acp-worker/SKILL.md")); err != nil {
 		t.Error("shared skill missing")
 	}
 }

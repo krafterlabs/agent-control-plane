@@ -74,7 +74,7 @@ func TestApplyTwiceIsIdempotent(t *testing.T) {
 	if m.Generation != 1 {
 		t.Fatalf("second identical apply bumped generation to %d", m.Generation)
 	}
-	for _, p := range []string{".claude/skills/acp-driver/SKILL.md", ".agents/skills/acp-driver/SKILL.md", ".claude/agents/acp-reviewer.md", ".gemini/agents/acp-designer.md", ".cursor/agents/acp-reviewer.md", ".codex/agents/acp-implementer.toml", ".cursor/hooks.json", ".codex/hooks.json", ".local/bin/acp"} {
+	for _, p := range []string{".claude/skills/acp-worker/SKILL.md", ".agents/skills/acp-worker/SKILL.md", ".claude/agents/acp-reviewer.md", ".gemini/agents/acp-designer.md", ".cursor/agents/acp-reviewer.md", ".codex/agents/acp-implementer.toml", ".cursor/hooks.json", ".codex/hooks.json", ".local/bin/acp"} {
 		if _, err := os.Stat(l.abs(p)); err != nil {
 			t.Errorf("missing %s", p)
 		}
@@ -130,8 +130,8 @@ func TestHooksMergePreserveForeignAndRollback(t *testing.T) {
 
 func TestConflictsWriteNothing(t *testing.T) {
 	l := scratch(t)
-	os.MkdirAll(filepath.Dir(l.abs(".claude/skills/acp-driver/SKILL.md")), 0o755)
-	os.WriteFile(l.abs(".claude/skills/acp-driver/SKILL.md"), []byte("someone else's"), 0o644)
+	os.MkdirAll(filepath.Dir(l.abs(".claude/skills/acp-worker/SKILL.md")), 0o755)
+	os.WriteFile(l.abs(".claude/skills/acp-worker/SKILL.md"), []byte("someone else's"), 0o644)
 	before := snapshot(t, l.Home)
 	_, err := l.Apply(items(t, "bin"), Options{})
 	if !errors.Is(err, ErrConflict) || !strings.Contains(err.Error(), "not owned by acp") {
@@ -437,7 +437,7 @@ func TestInstallStampAndStatus(t *testing.T) {
 	if _, err := l.Apply(its, Options{Version: "v0.4.0"}); err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range []string{".claude/agents/acp-reviewer.md", ".claude/skills/acp-driver/SKILL.md", ".codex/agents/acp-reviewer.toml"} {
+	for _, p := range []string{".claude/agents/acp-reviewer.md", ".claude/skills/acp-worker/SKILL.md", ".codex/agents/acp-reviewer.toml"} {
 		b, err := os.ReadFile(l.abs(p))
 		if err != nil || !strings.Contains(string(b), "acp_version: v0.4.0") {
 			t.Fatalf("%s missing stamp: %v\n%s", p, err, b)

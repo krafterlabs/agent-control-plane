@@ -91,7 +91,7 @@ func (m *Model) sessionText(s Session) string {
 		ls = append(ls, "", "This agent is no longer running.")
 	case s.PID == 0:
 	case s.Role == "":
-		ls = append(ls, "", "This agent is running but ACP has given it no role.", "Press R to make it an orchestrator or a driver.")
+		ls = append(ls, "", "This agent is running but ACP has given it no role.", "Press R to make it an orchestrator or a worker.")
 	default:
 		ls = append(ls, "", "Press R to change or remove its role.")
 	}

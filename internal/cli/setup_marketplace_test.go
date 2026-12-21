@@ -60,7 +60,7 @@ func TestSetupPlanGlobalRealHomeOmitsClaudeEmbeddedSkill(t *testing.T) {
 	if code != ExitOK || errs != "" {
 		t.Fatalf("plan %d %q %q", code, out, errs)
 	}
-	if strings.Contains(out, "dry-run create .claude/skills/acp-driver") {
+	if strings.Contains(out, "dry-run create .claude/skills/acp-") {
 		t.Fatalf("plan should omit claude embedded skills:\n%s", out)
 	}
 }
@@ -155,7 +155,7 @@ func TestSetupApplyGlobalAcpPluginFailureFallsBackEmbedded(t *testing.T) {
 	if !strings.Contains(errs, wantWarn) {
 		t.Fatalf("stderr %q", errs)
 	}
-	skill := filepath.Join(h.home, ".claude", "skills", "acp-driver", "SKILL.md")
+	skill := filepath.Join(h.home, ".claude", "skills", "acp-worker", "SKILL.md")
 	if _, err := os.Stat(skill); err != nil {
 		t.Fatalf("embedded skill missing: %v", err)
 	}

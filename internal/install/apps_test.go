@@ -22,7 +22,7 @@ func TestAppsReportsWhatIsInjectedPerHost(t *testing.T) {
 	}
 	write(".claude/agents/acp-reviewer.md", "x")
 	write(".claude/agents/acp-writer.md", "x")
-	write(".claude/skills/acp-driver/SKILL.md", "x")
+	write(".claude/skills/acp-worker/SKILL.md", "x")
 	write(".claude/settings.json", `{"hooks":{"Stop":[{"hooks":[{"command":"\"$HOME/.local/bin/acp\" hook claude turn-end"}]}]}}`)
 	write(".codex/agents/acp-reviewer.toml", "x")
 	write(".codex/hooks.json", `{"hooks":{}}`)

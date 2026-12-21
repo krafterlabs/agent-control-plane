@@ -17,7 +17,7 @@ const (
 	MARKETPLACE_WARN_ADD_FMT          = "warning: could not add marketplace: run: %s"
 	MARKETPLACE_WARN_UNINSTALL_FMT    = "warning: could not uninstall %s: run: %s"
 	MARKETPLACE_WARN_MISSING_FMT      = "warning: claude not found on PATH: run: %s"
-	MARKETPLACE_WARN_ACP_FALLBACK_FMT = "warning: could not install acp: installed the embedded acp-driver skill instead; run: %s"
+	MARKETPLACE_WARN_ACP_FALLBACK_FMT = "warning: could not install acp: installed the embedded ACP skills instead; run: %s"
 	MARKETPLACE_CLAUDE_SKILL_PLUGIN   = "plugin"
 	MARKETPLACE_CLAUDE_SKILL_EMBEDDED = "embedded"
 )
