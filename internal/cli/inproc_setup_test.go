@@ -120,14 +120,14 @@ func TestSetupGlobalRestartsADashboardThatIsNotCurrent(t *testing.T) {
 	h := newHarness(t)
 	scratch := t.TempDir()
 	h.env["ACP_INSTALL_HOME"] = scratch
-	writeDashState(t, h.home, types.DashboardState{PID: 42, Port: 6930, URL: "http://127.0.0.1:6930/?t=old", Build: "old"})
+	writeDashState(t, h.home, types.DashboardState{PID: 42, Port: 6930, URL: "http://127.0.0.1:6930/old", Build: "old"})
 	k := &dashKillSpy{alive: map[int]bool{42: true}}
 	var bins []string
 	var argvs [][]string
 	start := func(bin string, argv []string) error {
 		bins = append(bins, bin)
 		argvs = append(argvs, argv)
-		writeDashState(t, h.home, types.DashboardState{PID: 43, Port: 6930, URL: "http://127.0.0.1:6930/?t=new", Build: dashCurrentBuild()})
+		writeDashState(t, h.home, types.DashboardState{PID: 43, Port: 6930, URL: "http://127.0.0.1:6930/new", Build: dashCurrentBuild()})
 		k.alive[43] = true
 		return nil
 	}
@@ -152,7 +152,7 @@ func TestSetupGlobalRestartsADashboardThatIsNotCurrent(t *testing.T) {
 	if len(k.killed) != 1 || len(bins) != 1 {
 		t.Fatalf("a current dashboard was restarted: killed %v started %v", k.killed, bins)
 	}
-	writeDashState(t, h.home, types.DashboardState{PID: 44, Port: 6930, URL: "http://127.0.0.1:6930/?t=older", Build: "older"})
+	writeDashState(t, h.home, types.DashboardState{PID: 44, Port: 6930, URL: "http://127.0.0.1:6930/older", Build: "older"})
 	k.alive[44] = true
 	if code, _, errs := h.run("setup", "-g", "--binary", bin); code != ExitOK {
 		t.Fatalf("third apply %d %q", code, errs)

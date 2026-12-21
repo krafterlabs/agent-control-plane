@@ -36,7 +36,7 @@ func (f *fakeRun) Stream(ctx context.Context, args ...string) (io.ReadCloser, er
 }
 
 func testCfg() types.DashConfig {
-	return types.DashConfig{Port: 6900, Token: "tok"}
+	return types.DashConfig{Port: 6900}
 }
 
 func wantHostPort() string {
@@ -76,7 +76,7 @@ func TestHandlerIndex(t *testing.T) {
 }
 
 func TestHandlerWantHostUsesThePort(t *testing.T) {
-	cfg := types.DashConfig{Port: 6900, Token: "tok"}
+	cfg := types.DashConfig{Port: 6900}
 	h := Handler(cfg, &fakeRun{}, []byte("x"), nil)
 	req := httptest.NewRequest(constants.DASHBOARD_METHOD_GET, constants.DASHBOARD_ROUTE_INDEX, nil)
 	req.Host = wantHostPort()
@@ -121,7 +121,6 @@ func TestHandlerAPIStateGraph(t *testing.T) {
 			run.lastArgs = nil
 			req := httptest.NewRequest(constants.DASHBOARD_METHOD_GET, route.path, nil)
 			req.Host = wantHostPort()
-			req.Header.Set(constants.DASHBOARD_HEADER_X_ACP_TOKEN, "tok")
 			rec := httptest.NewRecorder()
 			h.ServeHTTP(rec, req)
 			if rec.Code != http.StatusOK || rec.Body.Bytes() == nil || !bytesEqual(rec.Body.Bytes(), body) {
@@ -154,7 +153,6 @@ func TestHandlerAPIFail502(t *testing.T) {
 	h := Handler(testCfg(), run, nil, nil)
 	req := httptest.NewRequest(constants.DASHBOARD_METHOD_GET, constants.DASHBOARD_ROUTE_API_STATE, nil)
 	req.Host = wantHostPort()
-	req.Header.Set(constants.DASHBOARD_HEADER_X_ACP_TOKEN, "tok")
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusBadGateway {
@@ -169,14 +167,16 @@ func TestHandlerAPIFail502(t *testing.T) {
 	}
 }
 
-func TestHandlerAPI403Token(t *testing.T) {
-	h := Handler(testCfg(), &fakeRun{}, nil, nil)
-	req := httptest.NewRequest(constants.DASHBOARD_METHOD_GET, constants.DASHBOARD_ROUTE_API_STATE, nil)
-	req.Host = wantHostPort()
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusForbidden {
-		t.Fatalf("status %d", rec.Code)
+func TestHandlerAPIGetNeedsNoToken(t *testing.T) {
+	h := Handler(testCfg(), &fakeRun{stdout: []byte(`{}`)}, []byte("page"), nil)
+	for _, path := range []string{constants.DASHBOARD_ROUTE_API_STATE, constants.DASHBOARD_ROUTE_API_GRAPH, constants.DASHBOARD_ROUTE_INDEX + "?t=deadbeef"} {
+		req := httptest.NewRequest(constants.DASHBOARD_METHOD_GET, path, nil)
+		req.Host = wantHostPort()
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Errorf("%s: status %d", path, rec.Code)
+		}
 	}
 }
 
@@ -184,7 +184,6 @@ func TestHandlerAPI405(t *testing.T) {
 	h := Handler(testCfg(), &fakeRun{}, nil, nil)
 	req := httptest.NewRequest(http.MethodPost, constants.DASHBOARD_ROUTE_API_STATE, nil)
 	req.Host = wantHostPort()
-	req.Header.Set(constants.DASHBOARD_HEADER_X_ACP_TOKEN, "tok")
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusMethodNotAllowed || rec.Header().Get("Allow") != constants.DASHBOARD_METHOD_GET {
@@ -195,13 +194,10 @@ func TestHandlerAPI405(t *testing.T) {
 func TestHandlerQuotaRefreshIsAGuardedPost(t *testing.T) {
 	run := &fakeRun{stdout: []byte(`[]`)}
 	h := Handler(testCfg(), run, nil, nil)
-	send := func(method, token, origin string) *httptest.ResponseRecorder {
+	send := func(method, origin string) *httptest.ResponseRecorder {
 		run.lastArgs = nil
 		req := httptest.NewRequest(method, constants.DASHBOARD_ROUTE_API_QUOTA, nil)
 		req.Host = wantHostPort()
-		if token != "" {
-			req.Header.Set(constants.DASHBOARD_HEADER_X_ACP_TOKEN, token)
-		}
 		if origin != "" {
 			req.Header.Set("Origin", origin)
 		}
@@ -209,20 +205,21 @@ func TestHandlerQuotaRefreshIsAGuardedPost(t *testing.T) {
 		h.ServeHTTP(rec, req)
 		return rec
 	}
-	rec := send(http.MethodPost, "tok", "http://"+wantHostPort())
+	rec := send(http.MethodPost, "http://"+wantHostPort())
 	if rec.Code != http.StatusOK || strings.Join(run.lastArgs, " ") != constants.DASHBOARD_CMD_QUOTA+" "+constants.DASHBOARD_FLAG_JSON {
 		t.Fatalf("post: %d argv %v", rec.Code, run.lastArgs)
 	}
 	for name, tc := range map[string]struct {
-		method, token, origin string
-		code                  int
+		method, origin string
+		code           int
 	}{
-		"get":          {http.MethodGet, "tok", "", http.StatusMethodNotAllowed},
-		"no token":     {http.MethodPost, "", "", http.StatusForbidden},
-		"bad token":    {http.MethodPost, "nope", "", http.StatusForbidden},
-		"other origin": {http.MethodPost, "tok", "http://evil.example", http.StatusForbidden},
+		"get":          {http.MethodGet, "", http.StatusMethodNotAllowed},
+		"no origin":    {http.MethodPost, "", http.StatusForbidden},
+		"other origin": {http.MethodPost, "http://evil.example", http.StatusForbidden},
+		"null origin":  {http.MethodPost, "null", http.StatusForbidden},
+		"wrong port":   {http.MethodPost, "http://127.0.0.1:1", http.StatusForbidden},
 	} {
-		if rec := send(tc.method, tc.token, tc.origin); rec.Code != tc.code || run.lastArgs != nil {
+		if rec := send(tc.method, tc.origin); rec.Code != tc.code || run.lastArgs != nil {
 			t.Errorf("%s: status %d argv %v, want %d and nothing run", name, rec.Code, run.lastArgs, tc.code)
 		}
 	}
@@ -323,5 +320,29 @@ func TestHandlerAssets(t *testing.T) {
 				t.Fatalf("nosniff missing")
 			}
 		})
+	}
+}
+
+func TestHandlerRoutesRefuseOtherSites(t *testing.T) {
+	run := &fakeRun{stdout: []byte(`[]`)}
+	h := Handler(testCfg(), run, nil, nil)
+	routes := []string{constants.DASHBOARD_ROUTE_API_STATE, constants.DASHBOARD_ROUTE_API_GRAPH, constants.DASHBOARD_ROUTE_API_EVENTS}
+	bad := map[string]func(*http.Request){
+		"cross-site":     func(r *http.Request) { r.Header.Set("Sec-Fetch-Site", "cross-site") },
+		"foreign origin": func(r *http.Request) { r.Header.Set("Origin", "http://evil.example") },
+		"bad host":       func(r *http.Request) { r.Host = "evil.example" },
+	}
+	for _, route := range routes {
+		for name, spoil := range bad {
+			run.lastArgs = nil
+			req := httptest.NewRequest(http.MethodGet, route, nil)
+			req.Host = wantHostPort()
+			spoil(req)
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			if rec.Code != http.StatusForbidden || run.lastArgs != nil {
+				t.Errorf("%s %s: status %d argv %v, want 403 and nothing run", route, name, rec.Code, run.lastArgs)
+			}
+		}
 	}
 }

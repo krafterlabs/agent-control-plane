@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -17,6 +18,148 @@ func claudeCache(t *testing.T, home string, fetched time.Time, five, week int) {
 		fetched.UnixMilli(), five, time.Now().Add(time.Hour).Format(time.RFC3339), week, time.Now().Add(48*time.Hour).Format(time.RFC3339))
 	if err := os.WriteFile(filepath.Join(home, ".claude.json"), []byte(body), 0o600); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func statusLineFile(t *testing.T, acpHome, body string, written time.Time) string {
+	t.Helper()
+	path := filepath.Join(acpHome, "quota", "claude-statusline.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(path, written, written); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func statusLineBody(five, week int) string {
+	return fmt.Sprintf(`{"five_hour":{"used_percentage":%d,"resets_at":%d},"seven_day":{"used_percentage":%d,"resets_at":%d}}`,
+		five, time.Now().Add(time.Hour).Unix(), week, time.Now().Add(48*time.Hour).Unix())
+}
+
+func TestQuotaPrefersAFreshStatusLineFileAndRunsNothing(t *testing.T) {
+	h, home, calls := quotaHarness(t, func(string, []string) ([]byte, error) { return nil, nil })
+	claudeCache(t, home, time.Now().Add(-48*time.Hour), 1, 2)
+	statusLineFile(t, h.env["ACP_HOME"], statusLineBody(31, 44), time.Now().Add(-time.Minute))
+	_, out, _ := h.run("quota")
+	if !strings.Contains(out, "31%") || !strings.Contains(out, "44%") || len(*calls) != 0 {
+		t.Fatalf("want the status line reading with no refresh (%v):\n%s", *calls, out)
+	}
+}
+
+func TestQuotaReadsTheStatusLineFileWithoutClaudesOwnFile(t *testing.T) {
+	h, _, calls := quotaHarness(t, func(string, []string) ([]byte, error) { return nil, nil })
+	statusLineFile(t, h.env["ACP_HOME"], statusLineBody(31, 44), time.Now())
+	_, out, _ := h.run("quota")
+	if !strings.Contains(out, "44%") || len(*calls) != 0 {
+		t.Fatalf("(%v):\n%s", *calls, out)
+	}
+}
+
+func TestQuotaKeepsTheSonnetWeekBesideTheStatusLineReading(t *testing.T) {
+	h, home, _ := quotaHarness(t, func(string, []string) ([]byte, error) { return nil, nil })
+	body := fmt.Sprintf(`{"cachedUsageUtilization":{"fetchedAtMs":%d,"utilization":{"seven_day_sonnet":{"utilization":27,"resets_at":%q}}}}`,
+		time.Now().Add(-time.Hour).UnixMilli(), time.Now().Add(48*time.Hour).Format(time.RFC3339))
+	if err := os.WriteFile(filepath.Join(home, ".claude.json"), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	statusLineFile(t, h.env["ACP_HOME"], statusLineBody(31, 44), time.Now())
+	_, out, _ := h.run("quota")
+	for _, want := range []string{"week (Sonnet)", "27%", "44%"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("acp quota lacks %q:\n%s", want, out)
+		}
+	}
+}
+
+func TestQuotaIgnoresAStatusLineFileItCannotTrust(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		write func(t *testing.T, acpHome string)
+	}{
+		{"stale", func(t *testing.T, d string) {
+			statusLineFile(t, d, statusLineBody(91, 92), time.Now().Add(-time.Hour))
+		}},
+		{"dated in the future", func(t *testing.T, d string) {
+			statusLineFile(t, d, statusLineBody(91, 92), time.Now().Add(time.Hour))
+		}},
+		{"bad", func(t *testing.T, d string) { statusLineFile(t, d, "{", time.Now()) }},
+		{"oversized", func(t *testing.T, d string) {
+			statusLineFile(t, d, statusLineBody(91, 92)+strings.Repeat(" ", 1<<20), time.Now())
+		}},
+		{"a directory", func(t *testing.T, d string) {
+			if err := os.MkdirAll(filepath.Join(d, "quota", "claude-statusline.json"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h, home, _ := quotaHarness(t, func(string, []string) ([]byte, error) { return nil, nil })
+			claudeCache(t, home, time.Now().Add(-time.Minute), 62, 57)
+			tc.write(t, h.env["ACP_HOME"])
+			_, out, _ := h.run("quota")
+			if !strings.Contains(out, "57%") || strings.Contains(out, "92%") {
+				t.Fatalf("want today's reading:\n%s", out)
+			}
+		})
+	}
+}
+
+func TestQuotaKeepsAValidReadingWhenTheStatusLineWindowsHaveExpired(t *testing.T) {
+	h, home, _ := quotaHarness(t, func(string, []string) ([]byte, error) { return nil, nil })
+	claudeCache(t, home, time.Now().Add(-time.Minute), 62, 95)
+	past := time.Now().Add(-time.Hour).Unix()
+	statusLineFile(t, h.env["ACP_HOME"], fmt.Sprintf(`{"five_hour":{"used_percentage":1,"resets_at":%d},"seven_day":{"used_percentage":2,"resets_at":%d}}`, past, past), time.Now())
+	_, out, _ := h.run("quota")
+	if !strings.Contains(out, "95%") || !strings.Contains(out, "62%") {
+		t.Fatalf("expired status line windows hid a valid reading:\n%s", out)
+	}
+}
+
+func TestQuotaKeepsTheCachedSonnetWeekAfterAUsageRead(t *testing.T) {
+	h, home, calls := quotaHarness(t, func(string, []string) ([]byte, error) {
+		return []byte(`{"type":"result","result":"Current session: 11% used · resets 11:59pm (UTC)\nCurrent week (all models): 22% used · resets 11:59pm (UTC)"}`), nil
+	})
+	body := fmt.Sprintf(`{"cachedUsageUtilization":{"fetchedAtMs":%d,"utilization":{"seven_day_sonnet":{"utilization":99,"resets_at":%q}}}}`,
+		time.Now().Add(-48*time.Hour).UnixMilli(), time.Now().Add(48*time.Hour).UTC().Format(time.RFC3339))
+	if err := os.WriteFile(filepath.Join(home, ".claude.json"), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, out, _ := h.run("quota")
+	if len(*calls) == 0 || !strings.Contains(out, "99%") {
+		t.Fatalf("the Sonnet week was lost after /usage (%v):\n%s", *calls, out)
+	}
+}
+
+func TestQuotaDoesNotBlockOnAStatusLinePipe(t *testing.T) {
+	h, home, _ := quotaHarness(t, func(string, []string) ([]byte, error) { return nil, nil })
+	claudeCache(t, home, time.Now().Add(-time.Minute), 62, 57)
+	dir := filepath.Join(h.env["ACP_HOME"], "quota")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := syscall.Mkfifo(filepath.Join(dir, "claude-statusline.json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, out, _ := h.run("quota"); !strings.Contains(out, "57%") {
+		t.Fatalf("want today's reading:\n%s", out)
+	}
+}
+
+func TestQuotaKeepsAStatusLineOnlyPoolAfterAUsageRead(t *testing.T) {
+	h, _, _ := quotaHarness(t, func(string, []string) ([]byte, error) {
+		return []byte(`{"type":"result","result":"Current session: 11% used · resets 11:59pm (UTC)\nCurrent week (all models): 22% used · resets 11:59pm (UTC)"}`), nil
+	})
+	if err := os.WriteFile(filepath.Join(h.env["HOME"], ".claude.json"), []byte(`{}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	statusLineFile(t, h.env["ACP_HOME"], fmt.Sprintf(`{"seven_day_sonnet":{"used_percentage":77,"resets_at":%d}}`, time.Now().Add(time.Hour).Unix()), time.Now())
+	if _, out, _ := h.run("quota"); !strings.Contains(out, "77%") {
+		t.Fatalf("the status line reading was lost after /usage:\n%s", out)
 	}
 }
 

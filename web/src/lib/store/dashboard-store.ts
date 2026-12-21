@@ -2,11 +2,10 @@ import { useSyncExternalStore } from "react";
 import { apiGet } from "@/lib/api/client";
 import { BACKSTOP_REFETCH_MS, QUOTA_REFRESH_MS, REFETCH_DEBOUNCE_MS } from "@/lib/api/constants";
 import { prependEventRing } from "@/lib/api/event-buffer";
-import { ApiTokenRejectedError, ApiUnavailableError } from "@/lib/api/errors";
+import { ApiForbiddenError, ApiUnavailableError } from "@/lib/api/errors";
 import { parseGraph } from "@/lib/api/parse-graph";
 import { parseState } from "@/lib/api/parse-state";
 import { createEventStream } from "@/lib/api/stream";
-import { readToken } from "@/lib/api/token";
 import type { ConnectionStatus, Graph, State, WatchEvent } from "@/lib/api/types";
 
 export type DashboardSnapshot = {
@@ -28,7 +27,6 @@ export type DashboardStore = {
 };
 
 type StoreDeps = {
-  getToken?: () => string;
   fetchImpl?: typeof fetch;
   setTimeoutImpl?: typeof setTimeout;
   clearTimeoutImpl?: typeof clearTimeout;
@@ -38,7 +36,6 @@ type StoreDeps = {
 const RELEVANT_EVENT_KINDS = new Set(["state", "new", "quota", "stalled", "activity", "done"]);
 
 export function createDashboardStore(deps: StoreDeps = {}): DashboardStore {
-  const getToken = deps.getToken ?? readToken;
   const setTimeoutImpl = deps.setTimeoutImpl ?? setTimeout;
   const clearTimeoutImpl = deps.clearTimeoutImpl ?? clearTimeout;
 
@@ -78,16 +75,11 @@ export function createDashboardStore(deps: StoreDeps = {}): DashboardStore {
   };
 
   const pullAll = async (reason: "refetch" | "backstop" | "reconnect") => {
-    const token = getToken();
-    if (!token) {
-      setSnapshot({ error: new ApiTokenRejectedError() });
-      return;
-    }
     const gen = ++pullGeneration;
     try {
       const [stateRaw, graphRaw] = await Promise.all([
-        apiGet("/api/state", { token, fetchImpl: deps.fetchImpl }),
-        apiGet("/api/graph", { token, fetchImpl: deps.fetchImpl }),
+        apiGet("/api/state", { fetchImpl: deps.fetchImpl }),
+        apiGet("/api/graph", { fetchImpl: deps.fetchImpl }),
       ]);
       if (gen !== pullGeneration) {
         return;
@@ -107,7 +99,7 @@ export function createDashboardStore(deps: StoreDeps = {}): DashboardStore {
       if (gen !== pullGeneration) {
         return;
       }
-      if (err instanceof ApiTokenRejectedError || err instanceof ApiUnavailableError) {
+      if (err instanceof ApiForbiddenError || err instanceof ApiUnavailableError) {
         setSnapshot({ error: err });
       } else {
         setSnapshot({ error: new ApiUnavailableError() });
@@ -116,10 +108,8 @@ export function createDashboardStore(deps: StoreDeps = {}): DashboardStore {
   };
 
   const refreshQuota = async (): Promise<boolean> => {
-    const token = getToken();
-    if (!token) return false;
     try {
-      await apiGet("/api/quota", { token, fetchImpl: deps.fetchImpl, method: "POST" });
+      await apiGet("/api/quota", { fetchImpl: deps.fetchImpl, method: "POST" });
     } catch {
       return false;
     }
@@ -172,7 +162,6 @@ export function createDashboardStore(deps: StoreDeps = {}): DashboardStore {
     startBackstop();
     startQuota();
     stream = createEventStream(
-      getToken(),
       {
         onStatus: (connection) => setSnapshot({ connection }),
         onEvent: onStreamEvent,

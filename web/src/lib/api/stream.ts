@@ -1,4 +1,4 @@
-import { API_HEADER_TOKEN, STREAM_RECONNECT_CAP_MS, STREAM_RECONNECT_INITIAL_MS } from "./constants";
+import { STREAM_RECONNECT_CAP_MS, STREAM_RECONNECT_INITIAL_MS } from "./constants";
 import { watchEventContentHash } from "./parse-event";
 import { feedSseBuffer } from "./stream-parse";
 import type { ConnectionStatus, WatchEvent } from "./types";
@@ -30,7 +30,6 @@ type StreamInternal = {
 };
 
 export function createEventStream(
-  token: string,
   handlers: EventStreamHandlers,
   deps: EventStreamDeps = {},
 ): EventStreamController {
@@ -144,9 +143,6 @@ export function createEventStream(
     internal.activeAbort = abort;
     try {
       const response = await fetchImpl("/api/events", {
-        headers: {
-          [API_HEADER_TOKEN]: token,
-        },
         signal: abort.signal,
       });
       if (!response.ok || !response.body) {

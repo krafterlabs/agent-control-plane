@@ -3,6 +3,8 @@ package config
 import (
 	"fmt"
 	"strings"
+
+	"acp/internal/constants"
 )
 
 func (r *Ruleset) Route(in RouteInput) (Explanation, error) {
@@ -48,12 +50,24 @@ func (r *Ruleset) Route(in RouteInput) (Explanation, error) {
 		case in.Live[prof.Provider] >= prov.MaxSessions:
 			c.Skip = fmt.Sprintf("waiting for a free slot (%d/%d %s workers running)", in.Live[prof.Provider], prov.MaxSessions, prof.Provider)
 		default:
-			if week, known := in.Weekly[prof.Provider]; known && prof.AtWeeklyCeiling(week) {
-				c.Skip = fmt.Sprintf("weekly quota %d%% at or above ceiling %d%%", week, prof.WeeklyCeilingPct)
-			} else if used, known := in.Quota[prof.Provider]; !known {
+			week, weekKnown := in.Weekly[prof.Provider]
+			used, known := in.Quota[prof.Provider]
+			weekName, usedName := "weekly quota", "quota"
+			if sonnet, ok := in.Sonnet[prof.Provider]; ok && r.runsSonnet(prof) {
+				if !weekKnown || sonnet > week {
+					week, weekName = sonnet, "Sonnet week"
+				}
+				if !known || sonnet > used {
+					used, usedName = sonnet, "Sonnet week"
+				}
+				weekKnown, known = true, true
+			}
+			if weekKnown && prof.AtWeeklyCeiling(week) {
+				c.Skip = fmt.Sprintf("%s %d%% at or above ceiling %d%%", weekName, week, prof.WeeklyCeilingPct)
+			} else if !known {
 				c.Note = "quota Unknown"
 			} else if prov.AtCeiling(used) {
-				c.Skip = fmt.Sprintf("quota %d%% at or above ceiling %d%%", used, prov.QuotaCeilingPct)
+				c.Skip = fmt.Sprintf("%s %d%% at or above ceiling %d%%", usedName, used, prov.QuotaCeilingPct)
 			}
 		}
 		if c.Skip == "" && ex.Chosen == "" {
@@ -86,4 +100,12 @@ func (e Explanation) String() string {
 		fmt.Fprintf(&b, "result %s\n", e.Chosen)
 	}
 	return b.String()
+}
+
+func (r *Ruleset) runsSonnet(p Profile) bool {
+	model := p.Model
+	if p.ModelRef != "" {
+		model = r.Models[p.ModelRef]
+	}
+	return strings.Contains(strings.ToLower(model), constants.QUOTA_MODEL_SONNET)
 }

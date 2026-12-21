@@ -57,7 +57,7 @@ When `claude` is on your `PATH`, `acp setup -g` takes Claude's pieces from the [
 | `acp report TICKET --evidence TEXT` | Report work done and how it was verified |
 | `acp close TICKET` / `acp rework TICKET` | Accept, fail or drop a ticket; requeue one (orchestrator) |
 | `acp send TICKET MESSAGE` | Send one line to a running worker at its next idle turn (orchestrator) |
-| `acp quota` | Show how much of each provider's quota is used (read automatically from Claude Code, Codex and Antigravity) |
+| `acp quota` | Show how much of each provider's quota is used (read automatically from Claude Code, Codex and Antigravity; [sources](docs/HLD.md#quota-sources)) |
 | `acp graph [--layers\|--mermaid\|--dot\|--json]` | Show ticket dependencies |
 | `acp config [show\|path\|validate\|init\|set\|edit]` | Read and change `config.yml` (`show --effective` merges the defaults) |
 | `acp roles [list\|path\|add\|edit]` | Manage built-in and custom agent roles |
@@ -86,7 +86,7 @@ Exit codes: 0 ok, 1 refused or failed (do not retry blindly), 2 bad usage, 3 que
 
 ## Web dashboard
 
-`acp dashboard --open` serves a local page on `http://127.0.0.1:6900` (`--port` or `dashboard.port` changes it) and prints the URL with a per-run token. `acp dashboard --ensure --open` starts it in the background if it is not already running and opens it (the Claude Code band's Dashboard button does this). It is read-only and local: it binds to loopback, checks Host and Origin, needs the token, and shows only what `acp ... --json` returns. The Usage page has a Refresh button and reads quota once a minute while open. To work on the page with hot reload, keep a dashboard running and run `ACP_DASHBOARD_URL=<its URL> npm --prefix web run dev`, then open `http://localhost:5173/?t=<token>` (ADR 0070). The terminal dashboard (`acp tui`, press `?` for keys) is frozen until the web one has actions (ADR 0057).
+`acp dashboard --open` serves a local page on `http://127.0.0.1:6900` (`--port` or `dashboard.port` changes it) and prints its URL. It has four views: Inbox (what waits on you), Ledger (every ticket), Pipeline (the run map) and Usage (quota). `acp dashboard --ensure --open` starts it in the background if it is not already running and opens it (the Claude Code band's Dashboard button does this). It has no login (local users and processes can read it). It is read-only: it binds to loopback, checks Host and Origin, and shows only what `acp ... --json` returns. The Usage page has a Refresh button and reads quota once a minute while open. To work on the page with hot reload, keep a dashboard running and run `ACP_DASHBOARD_URL=<its URL> npm --prefix web run dev`, then open `http://localhost:5173/` (ADR 0070). The terminal dashboard (`acp tui`, press `?` for keys) is frozen until the web one has actions (ADR 0057).
 
 ## Configuration
 

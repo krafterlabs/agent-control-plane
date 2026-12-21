@@ -26,14 +26,14 @@ export function Inspector({ mode }: { mode: "docked" | "sheet" }) {
   );
 
   return (
-    <aside className="inspector insp" data-mode={mode} aria-label={`Details of ${step.id}`} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); app.select(null); } }}>
-      <div className="insp-head">
-        <h2 className="mono">{step.id}</h2>
+    <aside className="inspector" data-mode={mode} aria-label={`Details of ${step.id}`} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); app.select(null); } }}>
+      <div className="mb-3 flex items-center gap-2">
+        <h2 className="min-w-0 flex-1 font-mono text-md wrap-anywhere">{step.id}</h2>
         <StateChip state={step.state} />
         <button ref={closeRef} type="button" className="btn quiet icon" aria-label="Close details" onClick={() => app.select(null)}>✕</button>
       </div>
-      <h3>Properties</h3>
-      <dl className="props">
+      <h3 className="mt-4 mb-2 text-xs font-semibold tracking-[.04em] text-muted uppercase">Properties</h3>
+      <dl className="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1 text-(length:--text) [&>dd]:min-w-0 [&>dd]:wrap-anywhere [&>dt]:text-muted">
         <dt>Provider</dt><dd><ProviderMark family={step.provider} known={known} /> <span className="muted mono">{step.providerKey}</span></dd>
         <dt>Role</dt><dd>{step.role}</dd>
         <dt>Ticket</dt><dd className="mono">{step.id}</dd>
@@ -55,21 +55,21 @@ export function Inspector({ mode }: { mode: "docked" | "sheet" }) {
               ? `${step.id} reported${step.reason ? `: ${step.reason}` : ""}. Accept it or close it as failed.`
               : `${step.reason || "It cannot continue"}. Close it as failed, then run it again.`}
           </p>
-          <div className="dlg-actions" style={{ justifyContent: "flex-start", flexWrap: "wrap" }}>
+          <div className="flex flex-wrap gap-2">
             {actions.map((a) => (
               <button key={a.kind} type="button" className={`btn sm${a.primary ? " primary" : ""}${a.kind === "fail" ? " danger" : ""}`} onClick={() => app.ask(step, a)} disabled={disabled} title={disabled ? "Lost connection to ACP" : undefined}>{a.label}</button>
             ))}
           </div>
         </div>
       ) : actions.length > 0 ? (
-        <div className="dlg-actions" style={{ justifyContent: "flex-start", marginTop: "var(--space-3)" }}>
+        <div className="mt-3 flex gap-2">
           {actions.map((a) => (
             <button key={a.kind} type="button" className="btn sm" onClick={() => app.ask(step, a)} disabled={disabled}>{a.label}</button>
           ))}
         </div>
       ) : null}
-      <h3>Activity</h3>
-      <ul className="activity">
+      <h3 className="mt-4 mb-2 text-xs font-semibold tracking-[.04em] text-muted uppercase">Activity</h3>
+      <ul className="flex flex-col gap-1 text-(length:--text) [&>li]:flex [&>li]:gap-3 [&_time]:flex-none [&_time]:text-muted">
         {step.activity ? (
           <li><time>{step.activity.since ? clock(Date.parse(step.activity.since)) : "now"}</time><span>{step.activity.state}{step.activity.heuristic ? " (guessed from the screen)" : ""}</span></li>
         ) : null}

@@ -159,7 +159,7 @@ func cmdDoctor(ctx context.Context, args []string, io IO) (int, error) {
 			add("terminal host "+a.Host.Name(), true, "reachable")
 		}
 		onBattery, known := powerOnBattery()
-		_, detail := power.Describe(a.Rules.KeepAwake, onBattery, known)
+		_, detail := power.Describe(a.Rules.KeepAwake, powerRefused(a.Rules.KeepAwake), onBattery, known)
 		add(constants.POWER_DOCTOR_CHECK, true, detail)
 	}
 	if a != nil {

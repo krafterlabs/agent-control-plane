@@ -326,6 +326,41 @@ routes:
 	}
 }
 
+func TestSonnetWeekHoldsOnlySonnetProfiles(t *testing.T) {
+	r, err := Parse([]byte(`providers:
+  claude: {adapter: claude, max_sessions: 3, quota_ceiling_pct: 90}
+models: {fast: claude-sonnet-x}
+profiles:
+  named: {provider: claude, model: sonnet, effort: medium, access: scoped_write, weekly_ceiling_pct: 70}
+  referred: {provider: claude, model_ref: fast, effort: medium, access: scoped_write}
+  other: {provider: claude, model: opus, effort: medium, access: scoped_write, weekly_ceiling_pct: 70}
+routes:
+  implementer: {small: [named, referred, other], normal: [named, referred, other], complex: [named, referred, other]}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := RouteInput{Role: "implementer", Scores: sc(2, 1, 1, 0), Quota: map[string]int{"claude": 10}, Weekly: map[string]int{"claude": 10}}
+	for _, tc := range []struct {
+		sonnet int
+		chosen string
+	}{{69, "named"}, {70, "referred"}, {90, "other"}} {
+		in.Sonnet = map[string]int{"claude": tc.sonnet}
+		if ex, err := r.Route(in); err != nil || ex.Chosen != tc.chosen {
+			t.Errorf("sonnet week %d%%: chose %q, want %q (%v)", tc.sonnet, ex.Chosen, tc.chosen, err)
+		}
+	}
+	ex, err := r.Route(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []string{"Sonnet week 90% at or above ceiling 70%", "Sonnet week 90% at or above ceiling 90%"} {
+		if got := ex.Candidates[i].Skip; got != want {
+			t.Errorf("skip reason %q, want %q", got, want)
+		}
+	}
+}
+
 func TestWeeklyCeilingMustBeAPercent(t *testing.T) {
 	_, err := Parse([]byte("profiles:\n  deep: {provider: claude, model: opus, effort: medium, access: scoped_write, weekly_ceiling_pct: 101}\n"))
 	if err == nil || !strings.Contains(err.Error(), "profiles.deep.weekly_ceiling_pct") {

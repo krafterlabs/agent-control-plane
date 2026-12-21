@@ -3,7 +3,6 @@ package cli
 import (
 	"bytes"
 	"context"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -56,12 +55,11 @@ func (s *dashOpenerSpy) count() int {
 	return len(s.started)
 }
 
-func patchDashboard(t *testing.T, port int, runner types.Runner, token []byte) (func(), chan struct{}) {
+func patchDashboard(t *testing.T, port int, runner types.Runner) (func(), chan struct{}) {
 	t.Helper()
 	ready := make(chan struct{}, 1)
 	oldServe := dashboardServe
 	oldRunner := dashboardNewRunner
-	oldRand := dashboardRand
 	oldCtx := dashboardContext
 	ctx, cancel := context.WithCancel(context.Background())
 	dashboardServe = func(c context.Context, addr string, h http.Handler, onListen func(net.Addr)) error {
@@ -76,16 +74,11 @@ func patchDashboard(t *testing.T, port int, runner types.Runner, token []byte) (
 		})
 	}
 	dashboardNewRunner = func(string) types.Runner { return runner }
-	dashboardRand = func(b []byte) (int, error) {
-		copy(b, token)
-		return len(b), nil
-	}
 	dashboardContext = func() (context.Context, context.CancelFunc) { return ctx, cancel }
 	return func() {
 		cancel()
 		dashboardServe = oldServe
 		dashboardNewRunner = oldRunner
-		dashboardRand = oldRand
 		dashboardContext = oldCtx
 	}, ready
 }
@@ -102,8 +95,7 @@ func TestDashboardInjectedAssets(t *testing.T) {
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
 	_ = ln.Close()
-	token := bytes.Repeat([]byte{0xee}, 16)
-	cleanup, ready := patchDashboard(t, port, &dashTestRunner{}, token)
+	cleanup, ready := patchDashboard(t, port, &dashTestRunner{})
 	defer cleanup()
 	done := make(chan waitResult, 1)
 	go func() {
@@ -135,10 +127,8 @@ func TestDashboardServesPageAndState(t *testing.T) {
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
 	_ = ln.Close()
-	token := bytes.Repeat([]byte{0xab}, 16)
-	wantTok := hex.EncodeToString(token)
 	runner := &dashTestRunner{stdout: []byte(`{"ok":true}`)}
-	cleanup, ready := patchDashboard(t, port, runner, token)
+	cleanup, ready := patchDashboard(t, port, runner)
 	h := newHarness(t)
 	done := make(chan waitResult, 1)
 	go func() {
@@ -150,7 +140,7 @@ func TestDashboardServesPageAndState(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("server did not listen")
 	}
-	url := fmt.Sprintf("http://%s:%d/?t=%s", constants.DASHBOARD_WANT_HOST_PREFIX, port, wantTok)
+	url := fmt.Sprintf("http://%s:%d/\n", constants.DASHBOARD_WANT_HOST_PREFIX, port)
 	resp, err := http.Get(fmt.Sprintf("http://%s:%d%s", constants.DASHBOARD_WANT_HOST_PREFIX, port, constants.DASHBOARD_ROUTE_INDEX))
 	if err != nil {
 		t.Fatal(err)
@@ -162,7 +152,6 @@ func TestDashboardServesPageAndState(t *testing.T) {
 	}
 	req, _ := http.NewRequest(constants.DASHBOARD_METHOD_GET, fmt.Sprintf("http://%s:%d%s", constants.DASHBOARD_WANT_HOST_PREFIX, port, constants.DASHBOARD_ROUTE_API_STATE), nil)
 	req.Host = fmt.Sprintf("%s:%d", constants.DASHBOARD_WANT_HOST_PREFIX, port)
-	req.Header.Set(constants.DASHBOARD_HEADER_X_ACP_TOKEN, wantTok)
 	resp, err = http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -171,15 +160,6 @@ func TestDashboardServesPageAndState(t *testing.T) {
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusOK || string(stateBody) != `{"ok":true}` {
 		t.Fatalf("state %d %q", resp.StatusCode, stateBody)
-	}
-	req.Header.Del(constants.DASHBOARD_HEADER_X_ACP_TOKEN)
-	resp, err = http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusForbidden {
-		t.Fatalf("want 403 got %d", resp.StatusCode)
 	}
 	cleanup()
 	r := <-done
@@ -209,10 +189,8 @@ func TestDashboardBadPortUsage(t *testing.T) {
 }
 
 func TestDashboardStartsWithoutLedger(t *testing.T) {
-	token := bytes.Repeat([]byte{0x44}, 16)
 	port := 49156
 	oldServe := dashboardServe
-	oldRand := dashboardRand
 	oldCtx := dashboardContext
 	ctx, cancel := context.WithCancel(context.Background())
 	listened := make(chan struct{})
@@ -224,15 +202,10 @@ func TestDashboardStartsWithoutLedger(t *testing.T) {
 		<-c.Done()
 		return nil
 	}
-	dashboardRand = func(b []byte) (int, error) {
-		copy(b, token)
-		return len(b), nil
-	}
 	dashboardContext = func() (context.Context, context.CancelFunc) { return ctx, cancel }
 	t.Cleanup(func() {
 		cancel()
 		dashboardServe = oldServe
-		dashboardRand = oldRand
 		dashboardContext = oldCtx
 	})
 	home := t.TempDir()
@@ -321,11 +294,8 @@ func (w *dashSyncWriter) String() string {
 }
 
 func TestDashboardURLPrintedOnListen(t *testing.T) {
-	token := bytes.Repeat([]byte{0x11}, 16)
-	wantTok := hex.EncodeToString(token)
 	port := 49153
 	oldServe := dashboardServe
-	oldRand := dashboardRand
 	oldCtx := dashboardContext
 	ctx, cancel := context.WithCancel(context.Background())
 	listened := make(chan struct{})
@@ -345,15 +315,10 @@ func TestDashboardURLPrintedOnListen(t *testing.T) {
 		ln.Close()
 		return nil
 	}
-	dashboardRand = func(b []byte) (int, error) {
-		copy(b, token)
-		return len(b), nil
-	}
 	dashboardContext = func() (context.Context, context.CancelFunc) { return ctx, cancel }
 	t.Cleanup(func() {
 		cancel()
 		dashboardServe = oldServe
-		dashboardRand = oldRand
 		dashboardContext = oldCtx
 	})
 	h := newHarness(t)
@@ -369,7 +334,7 @@ func TestDashboardURLPrintedOnListen(t *testing.T) {
 		t.Fatal("listen timeout")
 	}
 	got := strings.TrimSpace(out.String())
-	wantURL := fmt.Sprintf("http://%s:%d/?t=%s", constants.DASHBOARD_WANT_HOST_PREFIX, port, wantTok)
+	wantURL := fmt.Sprintf("http://%s:%d/", constants.DASHBOARD_WANT_HOST_PREFIX, port)
 	if got != wantURL {
 		t.Fatalf("before serve return out %q want %q", got, wantURL)
 	}
@@ -383,11 +348,8 @@ func TestDashboardURLPrintedOnListen(t *testing.T) {
 }
 
 func TestDashboardJSONPrintedOnListen(t *testing.T) {
-	token := bytes.Repeat([]byte{0x22}, 16)
-	wantTok := hex.EncodeToString(token)
 	port := 49154
 	oldServe := dashboardServe
-	oldRand := dashboardRand
 	oldCtx := dashboardContext
 	ctx, cancel := context.WithCancel(context.Background())
 	listened := make(chan struct{})
@@ -404,15 +366,10 @@ func TestDashboardJSONPrintedOnListen(t *testing.T) {
 		ln.Close()
 		return nil
 	}
-	dashboardRand = func(b []byte) (int, error) {
-		copy(b, token)
-		return len(b), nil
-	}
 	dashboardContext = func() (context.Context, context.CancelFunc) { return ctx, cancel }
 	t.Cleanup(func() {
 		cancel()
 		dashboardServe = oldServe
-		dashboardRand = oldRand
 		dashboardContext = oldCtx
 	})
 	h := newHarness(t)
@@ -426,7 +383,7 @@ func TestDashboardJSONPrintedOnListen(t *testing.T) {
 	if json.Unmarshal([]byte(strings.TrimSpace(out.String())), &got) != nil {
 		t.Fatalf("out %q", out.String())
 	}
-	wantURL := fmt.Sprintf("http://%s:%d/?t=%s", constants.DASHBOARD_WANT_HOST_PREFIX, port, wantTok)
+	wantURL := fmt.Sprintf("http://%s:%d/", constants.DASHBOARD_WANT_HOST_PREFIX, port)
 	if got["url"] != wantURL || int(got["port"].(float64)) != port {
 		t.Fatalf("got %v", got)
 	}
@@ -439,10 +396,8 @@ func TestDashboardOpenAfterURLOnListen(t *testing.T) {
 	oldOpen := dashboardOpen
 	dashboardOpen = func(url string, io IO) { _ = spy.start(url) }
 	t.Cleanup(func() { dashboardOpen = oldOpen })
-	token := bytes.Repeat([]byte{0x33}, 16)
 	port := 49155
 	oldServe := dashboardServe
-	oldRand := dashboardRand
 	oldRunner := dashboardNewRunner
 	oldCtx := dashboardContext
 	ctx, cancel := context.WithCancel(context.Background())
@@ -463,15 +418,10 @@ func TestDashboardOpenAfterURLOnListen(t *testing.T) {
 		return nil
 	}
 	dashboardNewRunner = func(string) types.Runner { return &dashTestRunner{} }
-	dashboardRand = func(b []byte) (int, error) {
-		copy(b, token)
-		return len(b), nil
-	}
 	dashboardContext = func() (context.Context, context.CancelFunc) { return ctx, cancel }
 	t.Cleanup(func() {
 		cancel()
 		dashboardServe = oldServe
-		dashboardRand = oldRand
 		dashboardNewRunner = oldRunner
 		dashboardContext = oldCtx
 	})
@@ -501,15 +451,13 @@ func TestDashboardOpenAfterURLOnListen(t *testing.T) {
 }
 
 func TestDashboardJSONOutput(t *testing.T) {
-	token := bytes.Repeat([]byte{0xcd}, 16)
-	wantTok := hex.EncodeToString(token)
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
 	_ = ln.Close()
-	cleanup, ready := patchDashboard(t, port, &dashTestRunner{}, token)
+	cleanup, ready := patchDashboard(t, port, &dashTestRunner{})
 	h := newHarness(t)
 	done := make(chan waitResult, 1)
 	go func() {
@@ -527,7 +475,7 @@ func TestDashboardJSONOutput(t *testing.T) {
 	if r.code != ExitOK || json.Unmarshal([]byte(strings.TrimSpace(r.out)), &got) != nil {
 		t.Fatalf("%d %q %q", r.code, r.out, r.errs)
 	}
-	wantURL := fmt.Sprintf("http://%s:%d/?t=%s", constants.DASHBOARD_WANT_HOST_PREFIX, port, wantTok)
+	wantURL := fmt.Sprintf("http://%s:%d/", constants.DASHBOARD_WANT_HOST_PREFIX, port)
 	if got["url"] != wantURL {
 		t.Fatalf("got %v", got)
 	}
@@ -544,14 +492,13 @@ func TestDashboardOpenOnlyWithFlag(t *testing.T) {
 	old := dashboardOpen
 	dashboardOpen = func(url string, io IO) { _ = spy.start(url) }
 	t.Cleanup(func() { dashboardOpen = old })
-	token := bytes.Repeat([]byte{0x01}, 16)
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
 	_ = ln.Close()
-	cleanup, ready := patchDashboard(t, port, &dashTestRunner{}, token)
+	cleanup, ready := patchDashboard(t, port, &dashTestRunner{})
 	h := newHarness(t)
 	done := make(chan waitResult, 1)
 	go func() {
@@ -567,7 +514,7 @@ func TestDashboardOpenOnlyWithFlag(t *testing.T) {
 	spy.mu.Lock()
 	spy.started = nil
 	spy.mu.Unlock()
-	cleanup2, ready2 := patchDashboard(t, port, &dashTestRunner{}, token)
+	cleanup2, ready2 := patchDashboard(t, port, &dashTestRunner{})
 	done2 := make(chan waitResult, 1)
 	go func() {
 		code, out, errs := h.run("dashboard", "--port", strconv.Itoa(port))

@@ -23,7 +23,15 @@ describe("quotaByProvider", () => {
       { provider: "grok", pool: "five_hour", percent: 31, recorded_at: "b", expires_at: "" },
       { provider: "grok", pool: "seven_day", percent: 49, recorded_at: "a", expires_at: "" },
     ];
-    expect(quotaByProvider(rows)).toEqual([{ provider: "grok", weekly: 49, fiveHour: 31, recordedAt: "b", ceiling: null }]);
+    expect(quotaByProvider(rows)).toEqual([{ provider: "grok", weekly: 49, sonnetWeekly: null, fiveHour: 31, recordedAt: "b", ceiling: null }]);
+  });
+
+  it("keeps the Sonnet week apart from the overall week", () => {
+    const rows = [
+      { provider: "claude", pool: "seven_day", percent: 40, recorded_at: "a", expires_at: "" },
+      { provider: "claude", pool: "seven_day_sonnet", percent: 95, recorded_at: "a", expires_at: "" },
+    ];
+    expect(quotaByProvider(rows)[0]).toMatchObject({ weekly: 40, sonnetWeekly: 95 });
   });
 
   it("carries the ceiling ACP sends for the provider", () => {

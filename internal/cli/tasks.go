@@ -202,7 +202,7 @@ func ticketRow(t task.Ticket) map[string]any {
 	case t.Brief.Scope.ReadOnly():
 		scope = "read-only"
 	}
-	var deps []string
+	deps := []string{}
 	for _, d := range t.Deps {
 		deps = append(deps, d.On)
 	}

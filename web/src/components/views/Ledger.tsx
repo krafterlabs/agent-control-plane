@@ -50,7 +50,7 @@ export function LedgerView() {
   return (
     <Gate needsSteps>
       <FilterTags />
-      <div className="tablewrap">
+      <div className="overflow-x-auto">
         <table className="table">
           <caption className="sr-only">Every step. Click a column heading to sort.</caption>
           <thead>
@@ -76,14 +76,14 @@ export function LedgerView() {
             ))}
           </tbody>
         </table>
-        {rows.length === 0 ? <p className="empty-group">No step matches these filters.</p> : null}
+        {rows.length === 0 ? <p className="p-3 text-(length:--text) text-muted">No step matches these filters.</p> : null}
       </div>
-      <h2 className="sect">What happened</h2>
+      <h2 className="mt-6 mb-3 text-md">What happened</h2>
       {events.length === 0 ? <p className="muted">No events since this page opened. New changes will appear here.</p> : (
-        <ol className="timeline">
+        <ol>
           {events.slice(0, 80).map((e, i) => (
-            <li key={`${e.time}-${e.ticket}-${i}`}>
-              <time>{clock(Date.parse(e.time))}</time>
+            <li key={`${e.time}-${e.ticket}-${i}`} className="grid grid-cols-[3.25rem_minmax(0,1fr)] gap-3 border-b-[0.0625rem] border-line py-2 text-(length:--text)">
+              <time className="font-mono text-xs text-muted">{clock(Date.parse(e.time))}</time>
               <span><span className="mono">{e.ticket}</span> {e.kind === "new" ? `was created as ${e.to}` : e.kind === "stalled" ? "stalled" : e.kind === "quota" ? "quota changed" : e.kind === "done" ? "finished" : `${e.from} to ${e.to}`}</span>
             </li>
           ))}

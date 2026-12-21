@@ -476,6 +476,33 @@ func TestRecordedQuotaIsEnforced(t *testing.T) {
 	}
 }
 
+func TestRecordedSonnetWeekSkipsOnlySonnetProfiles(t *testing.T) {
+	e := newEnv(t)
+	e.s.Store.Tx(ctx, func(tx *store.Tx) error {
+		return tx.PutQuota("claude", "seven_day_sonnet", 99, e.clk.Add(-time.Minute), e.clk.Add(time.Hour))
+	})
+	sonnet := 0
+	for _, role := range []string{"implementer", "reviewer", "explorer", "researcher", "writer"} {
+		ex, err := e.s.Preview(ctx, brief(role, task.PriorityNormal, "a/**"), nil)
+		if err != nil {
+			continue
+		}
+		for _, c := range ex.Candidates {
+			held := strings.Contains(c.Skip, "99%")
+			isSonnet := e.s.Rules.Profiles[c.Profile].Model == "sonnet"
+			if held != isSonnet {
+				t.Errorf("%s %s: skip %q", role, c.Profile, c.Skip)
+			}
+			if isSonnet {
+				sonnet++
+			}
+		}
+	}
+	if sonnet == 0 {
+		t.Fatal("no Sonnet profile was routed, so nothing was checked")
+	}
+}
+
 func TestReworkNeverReleasesARunningDependentsScope(t *testing.T) {
 	e := newEnv(t)
 	a := submit(t, e, brief("implementer", task.PriorityNormal, "a/**"), "o")

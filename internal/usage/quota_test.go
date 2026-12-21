@@ -41,6 +41,62 @@ func TestClaudeQuota(t *testing.T) {
 	}
 }
 
+const TESTDATA_STATUSLINE = "../../testdata/internal/usage/claude-statusline.json"
+
+func TestClaudeStatusLineQuota(t *testing.T) {
+	at := time.Date(2026, 12, 16, 19, 7, 0, 0, time.UTC)
+	r5, r7 := time.Unix(1738425600, 0), time.Unix(1738857600, 0)
+	file, err := os.ReadFile(TESTDATA_STATUSLINE)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, in string
+		want     []types.UsageQuota
+	}{
+		{"documented shape, spend limit ignored", string(file),
+			[]types.UsageQuota{quota("five_hour", 24, at, r5), quota("seven_day", 42, at, r7)}},
+		{"assumed Sonnet shape, not in the documentation", `{"seven_day_sonnet":{"used_percentage":12,"resets_at":1738857600}}`,
+			[]types.UsageQuota{quota("seven_day_sonnet", 12, at, r7)}},
+		{"windows are independently absent", `{"seven_day":{"used_percentage":9,"resets_at":1738857600}}`,
+			[]types.UsageQuota{quota("seven_day", 9, at, r7)}},
+		{"no percentage", `{"seven_day":{"resets_at":1738857600}}`, nil},
+		{"no reset", `{"seven_day":{"used_percentage":9}}`, nil},
+		{"wrong types", `{"seven_day":{"used_percentage":"9","resets_at":1738857600}}`, nil},
+		{"not an object", `[1]`, nil},
+		{"half written", `{"seven_day":{"used_`, nil},
+		{"empty", ``, nil},
+	} {
+		if got := ClaudeStatusLineQuota([]byte(tc.in), at); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("%s:\n got %+v\nwant %+v", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestClaudeQuotaReadsTheSonnetWeek(t *testing.T) {
+	at := time.Date(2026, 12, 16, 19, 7, 0, 0, time.UTC)
+	r7 := time.Date(2026, 12, 21, 14, 0, 0, 0, time.UTC)
+	in := `{"cachedUsageUtilization":{"fetchedAtMs":1797448020000,"utilization":{"seven_day_sonnet":{"utilization":33,"resets_at":"2026-12-21T14:00:00+00:00"}}}}`
+	want := []types.UsageQuota{quota("seven_day_sonnet", 33, at, r7)}
+	if got := ClaudeQuota([]byte(in)); !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %+v\nwant %+v", got, want)
+	}
+}
+
+func TestNewestQuotaKeepsTheLaterReadingOfEachPool(t *testing.T) {
+	early := time.Date(2026, 12, 16, 19, 0, 0, 0, time.UTC)
+	late := early.Add(time.Minute)
+	cached := []types.UsageQuota{quota("five_hour", 1, late, late), quota("seven_day", 2, early, late), quota("seven_day_sonnet", 3, early, late)}
+	live := []types.UsageQuota{quota("five_hour", 10, early, late), quota("seven_day", 20, late, late)}
+	want := []types.UsageQuota{quota("five_hour", 1, late, late), quota("seven_day", 20, late, late), quota("seven_day_sonnet", 3, early, late)}
+	if got := NewestQuota(cached, live); !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %+v\nwant %+v", got, want)
+	}
+	if got := NewestQuota(nil, live); !reflect.DeepEqual(got, live) {
+		t.Fatalf("no other source: %+v", got)
+	}
+}
+
 func TestAgyQuota(t *testing.T) {
 	now := time.Date(2026, 12, 16, 19, 7, 0, 0, time.UTC)
 	in := `{"status":"SUCCESS","command":{"name":"usage","data":{"groups":[

@@ -1,5 +1,7 @@
 package constants
 
+import "time"
+
 const (
 	KEEP_AWAKE_ASK        = "ask"
 	KEEP_AWAKE_YES        = "yes"
@@ -13,6 +15,10 @@ const (
 	POWER_KEEP_AWAKE_ASK  = "Keep the computer awake while acp workers run? Sleep pauses them; a shutdown or a dead battery ends them. [Y/n] "
 	POWER_BATTERY_HINT    = "acp: on battery with keep_awake %q; if the computer sleeps the workers pause, and a dead battery ends them (acp config set keep_awake yes)"
 	POWER_DOCTOR_CHECK    = "keep awake"
+	POWER_REFUSED         = "keep_awake yes, but this session cannot block sleep; workers run without it"
+	POWER_PROBE_TIMEOUT   = 5 * time.Second
 )
+
+var POWER_INHIBIT_WHATS = []string{"idle:sleep", "idle"}
 
 var KEEP_AWAKE_MODES = []string{KEEP_AWAKE_ASK, KEEP_AWAKE_YES, KEEP_AWAKE_NO}
