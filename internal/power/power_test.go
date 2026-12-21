@@ -47,6 +47,23 @@ func TestKeepAwakeArgv(t *testing.T) {
 	}
 }
 
+func TestCanInhibitProbesOncePerProcess(t *testing.T) {
+	dir := t.TempDir()
+	calls, tool := filepath.Join(dir, "calls"), filepath.Join(dir, "systemd-inhibit")
+	if err := os.WriteFile(tool, []byte("#!/bin/sh\necho x >>'"+calls+"'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		if !CanInhibit(tool, "idle") {
+			t.Fatal("probe refused")
+		}
+	}
+	got, _ := os.ReadFile(calls)
+	if string(got) != "x\n" {
+		t.Fatalf("probe ran %d times, want 1", strings.Count(string(got), "x"))
+	}
+}
+
 func TestOnBatteryFromPmset(t *testing.T) {
 	cases := map[string]struct {
 		out    string

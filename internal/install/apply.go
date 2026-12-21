@@ -267,6 +267,9 @@ func (l Layout) restoreGeneration(g int, prev, cur *Manifest, exact bool) ([]str
 
 func (l Layout) pruneEmptyDirs(dir string) {
 	for dir != l.Home && strings.HasPrefix(dir, l.Home) {
+		if fi, err := os.Lstat(dir); err != nil || fi.Mode()&fs.ModeSymlink != 0 {
+			return
+		}
 		if err := os.Remove(dir); err != nil {
 			return
 		}

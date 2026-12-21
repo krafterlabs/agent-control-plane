@@ -12,9 +12,15 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 ### Changed
 - The `acp-driver` skill is split into `acp-worker` and `acp-orchestrator`; `acp setup` removes the old copy it wrote.
 - `acp role worker` replaces `acp role driver`, which still works. In `acp tui` the role picker key is `w`.
-- The seven built-in agents are rewritten with the same sections, and each has only the tools it needs. Explorer, reviewer, researcher and orchestrator have no edit tools on Claude and Gemini; Cursor and Codex do not take a tool list.
+- The seven built-in agents are rewritten with the same sections, and each has only the tools it needs. Explorer, reviewer and orchestrator have no edit tools on Claude and Gemini; Cursor and Codex do not take a tool list.
 - `acp setup -g` now also updates the Claude plugins, not only installs them.
 - A read-only Claude agent's shell tool is now `Bash`, not `Bash(acp *)`.
+
+### Fixed
+- `acp setup` no longer unlinks your symlinks, or removes files through them, when it removes files it no longer installs.
+- `acp dashboard --ensure` and `acp setup -g` no longer signal a process that reused the dashboard's process id. A dashboard started by an older `acp` has to be stopped by hand once.
+- The check for whether Linux allows a sleep block runs once per `acp` process.
+- The researcher agent can write its note, inside its assigned write scope.
 
 ## [0.18.0] - 2026-12-21
 

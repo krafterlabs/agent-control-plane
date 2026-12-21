@@ -19,4 +19,5 @@ type DashboardState struct {
 	Port  int    `json:"port"`
 	URL   string `json:"url"`
 	Build string `json:"build,omitempty"`
+	Birth string `json:"birth,omitempty"`
 }

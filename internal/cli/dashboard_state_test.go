@@ -23,6 +23,9 @@ func TestDashboardForegroundWritesAndRemovesState(t *testing.T) {
 	oldGetpid := dashboardGetpid
 	dashboardGetpid = func() int { return 4242 }
 	t.Cleanup(func() { dashboardGetpid = oldGetpid })
+	oldBirth := dashboardBirth
+	dashboardBirth = testBirth
+	t.Cleanup(func() { dashboardBirth = oldBirth })
 	cleanup, ready := patchDashboard(t, port, &dashTestRunner{})
 	statePath := filepath.Join(home, constants.DASHBOARD_STATE_FILE)
 	h := &harness{t: t, home: home, pid: 300,
@@ -54,7 +57,7 @@ func TestDashboardForegroundWritesAndRemovesState(t *testing.T) {
 		t.Fatalf("state missing: %v", err)
 	}
 	var st types.DashboardState
-	if json.Unmarshal(b, &st) != nil || st.PID != 4242 || st.Port != port || st.URL == "" {
+	if json.Unmarshal(b, &st) != nil || st.PID != 4242 || st.Port != port || st.URL == "" || st.Birth != "4242:test" {
 		t.Fatalf("state %+v", st)
 	}
 	cleanup()

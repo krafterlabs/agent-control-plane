@@ -48,6 +48,46 @@ const foreignSettings = `{
   }
 }`
 
+func TestRemovingStaleFilesNeverFollowsOrUnlinksASymlink(t *testing.T) {
+	skill := Item{Rel: ".claude/skills/acp-worker/SKILL.md", Content: []byte("s"), Mode: 0o644}
+	for name, link := range map[string]string{"skills folder": ".claude/skills", "skill folder": ".claude/skills/acp-worker", "the file": skill.Rel} {
+		t.Run(name, func(t *testing.T) {
+			l := scratch(t)
+			if _, err := l.Apply([]Item{skill}, Options{}); err != nil {
+				t.Fatal(err)
+			}
+			target := filepath.Join(t.TempDir(), "mine")
+			if err := os.Rename(l.abs(link), target); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(target, l.abs(link)); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := l.Apply(nil, Options{}); err != nil {
+				t.Fatal(err)
+			}
+			if fi, err := os.Lstat(l.abs(link)); err != nil || fi.Mode()&fs.ModeSymlink == 0 {
+				t.Fatalf("symlink was unlinked: %v", err)
+			}
+			if _, err := os.Stat(l.abs(skill.Rel)); err != nil {
+				t.Fatalf("file behind the symlink was removed: %v", err)
+			}
+		})
+	}
+}
+
+func TestPruneEmptyDirsStopsAtASymlink(t *testing.T) {
+	l := scratch(t)
+	link := filepath.Join(l.Home, "link")
+	if err := os.Symlink(t.TempDir(), link); err != nil {
+		t.Fatal(err)
+	}
+	l.pruneEmptyDirs(link)
+	if _, err := os.Lstat(link); err != nil {
+		t.Fatalf("symlink was unlinked: %v", err)
+	}
+}
+
 func TestPlanWritesNothing(t *testing.T) {
 	l := scratch(t)
 	before := snapshot(t, l.Home)
