@@ -15,6 +15,8 @@ import (
 	"acp/internal/utils"
 )
 
+var editorTTY = isInputTerminal
+
 func cmdConfig(ctx context.Context, args []string, io IO) (int, error) {
 	if len(args) > 0 && isHelpFlag(args[0]) {
 		fs := newFlags("config", io)
@@ -75,6 +77,9 @@ func cmdConfig(ctx context.Context, args []string, io IO) (int, error) {
 		if fs.NArg() > 0 {
 			return ExitUsage, usageError{"usage: acp config init [--force]"}
 		}
+		if err := refuseManagedWorker(ctx, io); err != nil {
+			return ExitError, err
+		}
 		return configInit(io, paths.Config, *force)
 	case "set":
 		fs := newFlags("config", io)
@@ -84,6 +89,9 @@ func cmdConfig(ctx context.Context, args []string, io IO) (int, error) {
 		if fs.NArg() != 2 {
 			return ExitUsage, usageError{"usage: acp config set KEY VALUE"}
 		}
+		if err := refuseManagedWorker(ctx, io); err != nil {
+			return ExitError, err
+		}
 		return configSet(io, paths.Config, fs.Arg(0), fs.Arg(1))
 	case "edit":
 		fs := newFlags("config", io)
@@ -92,6 +100,12 @@ func cmdConfig(ctx context.Context, args []string, io IO) (int, error) {
 		}
 		if fs.NArg() > 0 {
 			return ExitUsage, usageError{"usage: acp config edit"}
+		}
+		if err := refuseManagedWorker(ctx, io); err != nil {
+			return ExitError, err
+		}
+		if !editorTTY(io.In) {
+			return ExitUsage, usageError{"acp config edit needs a terminal; use acp config set KEY VALUE"}
 		}
 		return configEdit(ctx, io, paths.Config)
 	default:
@@ -219,9 +233,6 @@ func editInEditor(ctx context.Context, io IO, ext string, seed []byte, validate 
 		ed = strings.TrimSpace(io.Getenv("EDITOR"))
 	}
 	if ed == "" {
-		if fi, err := os.Stdin.Stat(); err != nil || fi.Mode()&os.ModeCharDevice == 0 {
-			return nil, errors.New("set VISUAL or EDITOR to edit non-interactively")
-		}
 		ed = "vi"
 	}
 	parts := strings.Fields(ed)

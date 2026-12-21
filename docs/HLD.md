@@ -120,6 +120,8 @@ Everything ACP owns lives in one directory, `~/.acp/` (or `$ACP_HOME`): `config.
 - Messages (`acp send`) reach only a ticket's owning orchestrator's worker, are one line of printable text (no control or bidi characters, at most 4 KB), travel to tmux on stdin and never in argv, and are delivered only after a hook reports the current attempt idle; a send that fails or times out is never retried, so a message is never typed twice.
 - Identity comes from process evidence (pid plus start time, pane birth, attempt ID), never from a claimed name; a reused terminal address is refused.
 - Roles are enforced: only an orchestrator launches, closes, reworks or sends messages, a managed worker cannot enroll as orchestrator, and acceptance is owner-only.
+- A managed worker cannot change ACP config, roles or the installation: `config set|init|edit`, `roles add|edit`, `setup` (except `--plan` and `--rollback --dry-run`), `update` (except `--check`) and installing completion refuse it. It is recognised by the process evidence behind roles, and also by `ACP_TICKET`; if the terminal inventory cannot be read, the command is refused. Reading stays allowed. Claude workers get `acp role`, `report`, `status`, `help` and `doctor` pre-approved, nothing else of `acp` (ADR 0076).
+- Write scopes are compared as paths anchored at each ticket's working directory, so different repositories and worktrees do not block each other. An omitted `--paths` still blocks every writer. A relative scope of a ticket without an absolute working directory blocks every anchored scope (ADR 0076).
 - The ledger and its `-wal` and `-shm` files are mode 0600.
 - Configuration is strict (unknown keys, wrong types and duplicates fail) and the environment never becomes configuration; `ACP_TICKET`, `ACP_ROLE`, `ACP_ATTEMPT` and `ACP_BRIEF_FILE` are set for workers only.
 - `acp setup -g` is the only way to write the real home; without `-g` or `--home`, `acp setup --apply` refuses. Writes are journaled and backed up, and rollback refuses on drift. Running it again is a no-op when nothing changed: owned files are replaced in place and ACP hooks are found by program name, so `settings.json` keeps one ACP entry per event (ADR 0067).
@@ -331,10 +333,10 @@ Flags may appear before or after positional arguments on commands that use the f
 | `acp stop` | | Force-stop queued or live tickets you own: kills the worker and drops the ticket | Orchestrator (ticket owner) |
 | `acp watch` | | Monitor tickets and print an event per change | Anyone |
 | `acp quota` | `acp quota status` | Display current non-expired provider quota readings | Anyone (operator, orchestrator, worker) |
-| `acp tui` | | Open the interactive dashboard | Operator (interactive terminal) |
+| `acp tui` | | Open the terminal dashboard (frozen) | Operator (interactive terminal) |
 | `acp dashboard` | | Serve the local web dashboard | Anyone (read-only in this version) |
 | `acp doctor` | | Check config, ledger, terminal host, providers, roles, tmux, and PATH | Anyone (operator, orchestrator, worker) |
-| `acp tick` | | Run one scheduler pass (reconcile terminals, admit queued tickets, deliver pending messages) | Anyone (operator, orchestrator, worker) |
+| `acp tick` | | Run one scheduler pass (reconcile terminals, admit queued tickets, deliver pending messages; `--json`) | Anyone (operator, orchestrator, worker) |
 | `acp version` | `--version` | Print the `acp` version (`--json` for build metadata) | Anyone |
 | `acp config` | | Show, validate, initialize, set, or edit `config.yml` | Operator |
 | `acp roles` | | List, add, or edit agent roles | Operator |
@@ -376,7 +378,7 @@ Submit a scoped ticket and run one scheduler pass, preview routing without creat
   - `--read-only` (`bool`, default `false`): request a read-only scope (mutually exclusive with `--paths`).
   - `--after` (`string`, default `""`): comma-separated prerequisite ticket IDs.
   - `--name` (`string`, default `""`): short task name (max 200 bytes).
-  - `--cwd` (`string`, default `""`): working directory for the worker.
+  - `--cwd` (`string`, default `""`): working directory for the worker; empty means the caller's. It is recorded as an absolute path, and relative `--paths` are resolved against it.
   - `--receipt` (`string`, default `""`): caller-supplied idempotency key to reuse on retry without creating a duplicate ticket.
   - `--allow` (`string`, default `""`): comma-separated providers the caller consents to (applied in `--preview` routing; not passed on submit).
   - `--score` (`[]string`, repeatable, default empty): routing score in `name=N:reason` form (`scope` 0..3, `uncertainty` 0..3, `impact` 0..3, `coordination` 0..2; reason required when `N > 0`).
@@ -607,14 +609,14 @@ Check ruleset validity, SQLite ledger status, terminal host reachability, enable
 
 Run one scheduler pass: reconcile live terminals with active tickets, admit and launch eligible queued tickets, then deliver pending `acp send` messages to idle workers. It prints `launched N`, and `delivered N` when a message went out.
 
-- **Usage**: `acp tick`
-- **Flags**: none.
+- **Usage**: `acp tick [--json]`. `--json` prints `{"launched": [ticket...], "delivered": N}`; `launched` holds rows shaped like `acp status --json`.
+- **Flags**: `--json` (`bool`, default `false`).
 - **Required arguments**: none.
 - **Exit codes**: `0` pass completed (or no ledger exists yet); `1` config/store open, reconcile, tick or delivery error; `2` invalid flag.
 - **Who may run it**: anyone (operator, orchestrator, worker).
 - **Example**:
   ```
-  acp tick
+  acp tick --json
   ```
 
 ### `acp version` (alias `acp --version`)
@@ -673,6 +675,7 @@ Print a human-readable control-plane summary, or a machine-readable JSON snapsho
 ### `acp config` / `acp roles` / `acp graph` / `acp completion` / `acp update`
 
 - `acp config [show|path|validate|init|set KEY VALUE|edit]`: manage `config.yml` with strict validation before atomic `0600` writes. `show --effective` prints the merged ruleset with real key names. `set` splits KEY on `.`, or on `::` when present (`models::gpt-5.1`), and rewrites the file without comments. `edit` keeps a rejected edit and prints its path.
+- `config edit` and `roles edit NAME` need stdin to be a terminal; otherwise they exit `2` without starting an editor, even with `EDITOR` set.
 - `acp roles [list|path|add NAME|edit NAME]`: manage built-in and custom Markdown roles (`~/.acp/roles/`).
 - `acp graph [--mermaid | --dot | --json | --layers]`: render ticket dependency layers and edges; ticket text is stripped of control characters (ADR 0034).
 - `acp completion [--print] bash|zsh|fish`: on a terminal, install the completion script (ADR 0045); piped or with `--print`, print it. The scripts are thin: each Tab runs the hidden `acp __complete WORDS...`, which offers commands, the flags each command really declares (read from its flag set, so a new flag completes without editing a script), roles, ticket names from the ledger (read-only), subcommands and shells. The zsh script works from `fpath` and when sourced before or after `compinit`.
@@ -695,10 +698,12 @@ Ingest a host subagent or advisor hook JSON payload from stdin, or a managed wor
 
 ### `acp help`
 
-Print the grouped top-level summary, or the help block of one command. `acp help --json` prints every command (name, group, description, usage, example) and the exit codes as JSON (next release).
+Print the grouped top-level summary, or the help block of one command. `acp help --json` prints every command (name, group, description, usage, example, aliases, and each flag's name, `bool` or `value` type, default and usage) and the exit codes as JSON. The flags come from the same probe completion uses.
 
-- **Usage**: `acp help [COMMAND]`
-- **Flags**: none.
+The commands an agent calls take `--json`. Under `config` only `show` does, and under `roles` only `list`; `completion` (a script for people) and the frozen `tui` do not. A failed command with `--json` also prints one JSON object (`error`, `exit_code`, `command`, `kind`) on stderr.
+
+- **Usage**: `acp help [COMMAND]` or `acp help --json`
+- **Flags**: `--json`.
 - **Exit codes**: `0` printed; `2` unknown `COMMAND` (stderr points to `acp help`).
 - **Example**:
   ```

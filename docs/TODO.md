@@ -10,7 +10,7 @@ Owner feedback on the preview (port 6911). Do these before the P items below. Sa
 1. Owner: restart the real dashboard to get the new UI: stop the old one by hand once (it recorded no process birth, so ACP will not signal it), then run `acp dashboard --ensure --open`. Nothing else to do for the UI; `make web` runs as part of `make build` and `make setup`.
 2. Look at Pipeline, Inbox, Ledger and Usage in both densities in a real browser.
 3. W5 rest: move the remaining `app.css` styles (see the W5 row) to Tailwind utilities, one view per change.
-4. Then the P plan below: P3, P6, P4, P8.
+4. Then the P plan below: P3, P4, P8.
 
 | Item | What | Status |
 |---|---|---|
@@ -44,6 +44,43 @@ Owner feedback on the preview (port 6911). Do these before the P items below. Sa
 - [ ] `setup --rollback` still removes files through a symlinked folder (it no longer unlinks the symlink).
 - [ ] A native Claude subagent that runs `acp role worker` may overwrite the parent orchestrator's session.
 
+## Audit findings (P8, 2026-12-21)
+
+Found by reading the code; reproduce each with a failing test before fixing.
+
+Must:
+
+- [ ] P8.1 `scheduler/launch.go:71` a ticket closed or dropped while launching leaves its worker running -> kill the handle and continue.
+- [ ] P8.2 `store/tx.go:105` `Move` ignores the attempt, so a requeued ticket can get two workers -> check state and attempt before and after launch.
+- [ ] P8.3 `scheduler/close.go:34` closing an Uncertain or Reserved ticket frees its scope while the pane may live -> find the pane by attempt and kill it.
+- [ ] P8.4 `scheduler/close.go:79` rework never refreshes dependency generations, so a reworked dependent goes Stale again -> refresh deps on rework.
+- [ ] P8.5 `cli/completion_install.go:55` the shell rc is rewritten non-atomically -> resolve symlinks, then write atomically.
+- [ ] P8.6 `web/src/lib/store/dashboard-store.ts:115` the 10 s web timeout can kill `acp quota` before it stores a reading -> long timeout, kill the process group.
+- [ ] P8.7 `cli/dashboard_ensure.go:155` a slow dashboard loses its state file and can no longer be found -> remove only when the PID or birth differs, and lock.
+
+Should:
+
+- [ ] P8.8 `store/tx.go:90` one deps query per ticket; `:207` JSON errors dropped -> one query; return the error.
+- [ ] P8.9 `scheduler/launch.go:117` write transaction only to read -> `View` first.
+- [ ] P8.10 `scheduler/message.go:116` a message stuck in `sending` is never recovered.
+- [ ] P8.11 `provider/provider_test.go:132` argv test covers only claude; Gemini puts the pointer before no `--`.
+- [ ] P8.12 `update/update.go:173` the 15 s client timeout covers the whole download.
+- [ ] P8.13 `install/apply.go:124` a crash between manifest save and pending removal reports modified files.
+- [ ] P8.14 `uninstall.sh:225` a failed rollback still removes the binary and, with `--purge`, the backups (owner decision).
+- [ ] P8.15 dead code: `install.go:17,21`, `session/identity.go:11,27`, `config/pricing.go:9`; duplicate list `scheduler/scheduler.go:62`.
+- [ ] P8.16 `cli/dashboard_ensure.go:126` reuse does not check the process birth.
+- [ ] P8.17 `cli/quota_refresh.go:126` two processes can both run a vendor CLI -> lock file.
+- [ ] P8.18 `usage/quota.go:131` every refresh walks all Codex sessions; scanner error ignored.
+- [ ] P8.19 `web` refetches state and graph on every event, every minute and in hidden tabs.
+- [ ] P8.20 `dashserver/events.go:19` each tab runs a `watch` that loads all history every 5 s.
+- [ ] P8.21 `web/src/app/AppContext.tsx:81` the 5 s tick re-sorts events and re-renders everything.
+- [ ] P8.22 `web/src/lib/api/stream.ts:25` seen sets grow forever and `pump` recurses.
+- [ ] P8.23 `dashboard-store.ts:87` a rejected payload wipes good data with no error.
+- [ ] P8.24 `parse-state.ts:58` dead `calls_remaining` and `native` fields.
+- [ ] P8.25 `power/power.go:105` a mouse battery reads as "on battery" -> skip `Device` scope.
+- [ ] P8.26 `cli/config.go:187` writing `config.yml` replaces a dotfiles symlink.
+- [ ] P8.27 `cli/state.go:305` and `quota.go:47` build quota rows twice and have drifted.
+
 ## Plan: faster, safer, easier to use (2026-12-21)
 
 Owner decisions (2026-12-21): no MCP server, improve the CLI instead; ask once about keeping the computer awake and remember it; fixes first; the remaining items are implemented by a separate session (Sonnet, medium effort) from this section alone.
@@ -54,7 +91,6 @@ Owner decisions (2026-12-21): no MCP server, improve the CLI instead; ask once a
 | [P3](#p3-faster-build) | Faster build, measured before and after | open | next session |
 | [P4](#p4-five-decisions-instead-of-69-adrs) | 69 ADRs into five decisions, no context lost | open | next session |
 | [P5](#p5-shell-completion-that-works) | Shell completion (zsh fix, flags, roles, tickets) | done | - |
-| [P6](#p6-a-command-surface-agents-can-rely-on) | Command surface agents can rely on | open | next session |
 | [P7](#p7-keep-the-computer-awake) | Keep the computer awake while workers run | done | - |
 | [P8](#p8-audit-for-speed-security-and-gaps) | Audit for speed, security and gaps | open | next session |
 
@@ -73,7 +109,7 @@ Status marks: `[ ]` pending, `[x]` done (its acceptance check passed), `[-]` dro
 - After each item run its acceptance check, then `go test ./internal/archtest`, and update this file. At the end run the full set: `npm --prefix web run build && npm --prefix web test`, `make test`, `go test -race -count=3 ./cmd/...`, `make setup DRY_RUN=1 ACP_INSTALL_HOME=<scratch>`, `make -s test-scripts`.
 - If a step needs a decision that changes shared behavior, the owner's goal or anything outside the worktree, stop and write the question at the top of this section.
 
-Order: P3, P6, P4, P8. P4 rewrites `docs/ADR.md`, so do it after the code items, which may add ADR lines.
+Order: P3, P4, P8. P4 rewrites `docs/ADR.md`, so do it after the code items, which may add ADR lines.
 
 ### P2 Release notes say what and when
 - [x] `scripts/release-notes.sh VERSION CHANGELOG` prints the version's section with its date, the install line and the update line; tested by `scripts/test-release-notes.sh` (in `make test-scripts`).
@@ -118,16 +154,6 @@ Goal: shorter local and CI builds without dropping any check.
 - [x] Generated from `commandTable` and each command's own flag set (a private `probe` on `IO` makes `parse` return the flag set before any work); hidden `acp __complete WORDS...`.
 - [x] Completes flags, roles (`launch`, `roles edit`), ticket names (read-only ledger), subcommands and shells; skips the value after a flag that takes one.
 - [x] zsh works from `fpath` and when sourced before or after `compinit`; bash quotes names with spaces; fish calls the same helper. Tested in real `bash` and `zsh`.
-
-### P6 A command surface agents can rely on
-Already true (verify, do not redo): with `--json`, errors are one JSON object on stdout plus the exit code (`printErrorJSON` in `internal/cli/errors_json.go`); `acp help --json` prints the command table (`helpManifest` in `internal/cli/help.go`); `setup -g` asks its one question only on a terminal.
-- [ ] `--json` on every command an agent calls. Missing today: `tick` (add `--json` printing what `Sched.Tick` returns as one object) and `completion` (leave it: it prints a script for people; say so in its help). `tui` is frozen: leave it, but list it under a "Frozen" help group.
-- [ ] `acp help --json` includes each command's flags (name, bool or value, default, usage) from the same probe as completion (`commandFlagSet` in `internal/cli/complete.go`), so agents and completion share one source.
-- [ ] Commands that open an editor (`config edit`, `roles edit`) fail fast with a clear usage error when stdin is not a terminal, instead of starting an editor an agent cannot drive. Test with the harness (its stdin is not a terminal).
-- [ ] Aliases `pick` and `queue`: keep them, list each once in help as an alias line under its command, and add a test that completion's command list never offers them.
-- [ ] The ACP skills live in the separate skills repository: write here the paragraph it should add (discover commands and flags with `acp help --json`; pass `--json` everywhere; exit 3 means queued) for the owner to apply.
-- [ ] One table test over `commandTable`: for every command with a group, `-h` exits 0, an unknown flag exits 2, and with `--json` (where supported) a usage error prints one JSON object with `error` and `code`.
-- Acceptance: the table test passes; the `docs/HLD.md` command table is updated; `make test` green.
 
 ### P7 Keep the computer awake
 - [x] `keep_awake: ask | yes | no` in `config.yml` (default `ask`, validated); `acp setup -g` asks once on a terminal (Enter means yes) and saves the answer (ADR 0069).

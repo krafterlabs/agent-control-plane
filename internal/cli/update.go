@@ -62,6 +62,9 @@ func cmdUpdate(ctx context.Context, args []string, io IO) (int, error) {
 		}
 		return ExitOK, nil
 	}
+	if err := refuseManagedWorker(ctx, io); err != nil {
+		return ExitError, err
+	}
 	if !*force {
 		a, err := app.Open(ctx, io.Getenv, app.Options{NoCreate: true})
 		if err != nil {

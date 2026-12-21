@@ -29,13 +29,13 @@ func ticket(prov, prof string) task.Ticket {
 func TestClaudeArgv(t *testing.T) {
 	r := rules(t, "")
 	got := Argv(r, bp)(ticket("claude", "balanced"))
-	want := []string{"claude", "--model", "sonnet", "--effort", "medium", "--allowedTools", "Bash(acp *)", "Read(//b/T1.md)", "--permission-mode", "acceptEdits", "--append-system-prompt", Primer(ticket("claude", "balanced")), "--", BriefPrompt("/b/T1.md")}
+	want := []string{"claude", "--model", "sonnet", "--effort", "medium", "--allowedTools", "Bash(acp role *)", "Bash(acp report *)", "Bash(acp status)", "Bash(acp status *)", "Bash(acp help *)", "Bash(acp doctor)", "Bash(acp doctor *)", "Read(//b/T1.md)", "--permission-mode", "acceptEdits", "--append-system-prompt", Primer(ticket("claude", "balanced")), "--", BriefPrompt("/b/T1.md")}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %q", got)
 	}
 	y := "profiles:\n  ro: {provider: claude, model: m, access: read_only}\n"
 	ro := Argv(rules(t, y), bp)(ticket("claude", "ro"))
-	want = []string{"claude", "--model", "m", "--allowedTools", "Bash(acp *)", "Read(//b/T1.md)", "--disallowedTools", "Edit", "Write", "NotebookEdit", "--permission-mode", "default", "--append-system-prompt", Primer(ticket("claude", "ro")), "--", BriefPrompt("/b/T1.md")}
+	want = []string{"claude", "--model", "m", "--allowedTools", "Bash(acp role *)", "Bash(acp report *)", "Bash(acp status)", "Bash(acp status *)", "Bash(acp help *)", "Bash(acp doctor)", "Bash(acp doctor *)", "Read(//b/T1.md)", "--disallowedTools", "Edit", "Write", "NotebookEdit", "--permission-mode", "default", "--append-system-prompt", Primer(ticket("claude", "ro")), "--", BriefPrompt("/b/T1.md")}
 	if !reflect.DeepEqual(ro, want) {
 		t.Errorf("read_only: got %q", ro)
 	}

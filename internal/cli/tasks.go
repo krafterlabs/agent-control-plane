@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -97,7 +98,11 @@ func cmdLaunch(ctx context.Context, args []string, io IO) (int, error) {
 	if err != nil {
 		return ExitUsage, err
 	}
-	br := task.Brief{Role: role, Kind: kind, Name: *name, Priority: pri, CWD: *cwd, Text: body, Scores: sc}
+	dir, err := filepath.Abs(*cwd)
+	if err != nil {
+		return ExitError, err
+	}
+	br := task.Brief{Role: role, Kind: kind, Name: *name, Priority: pri, CWD: dir, Text: body, Scores: sc}
 	switch {
 	case *readOnly && *paths != "":
 		return ExitUsage, usageError{"--read-only and --paths are exclusive"}

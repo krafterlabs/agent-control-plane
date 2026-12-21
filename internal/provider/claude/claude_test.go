@@ -15,13 +15,13 @@ func TestArgv(t *testing.T) {
 		wantErr string
 	}{
 		{"write no effort", Spec{Model: "sonnet", Access: "scoped_write", Primer: "P", Prompt: "Q"}, "/home/u/.local/state/acp/briefs/T1.md",
-			[]string{"claude", "--model", "sonnet", "--allowedTools", "Bash(acp *)", "Read(//home/u/.local/state/acp/briefs/T1.md)", "--permission-mode", "acceptEdits", "--append-system-prompt", "P", "--", "Q"}, ""},
+			[]string{"claude", "--model", "sonnet", "--allowedTools", "Bash(acp role *)", "Bash(acp report *)", "Bash(acp status)", "Bash(acp status *)", "Bash(acp help *)", "Bash(acp doctor)", "Bash(acp doctor *)", "Read(//home/u/.local/state/acp/briefs/T1.md)", "--permission-mode", "acceptEdits", "--append-system-prompt", "P", "--", "Q"}, ""},
 		{"read only high effort", Spec{Model: "opus", Effort: "high", Access: "read_only", Primer: "P", Prompt: "Q"}, "/b/T1.md",
-			[]string{"claude", "--model", "opus", "--effort", "high", "--allowedTools", "Bash(acp *)", "Read(//b/T1.md)", "--disallowedTools", "Edit", "Write", "NotebookEdit", "--permission-mode", "default", "--append-system-prompt", "P", "--", "Q"}, ""},
+			[]string{"claude", "--model", "opus", "--effort", "high", "--allowedTools", "Bash(acp role *)", "Bash(acp report *)", "Bash(acp status)", "Bash(acp status *)", "Bash(acp help *)", "Bash(acp doctor)", "Bash(acp doctor *)", "Read(//b/T1.md)", "--disallowedTools", "Edit", "Write", "NotebookEdit", "--permission-mode", "default", "--append-system-prompt", "P", "--", "Q"}, ""},
 		{"read only no brief", Spec{Model: "m", Access: "read_only", Primer: "P", Prompt: "Q"}, "",
-			[]string{"claude", "--model", "m", "--allowedTools", "Bash(acp *)", "--disallowedTools", "Edit", "Write", "NotebookEdit", "--permission-mode", "default", "--append-system-prompt", "P", "--", "Q"}, ""},
+			[]string{"claude", "--model", "m", "--allowedTools", "Bash(acp role *)", "Bash(acp report *)", "Bash(acp status)", "Bash(acp status *)", "Bash(acp help *)", "Bash(acp doctor)", "Bash(acp doctor *)", "--disallowedTools", "Edit", "Write", "NotebookEdit", "--permission-mode", "default", "--append-system-prompt", "P", "--", "Q"}, ""},
 		{"low effort", Spec{Model: "m", Effort: "low", Access: "scoped_write", Primer: "P", Prompt: "Q"}, "",
-			[]string{"claude", "--model", "m", "--effort", "low", "--allowedTools", "Bash(acp *)", "--permission-mode", "acceptEdits", "--append-system-prompt", "P", "--", "Q"}, ""},
+			[]string{"claude", "--model", "m", "--effort", "low", "--allowedTools", "Bash(acp role *)", "Bash(acp report *)", "Bash(acp status)", "Bash(acp status *)", "Bash(acp help *)", "Bash(acp doctor)", "Bash(acp doctor *)", "--permission-mode", "acceptEdits", "--append-system-prompt", "P", "--", "Q"}, ""},
 		{"missing model", Spec{Access: "read_only"}, "", nil, "model is required"},
 		{"bad access", Spec{Model: "m", Access: "root"}, "", nil, "unsupported access"},
 		{"bad effort", Spec{Model: "m", Access: "read_only", Effort: "max"}, "", nil, "unsupported effort"},

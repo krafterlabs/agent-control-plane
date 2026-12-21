@@ -16,7 +16,7 @@ import (
 )
 
 func Primer(t task.Ticket) string {
-	return fmt.Sprintf("You are working ACP ticket %s as the %s. Activate the acp-worker skill, run `acp role worker`, stay inside your write scope, and finish with `acp report --evidence ...`. Your ticket id and brief file are already given to you: do not read environment variables to find them. Commands other than `acp` may stop for a human to approve them, so run only what the brief needs, one command per call, with no `;`, `&&` or `|`.", t.ID, t.Brief.Role)
+	return fmt.Sprintf("You are working ACP ticket %s as the %s. Activate the acp-worker skill, run `acp role worker`, stay inside your write scope, and finish with `acp report --evidence ...`. Your ticket id and brief file are already given to you: do not read environment variables to find them. Commands other than `acp role`, `acp report`, `acp status`, `acp help` and `acp doctor` may stop for a human to approve them, so run only what the brief needs, one command per call, with no `;`, `&&` or `|`.", t.ID, t.Brief.Role)
 }
 
 func BriefPrompt(path string) string {

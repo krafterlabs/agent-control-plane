@@ -31,3 +31,8 @@ func padRight(s string, w int) string {
 	}
 	return s
 }
+
+func isInputTerminal(r io.Reader) bool {
+	f, ok := r.(*os.File)
+	return ok && term.IsTerminal(int(f.Fd()))
+}

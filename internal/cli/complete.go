@@ -96,11 +96,15 @@ func commandFlagSet(cmd string) []*flag.Flag {
 	return out
 }
 
+func isBoolFlag(f *flag.Flag) bool {
+	b, ok := f.Value.(interface{ IsBoolFlag() bool })
+	return ok && b.IsBoolFlag()
+}
+
 func positionals(cmd string, done []string) ([]string, bool) {
 	flags := map[string]bool{}
 	for _, f := range commandFlagSet(cmd) {
-		b, ok := f.Value.(interface{ IsBoolFlag() bool })
-		flags[f.Name] = ok && b.IsBoolFlag()
+		flags[f.Name] = isBoolFlag(f)
 	}
 	var pos []string
 	for i := 0; i < len(done); i++ {

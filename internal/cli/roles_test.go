@@ -38,6 +38,7 @@ func TestRolesCommands(t *testing.T) {
 	}
 	ed := filepath.Join(t.TempDir(), "ed.sh")
 	os.WriteFile(ed, []byte("#!/bin/sh\nprintf -- '---\\nname: auditor\\ndescription: Updated.\\naccess: write\\n---\\nUpdated body.\\n' >\"$1\"\n"), 0o755)
+	atTerminal(t)
 	h.env["EDITOR"] = ed
 	if code, _, errs := h.run("roles", "edit", "auditor"); code != ExitOK {
 		t.Fatalf("edit: %d %q", code, errs)
@@ -52,6 +53,7 @@ func TestRolesCommands(t *testing.T) {
 
 func TestRolesEditRejectsBadNameBeforeOpeningEditor(t *testing.T) {
 	h := newHarness(t)
+	atTerminal(t)
 	h.env["EDITOR"] = "false"
 	code, _, errs := h.run("roles", "edit", "../evil")
 	if code != ExitUsage || strings.Contains(errs, "exit status") {
@@ -61,6 +63,7 @@ func TestRolesEditRejectsBadNameBeforeOpeningEditor(t *testing.T) {
 
 func TestRolesEditOfABuiltinKeepsItsTools(t *testing.T) {
 	h := newHarness(t)
+	atTerminal(t)
 	h.env["EDITOR"] = "true"
 	if code, _, errs := h.run("roles", "edit", "orchestrator"); code != ExitOK {
 		t.Fatalf("edit: %d %q", code, errs)
