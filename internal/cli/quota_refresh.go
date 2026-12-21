@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"acp/internal/app"
@@ -56,24 +57,7 @@ func readQuota(ctx context.Context, state, home, adapter string, getenv func(str
 		if dir == "" {
 			dir = home
 		}
-		path := filepath.Join(dir, ".claude.json")
-		b, err := os.ReadFile(path)
-		if err != nil {
-			return nil
-		}
-		got := usage.ClaudeQuota(b)
-		if len(got) > 0 && time.Since(got[0].At) < constants.QUOTA_COMMAND_EVERY {
-			return got
-		}
-		if out, ran := runQuotaCommand(ctx, state, adapter, "claude", "-p", "/usage", "--output-format", "json", "--no-session-persistence"); ran {
-			if fresh := usage.ClaudeUsageQuota(out, time.Now()); len(fresh) > 0 {
-				return fresh
-			}
-			if b, err := os.ReadFile(path); err == nil {
-				return usage.ClaudeQuota(b)
-			}
-		}
-		return got
+		return readClaudeQuota(ctx, state, filepath.Join(dir, ".claude.json"))
 	case constants.QUOTA_ADAPTER_GROK:
 		if out, ran := runQuotaCommand(ctx, state, adapter, "grok", "usage", "--json"); ran {
 			return usage.GrokQuota(out, time.Now())
@@ -89,8 +73,52 @@ func readQuota(ctx context.Context, state, home, adapter string, getenv func(str
 	return nil
 }
 
+func readClaudeQuota(ctx context.Context, state, path string) []types.UsageQuota {
+	live := readStatusLineQuota(filepath.Join(state, constants.QUOTA_DIR, constants.QUOTA_STATUSLINE_FILE))
+	b, err := os.ReadFile(path)
+	var cached []types.UsageQuota
+	if err == nil {
+		cached = usage.ClaudeQuota(b)
+	}
+	windows := 0
+	for _, q := range live {
+		if q.Pool == constants.QUOTA_POOL_FIVE_HOUR || q.Pool == constants.QUOTA_POOL_SEVEN_DAY {
+			windows++
+		}
+	}
+	if err != nil || windows == 2 || (len(cached) > 0 && time.Since(cached[0].At) < constants.QUOTA_COMMAND_EVERY) {
+		return usage.NewestQuota(cached, live)
+	}
+	if out, ran := runQuotaCommand(ctx, state, constants.QUOTA_ADAPTER_CLAUDE, "claude", "-p", "/usage", "--output-format", "json", "--no-session-persistence"); ran {
+		if fresh := usage.ClaudeUsageQuota(out, time.Now()); len(fresh) > 0 {
+			return usage.NewestQuota(usage.NewestQuota(fresh, cached), live)
+		}
+		if b, err := os.ReadFile(path); err == nil {
+			cached = usage.ClaudeQuota(b)
+		}
+	}
+	return usage.NewestQuota(cached, live)
+}
+
+func readStatusLineQuota(path string) []types.UsageQuota {
+	fi, err := os.Stat(path)
+	if err != nil || !fi.Mode().IsRegular() || fi.Size() > constants.QUOTA_STATUSLINE_MAX {
+		return nil
+	}
+	if age := time.Since(fi.ModTime()); age >= constants.QUOTA_STATUSLINE_STALE_AFTER || age < -constants.QUOTA_STATUSLINE_SKEW {
+		return nil
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	return slices.DeleteFunc(usage.ClaudeStatusLineQuota(b, fi.ModTime()), func(q types.UsageQuota) bool {
+		return !q.Resets.After(time.Now())
+	})
+}
+
 func runQuotaCommand(ctx context.Context, state, adapter, name string, args ...string) ([]byte, bool) {
-	dir := filepath.Join(state, "quota")
+	dir := filepath.Join(state, constants.QUOTA_DIR)
 	if os.MkdirAll(dir, 0o700) != nil {
 		return nil, false
 	}

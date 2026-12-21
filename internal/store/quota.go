@@ -17,7 +17,7 @@ func (t *Tx) PutQuota(provider, pool string, percent int, recorded, expires time
 }
 
 func (t *Tx) Quotas(now time.Time) ([]QuotaRow, error) {
-	rows, err := t.q.QueryContext(t.ctx, `SELECT provider,pool,percent,recorded_at,expires_at FROM quota WHERE expires_at > ? AND pool IN (?,?) ORDER BY provider,pool`, now.UnixMilli(), constants.QUOTA_POOL_FIVE_HOUR, constants.QUOTA_POOL_SEVEN_DAY)
+	rows, err := t.q.QueryContext(t.ctx, `SELECT provider,pool,percent,recorded_at,expires_at FROM quota WHERE expires_at > ? AND pool IN (?,?,?) ORDER BY provider,pool`, now.UnixMilli(), constants.QUOTA_POOL_FIVE_HOUR, constants.QUOTA_POOL_SEVEN_DAY, constants.QUOTA_POOL_SEVEN_DAY_SONNET)
 	if err != nil {
 		return nil, err
 	}
@@ -48,6 +48,9 @@ func PoolQuota(rows []QuotaRow, pool string) map[string]int {
 func MaxQuota(rows []QuotaRow) map[string]int {
 	m := map[string]int{}
 	for _, r := range rows {
+		if r.Pool == constants.QUOTA_POOL_SEVEN_DAY_SONNET {
+			continue
+		}
 		if v, ok := m[r.Provider]; !ok || r.Percent > v {
 			m[r.Provider] = r.Percent
 		}

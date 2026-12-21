@@ -1,6 +1,7 @@
 package power
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -11,7 +12,7 @@ import (
 	"acp/internal/constants"
 )
 
-func KeepAwakeArgv(mode, goos string, lookPath func(string) (string, error), argv []string) []string {
+func KeepAwakeArgv(mode, goos string, lookPath func(string) (string, error), allowed func(path, what string) bool, argv []string) []string {
 	if mode != constants.KEEP_AWAKE_YES {
 		return argv
 	}
@@ -23,7 +24,12 @@ func KeepAwakeArgv(mode, goos string, lookPath func(string) (string, error), arg
 		}
 	case "linux":
 		if p, err := lookPath(constants.POWER_SYSTEMD_INHIBIT); err == nil {
-			prefix = []string{p, "--what=idle:sleep", "--who=acp", "--why=" + constants.POWER_INHIBIT_WHY, "--"}
+			for _, what := range constants.POWER_INHIBIT_WHATS {
+				if allowed(p, what) {
+					prefix = append(inhibitArgv(p, what), "--")
+					break
+				}
+			}
 		}
 	}
 	if prefix == nil {
@@ -32,8 +38,20 @@ func KeepAwakeArgv(mode, goos string, lookPath func(string) (string, error), arg
 	return append(prefix, argv...)
 }
 
-func Describe(mode string, onBattery, known bool) (bool, string) {
+func CanInhibit(path, what string) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), constants.POWER_PROBE_TIMEOUT)
+	defer cancel()
+	return exec.CommandContext(ctx, path, append(inhibitArgv(path, what)[1:], "true")...).Run() == nil
+}
+
+func Refused(mode, goos string, lookPath func(string) (string, error), allowed func(path, what string) bool) bool {
+	return mode == constants.KEEP_AWAKE_YES && len(KeepAwakeArgv(mode, goos, lookPath, allowed, []string{""})) == 1
+}
+
+func Describe(mode string, refused, onBattery, known bool) (bool, string) {
 	switch {
+	case refused:
+		return onBattery, constants.POWER_REFUSED
 	case !known:
 		return false, fmt.Sprintf("power source unknown; keep_awake %s", mode)
 	case onBattery && mode == constants.KEEP_AWAKE_YES:
@@ -56,6 +74,10 @@ func OnBattery() (onBattery, known bool) {
 		return readSysfs(constants.POWER_SUPPLY_DIR)
 	}
 	return false, false
+}
+
+func inhibitArgv(path, what string) []string {
+	return []string{path, "--no-ask-password", "--what=" + what, "--who=acp", "--why=" + constants.POWER_INHIBIT_WHY}
 }
 
 func parsePmset(out string) (bool, bool) {

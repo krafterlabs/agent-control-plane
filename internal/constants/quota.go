@@ -7,11 +7,23 @@ const (
 	QUOTA_POOL_SEVEN_DAY = "seven_day"
 	QUOTA_ADAPTER_CLAUDE = "claude"
 	QUOTA_REFRESH_AFTER  = time.Minute
+
+	QUOTA_POOL_SEVEN_DAY_SONNET = "seven_day_sonnet"
+	QUOTA_MODEL_SONNET          = "sonnet"
+)
+
+const (
+	QUOTA_DIR                    = "quota"
+	QUOTA_STATUSLINE_FILE        = "claude-statusline.json"
+	QUOTA_STATUSLINE_MAX         = 64 << 10
+	QUOTA_STATUSLINE_STALE_AFTER = 10 * time.Minute
+	QUOTA_STATUSLINE_SKEW        = time.Minute
 )
 
 var QUOTA_POOL_LABELS = map[string]string{
-	QUOTA_POOL_FIVE_HOUR: "5h",
-	QUOTA_POOL_SEVEN_DAY: "week",
+	QUOTA_POOL_FIVE_HOUR:        "5h",
+	QUOTA_POOL_SEVEN_DAY:        "week",
+	QUOTA_POOL_SEVEN_DAY_SONNET: "week (Sonnet)",
 }
 
 const (

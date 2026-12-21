@@ -75,6 +75,20 @@ func TestCloseJSON(t *testing.T) {
 	}
 }
 
+func TestTicketRowWithoutDependenciesSendsAnEmptyList(t *testing.T) {
+	b, err := json.Marshal(ticketRow(task.Ticket{State: task.Dropped}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]json.RawMessage
+	if err := json.Unmarshal(b, &got); err != nil {
+		t.Fatal(err)
+	}
+	if string(got["deps"]) != "[]" {
+		t.Fatalf("deps = %s, want []: the page drops a ticket whose deps is not a list", got["deps"])
+	}
+}
+
 func TestTicketRowTimesFollowTheCurrentAttempt(t *testing.T) {
 	cases := []struct {
 		name      string

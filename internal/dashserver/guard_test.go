@@ -6,33 +6,39 @@ import (
 	"acp/internal/constants"
 )
 
-func TestAllowedHostOriginToken(t *testing.T) {
+func TestAllowedMethodHostOrigin(t *testing.T) {
 	wantHost := "127.0.0.1:6900"
-	token := "secret"
+	get, post := constants.DASHBOARD_METHOD_GET, constants.DASHBOARD_METHOD_POST
 
 	cases := []struct {
-		name     string
-		host     string
-		origin   string
-		hdrToken string
-		ok       bool
-		reason   string
+		name   string
+		method string
+		host   string
+		origin string
+		site   string
+		ok     bool
+		reason string
 	}{
-		{"correct loopback", "127.0.0.1:6900", "http://127.0.0.1:6900", token, true, ""},
-		{"correct localhost", "localhost:6900", "http://localhost:6900", token, true, ""},
-		{"empty origin ok", "127.0.0.1:6900", "", token, true, ""},
-		{"evil host", "evil.example", "", token, false, constants.DASHBOARD_GUARD_REASON_HOST},
-		{"host without port", "127.0.0.1", "", token, false, constants.DASHBOARD_GUARD_REASON_HOST},
-		{"wrong port", "127.0.0.1:1", "", token, false, constants.DASHBOARD_GUARD_REASON_HOST},
-		{"evil origin", "127.0.0.1:6900", "http://evil.example", token, false, constants.DASHBOARD_GUARD_REASON_ORIGIN},
-		{"null origin", "127.0.0.1:6900", "null", token, false, constants.DASHBOARD_GUARD_REASON_ORIGIN},
-		{"missing token", "127.0.0.1:6900", "", "", false, constants.DASHBOARD_GUARD_REASON_TOKEN_MISSING},
-		{"wrong token", "127.0.0.1:6900", "", "nope", false, constants.DASHBOARD_GUARD_REASON_TOKEN_INVALID},
+		{"correct loopback", get, "127.0.0.1:6900", "http://127.0.0.1:6900", "", true, ""},
+		{"correct localhost", post, "localhost:6900", "http://localhost:6900", "", true, ""},
+		{"get without origin", get, "127.0.0.1:6900", "", "", true, ""},
+		{"post without origin", post, "127.0.0.1:6900", "", "", false, constants.DASHBOARD_GUARD_REASON_ORIGIN},
+		{"evil host", get, "evil.example", "", "", false, constants.DASHBOARD_GUARD_REASON_HOST},
+		{"evil host and matching origin", post, "evil.example:6900", "http://evil.example:6900", "", false, constants.DASHBOARD_GUARD_REASON_HOST},
+		{"host without port", get, "127.0.0.1", "", "", false, constants.DASHBOARD_GUARD_REASON_HOST},
+		{"wrong port", get, "127.0.0.1:1", "", "", false, constants.DASHBOARD_GUARD_REASON_HOST},
+		{"evil origin", get, "127.0.0.1:6900", "http://evil.example", "", false, constants.DASHBOARD_GUARD_REASON_ORIGIN},
+		{"null origin", get, "127.0.0.1:6900", "null", "", false, constants.DASHBOARD_GUARD_REASON_ORIGIN},
+		{"wrong origin port", post, "127.0.0.1:6900", "http://127.0.0.1:1", "", false, constants.DASHBOARD_GUARD_REASON_ORIGIN},
+		{"cross-site get", get, "127.0.0.1:6900", "", "cross-site", false, constants.DASHBOARD_GUARD_REASON_ORIGIN},
+		{"same-site get", get, "127.0.0.1:6900", "", "same-site", false, constants.DASHBOARD_GUARD_REASON_ORIGIN},
+		{"same-origin get", get, "127.0.0.1:6900", "", "same-origin", true, ""},
+		{"typed address", get, "127.0.0.1:6900", "", "none", true, ""},
 	}
 
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			ok, reason := Allowed(c.host, c.origin, c.hdrToken, wantHost, token)
+			ok, reason := Allowed(c.method, c.host, c.origin, c.site, wantHost)
 			if ok != c.ok || reason != c.reason {
 				t.Fatalf("Allowed() = (%v, %q), want (%v, %q)", ok, reason, c.ok, c.reason)
 			}

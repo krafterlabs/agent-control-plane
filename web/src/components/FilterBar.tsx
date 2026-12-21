@@ -15,9 +15,9 @@ export function FilterBar({ full }: { full: boolean }) {
   ];
   return (
     <div className="subbar" role="toolbar" aria-label="Filter steps">
-      <div className="tabs" role="tablist" aria-label="State">
+      <div className="tabs" role="group" aria-label="State">
         {tabs.map((t) => (
-          <button key={t.key} type="button" role="tab" className="tab" aria-selected={v.tab === t.key} onClick={() => app.setView({ tab: t.key as typeof v.tab })}>{t.label} <span className="n">{t.n}</span></button>
+          <button key={t.key} type="button" className="tab" aria-pressed={v.tab === t.key} onClick={() => app.setView({ tab: v.tab === t.key ? "all" : (t.key as typeof v.tab) })}>{t.label} <span className="n">{t.n}</span></button>
         ))}
       </div>
       <div className="sp">
@@ -45,7 +45,7 @@ export function FilterTags() {
     <button key={text} type="button" className="btn sm" onClick={clear} aria-label={`Remove filter ${text}`}>{text} <Icon name="close" /></button>
   );
   return (
-    <div className="tags" role="status">
+    <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-muted" role="status">
       <span>{shown} of {app.steps.length} steps</span>
       {v.tab !== "all" ? tag(STATE_WORD[v.tab], () => app.setView({ tab: "all" })) : null}
       {v.provider ? tag(v.provider, () => app.setView({ provider: null })) : null}

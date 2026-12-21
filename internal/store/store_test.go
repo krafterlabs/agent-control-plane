@@ -241,11 +241,14 @@ func TestQuotaRoundTripAndExpiry(t *testing.T) {
 		if err := tx.PutQuota("claude", "weekly", 99, now, now.Add(time.Hour)); err != nil {
 			return err
 		}
+		if err := tx.PutQuota("claude", "seven_day_sonnet", 95, now, now.Add(time.Hour)); err != nil {
+			return err
+		}
 		return tx.PutQuota("codex", "seven_day", 10, now.Add(-2*time.Hour), now.Add(-time.Hour))
 	})
 	s.View(ctx, func(tx *Tx) error {
 		q, err := tx.Quotas(now)
-		if err != nil || len(q) != 2 {
+		if err != nil || len(q) != 3 {
 			t.Fatalf("%+v %v", q, err)
 		}
 		m := MaxQuota(q)

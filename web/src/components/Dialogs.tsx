@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useApp } from "@/app/AppContext";
+import { CmdLine } from "@/components/ui/CmdLine";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { commandFor } from "@/lib/domain/actions";
 import { duration } from "@/lib/format";
@@ -38,15 +39,15 @@ export function CommandDialog() {
             This console is read-only, so it cannot run the command for you.{action.confirm ? ranFor : ""} Run this in a terminal where you are enrolled as orchestrator:
           </DialogDescription>
         </DialogHeader>
-        <div className="dlg-body">
+        <div className="flex flex-col gap-3 text-(length:--text)">
           {needsText ? (
             <label>
               <span className="muted">{action.kind === "send" ? "Message" : "Reason"}</span>
               <input className="field" value={text} onChange={(e) => setText(e.target.value)} autoFocus={!action.confirm} placeholder={action.kind === "send" ? "One line for the worker" : "Why it failed"} />
             </label>
           ) : null}
-          <div className="cmdline"><code>{command}</code></div>
-          <div className="dlg-actions">
+          <CmdLine command={command} />
+          <div className="flex justify-end gap-2">
             <button type="button" className="btn" onClick={app.closePending}>Cancel</button>
             <button type="button" className={`btn ${action.kind === "fail" ? "danger" : "primary"}`} onClick={copy} disabled={action.kind === "send" && text.trim() === ""} autoFocus={action.confirm && !needsText}>Copy command</button>
           </div>
@@ -69,11 +70,11 @@ export function ShortcutsDialog() {
     <Dialog open={app.shortcutsOpen} onOpenChange={app.setShortcutsOpen}>
       <DialogContent>
         <DialogHeader><DialogTitle>Keyboard shortcuts</DialogTitle><DialogDescription>Ctrl K works while typing; the others work outside fields.</DialogDescription></DialogHeader>
-        <div className="sc-grid">
+        <div className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-(length:--text)">
           {SHORTCUTS.map(([title, rows]) => (
-            <div key={title} style={{ display: "contents" }}>
-              <h3>{title}</h3>
-              {rows.map(([name, keys]) => (<div key={name} style={{ display: "contents" }}><span>{name}</span><span className="kbd">{keys}</span></div>))}
+            <div key={title} className="contents">
+              <h3 className="col-span-full mt-2 text-xs tracking-[.04em] text-muted uppercase">{title}</h3>
+              {rows.map(([name, keys]) => (<div key={name} className="contents"><span>{name}</span><span className="kbd">{keys}</span></div>))}
             </div>
           ))}
         </div>
@@ -85,10 +86,10 @@ export function ShortcutsDialog() {
 export function Toasts() {
   const app = useApp();
   return (
-    <div className="toasts" role="region" aria-label="Notifications" aria-live="polite">
+    <div className="fixed right-4 bottom-4 z-[90] flex max-w-[min(26.25rem,calc(100vw-2*var(--space-4)))] flex-col gap-2" role="region" aria-label="Notifications" aria-live="polite">
       {app.toasts.map((t) => (
-        <div key={t.id} className={`toast${t.tone === "warn" ? " warn" : ""}`}>
-          <span className="msg">{t.message}</span>
+        <div key={t.id} className={`toast flex items-center gap-3 rounded-lg border-[0.0625rem] border-line bg-raised p-3 shadow-(--shadow-md) text-(length:--text) ${t.tone === "warn" ? "warn" : ""}`}>
+          <span className="min-w-0 flex-1 wrap-anywhere">{t.message}</span>
           <button type="button" className="btn quiet sm" onClick={() => app.dismissToast(t.id)}>Dismiss</button>
         </div>
       ))}

@@ -49,7 +49,6 @@ describe("createEventStream reconnect backoff", () => {
       throw new Error("down");
     };
     const stream = createEventStream(
-      "tok",
       {
         onStatus: (s) => statuses.push(s.kind),
         onEvent: () => {},

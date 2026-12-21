@@ -48,7 +48,7 @@ ACP routes scoped tasks between coding agents. This skill is the one provider-ne
 
 ## Show the operator what is happening
 
-`acp dashboard --open` serves a read-only local page (default `http://127.0.0.1:6900`, printed with a one-run token) with the agents, queue, live events, graph and quota. Tell the operator to open it; do not read the page yourself, use `acp state --json`.
+`acp dashboard --open` serves a read-only local page (default `http://127.0.0.1:6900/`) with the agents, queue, live events, graph and quota. Tell the operator to open it; do not read the page yourself, use `acp state --json`.
 
 ## Blocking launch
 

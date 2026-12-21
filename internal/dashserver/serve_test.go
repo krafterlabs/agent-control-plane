@@ -23,7 +23,7 @@ func TestServeLifecycle(t *testing.T) {
 	port := tcp.Port
 	_ = probe.Close()
 	page := []byte("ok")
-	cfg := types.DashConfig{Port: port, Token: "t"}
+	cfg := types.DashConfig{Port: port}
 	h := Handler(cfg, &fakeRun{}, page, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	addrCh := make(chan string, 1)
@@ -82,7 +82,7 @@ func TestServeShutdownCancelsSSE(t *testing.T) {
 	port := probe.Addr().(*net.TCPAddr).Port
 	_ = probe.Close()
 	run := &sseIdleRun{}
-	h := Handler(types.DashConfig{Port: port, Token: "tok"}, run, []byte("x"), nil)
+	h := Handler(types.DashConfig{Port: port}, run, []byte("x"), nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	addrCh := make(chan string, 1)
 	errc := make(chan error, 1)
@@ -101,7 +101,6 @@ func TestServeShutdownCancelsSSE(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req.Header.Set(constants.DASHBOARD_HEADER_X_ACP_TOKEN, "tok")
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)

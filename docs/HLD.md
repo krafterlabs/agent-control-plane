@@ -177,7 +177,7 @@ Built-in roles are orchestrator, implementer, writer, reviewer, explorer, resear
 | `ACP_BACKEND` | `fake` selects the in-memory terminal (tests); default is tmux |
 | `ACP_TMUX_SOCKET` | tmux socket name for isolated runs |
 | `ACP_INSTALL_HOME` | With `acp setup -g`, install into this scratch directory instead of the real home (used by tests and `make setup DRY_RUN=1`) |
-| (config) `keep_awake` | `ask`, `yes` or `no`: with `yes` each worker runs under `caffeinate -i` (macOS) or `systemd-inhibit` (Linux) so the computer does not idle-sleep while it works (ADR 0069) |
+| (config) `keep_awake` | `ask`, `yes` or `no`: with `yes` each worker runs under `caffeinate -i` (macOS) or `systemd-inhibit` (Linux) so the computer does not idle-sleep while it works. On Linux ACP blocks only what polkit allows the session: sleep and idle, idle only, or nothing (ADR 0069, 0074) |
 | `ACP_TUI_TESTS` | Set to `1` to run the frozen TUI tests (`internal/tui` in `make test`, the PTY dashboard tests in `cmd/acp`; ADR 0068) |
 | `ACP_TICKET`, `ACP_ROLE`, `ACP_ATTEMPT`, `ACP_BRIEF_FILE` | Set for workers by the scheduler; never read as configuration |
 | `ACP_AGENT_SCAN` | Dashboard: `off` stops it listing agent processes that run without an ACP role |
@@ -222,7 +222,7 @@ Agents rows at least 44 columns wide show the worker's activity after the state 
 
 Keys: `Tab` and `Shift+Tab` pane, `1` `2` `3` jump to a pane, `↑↓` or `k` `j` select, `Enter` open the detail, `[` `]` tab, `/` filter (on the Graph screen: jump to any agent), `g` dependency graph (`[` `]` switch orchestrator), `c` config view, `Esc` back, `x` drop, `f` fail, `r` refresh, `?` help and color legend, `q` quit. `View` reads no clock and does no I/O: the age shown comes from the last tick. The state word always shows, so color is never the only signal; `NO_COLOR` removes all color.
 
-## Web dashboard (planned, ADR 0057)
+## Web dashboard (ADR 0057, 0065)
 
 Status: the read-only version is built (`acp dashboard`: Agents, Queue, Events, Graph, Progress and a Config summary); actions, queue control, `tail` and the settings editor are planned. The TUI above is frozen (bug fixes only) until the web dashboard reaches parity, then deprecated.
 
@@ -230,27 +230,27 @@ Status: the read-only version is built (`acp dashboard`: Agents, Queue, Events, 
 
 **Packages (front ends; import foundation only).**
 
-- `internal/dashserver`: the HTTP server. `Runner` (a seam with a real implementation that re-executes the running binary through `os.Executable`, and a test fake) runs one command and returns stdout, or streams a long-running one. Handlers are thin: check Host, Origin and token, run the command, copy stdout. No ledger, no config, no scheduler imports.
+- `internal/dashserver`: the HTTP server. `Runner` (a seam with a real implementation that re-executes the running binary through `os.Executable`, and a test fake) runs one command and returns stdout, or streams a long-running one. Handlers are thin: check Host and Origin, run the command, copy stdout. No ledger, no config, no scheduler imports.
 - `web/` (at the repository root, beside `configs/`): `web/index.html` and `web/embed.go` (package `web`, `//go:embed index.html`, exports `Index() []byte`). The page is an asset, so it lives outside `internal/`, as `configs/default.yml` does. Plain JavaScript and inline SVG, no framework, no build step, no fonts, images or external request (the font stack falls back to the system font). Size budget: `index.html` at most 48 KB, and the whole dashboard (server plus page) adds about 0.5 MB to the release binary (measured 512 KB with `-ldflags="-s -w"`; the page is 21 KB, `internal/dashserver` 7 KB, the rest is the standard library HTTP server and its HTTP/2 code). The page size is checked by a test. The server uses the standard library only, so no new dependency.
-- `internal/cli/dashboard.go`: `acp dashboard [--port N] [--open] [--json]`. Prints the URL with the token. It is the only place that joins `dashserver` and `web`.
+- `internal/cli/dashboard.go`: `acp dashboard [--port N] [--open] [--json]`. Prints the URL. It is the only place that joins `dashserver` and `web`.
 - `internal/archtest` learns the two packages: backend packages never import `dashserver` or `web`; `dashserver` imports no backend package; `web` imports only `embed`.
 
 **Page stack (ADR 0059).** `web/src` is a Vite app (React, TypeScript, Radix, cmdk, plain CSS over the tokens in rem; ADR 0065 and 0067); `web/dist` is built output, git-ignored, produced by `make web` (ADR 0066) and embedded; a checkout without it still compiles and serves a "not built" page. The server serves `index.html` and `/assets/*` from it. Design reference: https://claude.ai/artifact/N8kvqwmgXVNongtvGUhRPX.
 
-**Background start (ADR 0064).** A foreground `acp dashboard` writes `<state>/dashboard.json` (`pid`, `port`, `url` with the token; file 0600 in a 0700 folder) once it listens and removes it on exit. `acp dashboard --ensure` reads it: if the pid is alive and the page answers, it prints that URL and starts nothing; otherwise it starts the same executable detached (own session, no terminal, the worker environment names removed), waits up to 5 seconds for the file, and prints the URL. The Claude Code band's Dashboard button runs `acp dashboard --ensure --open`.
+**Background start (ADR 0064).** A foreground `acp dashboard` writes `<state>/dashboard.json` (`pid`, `port`, `url`, `build`; file 0600 in a 0700 folder) once it listens and removes it on exit. `acp dashboard --ensure` reads it: if the pid is alive and the page answers, it prints that URL and starts nothing; otherwise it starts the same executable detached (own session, no terminal, the worker environment names removed), waits up to 5 seconds for the file, and prints the URL. The Claude Code band's Dashboard button runs `acp dashboard --ensure --open`.
 
 **Process model.** `acp dashboard` is one foreground process. It binds `127.0.0.1:PORT` (default `dashboard.port`, 6900; the flag wins). There is no way to bind another address: the dashboard is local only by decision (a request on any other Host is refused anyway). It stops on Ctrl-C: open event streams are cancelled with the server, which kills the `acp watch --json` children. `acp watch` exits when every ticket has settled, so the server restarts it after 5 seconds on the same open stream; a fresh child replays a `new` event per ticket, which the page ignores for tickets it already knows.
 
 **HTTP contract (the only endpoints).**
 
-- `GET /`: the page. No token needed.
+- `GET /`: the page. Host check only.
 - `GET /api/state`: stdout of `acp state --json`: counts, tickets (with `activity` for live ones), quota pools, running agents, terminals, ruleset generation. Phase 2 adds `held` per ticket, `queue_paused`, and tokens and cost per ticket.
 - `GET /api/graph`: stdout of `acp graph --json`.
 - `GET /api/config`: stdout of `acp config show --effective --json`; `GET /api/config/keys`: stdout of `acp config keys --json` (phase 5).
 - `GET /api/tail?ticket=NAME`: stdout of `acp tail NAME --json` (phase 4).
 - `GET /api/events`: `text/event-stream`. Each line of `acp watch --json` is one `data:` event; a `: ping` comment every 15 seconds; the child is killed when the browser disconnects.
 - `POST /api/do` (phase 4): body `{"cmd": "stop|pause|resume|hold|release|priority|send|close|rework|queue-pause|queue-resume|config-set", "args": [...]}`. The server holds a fixed table from `cmd` to an argv template; it never runs a free-form command, and user text is passed after `--` as the CLI rules require. The response is the command's own `--json` output.
-- Every `/api` request needs header `X-ACP-Token`; Host must be `127.0.0.1:PORT` or `localhost:PORT`; Origin, when present, must equal `http://<Host>`; no CORS headers. Anything else is 403. A failing command is 502 with `{"error": first line of stderr, "exit_code": N}`. Text from tickets and terminals is already cleaned by the CLI (`safe()`); the page still inserts it with `textContent`, never `innerHTML`.
+- There is no token (ADR 0072). Host must be `127.0.0.1:PORT` or `localhost:PORT`; Origin, when present, must equal `http://<Host>`, and a POST must carry it; a `Sec-Fetch-Site` header, when present, must be `same-origin` or `none`; no CORS headers. Anything else is 403. A failing command is 502 with `{"error": first line of stderr, "exit_code": N}`. Text from tickets and terminals is already cleaned by the CLI (`safe()`); the page still inserts it with `textContent`, never `innerHTML`.
 
 **CLI additions (phase 2; each tests first).**
 
@@ -523,9 +523,34 @@ Display current non-expired provider quota readings.
   acp quota --json
   ```
 
+### Quota sources
+
+`acp quota`, `acp tick`, launches and the dashboards read these. ACP never writes to another tool's files. "Verified" says what the row was checked against.
+
+| Agent | Where the data is | What refreshes it | What ACP reads | Verified |
+|---|---|---|---|---|
+| Claude Code | `<acp home>/quota/claude-statusline.json`: the `rate_limits` object of the status line input | The owner's status line script, while a Claude session is running | `five_hour` and `seven_day` (`used_percentage`, `resets_at` in epoch seconds). Used while the file is under 10 minutes old and at most 64 KiB; for each window the newer reading wins | Shape: Claude Code status line docs. `seven_day_sonnet` here is **unverified** (not in those docs) |
+| Claude Code | `~/.claude.json` (or `$CLAUDE_CONFIG_DIR`), `cachedUsageUtilization` | Claude Code itself; `claude -p /usage` when ACP finds it over 10 minutes old | `five_hour`, `seven_day`, `seven_day_sonnet` | Undocumented file. The Sonnet key was found in the Claude Code binary only: **unverified** in a real file. The `/usage` text is read for session and week (all models), not Sonnet |
+| Codex | `$CODEX_HOME/sessions/**/rollout-*.jsonl`, `token_count` events | Codex, while it runs | The newest `rate_limits` windows (300 and 10080 minutes) | ACP code and tests; **unverified** against vendor docs |
+| Gemini (Antigravity) | No file; `agy -p /quota --output-format json` | Each run of that command | Gemini model group, `5h` and `weekly` | ACP code and tests; **unverified** against vendor docs |
+| Grok | No file; `grok usage --json` | Each run of that command | Weekly `usedPercent`, for providers with `quota_source: grok` | ACP code and tests; **unverified** against vendor docs |
+| Cursor | None known | | Nothing | **Unverified** |
+
+To turn the status-line reading on, add this to your status line script, where `$input` holds the JSON Claude Code sent it:
+
+```sh
+home="${ACP_HOME:-$HOME/.acp}"
+if [ -d "$home" ]; then
+  mkdir -p "$home/quota"
+  tmp=$(mktemp "$home/quota/.statusline.XXXXXX") && printf '%s' "$input" | jq -ce '.rate_limits // empty' >"$tmp" && mv "$tmp" "$home/quota/claude-statusline.json" || rm -f "$tmp"
+fi
+```
+
+The Sonnet week is shown beside the overall week and only holds profiles whose model is Sonnet (ADR 0073).
+
 ### `acp dashboard`
 
-Serve the local web dashboard (ADR 0057) until Ctrl-C. The URL, with a fresh random token, is printed once the port is bound.
+Serve the local web dashboard (ADR 0057) until Ctrl-C. The URL is printed once the port is bound.
 
 - **Usage**: `acp dashboard [--port N] [--open] [--json] [--ensure]`
 - **Flags**:

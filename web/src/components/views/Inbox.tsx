@@ -71,7 +71,7 @@ export function InboxView() {
       ) : null}
       <FilterTags />
       <div onPointerEnter={() => app.pinList(true)} onPointerLeave={() => app.pinList(false)} onFocus={() => app.pinList(true)} onBlur={() => app.pinList(false)}>
-        {total === 0 ? <p className="empty-group">No step matches these filters. <button type="button" className="btn sm" onClick={app.clearView}>Clear filters</button></p> : null}
+        {total === 0 ? <p className="p-3 text-(length:--text) text-muted">No step matches these filters. <button type="button" className="btn sm" onClick={app.clearView}>Clear filters</button></p> : null}
         {app.groups.map((g) => {
           const open = !app.folded.includes(g.key);
           return (
@@ -89,7 +89,7 @@ export function InboxView() {
           );
         })}
         {app.counts.needs === 0 && app.view.tab === "all" && app.view.group === "state" && app.steps.length > 0 ? (
-          <p className="empty-group">Nothing needs you. Agents will ask here.</p>
+          <p className="p-3 text-(length:--text) text-muted">Nothing needs you. Agents will ask here.</p>
         ) : null}
       </div>
     </Gate>

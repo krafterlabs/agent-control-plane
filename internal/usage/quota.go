@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -28,6 +29,7 @@ func ClaudeQuota(file []byte) []types.UsageQuota {
 			Utilization struct {
 				FiveHour *window `json:"five_hour"`
 				SevenDay *window `json:"seven_day"`
+				Sonnet   *window `json:"seven_day_sonnet"`
 			} `json:"utilization"`
 		} `json:"cachedUsageUtilization"`
 	}
@@ -43,6 +45,46 @@ func ClaudeQuota(file []byte) []types.UsageQuota {
 	}
 	add(constants.QUOTA_POOL_FIVE_HOUR, doc.Cache.Utilization.FiveHour)
 	add(constants.QUOTA_POOL_SEVEN_DAY, doc.Cache.Utilization.SevenDay)
+	add(constants.QUOTA_POOL_SEVEN_DAY_SONNET, doc.Cache.Utilization.Sonnet)
+	return out
+}
+
+func ClaudeStatusLineQuota(file []byte, at time.Time) []types.UsageQuota {
+	type window struct {
+		Used   *float64 `json:"used_percentage"`
+		Resets int64    `json:"resets_at"`
+	}
+	var doc struct {
+		FiveHour *window `json:"five_hour"`
+		SevenDay *window `json:"seven_day"`
+		Sonnet   *window `json:"seven_day_sonnet"`
+	}
+	if json.Unmarshal(file, &doc) != nil {
+		return nil
+	}
+	var out []types.UsageQuota
+	add := func(pool string, w *window) {
+		if w != nil && w.Used != nil && w.Resets > 0 {
+			out = append(out, types.UsageQuota{Pool: pool, Percent: usedPercent(*w.Used), At: at.UTC(), Resets: time.Unix(w.Resets, 0).UTC()})
+		}
+	}
+	add(constants.QUOTA_POOL_FIVE_HOUR, doc.FiveHour)
+	add(constants.QUOTA_POOL_SEVEN_DAY, doc.SevenDay)
+	add(constants.QUOTA_POOL_SEVEN_DAY_SONNET, doc.Sonnet)
+	return out
+}
+
+func NewestQuota(other, live []types.UsageQuota) []types.UsageQuota {
+	out := slices.Clone(other)
+	for _, l := range live {
+		i := slices.IndexFunc(out, func(q types.UsageQuota) bool { return q.Pool == l.Pool })
+		switch {
+		case i < 0:
+			out = append(out, l)
+		case l.At.After(out[i].At):
+			out[i] = l
+		}
+	}
 	return out
 }
 

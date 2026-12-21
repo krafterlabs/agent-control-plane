@@ -2,8 +2,6 @@ package cli
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"flag"
 	"fmt"
@@ -27,7 +25,6 @@ var (
 	dashboardNewRunner  = dashserver.NewExecRunner
 	dashboardPage       = web.Index
 	dashboardAssets     = web.Assets
-	dashboardRand       = rand.Read
 	dashboardExecutable = os.Executable
 	dashboardOpen       = dashOpenBrowser
 	dashboardGOOS       = runtime.GOOS
@@ -77,16 +74,12 @@ func cmdDashboard(ctx context.Context, args []string, io IO) (int, error) {
 	}
 	myPid := dashboardGetpid()
 	defer dashDropStateIfMine(statePath, myPid)
-	token, err := dashNewToken()
-	if err != nil {
-		return ExitError, err
-	}
 	bin, err := dashboardExecutable()
 	if err != nil {
 		return ExitError, err
 	}
 	bind := constants.DASHBOARD_WANT_HOST_PREFIX
-	cfg := types.DashConfig{Port: port, Token: token}
+	cfg := types.DashConfig{Port: port}
 	runner := dashboardNewRunner(bin)
 	handler := dashserver.Handler(cfg, runner, dashboardPage(), dashboardAssets())
 	addr := net.JoinHostPort(bind, strconv.Itoa(port))
@@ -97,7 +90,7 @@ func cmdDashboard(ctx context.Context, args []string, io IO) (int, error) {
 		if ta, ok := a.(*net.TCPAddr); ok {
 			boundPort = ta.Port
 		}
-		url := fmt.Sprintf("http://%s:%d/?t=%s", constants.DASHBOARD_WANT_HOST_PREFIX, boundPort, token)
+		url := fmt.Sprintf("http://%s:%d/", constants.DASHBOARD_WANT_HOST_PREFIX, boundPort)
 		_ = dashSaveState(statePath, types.DashboardState{PID: myPid, Port: boundPort, URL: url, Build: dashCurrentBuild()})
 		if *asJSON {
 			printJSON(io, map[string]any{"url": url, "port": boundPort})
@@ -115,14 +108,6 @@ func cmdDashboard(ctx context.Context, args []string, io IO) (int, error) {
 		return ExitError, err
 	}
 	return ExitOK, nil
-}
-
-func dashNewToken() (string, error) {
-	b := make([]byte, constants.DASHBOARD_TOKEN_BYTES)
-	if _, err := dashboardRand(b); err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(b), nil
 }
 
 func dashAddrInUse(err error) bool {

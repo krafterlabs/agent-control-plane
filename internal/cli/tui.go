@@ -192,6 +192,9 @@ func (d dashSource) quotaEntries(ctx context.Context) []tui.QuotaEntry {
 			rows, err := tx.Quotas(time.Now())
 			cur = store.MaxQuota(rows)
 			for _, r := range rows {
+				if r.Pool == constants.QUOTA_POOL_SEVEN_DAY_SONNET {
+					continue
+				}
 				if t, ok := oldest[r.Provider]; !ok || r.RecordedAt.Before(t) {
 					oldest[r.Provider] = r.RecordedAt
 				}

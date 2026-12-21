@@ -102,7 +102,6 @@ func TestServeEventsLines(t *testing.T) {
 	defer cancel()
 	req := httptest.NewRequestWithContext(ctx, constants.DASHBOARD_METHOD_GET, constants.DASHBOARD_ROUTE_API_EVENTS, nil)
 	req.Host = wantHostPort()
-	req.Header.Set(constants.DASHBOARD_HEADER_X_ACP_TOKEN, "tok")
 	rec := newMutexRecorder()
 	done := make(chan struct{})
 	go func() {
@@ -134,7 +133,6 @@ func TestServeEventsPing(t *testing.T) {
 	defer cancel()
 	req := httptest.NewRequestWithContext(ctx, constants.DASHBOARD_METHOD_GET, constants.DASHBOARD_ROUTE_API_EVENTS, nil)
 	req.Host = wantHostPort()
-	req.Header.Set(constants.DASHBOARD_HEADER_X_ACP_TOKEN, "tok")
 	rec := httptest.NewRecorder()
 	serveEvents(rec, req, run, 20*time.Millisecond)
 	body := rec.Body.String()
@@ -163,7 +161,6 @@ func TestServeEventsCancelClosesReader(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	req := httptest.NewRequestWithContext(ctx, constants.DASHBOARD_METHOD_GET, constants.DASHBOARD_ROUTE_API_EVENTS, nil)
 	req.Host = wantHostPort()
-	req.Header.Set(constants.DASHBOARD_HEADER_X_ACP_TOKEN, "tok")
 	rec := httptest.NewRecorder()
 	done := make(chan struct{})
 	go func() {
@@ -186,7 +183,6 @@ func TestServeEventsStreamStart502(t *testing.T) {
 	run := &fakeStreamRun{streamErr: io.ErrUnexpectedEOF}
 	req := httptest.NewRequest(constants.DASHBOARD_METHOD_GET, constants.DASHBOARD_ROUTE_API_EVENTS, nil)
 	req.Host = wantHostPort()
-	req.Header.Set(constants.DASHBOARD_HEADER_X_ACP_TOKEN, "tok")
 	rec := httptest.NewRecorder()
 	serveEvents(rec, req, run, time.Hour)
 	if rec.Code != http.StatusBadGateway {
@@ -255,7 +251,6 @@ func TestServeEventsCancelDoesNotLeakReaderGoroutine(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	req := httptest.NewRequestWithContext(ctx, constants.DASHBOARD_METHOD_GET, constants.DASHBOARD_ROUTE_API_EVENTS, nil)
 	req.Host = wantHostPort()
-	req.Header.Set(constants.DASHBOARD_HEADER_X_ACP_TOKEN, "tok")
 	tap := &sseTapWriter{notify: make(chan struct{}), release: make(chan struct{}), eventCap: 2}
 	done := make(chan struct{})
 	go func() {
@@ -326,7 +321,6 @@ func TestServeEventsReplayStreamOnEOF(t *testing.T) {
 	defer cancel()
 	req := httptest.NewRequestWithContext(ctx, constants.DASHBOARD_METHOD_GET, constants.DASHBOARD_ROUTE_API_EVENTS, nil)
 	req.Host = wantHostPort()
-	req.Header.Set(constants.DASHBOARD_HEADER_X_ACP_TOKEN, "tok")
 	rec := newMutexRecorder()
 	done := make(chan struct{})
 	go func() {
@@ -368,7 +362,6 @@ func TestServeEventsLongLine(t *testing.T) {
 	defer cancel()
 	req := httptest.NewRequestWithContext(ctx, constants.DASHBOARD_METHOD_GET, constants.DASHBOARD_ROUTE_API_EVENTS, nil)
 	req.Host = wantHostPort()
-	req.Header.Set(constants.DASHBOARD_HEADER_X_ACP_TOKEN, "tok")
 	rec := newMutexRecorder()
 	done := make(chan struct{})
 	go func() {
@@ -441,7 +434,6 @@ func TestServeEventsRestartStreamErrorComment(t *testing.T) {
 	defer cancel()
 	req := httptest.NewRequestWithContext(ctx, constants.DASHBOARD_METHOD_GET, constants.DASHBOARD_ROUTE_API_EVENTS, nil)
 	req.Host = wantHostPort()
-	req.Header.Set(constants.DASHBOARD_HEADER_X_ACP_TOKEN, "tok")
 	rec := newMutexRecorder()
 	done := make(chan struct{})
 	go func() {
@@ -492,7 +484,6 @@ func TestServeEventsScannerErrorComment(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	req := httptest.NewRequestWithContext(ctx, constants.DASHBOARD_METHOD_GET, constants.DASHBOARD_ROUTE_API_EVENTS, nil)
 	req.Host = wantHostPort()
-	req.Header.Set(constants.DASHBOARD_HEADER_X_ACP_TOKEN, "tok")
 	rec := newMutexRecorder()
 	done := make(chan struct{})
 	go func() {

@@ -25,18 +25,22 @@ func TestKeepAwakeArgv(t *testing.T) {
 	cases := []struct {
 		name, mode, goos string
 		look             func(string) (string, error)
+		allowed          []string
 		want             []string
 	}{
-		{"off", constants.KEEP_AWAKE_NO, "darwin", found("caffeinate"), argv},
-		{"not answered", constants.KEEP_AWAKE_ASK, "darwin", found("caffeinate"), argv},
-		{"macOS", constants.KEEP_AWAKE_YES, "darwin", found("caffeinate"), append([]string{"/usr/bin/caffeinate", "-i", "--"}, argv...)},
-		{"linux", constants.KEEP_AWAKE_YES, "linux", found("systemd-inhibit"), append([]string{"/usr/bin/systemd-inhibit", "--what=idle:sleep", "--who=acp", "--why=" + constants.POWER_INHIBIT_WHY, "--"}, argv...)},
-		{"tool missing", constants.KEEP_AWAKE_YES, "linux", found(), argv},
-		{"other system", constants.KEEP_AWAKE_YES, "freebsd", found("caffeinate", "systemd-inhibit"), argv},
+		{"off", constants.KEEP_AWAKE_NO, "darwin", found("caffeinate"), nil, argv},
+		{"not answered", constants.KEEP_AWAKE_ASK, "darwin", found("caffeinate"), nil, argv},
+		{"macOS", constants.KEEP_AWAKE_YES, "darwin", found("caffeinate"), nil, append([]string{"/usr/bin/caffeinate", "-i", "--"}, argv...)},
+		{"linux", constants.KEEP_AWAKE_YES, "linux", found("systemd-inhibit"), []string{"idle:sleep", "idle"}, append([]string{"/usr/bin/systemd-inhibit", "--no-ask-password", "--what=idle:sleep", "--who=acp", "--why=" + constants.POWER_INHIBIT_WHY, "--"}, argv...)},
+		{"linux may only block idle", constants.KEEP_AWAKE_YES, "linux", found("systemd-inhibit"), []string{"idle"}, append([]string{"/usr/bin/systemd-inhibit", "--no-ask-password", "--what=idle", "--who=acp", "--why=" + constants.POWER_INHIBIT_WHY, "--"}, argv...)},
+		{"linux may block nothing", constants.KEEP_AWAKE_YES, "linux", found("systemd-inhibit"), nil, argv},
+		{"tool missing", constants.KEEP_AWAKE_YES, "linux", found(), nil, argv},
+		{"other system", constants.KEEP_AWAKE_YES, "freebsd", found("caffeinate", "systemd-inhibit"), nil, argv},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := KeepAwakeArgv(c.mode, c.goos, c.look, argv); !slices.Equal(got, c.want) {
+			probe := func(_, what string) bool { return slices.Contains(c.allowed, what) }
+			if got := KeepAwakeArgv(c.mode, c.goos, c.look, probe, argv); !slices.Equal(got, c.want) {
 				t.Fatalf("got %q want %q", got, c.want)
 			}
 		})
@@ -102,9 +106,34 @@ func TestDescribe(t *testing.T) {
 		{"unknown source", constants.KEEP_AWAKE_ASK, false, false, false, "unknown"},
 	}
 	for _, c := range cases {
-		warn, detail := Describe(c.mode, c.battery, c.known)
+		warn, detail := Describe(c.mode, false, c.battery, c.known)
 		if warn != c.warn || !strings.Contains(detail, c.has) {
 			t.Errorf("%s: warn %v detail %q", c.name, warn, detail)
+		}
+	}
+}
+
+func TestRefusedOnlyWhenASleepBlockWasAskedForAndCannotBeHeld(t *testing.T) {
+	yes := func(_, _ string) bool { return true }
+	no := func(_, _ string) bool { return false }
+	tool := found("systemd-inhibit")
+	cases := map[string]struct {
+		got, want bool
+	}{
+		"not asked for": {Refused(constants.KEEP_AWAKE_NO, "linux", tool, no), false},
+		"allowed":       {Refused(constants.KEEP_AWAKE_YES, "linux", tool, yes), false},
+		"refused":       {Refused(constants.KEEP_AWAKE_YES, "linux", tool, no), true},
+		"tool missing":  {Refused(constants.KEEP_AWAKE_YES, "linux", found(), yes), true},
+	}
+	for name, c := range cases {
+		if c.got != c.want {
+			t.Errorf("%s: got %v want %v", name, c.got, c.want)
+		}
+	}
+	for _, battery := range []bool{false, true} {
+		warn, detail := Describe(constants.KEEP_AWAKE_YES, true, battery, true)
+		if warn != battery || !strings.Contains(detail, "cannot block sleep") {
+			t.Errorf("battery %v: warn %v detail %q", battery, warn, detail)
 		}
 	}
 }

@@ -60,11 +60,19 @@ describe("Inbox", () => {
   it("filters by the state tabs and shows a removable tag", async () => {
     const user = userEvent.setup();
     render(<App />);
-    await user.click(screen.getByRole("tab", { name: /Blocked/ }));
+    const filters = within(screen.getByRole("group", { name: "State" }));
+    expect(filters.getByRole("button", { name: /^All/ })).toHaveAttribute("aria-pressed", "true");
+    await user.click(filters.getByRole("button", { name: /^Blocked/ }));
+    expect(filters.getByRole("button", { name: /^Blocked/ })).toHaveAttribute("aria-pressed", "true");
+    expect(filters.getByRole("button", { name: /^All/ })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
     expect(screen.queryByText("pricing-config")).not.toBeInTheDocument();
     expect(screen.getByText("cost-column")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Remove filter Blocked" }));
     expect(screen.getByText("pricing-config")).toBeInTheDocument();
+    await user.click(filters.getByRole("button", { name: /^Blocked/ }));
+    await user.click(filters.getByRole("button", { name: /^Blocked/ }));
+    expect(filters.getByRole("button", { name: /^All/ })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("warns when a provider is past the ceiling ACP sends, and marks it on the bar", () => {
@@ -91,7 +99,7 @@ describe("Inbox", () => {
 
   it("starts with Done folded", () => {
     render(<App />);
-    expect(screen.getByRole("button", { name: /Done/ })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("button", { name: /^Done/, expanded: false })).toBeInTheDocument();
     expect(screen.queryByText("legacy-drop")).not.toBeInTheDocument();
   });
 
@@ -138,6 +146,38 @@ describe("states", () => {
   });
 });
 
+describe("ledger history with no active run", () => {
+  const finished = () => {
+    const tickets = base.state!.tickets.filter((t) => t.state === "closed" || t.state === "dropped");
+    snapshot = { ...base, graph: null, state: { ...base.state!, tickets, counts: { closed: 1, dropped: 1 } } };
+  };
+
+  it("keeps finished steps in the inbox behind the Done group", async () => {
+    const user = userEvent.setup();
+    finished();
+    render(<App />);
+    expect(screen.queryByText("No ACP run is active.", { selector: "h2" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Done/, expanded: false }));
+    expect(screen.getByText("legacy-drop")).toBeInTheDocument();
+    expect(screen.getByText("review-watch")).toBeInTheDocument();
+  });
+
+  it("lists finished steps in the ledger", () => {
+    finished();
+    window.location.hash = "#/ledger";
+    render(<App />);
+    expect(screen.getByRole("button", { name: "legacy-drop" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "review-watch" })).toBeInTheDocument();
+  });
+
+  it("draws finished steps on the run map", async () => {
+    finished();
+    window.location.hash = "#/pipeline";
+    render(<App />);
+    expect(await screen.findByRole("button", { name: /^legacy-drop, Done/ })).toBeInTheDocument();
+  });
+});
+
 describe("keyboard and palette", () => {
   it("opens the palette with Ctrl+K and lists recent steps, actions and views", async () => {
     const user = userEvent.setup();
@@ -166,10 +206,10 @@ describe("keyboard and palette", () => {
   it("remembers the sidebar and view choices", async () => {
     const user = userEvent.setup();
     const { unmount } = render(<App />);
-    await user.click(screen.getByRole("tab", { name: /Running/ }));
+    await user.click(within(screen.getByRole("group", { name: "State" })).getByRole("button", { name: /^Running/ }));
     unmount();
     render(<App />);
-    expect(screen.getByRole("tab", { name: /Running/ })).toHaveAttribute("aria-selected", "true");
+    expect(within(screen.getByRole("group", { name: "State" })).getByRole("button", { name: /^Running/ })).toHaveAttribute("aria-pressed", "true");
   });
 });
 
@@ -254,6 +294,14 @@ describe("other views", () => {
     render(<App />);
     expect(screen.getByRole("table")).toBeInTheDocument();
     expect(screen.getByText("What happened")).toBeInTheDocument();
+  });
+
+  it("shows the Sonnet week in usage under its own name", () => {
+    const row = { provider: "claude", pool: "seven_day_sonnet", percent: 33, recorded_at: "2026-12-21T10:00:00Z", expires_at: "2026-12-28T10:00:00Z" };
+    snapshot = { ...base, state: base.state ? { ...base.state, quota: [...base.state.quota, row] } : null };
+    window.location.hash = "#/usage";
+    render(<App />);
+    expect(screen.getByRole("meter", { name: "claude · Sonnet weekly use" })).toHaveAttribute("aria-valuenow", "33");
   });
 
   it("shows quota in usage and says cost is not reported", () => {

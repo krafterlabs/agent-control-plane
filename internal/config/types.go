@@ -10,6 +10,7 @@ type RouteInput struct {
 	Scores  task.Scores
 	Quota   map[string]int
 	Weekly  map[string]int
+	Sonnet  map[string]int
 	Live    map[string]int
 	OptedIn map[string]bool
 

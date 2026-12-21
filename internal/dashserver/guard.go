@@ -1,28 +1,24 @@
 package dashserver
 
 import (
-	"crypto/subtle"
 	"strings"
 
 	"acp/internal/constants"
 )
 
-func Allowed(host, origin, token, wantHost, wantToken string) (ok bool, reason string) {
+func Allowed(method, host, origin, site, wantHost string) (ok bool, reason string) {
 	ok, reason = hostAllowed(host, wantHost)
 	if !ok {
 		return false, reason
 	}
-	if origin != "" {
-		wantOrigin := "http://" + host
-		if origin != wantOrigin {
-			return false, constants.DASHBOARD_GUARD_REASON_ORIGIN
-		}
+	if site != "" && site != constants.DASHBOARD_SITE_SAME && site != constants.DASHBOARD_SITE_NONE {
+		return false, constants.DASHBOARD_GUARD_REASON_ORIGIN
 	}
-	if token == "" {
-		return false, constants.DASHBOARD_GUARD_REASON_TOKEN_MISSING
+	if origin == "" && method != constants.DASHBOARD_METHOD_POST {
+		return true, ""
 	}
-	if subtle.ConstantTimeCompare([]byte(token), []byte(wantToken)) != 1 {
-		return false, constants.DASHBOARD_GUARD_REASON_TOKEN_INVALID
+	if origin != "http://"+host {
+		return false, constants.DASHBOARD_GUARD_REASON_ORIGIN
 	}
 	return true, ""
 }
