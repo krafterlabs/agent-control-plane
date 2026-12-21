@@ -35,7 +35,7 @@ func TestCompleteWords(t *testing.T) {
 		{"ticket after flags", []string{"report", "--json", ""}, []string{"Update docs"}, nil},
 		{"roles for launch", []string{"launch", ""}, []string{"implementer", "writer"}, nil},
 		{"launch takes one role", []string{"launch", "writer", ""}, nil, []string{"implementer"}},
-		{"session roles", []string{"role", ""}, []string{"driver", "orchestrator"}, nil},
+		{"session roles", []string{"role", ""}, []string{"worker", "orchestrator"}, nil},
 		{"config subcommands", []string{"config", "s"}, []string{"show", "set"}, []string{"edit"}},
 		{"roles subcommands", []string{"roles", ""}, []string{"list", "add", "edit", "path"}, nil},
 		{"role name after roles edit", []string{"roles", "edit", ""}, []string{"implementer"}, nil},

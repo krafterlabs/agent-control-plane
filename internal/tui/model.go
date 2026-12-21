@@ -377,7 +377,7 @@ func (m *Model) openPicker() {
 }
 
 func (m *Model) pickerKey(k string) (tea.Model, tea.Cmd) {
-	role, ok := map[string]string{"o": "orchestrator", "d": "driver", "n": ""}[k]
+	role, ok := map[string]string{"o": "orchestrator", "w": "worker", "n": ""}[k]
 	if k == "esc" || k == "ctrl+c" {
 		m.picker = nil
 		m.notice = "cancelled"

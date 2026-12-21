@@ -8,6 +8,7 @@ type Role struct {
 	ReadOnly    bool
 	Version     string
 	Tags        []string
+	Tools       []string
 	Body        string
 }
 

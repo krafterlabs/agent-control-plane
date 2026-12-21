@@ -10,7 +10,7 @@ A local control plane for coding agents, as one Go binary. It routes scoped task
 - **Prevents collisions** with write-scope leases, capacity limits and dependencies.
 - **Runs workers in tmux.** Brief text travels in a private 0600 file, never in argv or the environment.
 - **Enforces roles:** only an orchestrator launches, closes, reworks or messages a worker; only the worker running a ticket reports it; only the ticket's owner accepts it.
-- **Installs agents, the driver skill and subagent hooks** for every supported host with rollback (`acp setup -g`).
+- **Installs agents, the ACP skills and subagent hooks** for every supported host with rollback (`acp setup -g`).
 - **Installs the Claude Code band** (running agents, quota) from the Krafterlabs plugin marketplace during `acp setup -g`.
 - **Shows what each worker is doing:** `working`, `idle`, `waiting_input` or `unknown`, from provider hooks, with a labelled guess from the pane when no hook has fired (`acp state`, dashboard).
 - **Shows the plan:** a dependency graph (`acp graph`), a read-only config view and opt-in local token usage.
@@ -40,7 +40,7 @@ acp tui               # open the dashboard
 
 ### Plugins
 
-When `claude` is on your `PATH`, `acp setup -g` takes Claude's pieces from the [skills](https://github.com/krafterlabs/skills) marketplace: it runs `claude plugin marketplace add krafterlabs/skills`, then installs `acp` (the `acp-driver` skill) and `krafterlabs-core` (the band above the prompt) with `claude plugin install NAME@krafterlabs`. In that case it does not write its own copy of the skill for Claude. If `claude` is missing or offline, setup still succeeds, writes the embedded skill and prints the commands to run by hand. `--plan` shows them, `--no-marketplace` skips them, `--rollback` uninstalls (ADR 0060, 0062).
+When `claude` is on your `PATH`, `acp setup -g` takes Claude's pieces from the [skills](https://github.com/krafterlabs/skills) marketplace: it runs `claude plugin marketplace add krafterlabs/skills`, then installs `acp` (the ACP skills) and `krafterlabs-core` (the band above the prompt) with `claude plugin install NAME@krafterlabs`. In that case it does not write its own skills for Claude. If `claude` is missing or offline, setup still succeeds, writes the embedded skills and prints the commands to run by hand. `--plan` shows them, `--no-marketplace` skips them, `--rollback` uninstalls (ADR 0060, 0062).
 
 ## Commands
 
@@ -61,7 +61,7 @@ When `claude` is on your `PATH`, `acp setup -g` takes Claude's pieces from the [
 | `acp graph [--layers\|--mermaid\|--dot\|--json]` | Show ticket dependencies |
 | `acp config [show\|path\|validate\|init\|set\|edit]` | Read and change `config.yml` (`show --effective` merges the defaults) |
 | `acp roles [list\|path\|add\|edit]` | Manage built-in and custom agent roles |
-| `acp role driver\|orchestrator` | Enroll this process as a role |
+| `acp role worker\|orchestrator` | Enroll this process as a role |
 | `acp state [--json]` / `acp tick` | Snapshot (human or JSON), one scheduler pass |
 | `acp version [--json]` | Version and build info |
 | `acp update [--check]` | Check for or install a newer release |
@@ -71,10 +71,10 @@ The full per-command reference is in [docs/HLD.md](docs/HLD.md#cli-reference).
 
 ## Using ACP from an AI agent
 
-An agent takes part through the `acp-driver` skill that `acp setup -g` installs, and through `--json` on nearly every command. The short version:
+An agent takes part through the `acp-worker` and `acp-orchestrator` skills that `acp setup -g` installs, and through `--json` on nearly every command. The short version:
 
 ```
-acp role driver                      # a worker enrolls; an orchestrator runs `acp role orchestrator`
+acp role worker                      # a worker enrolls; an orchestrator runs `acp role orchestrator`
 acp launch --preview ROLE --text "..." --paths "a/**"      # read-only routing explanation
 acp launch --wait --timeout 20m ROLE --paths "a/**" --text "..."   # submit and block for the report
 acp status --json                    # exit 3 means queued, not failed

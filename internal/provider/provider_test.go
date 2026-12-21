@@ -166,7 +166,7 @@ func TestForeignNames(t *testing.T) {
 
 func TestPrimerKeepsAWorkerOffApprovalPrompts(t *testing.T) {
 	p := Primer(ticket("claude", "balanced"))
-	for _, want := range []string{"one command per call", "no `;`, `&&` or `|`", "do not read environment variables", "may stop for a human to approve"} {
+	for _, want := range []string{"the acp-worker skill", "acp role worker", "one command per call", "no `;`, `&&` or `|`", "do not read environment variables", "may stop for a human to approve"} {
 		if !strings.Contains(p, want) {
 			t.Errorf("primer lacks %q:\n%s", want, p)
 		}

@@ -8,6 +8,7 @@ import (
 
 	"acp/internal/store"
 	"acp/internal/terminal"
+	"acp/internal/utils"
 )
 
 type scanProc struct {
@@ -58,11 +59,11 @@ func TestAssignSetsChangesAndRemovesARole(t *testing.T) {
 		}
 		return out
 	}
-	for _, role := range []string{"orchestrator", "driver"} {
+	for _, role := range []string{"orchestrator", "worker", "driver"} {
 		if err := m.Assign(ctx, p, 90, agentNames, 10, "10:1", role); err != nil {
 			t.Fatal(err)
 		}
-		want := []store.Session{{ID: "ext-10-1", Role: role, Locator: "pid:10", Birth: "10:1"}}
+		want := []store.Session{{ID: "ext-10-1", Role: utils.SessionRole(role), Locator: "pid:10", Birth: "10:1"}}
 		if got := read(); !reflect.DeepEqual(got, want) {
 			t.Fatalf("got %+v, want %+v", got, want)
 		}

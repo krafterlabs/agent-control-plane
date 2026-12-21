@@ -134,22 +134,7 @@ func rolesEdit(ctx context.Context, io IO, dir, name string) (int, error) {
 		return ExitError, err
 	}
 	if !ok {
-		all, rerr := install.Roles()
-		if rerr != nil {
-			return ExitError, rerr
-		}
-		found := false
-		for _, r := range all {
-			if r.Name == name {
-				seed, err = install.FormatRole(r.Name, r.Description, roleAccess(r), r.Body)
-				if err != nil {
-					return ExitError, err
-				}
-				found = true
-				break
-			}
-		}
-		if !found {
+		if seed, ok = install.BuiltinRoleSource(name); !ok {
 			seed = []byte(fmt.Sprintf("---\nname: %s\ndescription: Describe this role.\naccess: read\n---\n\nRole instructions.\n", name))
 		}
 	}

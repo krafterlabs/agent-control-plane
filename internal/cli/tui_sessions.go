@@ -6,6 +6,7 @@ import (
 	"acp/internal/task"
 	"acp/internal/terminal"
 	"acp/internal/tui"
+	"acp/internal/utils"
 )
 
 func dashSessions(p session.Proc, obs []terminal.Observation, obsErr error, ss []store.Session, ts []task.Ticket) []tui.Session {
@@ -22,7 +23,7 @@ func dashSessions(p session.Proc, obs []terminal.Observation, obsErr error, ss [
 		if !ok {
 			ticket = bySession[s.ID]
 		}
-		out = append(out, tui.Session{ID: s.ID, Role: s.Role, Ticket: ticket, State: session.Liveness(p, obs, obsErr, s)})
+		out = append(out, tui.Session{ID: s.ID, Role: utils.SessionRole(s.Role), Ticket: ticket, State: session.Liveness(p, obs, obsErr, s)})
 	}
 	return out
 }

@@ -68,7 +68,7 @@ func (m *Model) pickerBox() []string {
 		m.kv("Now", orDash(s.Role)),
 		"",
 		m.theme.Key("o") + "  orchestrator   plans work and launches other agents",
-		m.theme.Key("d") + "  driver         does a task it is given and reports back",
+		m.theme.Key("w") + "  worker         does a task it is given and reports back",
 		m.theme.Key("n") + "  no role        remove it from ACP",
 		"",
 		"Esc cancel",

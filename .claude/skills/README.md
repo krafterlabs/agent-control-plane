@@ -8,4 +8,4 @@ Loaded by Claude Code from this directory. Each skill is `<name>/SKILL.md`; long
 - [acp-conventions](acp-conventions/SKILL.md): coding standards checklist and how each rule is checked.
 - [acp-safe-setup](acp-safe-setup/SKILL.md): installer safely (user-invoked only; never live).
 
-The installed driver skill for agents working tickets is separate: `internal/install/assets/skills/acp-driver/`.
+The installed skills for agents are separate: `internal/install/assets/skills/acp-worker/` and `acp-orchestrator/`.

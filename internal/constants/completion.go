@@ -15,7 +15,7 @@ var CLI_ALIASES = map[string]string{"pick": "launch", "queue": "status", "--vers
 var COMPLETION_TICKET_COMMANDS = map[string]bool{"status": true, "watch": true, "report": true, "close": true, "rework": true, "send": true, "stop": true}
 
 var COMPLETION_WORDS = map[string][]string{
-	"role":       {"driver", "orchestrator"},
+	"role":       {"worker", "orchestrator"},
 	"config":     {"show", "path", "validate", "init", "set", "edit"},
 	"roles":      {"list", "path", "add", "edit"},
 	"quota":      {"status"},

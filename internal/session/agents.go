@@ -9,8 +9,10 @@ import (
 	"strconv"
 	"strings"
 
+	"acp/internal/constants"
 	"acp/internal/store"
 	"acp/internal/terminal"
+	"acp/internal/utils"
 )
 
 func (m *Manager) Agents(p Scanner, names map[string][]string, obs []terminal.Observation) ([]Running, error) {
@@ -40,7 +42,8 @@ func (m *Manager) Agents(p Scanner, names map[string][]string, obs []terminal.Ob
 }
 
 func (m *Manager) Assign(ctx context.Context, p Proc, self int, names map[string][]string, pid int, birth, role string) error {
-	if role != "" && role != "orchestrator" && role != "driver" {
+	role = utils.SessionRole(role)
+	if role != "" && role != constants.SESSION_ROLE_ORCHESTRATOR && role != constants.SESSION_ROLE_WORKER {
 		return fmt.Errorf("%w: %q is not a session role", ErrNotPermitted, role)
 	}
 	managed, err := m.managedBirths(ctx)

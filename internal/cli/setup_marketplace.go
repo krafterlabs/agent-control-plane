@@ -148,6 +148,7 @@ func marketplaceApply(ctx context.Context, io IO, skipped bool, scratch bool) ty
 		fmt.Fprintln(io.Err, w)
 		st.Warnings = append(st.Warnings, w)
 	}
+	marketplaceRefresh(ctx, io, &st, constants.MARKETPLACE_NAME, marketplaceSourceUpdateArgv())
 	for _, p := range constants.MARKETPLACE_PLUGINS {
 		argv := marketplaceInstallArgv(p)
 		code, _, _, runErr := setupExecRunner(ctx, argv)
@@ -158,8 +159,25 @@ func marketplaceApply(ctx context.Context, io IO, skipped bool, scratch bool) ty
 			continue
 		}
 		st.Installed = append(st.Installed, p)
+		marketplaceRefresh(ctx, io, &st, p, marketplacePluginUpdateArgv(p))
 	}
 	return st
+}
+
+func marketplaceRefresh(ctx context.Context, io IO, st *types.MarketplaceSetup, name string, argv []string) {
+	if code, _, _, runErr := setupExecRunner(ctx, argv); runErr != nil || code != 0 {
+		w := fmt.Sprintf(constants.MARKETPLACE_WARN_UPDATE_FMT, name, marketplaceArgvLine(argv))
+		fmt.Fprintln(io.Err, w)
+		st.Warnings = append(st.Warnings, w)
+	}
+}
+
+func marketplaceSourceUpdateArgv() []string {
+	return []string{constants.CLAUDE_BIN, constants.CLAUDE_PLUGIN, constants.CLAUDE_PLUGIN_MARKETPLACE, constants.CLAUDE_PLUGIN_UPDATE, constants.MARKETPLACE_NAME}
+}
+
+func marketplacePluginUpdateArgv(plugin string) []string {
+	return []string{constants.CLAUDE_BIN, constants.CLAUDE_PLUGIN, constants.CLAUDE_PLUGIN_UPDATE, marketplacePluginRef(plugin)}
 }
 
 func realSetupExecRunner(ctx context.Context, argv []string) (int, string, string, error) {

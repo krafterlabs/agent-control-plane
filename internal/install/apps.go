@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 	"strings"
+
+	"acp/internal/constants"
 )
 
 func (l Layout) Apps(roles []Role) []AppInfo {
@@ -16,7 +18,7 @@ func (l Layout) Apps(roles []Role) []AppInfo {
 			}
 		}
 		a := AppInfo{Name: h.Name, Roles: fmt.Sprintf("%d/%d", n, len(roles)), Skills: "no", Hooks: "not supported"}
-		if _, err := os.Stat(l.abs(h.SkillsDir + "/acp-driver/SKILL.md")); err == nil {
+		if _, err := os.Stat(l.abs(h.SkillsDir + "/" + constants.SKILL_WORKER_FILE)); err == nil {
 			a.Skills = "yes"
 		} else if h.Name == "claude" && n == len(roles) && len(roles) > 0 {
 			a.Skills = "yes"

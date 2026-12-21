@@ -60,7 +60,7 @@ func TestSetupPlanGlobalRealHomeOmitsClaudeEmbeddedSkill(t *testing.T) {
 	if code != ExitOK || errs != "" {
 		t.Fatalf("plan %d %q %q", code, out, errs)
 	}
-	if strings.Contains(out, "dry-run create .claude/skills/acp-driver") {
+	if strings.Contains(out, "dry-run create .claude/skills/acp-") {
 		t.Fatalf("plan should omit claude embedded skills:\n%s", out)
 	}
 }
@@ -80,17 +80,16 @@ func TestSetupApplyGlobalRealHomeRunsMarketplace(t *testing.T) {
 	if code != ExitOK || errs != "" {
 		t.Fatalf("apply %d %q", code, errs)
 	}
-	wantCalls := 1 + len(constants.MARKETPLACE_PLUGINS)
-	if len(rec.argv) != wantCalls {
-		t.Fatalf("want %d exec calls, got %d %#v", wantCalls, len(rec.argv), rec.argv)
+	want := []string{"claude plugin marketplace add krafterlabs/skills", "claude plugin marketplace update krafterlabs"}
+	for _, p := range constants.MARKETPLACE_PLUGINS {
+		want = append(want, "claude plugin install "+p+"@krafterlabs", "claude plugin update "+p+"@krafterlabs")
 	}
-	if strings.Join(rec.argv[0], " ") != strings.Join(marketplaceAddArgv(), " ") {
-		t.Fatalf("add argv %v", rec.argv[0])
+	var got []string
+	for _, argv := range rec.argv {
+		got = append(got, strings.Join(argv, " "))
 	}
-	for i, p := range constants.MARKETPLACE_PLUGINS {
-		if strings.Join(rec.argv[i+1], " ") != strings.Join(marketplaceInstallArgv(p), " ") {
-			t.Fatalf("install argv %v", rec.argv[i+1])
-		}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("an installed plugin must also be updated:\n%s", strings.Join(got, "\n"))
 	}
 }
 
@@ -155,7 +154,7 @@ func TestSetupApplyGlobalAcpPluginFailureFallsBackEmbedded(t *testing.T) {
 	if !strings.Contains(errs, wantWarn) {
 		t.Fatalf("stderr %q", errs)
 	}
-	skill := filepath.Join(h.home, ".claude", "skills", "acp-driver", "SKILL.md")
+	skill := filepath.Join(h.home, ".claude", "skills", "acp-worker", "SKILL.md")
 	if _, err := os.Stat(skill); err != nil {
 		t.Fatalf("embedded skill missing: %v", err)
 	}

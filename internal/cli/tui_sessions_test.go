@@ -33,7 +33,7 @@ func TestDashboardSessions(t *testing.T) {
 	}
 	want := []tui.Session{
 		{ID: "ext-1", Role: "orchestrator", State: "ended"},
-		{ID: "run-att-1", Role: "driver", Ticket: "T1", State: "live"},
+		{ID: "run-att-1", Role: "worker", Ticket: "T1", State: "live"},
 		{ID: "run-T2", Role: "implementer", Ticket: "T2", State: "ended"},
 		{ID: "run-T9", Role: "implementer", State: "ended"},
 	}

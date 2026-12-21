@@ -11,6 +11,8 @@ import (
 	"sort"
 	"strings"
 
+	"acp/internal/constants"
+
 	"gopkg.in/yaml.v3"
 )
 
@@ -44,6 +46,11 @@ func Roles(extra ...Role) ([]Role, error) {
 		out = append(out, byName[n])
 	}
 	return out, nil
+}
+
+func BuiltinRoleSource(name string) ([]byte, bool) {
+	b, err := assetFS.ReadFile("assets/roles/" + name + ".md")
+	return b, err == nil
 }
 
 func LoadRoles(dir string) ([]Role, error) {
@@ -88,6 +95,7 @@ func ParseRole(file string, src []byte) (Role, error) {
 		Access      string   `yaml:"access"`
 		Version     string   `yaml:"version"`
 		Tags        []string `yaml:"tags"`
+		Tools       []string `yaml:"tools"`
 	}
 	dec := yaml.NewDecoder(bytes.NewReader(fm))
 	dec.KnownFields(true)
@@ -106,7 +114,10 @@ func ParseRole(file string, src []byte) (Role, error) {
 	case strings.TrimSpace(body) == "":
 		return Role{}, fmt.Errorf("role %s: body is empty", file)
 	}
-	return Role{Name: meta.Name, Description: strings.TrimSpace(meta.Description), ReadOnly: meta.Access == "read", Version: strings.TrimSpace(meta.Version), Tags: meta.Tags, Body: strings.TrimSpace(body)}, nil
+	if err := checkTools(meta.Tools, meta.Access == "read"); err != nil {
+		return Role{}, fmt.Errorf("role %s: %w", file, err)
+	}
+	return Role{Name: meta.Name, Description: strings.TrimSpace(meta.Description), ReadOnly: meta.Access == "read", Version: strings.TrimSpace(meta.Version), Tags: meta.Tags, Tools: meta.Tools, Body: strings.TrimSpace(body)}, nil
 }
 
 func FormatRole(name, description, access, body string) ([]byte, error) {
@@ -141,6 +152,21 @@ func splitFrontmatter(src []byte) ([]byte, string, bool) {
 		}
 	}
 	return []byte(fm), body, true
+}
+
+func checkTools(tools []string, readOnly bool) error {
+	if tools != nil && len(tools) == 0 {
+		return errors.New("tools must not be empty; omit it for the defaults")
+	}
+	for _, t := range tools {
+		if _, ok := constants.ROLE_GEMINI_TOOLS[t]; !ok {
+			return fmt.Errorf("unknown tool %q", t)
+		}
+		if readOnly && (t == constants.ROLE_TOOL_EDIT || t == constants.ROLE_TOOL_WRITE) {
+			return fmt.Errorf("a read role cannot have the %s tool", t)
+		}
+	}
+	return nil
 }
 
 var roleName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)

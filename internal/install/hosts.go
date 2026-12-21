@@ -3,6 +3,8 @@ package install
 import (
 	"fmt"
 	"strings"
+
+	"acp/internal/constants"
 )
 
 var Hosts = []Host{
@@ -18,21 +20,17 @@ var Hosts = []Host{
 func (h Host) AgentRel(role string) string { return h.Dir + "/agents/acp-" + role + h.Ext }
 
 func renderClaude(r Role) []byte {
-	tools := "Read, Grep, Glob, Edit, Write, Bash"
-	if r.ReadOnly {
-		tools = "Read, Grep, Glob, Bash(acp *)"
-	}
-	return []byte(fmt.Sprintf("---\nname: acp-%s\ndescription: %s\ntools: %s\n---\n\n%s\n", r.Name, r.Description, tools, r.Body))
+	return []byte(fmt.Sprintf("---\nname: acp-%s\ndescription: %s\ntools: %s\n---\n\n%s\n", r.Name, r.Description, strings.Join(roleTools(r), ", "), r.Body))
 }
 
 func renderGemini(r Role) []byte {
-	tools := []string{"read_file", "grep_search", "glob", "replace", "write_file", "run_shell_command"}
-	if r.ReadOnly {
-		tools = []string{"read_file", "grep_search", "glob", "run_shell_command(acp)"}
-	}
 	var list strings.Builder
-	for _, t := range tools {
-		list.WriteString("  - " + t + "\n")
+	for _, t := range roleTools(r) {
+		name := constants.ROLE_GEMINI_TOOLS[t]
+		if r.ReadOnly && t == constants.ROLE_TOOL_BASH {
+			name = constants.ROLE_GEMINI_READ_ONLY_SHELL
+		}
+		list.WriteString("  - " + name + "\n")
 	}
 	return []byte(fmt.Sprintf("---\nname: acp-%s\ndescription: %s\ntools:\n%s---\n\n%s\n", r.Name, r.Description, list.String(), r.Body))
 }
@@ -47,6 +45,16 @@ func renderCodex(r Role) []byte {
 		body = "This role is read-only: do not create, edit or delete files.\n\n" + body
 	}
 	return []byte(fmt.Sprintf("name = %s\ndescription = %s\ndeveloper_instructions = %s\n", tomlString("acp-"+r.Name), tomlString(r.Description), tomlMultiline(body)))
+}
+
+func roleTools(r Role) []string {
+	switch {
+	case r.Tools != nil:
+		return r.Tools
+	case r.ReadOnly:
+		return constants.ROLE_DEFAULT_READ_TOOLS
+	}
+	return constants.ROLE_DEFAULT_TOOLS
 }
 
 func tomlString(s string) string {
