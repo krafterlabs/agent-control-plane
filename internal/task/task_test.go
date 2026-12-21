@@ -33,10 +33,10 @@ func TestOverlaps(t *testing.T) {
 		{"invalid conservative", sc("a/*/b"), sc("zzz"), true},
 	}
 	for _, c := range cases {
-		if got := Overlaps(c.a, c.b); got != c.want {
+		if got := Overlaps(Brief{Scope: c.a}, Brief{Scope: c.b}); got != c.want {
 			t.Errorf("%s: got %v want %v", c.name, got, c.want)
 		}
-		if got := Overlaps(c.b, c.a); got != c.want {
+		if got := Overlaps(Brief{Scope: c.b}, Brief{Scope: c.a}); got != c.want {
 			t.Errorf("%s (reversed): got %v want %v", c.name, got, c.want)
 		}
 	}
@@ -142,11 +142,11 @@ func FuzzOverlaps(f *testing.F) {
 	f.Add("../x", "")
 	f.Add("a//b/./c", "a/b/c/**")
 	f.Fuzz(func(t *testing.T, x, y string) {
-		a, b := Scope{Paths: []string{x}}, Scope{Paths: []string{y}}
+		a, b := Brief{Scope: sc(x)}, Brief{CWD: "/r", Scope: sc(y)}
 		if Overlaps(a, b) != Overlaps(b, a) {
 			t.Fatalf("asymmetric overlap %q %q", x, y)
 		}
-		if Overlaps(a, Scope{Paths: []string{}}) {
+		if Overlaps(a, Brief{Scope: sc()}) {
 			t.Fatal("read-only conflicted")
 		}
 	})

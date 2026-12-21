@@ -58,4 +58,5 @@ type Dep struct {
 type pattern struct {
 	comps  []string
 	prefix bool
+	rooted bool
 }

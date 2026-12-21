@@ -81,6 +81,7 @@ Every design decision in one place, compressed. Each entry has a number, title, 
 | [0073](#0073-claude-quota-from-a-status-line-copy-and-a-sonnet-week) | Claude quota from a status line copy, and a Sonnet week | Accepted |
 | [0074](#0074-cross-site-requests-are-refused-and-sleep-is-blocked-only-as-far-as-allowed) | Cross-site requests are refused and sleep is blocked only as far as allowed | Accepted |
 | [0075](#0075-two-acp-skills-the-worker-role-and-a-tool-list-per-agent) | Two ACP skills, the worker role and a tool list per agent | Accepted |
+| [0076](#0076-workers-cannot-change-acp-and-write-scopes-follow-the-working-directory) | Workers cannot change ACP, and write scopes follow the working directory | Accepted |
 
 ## 0001 Python core behind a backend adapter
 
@@ -817,3 +818,23 @@ Consequences and limits:
 - Orchestrator and researcher keep `access: write` although they have no edit tools, so Cursor and Codex, which have no tool list, do not treat them as read-only.
 - An edited `acp-driver` copy stops `setup` with a conflict, like any edited file ACP owns.
 - The `skills` repository still ships `acp-driver` until it copies the two new skills. This replaces the skill names in 0062.
+
+## 0076 Workers cannot change ACP, and write scopes follow the working directory
+
+Status: Accepted (2026-12-21). Amends 0016 and 0043.
+
+Decision:
+- `config set|init|edit`, `roles add|edit`, `setup` (except `--plan` and `--rollback --dry-run`), `update` (except `--check`) and installing shell completion refuse a managed worker. A worker is a process at or under a pane of the terminal inventory (ADR 0015), or one with `ACP_TICKET` set. An unreadable inventory or ancestor refuses. A missing `tmux` means there are no workers.
+- Claude workers get `Bash(acp role *)`, `acp report`, `acp status`, `acp help` and `acp doctor` pre-approved instead of `Bash(acp *)`.
+- Write scopes are compared as paths anchored at the ticket's working directory, which `launch` records as absolute. When only one side can be anchored, they overlap. An unbounded scope still overlaps every writer.
+
+Why: `providers.<name>.command` replaces the argv, so a worker that could write config could run any command at the next launch. Comparing scope strings missed one file written two ways and blocked unrelated repositories.
+
+Consequences and limits:
+- The guard covers `acp` commands. A worker that may run other shell commands can still edit the files itself, or leave the process tree (`setsid`, double fork) or point `acp` at another terminal server while clearing `ACP_TICKET`. It is not a sandbox.
+- Other `acp` commands a Claude worker runs may stop for a human to approve them. A ticket routed to an `orchestrator` role that skips `acp role worker` now stops on `launch`, `close`, `send` and `watch`.
+- A worktree inside a repository (such as `.claude/worktrees/`) is still under it: a `**` scope or a directory scope of the parent that covers it overlaps its tickets.
+- Scope paths are compared as text: symlinks are not resolved.
+- Tickets recorded before this change without a working directory block anchored scopes until closed.
+
+If the pane list cannot be read, the command is refused only when the caller descends from a `tmux` process, so a broken `tmux` never blocks the owner from setup rollback or uninstall.

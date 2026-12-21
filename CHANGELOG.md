@@ -19,10 +19,14 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 - The seven built-in agents are rewritten with the same sections, and each has only the tools it needs. Explorer, reviewer and orchestrator have no edit tools on Claude and Gemini; Cursor and Codex do not take a tool list.
 - `acp setup -g` now also updates the Claude plugins, not only installs them.
 - A read-only Claude agent's shell tool is now `Bash`, not `Bash(acp *)`.
+- `acp launch` without `--cwd` records the current directory, so a queued ticket starts there even when another directory admits it.
 - `acp config edit` and `acp roles edit` exit with a usage error when stdin is not a terminal, even with `EDITOR` set.
 - In `acp help`, `pick` and `queue` are alias lines under their command and `tui` is listed under Frozen.
 
 ### Fixed
+- A managed worker can no longer change ACP config, roles or the installation, which let it pick the command the next worker runs (ADR 0076).
+- Claude workers have only `acp role`, `report`, `status`, `help` and `doctor` pre-approved, not every `acp` command.
+- Write scopes are compared from each ticket's working directory: `/repo/src/**` and `src/**` now overlap, and the same relative path in two repositories or worktrees no longer does.
 - `acp setup` no longer unlinks your symlinks, or removes files through them, when it removes files it no longer installs.
 - `acp dashboard --ensure` and `acp setup -g` no longer signal a process that reused the dashboard's process id. A dashboard started by an older `acp` has to be stopped by hand once.
 - The check for whether Linux allows a sleep block runs once per `acp` process.

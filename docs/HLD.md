@@ -120,6 +120,8 @@ Everything ACP owns lives in one directory, `~/.acp/` (or `$ACP_HOME`): `config.
 - Messages (`acp send`) reach only a ticket's owning orchestrator's worker, are one line of printable text (no control or bidi characters, at most 4 KB), travel to tmux on stdin and never in argv, and are delivered only after a hook reports the current attempt idle; a send that fails or times out is never retried, so a message is never typed twice.
 - Identity comes from process evidence (pid plus start time, pane birth, attempt ID), never from a claimed name; a reused terminal address is refused.
 - Roles are enforced: only an orchestrator launches, closes, reworks or sends messages, a managed worker cannot enroll as orchestrator, and acceptance is owner-only.
+- A managed worker cannot change ACP config, roles or the installation: `config set|init|edit`, `roles add|edit`, `setup` (except `--plan` and `--rollback --dry-run`), `update` (except `--check`) and installing completion refuse it. It is recognised by the process evidence behind roles, and also by `ACP_TICKET`; if the terminal inventory cannot be read, the command is refused. Reading stays allowed. Claude workers get `acp role`, `report`, `status`, `help` and `doctor` pre-approved, nothing else of `acp` (ADR 0076).
+- Write scopes are compared as paths anchored at each ticket's working directory, so different repositories and worktrees do not block each other. An omitted `--paths` still blocks every writer. A relative scope of a ticket without an absolute working directory blocks every anchored scope (ADR 0076).
 - The ledger and its `-wal` and `-shm` files are mode 0600.
 - Configuration is strict (unknown keys, wrong types and duplicates fail) and the environment never becomes configuration; `ACP_TICKET`, `ACP_ROLE`, `ACP_ATTEMPT` and `ACP_BRIEF_FILE` are set for workers only.
 - `acp setup -g` is the only way to write the real home; without `-g` or `--home`, `acp setup --apply` refuses. Writes are journaled and backed up, and rollback refuses on drift. Running it again is a no-op when nothing changed: owned files are replaced in place and ACP hooks are found by program name, so `settings.json` keeps one ACP entry per event (ADR 0067).
@@ -376,7 +378,7 @@ Submit a scoped ticket and run one scheduler pass, preview routing without creat
   - `--read-only` (`bool`, default `false`): request a read-only scope (mutually exclusive with `--paths`).
   - `--after` (`string`, default `""`): comma-separated prerequisite ticket IDs.
   - `--name` (`string`, default `""`): short task name (max 200 bytes).
-  - `--cwd` (`string`, default `""`): working directory for the worker.
+  - `--cwd` (`string`, default `""`): working directory for the worker; empty means the caller's. It is recorded as an absolute path, and relative `--paths` are resolved against it.
   - `--receipt` (`string`, default `""`): caller-supplied idempotency key to reuse on retry without creating a duplicate ticket.
   - `--allow` (`string`, default `""`): comma-separated providers the caller consents to (applied in `--preview` routing; not passed on submit).
   - `--score` (`[]string`, repeatable, default empty): routing score in `name=N:reason` form (`scope` 0..3, `uncertainty` 0..3, `impact` 0..3, `coordination` 0..2; reason required when `N > 0`).
