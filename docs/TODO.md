@@ -6,7 +6,7 @@ What is left, by who can unblock it. Finished work is in [CHANGELOG.md](../CHANG
 
 - [ ] Decide: an orchestrator session that is resumed or forked gets a new identity and can no longer close its own tickets, which then hold their write scope. Proposed: the operator hands them to a named live session, only once the old owner has ended.
 - [ ] Add the status line snippet (HLD, under `acp quota`) to `~/.claude/statusline.sh`; until then ACP has no live Claude reading.
-- [ ] Update to 0.20.0 where you use the console (`acp update`), then stop a dashboard from before 0.15 by hand once: it recorded no process birth, so ACP will not signal it.
+- [ ] Update to 0.21.0 where you use the console (`acp update`), then stop a dashboard from before 0.15 by hand once: it recorded no process birth, so ACP will not signal it.
 - [ ] Run the real-ACP, screen-reader and macOS pass on the web console.
 - [ ] **Codecov upload is off** (ADR-5). To bring it back, an organization owner allows `codecov/codecov-action@*` in the organization's Actions settings and installs the Codecov GitHub App, then `coverage.yml` is restored from git history (it needs `id-token: write`, no secret).
 - [ ] A second ruleset `protect-master` (id 29615511) sits beside `master-protection` and is not in `.github/rulesets/`; keep one: `gh api -X DELETE repos/krafterlabs/agent-control-plane/rulesets/29615511`.

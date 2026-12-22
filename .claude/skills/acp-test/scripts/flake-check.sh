@@ -3,7 +3,7 @@ set -euo pipefail
 export PATH="$HOME/.local/go/bin:$PATH"
 cd "$(git rev-parse --show-toplevel)"
 if ! command -v tmux >/dev/null; then
-  echo "tmux missing: e2e and PTY tests would skip, so this check proves less" >&2
+  echo "tmux missing: e2e tests would skip, so this check proves less" >&2
 fi
 echo "== internal: shuffled, -race, count=3"
 go test -race -count=3 -shuffle=on ./internal/...
