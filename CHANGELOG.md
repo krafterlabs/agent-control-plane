@@ -6,6 +6,8 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.20.1] - 2026-12-22
+
 ### Fixed
 - The kill command suggested when the dashboard port is held now stops only the process listening on it, not a browser or tunnel connected to it, and the message no longer says to just run again.
 
