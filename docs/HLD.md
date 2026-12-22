@@ -120,7 +120,7 @@ Everything ACP owns lives in one directory, `~/.acp/` (or `$ACP_HOME`): `config.
 - Messages (`acp send`) reach only a ticket's owning orchestrator's worker, are one line of printable text (no control or bidi characters, at most 4 KB), travel to tmux on stdin and never in argv, and are delivered only after a hook reports the current attempt idle; a send that fails or times out is never retried, so a message is never typed twice.
 - Identity comes from process evidence (pid plus start time, pane birth, attempt ID), never from a claimed name; a reused terminal address is refused.
 - Roles are enforced: only an orchestrator launches, closes, reworks or sends messages, a managed worker cannot enroll as orchestrator, `acp role worker` does not demote an external (unmanaged) orchestrator (a native subagent shares its parent's session, ADR 0080), and acceptance is owner-only.
-- A managed worker cannot change ACP config, roles or the installation: `config set|init|edit`, `roles add|edit`, `setup` (except `--plan` and `--rollback --dry-run`), `update` (except `--check`) and installing completion refuse it. It is recognised by the process evidence behind roles, and also by `ACP_TICKET`; if the terminal inventory cannot be read, the command is refused. Reading stays allowed. Claude workers get `acp role`, `report`, `status`, `help` and `doctor` pre-approved, nothing else of `acp` (ADR 0076).
+- A managed worker cannot change ACP config, roles or the installation: `config set|init|edit`, `roles add|edit`, `setup` (except `--plan` and `--rollback --dry-run`), `update` (except `--check`), `dashboard --stop` and installing completion refuse it. It is recognised by the process evidence behind roles, and also by `ACP_TICKET`; if the terminal inventory cannot be read, the command is refused. Reading stays allowed. Claude workers get `acp role`, `report`, `status`, `help` and `doctor` pre-approved, nothing else of `acp` (ADR 0076, 0078).
 - Write scopes are compared as paths anchored at each ticket's working directory, so different repositories and worktrees do not block each other. An omitted `--paths` still blocks every writer. A relative scope of a ticket without an absolute working directory blocks every anchored scope (ADR 0076).
 - The ledger and its `-wal` and `-shm` files are mode 0600.
 - Configuration is strict (unknown keys, wrong types and duplicates fail) and the environment never becomes configuration; `ACP_TICKET`, `ACP_ROLE`, `ACP_ATTEMPT` and `ACP_BRIEF_FILE` are set for workers only.
@@ -569,7 +569,7 @@ Serve the local web dashboard (ADR 0057) until Ctrl-C. The URL is printed once t
   - `--ensure` (`bool`, default `false`): print the running dashboard's URL, or start one in the background first (ADR 0064). Combines with `--port`, `--open` and `--json`.
 - **Required arguments**: none.
 - **Exit codes**: `0` stopped by Ctrl-C or SIGTERM; `1` port in use, config or store error; `2` invalid flag or port outside 1 to 65535.
-- **Who may run it**: anyone; this version only reads.
+- **Who may run it**: anyone; this version only reads. `--stop` refuses a managed worker (ADR 0078).
 - **Example**:
   ```
   acp dashboard --open

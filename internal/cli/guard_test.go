@@ -14,6 +14,7 @@ import (
 	"acp/internal/constants"
 	"acp/internal/terminal"
 	"acp/internal/terminal/fake"
+	"acp/internal/types"
 )
 
 type brokenHost struct {
@@ -75,6 +76,7 @@ func writingCommands(t *testing.T) map[string][]string {
 		"update":         {"update"},
 		"update forced":  {"update", "--force"},
 		"completion rc":  {"completion", "zsh"},
+		"dashboard stop": {"dashboard", "--stop"},
 	}
 }
 
@@ -109,6 +111,26 @@ func TestManagedWorkerCannotWrite(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestManagedWorkerCannotStopARunningDashboard(t *testing.T) {
+	h := guardHarness(t)
+	managedWorker(t, h)
+	st := types.DashboardState{PID: 42, Port: 6912, URL: "http://127.0.0.1:6912/", Birth: "42:test"}
+	writeDashState(t, h.home, st)
+	stubDashboardBirth(t)
+	oldAlive, oldKill := dashboardPidAlive, dashboardKill
+	killed := false
+	dashboardPidAlive = func(int) bool { return !killed }
+	dashboardKill = func(int) error { killed = true; return nil }
+	t.Cleanup(func() { dashboardPidAlive, dashboardKill = oldAlive, oldKill })
+	code, out, errs := h.run("dashboard", "--stop")
+	if code != ExitError || !strings.Contains(errs, "not permitted") || killed {
+		t.Fatalf("code %d killed %v out %q err %q", code, killed, out, errs)
+	}
+	if _, err := os.Stat(filepath.Join(h.home, constants.DASHBOARD_STATE_FILE)); err != nil {
+		t.Fatalf("state file: %v", err)
 	}
 }
 
