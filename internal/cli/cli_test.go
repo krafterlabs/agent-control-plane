@@ -3,13 +3,15 @@ package cli
 import (
 	"bytes"
 	"context"
+	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
 	"acp/internal/config"
-	"acp/internal/tui"
+	"acp/internal/types"
 )
 
 func TestMain(m *testing.M) {
@@ -86,7 +88,6 @@ func TestScratchAndPlanSetupNeverMigrate(t *testing.T) {
 		{"config", []string{"init"}, true},
 		{"config", []string{"--force", "init"}, true},
 		{"roles", []string{"add", "x"}, true},
-		{"tui", nil, true},
 		{"hook", []string{"claude", "stop"}, false},
 		{"status", nil, false},
 		{"state", []string{"--json"}, false},
@@ -192,7 +193,7 @@ func TestColorOnlyOnTerminals(t *testing.T) {
 		t.Fatalf("plain state word %q", got)
 	}
 
-	on := tui.Theme{Dark: true}
+	on := types.Theme{Dark: true}
 	if stateWord(on, "failed", 5) == stateWord(on, "running", 5) || !strings.Contains(stateWord(on, "failed", 5), "\x1b[") {
 		t.Fatal("colored state words must differ by state")
 	}
@@ -206,7 +207,7 @@ func TestColorOnlyOnTerminals(t *testing.T) {
 func TestSeverityAgreesWithTheRouterAtTheCeiling(t *testing.T) {
 	p := config.Provider{QuotaCeilingPct: 80}
 	for used := 78; used <= 82; used++ {
-		if got := tui.Severity(used, p.QuotaCeilingPct) == "FAIL"; got != p.AtCeiling(used) {
+		if got := severity(used, p.QuotaCeilingPct) == "FAIL"; got != p.AtCeiling(used) {
 			t.Errorf("used %d: dashboard red=%v, router skips=%v", used, got, p.AtCeiling(used))
 		}
 	}
@@ -239,4 +240,29 @@ func TestVersionCommand(t *testing.T) {
 
 func stubSetupExecRunner(context.Context, []string) (int, string, string, error) {
 	return 0, "", "", nil
+}
+
+func TestParseKeepsDashedTextAsAnArgument(t *testing.T) {
+	cases := []struct {
+		name string
+		args []string
+		want []string
+		json bool
+	}{
+		{"list item", []string{"parser", "- rerun the tests"}, []string{"parser", "- rerun the tests"}, false},
+		{"flag after it", []string{"parser", "--no-verify is wrong", "--json"}, []string{"parser", "--no-verify is wrong"}, true},
+		{"text first", []string{"- a b"}, []string{"- a b"}, false},
+		{"equals in prose", []string{"parser", "-x y=1"}, []string{"parser", "-x y=1"}, false},
+	}
+	for _, c := range cases {
+		fs := newFlags("send", IO{Err: io.Discard})
+		asJSON := fs.Bool("json", false, "")
+		if err := parse(fs, IO{Out: io.Discard}, c.args); err != nil {
+			t.Errorf("%s: %v", c.name, err)
+			continue
+		}
+		if !reflect.DeepEqual(fs.Args(), c.want) || *asJSON != c.json {
+			t.Errorf("%s: args %q json %v", c.name, fs.Args(), *asJSON)
+		}
+	}
 }

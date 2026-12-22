@@ -68,8 +68,3 @@ func (t *Tx) TicketByAttempt(attempt string) (string, error) {
 	}
 	return id, err
 }
-
-func (t *Tx) DeleteSessionsByBirth(birth string) error {
-	_, err := t.q.ExecContext(t.ctx, `DELETE FROM sessions WHERE birth=?`, birth)
-	return err
-}

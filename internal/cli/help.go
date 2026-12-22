@@ -13,19 +13,18 @@ import (
 
 var errHelpShown = fmt.Errorf("help shown")
 
-var helpGroups = []string{"Start here", "Work on tickets", "Providers", "Session and tools", "Frozen"}
+var helpGroups = []string{"Start here", "Work on tickets", "Providers", "Session and tools"}
 
 var commandTable = []helpEntry{
 	{"doctor", "Start here", "", "Check ruleset, ledger, tmux, provider flags and PATH", "acp doctor [--json]", "acp doctor --json"},
 	{"setup", "Start here", " -g", "Install agents, skills and hooks for every host (--plan to preview, --rollback to undo)", "acp setup -g [--plan|--rollback] [--json]  |  acp setup --home DIR --plan|--apply|--rollback [--json]", "acp setup -g --plan"},
-	{"tui", "Frozen", "", "Open the terminal dashboard", "acp tui [--ascii]", "acp tui"},
 	{"dashboard", "Start here", "", "Serve the web dashboard on the local machine", "acp dashboard [--port N] [--open] [--json] [--ensure]", "acp dashboard --ensure --open"},
 	{"launch", "Work on tickets", "", "Submit a ticket or preview its routing; --wait blocks until it is reported", "acp launch [--preview | --wait [--timeout D]] ROLE[/KIND] [PRIORITY] (--brief FILE | --text TEXT) [flags]", "acp launch --wait --timeout 20m implementer --paths 'internal/cli/**' --text \"Add flag tests\""},
 	{"status", "Work on tickets", " [TICKET]", "Show one ticket or the queue", "acp status [TICKET] [--json]; TICKET is a ticket name", "acp status --json"},
 	{"watch", "Work on tickets", " [TICKET...]", "Poll state and activity until each watched ticket is finished or waiting on its owner", "acp watch [--json] [--interval 5s] [--stall 10m] [--timeout D | --follow] [TICKET...]", "acp watch --interval 5s --stall 10m"},
 	{"graph", "Work on tickets", "", "Show the ticket dependency graph", "acp graph [--mermaid | --dot | --json | --layers]", "acp graph --layers"},
 	{"report", "Work on tickets", " [TICKET]", "Report work done with verification evidence (TICKET defaults to $ACP_TICKET)", "acp report [--json] [TICKET] --evidence TEXT", "acp report parser --evidence \"go test ./... passed\""},
-	{"close", "Work on tickets", " [TICKET]", "Accept, fail or drop a ticket (orchestrator; TICKET defaults to $ACP_TICKET)", "acp close [--json] [TICKET] [--failed|--dropped --reason TEXT]", "acp close parser --failed --reason \"tests failed\""},
+	{"close", "Work on tickets", " [TICKET]", "Accept, fail or drop a ticket (orchestrator; TICKET defaults to $ACP_TICKET)", "acp close [--json] [TICKET] [--failed|--dropped --reason TEXT [--operator]]", "acp close parser --failed --reason \"tests failed\""},
 	{"rework", "Work on tickets", " [TICKET]", "Requeue a closed, failed or stale ticket (orchestrator; TICKET defaults to $ACP_TICKET)", "acp rework [--json] [TICKET]", "acp rework parser"},
 	{"send", "Work on tickets", " TICKET MESSAGE", "Send one line to a running worker at its next idle turn (orchestrator, ticket owner)", "acp send [--json] TICKET MESSAGE", "acp send parser use the v2 client, not v1"},
 	{"stop", "Work on tickets", " (--all|TICKET...)", "Force-stop queued or live tickets you own: kills the worker and drops the ticket (orchestrator)", "acp stop [--json] --reason TEXT (TICKET... | --all)", "acp stop --reason \"superseded\" parser"},

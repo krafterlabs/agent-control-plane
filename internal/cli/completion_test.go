@@ -23,7 +23,7 @@ func TestCompletionAndExtraPositionalRejection(t *testing.T) {
 		{"tick", "extra"},
 		{"doctor", "extra"},
 		{"state", "extra"},
-		{"tui", "extra"},
+		{"version", "extra"},
 		{"setup", "extra"},
 		{"quota", "record", "custom", "10"},
 	} {

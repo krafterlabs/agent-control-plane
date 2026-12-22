@@ -1,5 +1,5 @@
 GO ?= go
-TEST_PKGS = $(shell $(GO) list ./... $(if $(ACP_TUI_TESTS),,| grep -v '/internal/tui$$'))
+TEST_PKGS = $(shell $(GO) list ./...)
 BIN := bin/acp
 
 .PHONY: build web-test test test-pkgs fmt vet setup rollback generate check-generated bench bench-baseline bench-compare dist test-scripts lint ci hooks cover verify ship web web-check
@@ -24,11 +24,11 @@ test: web fmt vet check-generated
 test-pkgs:
 	@echo $(TEST_PKGS)
 
-GENERATED := internal/app/wire_gen.go internal/tui/mock_source_test.go internal/terminal/terminalmock/host.go
+GENERATED := internal/app/wire_gen.go internal/terminal/terminalmock/host.go
 
 generate:
 	$(GO) tool wire gen ./internal/app
-	$(GO) generate ./internal/tui ./internal/terminal
+	$(GO) generate ./internal/terminal
 
 check-generated:
 	@set -e; tmp="$$(mktemp -d)"; trap 'rm -rf "$$tmp"' EXIT; \

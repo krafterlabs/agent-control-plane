@@ -1,6 +1,6 @@
 ---
 name: acp-perf
-description: Measures and compares ACP performance with Go benchmarks, benchstat and pprof against the benchmark baseline. Use when asked about speed, latency, regressions, profiling, or before and after a change that may affect rendering, the scheduler or the store.
+description: Measures and compares ACP performance with Go benchmarks, benchstat and pprof against the benchmark baseline. Use when asked about speed, latency, regressions, profiling, or before and after a change that may affect the scheduler or the store.
 allowed-tools: Bash(make bench*), Bash(go test *), Bash(go tool pprof *), Bash(go tool benchstat *), Bash(benchstat *)
 ---
 
@@ -22,9 +22,8 @@ Budgets are the stored baseline (`make bench-baseline`); this skill is the proce
 - Save a baseline from the current commit: `make bench-baseline` (writes `bin/bench/baseline.txt`).
 - Compare: `make bench-compare` (benchstat of `bin/bench/baseline.txt` vs `bin/bench/new.txt`).
 - One benchmark with a profile:
-  `go test -run '^$' -bench BenchmarkRender -benchmem -count=6 -cpuprofile cpu.out -memprofile mem.out ./internal/tui`
+  `go test -run '^$' -bench BenchmarkTickAdmitting -benchmem -count=6 -cpuprofile cpu.out -memprofile mem.out ./internal/scheduler`
   then `go tool pprof -top -cum cpu.out` (or `-http=:0` for the graph).
-- Latency percentiles (p50/p95) are asserted by tests such as `TestLatencyPercentiles` in `internal/tui`; they run in `make test`.
 
 ## Workflow for a change
 
@@ -42,6 +41,6 @@ Budgets are the stored baseline (`make bench-baseline`); this skill is the proce
 
 - Optimize without a profile. Compare runs from different machines or loads. Cache results to make a benchmark look faster. Benchmark with the fake terminal and claim tmux latency; label what was measured.
 
-Not covered by `go test -bench`: real tmux launch latency and dashboard feel in a real terminal. Measure those with the PTY tests (`cmd/acp`) and note the method used.
+Not covered by `go test -bench`: real tmux launch latency and dashboard feel in a browser. Measure those by hand and note the method used.
 
 Test procedure: `acp-test`. Full reference for pprof flags: `reference.md`.

@@ -170,18 +170,3 @@ func storeQuota(ctx context.Context, st *store.Store, provider string, got []typ
 		return nil
 	})
 }
-
-func (q *quotaTimer) start(refresh func()) {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	if q.running || time.Since(q.at) < constants.QUOTA_DASHBOARD_EVERY {
-		return
-	}
-	q.running, q.at = true, time.Now()
-	go func() {
-		refresh()
-		q.mu.Lock()
-		q.running = false
-		q.mu.Unlock()
-	}()
-}

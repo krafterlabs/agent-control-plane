@@ -225,11 +225,6 @@ func importProblem(dir, p string) string {
 		return ""
 	case "configs":
 		return "configs imports nothing from this module"
-	case "internal/tui":
-		if !foundation(target) {
-			return "tui imports foundation packages only"
-		}
-		return ""
 	case "internal/dashserver":
 		if !foundation(target) {
 			return "dashserver imports foundation packages only"
@@ -251,8 +246,8 @@ func importProblem(dir, p string) string {
 		return "concrete terminal adapters are imported only by internal/app and tests"
 	}
 	frontEnd := dir == "internal/cli" || dir == "internal/app" || strings.HasPrefix(dir, "cmd/") || dir == "internal/archtest"
-	if !frontEnd && (target == "internal/cli" || target == "internal/tui" || target == "internal/app" || target == "internal/dashserver" || target == "web") {
-		return "backend packages never import cli, tui or app"
+	if !frontEnd && (target == "internal/cli" || target == "internal/app" || target == "internal/dashserver" || target == "web") {
+		return "backend packages never import cli or app"
 	}
 	return ""
 }
@@ -287,8 +282,6 @@ func TestImportProblemRules(t *testing.T) {
 		{"internal/constants", "acp/internal/utils", true},
 		{"internal/utils", "acp/internal/constants", false},
 		{"internal/utils", "acp/internal/task", true},
-		{"internal/tui", "acp/internal/constants", false},
-		{"internal/tui", "acp/internal/store", true},
 		{"internal/dashserver", "acp/internal/constants", false},
 		{"internal/dashserver", "acp/internal/store", true},
 		{"web", "embed", false},

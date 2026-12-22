@@ -365,6 +365,7 @@ func cmdClose(ctx context.Context, args []string, io IO) (int, error) {
 	dropped := fs.Bool("dropped", false, "close as dropped")
 	reason := fs.String("reason", "", "required for failed/dropped")
 	asJSON := fs.Bool("json", false, "JSON output")
+	operator := fs.Bool("operator", false, "fail or drop a ticket you do not own, from your own terminal")
 	if err := parse(fs, io, args); err != nil {
 		return ExitUsage, err
 	}
@@ -381,21 +382,35 @@ func cmdClose(ctx context.Context, args []string, io IO) (int, error) {
 	case *dropped:
 		d = task.DroppedD
 	}
+	if *operator {
+		if d == task.Accepted {
+			return ExitUsage, usageError{"--operator needs --failed or --dropped: only the owner accepts work"}
+		}
+		if err := refuseNonOperator(ctx, io); err != nil {
+			return ExitError, err
+		}
+	}
 	a, err := app.Open(ctx, io.Getenv, app.Options{})
 	if err != nil {
 		return ExitError, err
 	}
 	defer a.Close()
-	who, err := orchestrator(ctx, a, io)
-	if err != nil {
-		return ExitError, err
+	var who string
+	if !*operator {
+		if who, err = orchestrator(ctx, a, io); err != nil {
+			return ExitError, err
+		}
 	}
 	tk, err := resolveTicket(ctx, a, id)
 	if err != nil {
 		return ExitError, err
 	}
 	id = tk.ID
-	if err := a.Sched.Close(ctx, id, who, d, *reason); err != nil {
+	closeTicket := func() error { return a.Sched.Close(ctx, id, who, d, *reason) }
+	if *operator {
+		closeTicket = func() error { return a.Sched.OperatorClose(ctx, id, tk.Attempt, d, *reason) }
+	}
+	if err := closeTicket(); err != nil {
 		return ExitError, err
 	}
 

@@ -4,12 +4,9 @@ import (
 	"context"
 	"flag"
 	"io"
-	"sync"
 	"time"
 
-	"acp/internal/app"
 	"acp/internal/session"
-	"acp/internal/types"
 )
 
 type IO struct {
@@ -30,26 +27,6 @@ type check struct {
 }
 
 type scoreFlags []string
-
-type dashSource struct {
-	a      *app.App
-	usage  *usageCache
-	getenv func(string) string
-	scan   session.Scanner
-	quota  *quotaTimer
-}
-
-type quotaTimer struct {
-	mu      sync.Mutex
-	at      time.Time
-	running bool
-}
-
-type usageCache struct {
-	mu   sync.Mutex
-	at   time.Time
-	read []types.UsageReading
-}
 
 type helpEntry struct {
 	Name    string

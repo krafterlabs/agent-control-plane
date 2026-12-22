@@ -8,7 +8,17 @@ import (
 	"acp/internal/session"
 )
 
-var guardHost = app.ProvideHost
+var (
+	guardHost        = app.ProvideHost
+	operatorTerminal = isInputTerminal
+)
+
+func refuseNonOperator(ctx context.Context, io IO) error {
+	if !operatorTerminal(io.In) {
+		return session.ERR_OPERATOR_TERMINAL
+	}
+	return refuseManagedWorker(ctx, io)
+}
 
 func refuseManagedWorker(ctx context.Context, io IO) error {
 	if io.Getenv(constants.ENV_ACP_TICKET) != "" {

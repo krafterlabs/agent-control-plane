@@ -20,16 +20,14 @@ Design reference (interactive, sample data only): https://claude.ai/artifact/N8k
 
 - [ ] Move the remaining `web/src/styles/app.css` styles to Tailwind utilities (ADR-4), one view per change: shell, header, strip tiles and meters, inbox rows, table, run map, menu, dialog and palette frames.
 - [ ] In a real browser, check comfortable density on every view and that Refresh on Usage updates the percentage and its "recorded" time.
-- [ ] Run map: some dependency lines pass behind cards.
 - [ ] **Console follow-ups** (need ACP backend work, so the console leaves them out): cost, context use, model, working directory and last message per step (T8); Pause, Resume, Undo and the Paused state, which need new commands and an actions endpoint (T9).
-- [ ] **Console polish left from review**: `acp send` and `acp close` argument parsing for text that starts with `-`; after a rework the event-based start fallback keeps the first "running" time (only for an older `acp`).
+- [ ] **Console polish left from review**: after a rework the event-based start fallback keeps the first "running" time (only for an older `acp`).
 - [ ] **Delegation setup**: independent reviews by Grok, Gemini and Cursor need the folder trusted in Grok (done for one run), `agy` signed in and `cursor-agent` logged in; Claude workers wait while the weekly quota is above its 90% ceiling.
 - [ ] **Queue control** (T1, T5): `held` and queue pause in the store and scheduler, `acp pause|resume|queue`, priorities. Pause holds queued work only, never freezes a running process.
 - [ ] **`acp tail TICKET`** (T6): last lines of a worker's terminal, cleaned by `safe()`, 200 at most.
 - [ ] **`acp config keys --json`** (T3) and the config editor in the page (T10).
 - [ ] **`acp state --json` adds `held`, `queue_paused`, `tokens`, `cost`** (T8), after the session join under "Cost per agent".
 - [ ] **Actions in the page** (T9): `POST /api/do` with a fixed command table, an explicit "act as orchestrator" switch, a confirm step naming the ticket for force stop.
-- [ ] **Retire the TUI** (T11): parity checklist, deprecation line, then removal of `internal/tui` in a release the owner dates.
 
 Out of scope for version 1: freezing a running process (it would keep its scope lease and quota slot), remote or multi-user access, any authentication (ADR-4).
 
@@ -39,7 +37,7 @@ Out of scope for version 1: freezing a running process (it would keep its scope 
 - [ ] **Habit:** open pull requests as drafts (the `ci` job skips drafts), push once, then mark ready; many pushes were a large share of the minutes.
 - [ ] Parallel e2e tests: with `t.Parallel`, `TestFullFlowWithGenericProvider` failed two of three passes. Find out whether load explains it or reconcile can block a live worker, then parallelize (10 s instead of 31 s).
 - [ ] Registry-driven CLI dispatch (ADR-1) would let `help --json`, dispatch and completion share one table; owner decision on the e2e tests is pending.
-- [~] Rules rollout ([ADR-1](ADR.md#adr-1-product-and-code)): `buildinfo`, `graph`, `update`, `usage` are migrated. Remaining: `task`, `config`, `store`, `scheduler`, `session`, `terminal`, `provider`, `proc`, `monitor`, `install`, `tui`, `cli`, `app`; one package per pull request, in dependency order.
+- [~] Rules rollout ([ADR-1](ADR.md#adr-1-product-and-code)): `buildinfo`, `graph`, `update`, `usage` are migrated. Remaining: `task`, `config`, `store`, `scheduler`, `session`, `terminal`, `provider`, `proc`, `monitor`, `install`, `cli`, `app`; one package per pull request, in dependency order.
 - [ ] CLI registry and test strategy ([ADR-1](ADR.md#adr-1-product-and-code)): the help table exists; the registry that also drives dispatch, role and app mode, and completion does not. Owner decision pending on replacing e2e and PTY tests.
 
 ## Needs a tool, an account or a machine
@@ -57,7 +55,6 @@ Out of scope for version 1: freezing a running process (it would keep its scope 
 - [ ] Unattended agy through `acp launch` failed five times: ReadFile was denied despite rules (it needed `printenv` for `ACP_BRIEF_FILE`), a failed launch still shows Running, and the generic adapter has no per-provider environment. Needs a verified adapter.
 - [ ] **Antigravity (`agy`) host:** `agy agents` reads `~/.gemini/agents` and `~/.gemini/antigravity-cli/agents`, so the Gemini host already covers agents. Unverified: its skills folder, hooks schema (it loads `hooks.json` under `~/.gemini/`), subagent events and launch flags.
 - [ ] Darwin binaries are cross-compiled and format-checked only; CI never runs them natively. A native macOS test run is the owner's step.
-- [ ] Nobody has used the dashboard in a real macOS terminal. The macOS amd64 binary is cross-compiled and format-checked only.
 - [ ] Install from the published release on a clean machine (needs the repo readable without login).
 - [ ] Gemini, Cursor and Codex: agent, skill and hook file formats follow vendor docs (see docs/HLD.md, hosts and roles) and are tested for validity and rollback only; none of those CLIs is installed here. Gemini launch flags (`--approval-mode`, `--prompt-interactive`) are provisional too.
 - [ ] Gemini has no documented subagent hook, so ACP records no native subagent events for it. Codex agent files cannot enforce read-only; Cursor's hook timeout unit and `cursor-agent` hook parity are unconfirmed.
@@ -68,7 +65,7 @@ Out of scope for version 1: freezing a running process (it would keep its scope 
 ## Cost and limits
 
 - [ ] Join a ticket to its vendor session ID. Open question: Claude's `sessionId` is in hook payloads, Grok's is in `~/.grok/sessions/<folder>/prompt_history.jsonl`; neither is stored on the ACP session row today. An explorer run on this failed (three times) on shell-policy refusals, so the code still needs reading by hand.
-- [ ] `COST` column on the Agents screen, `acp status` and `acp state --json` (`tokens`, `cost`, `source`); `--` when unknown.
+- [ ] Cost per step in the web console, `acp status` and `acp state --json` (`tokens`, `cost`, `source`); `--` when unknown.
 - [ ] Find a usage source for Cursor (no usage command, no local data found).
 - [ ] Check the Codex rollout `token_count` fields for cost.
 - [ ] Cursor: no usage command in `cursor-agent`, and it is not logged in here (`cursor-agent login` is the owner's step), so there is no reading.
@@ -76,7 +73,6 @@ Out of scope for version 1: freezing a running process (it would keep its scope 
 - [ ] Estimate for providers with no reading (ledger counts over 7 days against an operator `weekly_budget`), labelled as an estimate. Waiting on the owner's answer: may an estimate hold work, or only warn?
 - [ ] Show the source (`tool` or `estimate`) and reset time in `acp quota --json` and `acp state --json`.
 - [ ] Verify the Codex quota reader against a real Codex session (fixtures only so far).
-- [ ] A running agent's folder is read from `/proc`, so on macOS its row shows the process id instead of the folder name.
 - [ ] Gemini CLI and Antigravity have no hooks ACP can use, so their sub-agents and busy/idle state are not tracked.
 
 ## Not planned

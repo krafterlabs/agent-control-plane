@@ -53,5 +53,3 @@ func pids() ([]int, error) {
 	}
 	return out, nil
 }
-
-func cwd(int) string { return "" }

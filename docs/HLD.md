@@ -1,19 +1,19 @@
 # High-level design
 
-ACP is one Go binary, `acp`. It routes scoped tasks to providers, records ownership and write scopes in a SQLite ledger, runs workers in tmux, and shows a Bubble Tea dashboard. Decisions behind this design are in [ADR.md](ADR.md); what is open is in [TODO.md](TODO.md).
+ACP is one Go binary, `acp`. It routes scoped tasks to providers, records ownership and write scopes in a SQLite ledger, runs workers in tmux, and serves a web dashboard. Decisions behind this design are in [ADR.md](ADR.md); what is open is in [TODO.md](TODO.md).
 
 ## Layers
 
 | Layer | Packages | Job |
 |---|---|---|
 | Entry | `cmd/acp` | `main` only; passes arguments and environment to `cli` |
-| Front ends | `internal/cli`, `internal/tui` | Turn input into backend calls and backend data into text or a screen. `cli` is the only package that prints; `tui` never does I/O |
+| Front ends | `internal/cli`, `internal/dashserver`, `web/` | Turn input into backend calls and backend data into text or a screen. `cli` is the only package that prints |
 | Composition | `internal/app` | Builds the backend with google/wire and is the only place that picks concrete adapters (tmux or fake terminal, store or none) |
 | Backend | `task`, `config`, `store`, `scheduler`, `session`, `terminal`, `provider`, `monitor`, `install`, `buildinfo`, `graph`, `update`, `usage` | Decide, record, launch, observe. No printing, no keys, no screens |
 | Foundation | `internal/constants`, `internal/types`, `internal/utils` (one file per domain) and `configs/` (the embedded default config) | Names, plain data and shared helpers; `types` imports the standard library only, `constants` imports `types`, `utils` imports both (ADR-1) |
-| Test data | `testdata/` at the root | Every fixture, golden and capture, at the path of the package that uses it (`testdata/internal/tui/`); no `testdata` folder anywhere else (ADR-1) |
+| Test data | `testdata/` at the root | Every fixture, golden and capture, at the path of the package that uses it (`testdata/internal/cli/`); no `testdata` folder anywhere else (ADR-1) |
 
-Import directions: the entry imports front ends and `app`; front ends import the backend; backend packages never import `cli`, `tui` or `app`; `tui` reads through `Source` and mutates through `Actions`, which `cli` implements; concrete adapters (`terminal/tmux`, `terminal/fake`) are imported only by `app` and tests. `internal/archtest` checks the conventions (`TestImportDirections` checks these directions; ADR-1).
+Import directions: the entry imports front ends and `app`; front ends import the backend; backend packages never import `cli` or `app`; concrete adapters (`terminal/tmux`, `terminal/fake`) are imported only by `app` and tests. `internal/archtest` checks the conventions (`TestImportDirections` checks these directions; ADR-1).
 
 ## Components
 
@@ -21,7 +21,6 @@ Import directions: the entry imports front ends and `app`; front ends import the
 flowchart TD
     main["cmd/acp"] --> cli
     cli["internal/cli<br/>commands, output"] --> app
-    cli --> tui["internal/tui<br/>dashboard"]
     app["internal/app<br/>wire composition"] --> scheduler
     app --> session
     app --> install
@@ -37,7 +36,6 @@ flowchart TD
     terminal --> fake["fake"]
     monitor["monitor<br/>subagent summaries"] --> store
     install["install<br/>manifest, generations"] --> host[("host files<br/>agents, skills, hooks")]
-    tui -. "Source / Actions" .-> cli
     cli --> graph["graph<br/>layers, renderers"]
     cli --> usage["usage<br/>transcript tokens"]
     cli --> buildinfo["buildinfo<br/>version facts"]
@@ -45,8 +43,7 @@ flowchart TD
 ```
 
 - **cmd/acp** is the entry point. It holds nothing but `main`, so the whole program is testable from `cli`.
-- **cli** parses commands, enrolls the caller, enforces roles, calls the backend and prints. It supplies the `Source` and `Actions` the dashboard uses.
-- **tui** is the Bubble Tea v2 dashboard: four screens (Agents, Graph, Setup, Config). Agents is a filterable tree of agent sessions, the tickets they own and their sub-agents, built by a pure function (`tree.go`) from the snapshot; details (status, output, deps, log) open on demand. `cli` collects the snapshot: it links each session to its ticket, asks `session.Liveness` whether it is live, adds agent processes found by `session.Manager.Agents` and reads per-app install state from `install`. Role changes go through `Actions.SetRole` to `session.Manager.Assign` (ADR-4). `View` does no I/O and all text from tickets and sessions is cleaned before display.
+- **cli** parses commands, enrolls the caller, enforces roles, calls the backend and prints.
 - **app** is the composition root. It wires providers into the backend and decides the runtime choices, so everything else depends on small contracts.
 - **task** holds pure rules for tickets, states, briefs, dependencies and write-scope leases. It has no I/O, so it is the cheapest to test and the safest to change.
 - **config** loads `config.yml` over the embedded defaults with Viper, validates it strictly and computes routes. A schema change changes its `Generation()`.
@@ -108,14 +105,13 @@ If the spawn outcome is unknown the ticket is Uncertain and keeps its reservatio
 | `monitor` | Derived summaries of native subagents, the advisor and ticket activity; reads the ledger |
 | `install` | Manifest, generation backups, journal and lock under `<state>/acp/install/go/`; the files it manages in each host home |
 | `cli` | Briefs written to `<state>/briefs/` through the scheduler; nothing else durable |
-| `tui` | View state only (selection, tab, last good snapshot) |
 
 Everything ACP owns lives in one directory, `~/.acp/` (or `$ACP_HOME`): `config.yml`, custom roles in `roles/`, the ledger `acp.db` (with `-wal` and `-shm`), `briefs/`, setup state in `install/go/` and the update check cache. `XDG_*` variables do not move it. The `acp` binary and the files setup writes into other tools' folders (`~/.claude`, `~/.gemini`, `~/.cursor`, `~/.codex`, `~/.agents`) stay where they are. When `~/.acp` does not exist but the old `~/.config/acp` or `~/.local/state/acp` (or the same under an absolute `XDG_CONFIG_HOME` or `XDG_STATE_HOME`) does, the first `acp` command that changes data (never `hook` or a read-only command) copies them into `~/.acp` ([ADR-1](ADR.md#adr-1-product-and-code)).
 
 ## Security boundaries
 
 - Brief text never goes in argv or the environment; it travels in a private file (0600, directory 0700) named by `ACP_BRIEF_FILE`, and argv carries a fixed pointer after `--`.
-- Text from tickets, reports and terminals is untrusted: escape sequences and control characters are stripped on ingestion in `tui` and `cli`. Pane text read for an activity hint (the visible screen plus 40 lines of scrollback, only for adapters that have a hint) is cleaned and capped at 8 KB, reduced to one state word, and never stored, shown or logged.
+- Text from tickets, reports and terminals is untrusted: escape sequences and control characters are stripped on ingestion in `cli`. Pane text read for an activity hint (the visible screen plus 40 lines of scrollback, only for adapters that have a hint) is cleaned and capped at 8 KB, reduced to one state word, and never stored, shown or logged.
 - Activity is observation only: a reading never moves a ticket or kills a pane, and a turn hook is attributed by process evidence and attempt, never by `ACP_TICKET`.
 - Messages (`acp send`) reach only a ticket's owning orchestrator's worker, are one line of printable text (no control or bidi characters, at most 4 KB), travel to tmux on stdin and never in argv, and are delivered only after a hook reports the current attempt idle; a send that fails or times out is never retried, so a message is never typed twice.
 - Identity comes from process evidence (pid plus start time, pane birth, attempt ID), never from a claimed name; a reused terminal address is refused.
@@ -133,7 +129,7 @@ Everything ACP owns lives in one directory, `~/.acp/` (or `$ACP_HOME`): `config.
 |---|---|
 | `buildinfo` | One answer to "what is installed": version facts, host CLI versions, install stamp |
 | config commands | `acp config path/show/validate/edit/init/set` and `acp roles`, strict validation and atomic 0600 writes |
-| `usage` | Read-only, opt-in usage collector for Claude (and Gemini, unverified); cached for a minute, shown in the Config view, not fed to quota severity (ADR-2) |
+| `usage` | Read-only, opt-in usage collector for Claude (and Gemini, unverified); cached for a minute, reported as `usage` in `acp state --json`, not fed to quota severity (ADR-2) |
 | `graph` | One pure model and renderers (text, Mermaid, DOT, JSON) for `acp graph` and the dashboard Graph view (ADR-1) |
 | `update` | `acp update`: release check, SHA-256 verified download, atomic replace (ADR-3); then the new binary runs `acp setup -g` when the home was installed by it |
 
@@ -183,10 +179,9 @@ Built-in roles are orchestrator, implementer, writer, reviewer, explorer, resear
 | `ACP_TMUX_SOCKET` | tmux socket name for isolated runs |
 | `ACP_INSTALL_HOME` | With `acp setup -g`, install into this scratch directory instead of the real home (used by tests and `make setup DRY_RUN=1`) |
 | (config) `keep_awake` | `ask`, `yes` or `no`: with `yes` each worker runs under `caffeinate -i` (macOS) or `systemd-inhibit` (Linux) so the computer does not idle-sleep while it works. On Linux ACP blocks only what polkit allows the worker's own session, probed in its pane: sleep and idle, idle only, or nothing (ADR-2) |
-| `ACP_TUI_TESTS` | Set to `1` to run the frozen TUI tests (`internal/tui` in `make test`, the PTY dashboard tests in `cmd/acp`; ADR-4) |
 | `ACP_TICKET`, `ACP_ROLE`, `ACP_ATTEMPT`, `ACP_BRIEF_FILE` | Set for workers by the scheduler; never read as configuration |
 | `ACP_AGENT_SCAN` | Dashboard: `off` stops it listing agent processes that run without an ACP role |
-| `ACP_THEME`, `ACP_ASCII` | Dashboard: `light` or `dark` theme; `1` for ASCII borders and glyphs |
+| `ACP_THEME` | CLI colors: `light` or `dark` theme |
 | `ACP_UPDATE_LATEST_URL`, `ACP_UPDATE_BASE_URL`, `ACP_UPDATE_BIN` | `acp update` mirrors and test targets; https only (http to localhost), redirects may not leave https |
 
 A relative `ACP_HOME` is made absolute. `XDG_CONFIG_HOME` and `XDG_STATE_HOME` are read only to find a pre-`~/.acp` install, and only when absolute.
@@ -205,31 +200,9 @@ The default `review` profile (used by the reviewer role, and by explorer in the 
 
 Example: [configs/example.yml](../configs/example.yml). Changing the schema changes the config generation, so regenerate the route goldens only after checking the diff is just that line.
 
-## Dashboard
-
-```
-┌─ [1] Agents (1) ─────────────────┐┌─ Tcf85bf825a Update docs ────────────────────────────────────┐
-│  orchestrator  ext-153416… live  ││ [Status] Output Deps Log                                     │
-│>   └─ WAIT  Update docs          ││ State    WAIT reported                                       │
-│                                  ││ Role     implementer · custom/gen                            │
-│                                  ││ Owner    ext-153416-11118084                                 │
-│                                  ││ Scope    x/**                                                │
-├─ [2] Queue (1) ──────────────────┤│ Attempt  att-c294f0386d · generation 1                       │
-│  WAIT  Package build             ││                                                              │
-├─ [3] Health ─────────────────────┤│                                                              │
-│ tmux · 0s ago   2 WAIT           ││                                                              │
- Tab pane  ↑↓ select  x drop  f fail  [ ] tab  r refresh  ? help  q quit        acp v0.3.0 · tmux · 0s ago
-```
-
-The Agents pane is a tree. Every enrolled session shows with its role and the word `live` or `ended` (`unknown` when it is a managed session and the terminal inventory cannot be read), and the tickets it owns nest under it. A worker's own session is part of its ticket's row, so tickets the worker owns nest under that ticket. Finished tickets (closed, failed, dropped) and ended sessions with nothing to show under them are hidden until `a` is pressed or a filter is typed; live branches sort first, and a ticket whose owner has no session row is at top level. Queued and stale tickets are in the Queue pane, and appear in the tree only as the parent of a shown ticket. Session rows cannot be selected.
-
-Agents rows at least 44 columns wide show the worker's activity after the state word (`busy`, `idle`, `input`, `unknown`, with `~` for a pane-text guess); the Status tab shows it with its source.
-
-Keys: `Tab` and `Shift+Tab` pane, `1` `2` `3` jump to a pane, `↑↓` or `k` `j` select, `Enter` open the detail, `[` `]` tab, `/` filter (on the Graph screen: jump to any agent), `g` dependency graph (`[` `]` switch orchestrator), `c` config view, `Esc` back, `x` drop, `f` fail, `r` refresh, `?` help and color legend, `q` quit. `View` reads no clock and does no I/O: the age shown comes from the last tick. The state word always shows, so color is never the only signal; `NO_COLOR` removes all color.
-
 ## Web dashboard (ADR-4)
 
-Status: the read-only version is built (`acp dashboard`: Agents, Queue, Events, Graph, Progress and a Config summary); actions, queue control, `tail` and the settings editor are planned. The TUI above is frozen (bug fixes only) until the web dashboard reaches parity, then deprecated.
+Status: the read-only version is built (`acp dashboard`: Agents, Queue, Events, Graph, Progress and a Config summary); actions, queue control, `tail` and the settings editor are planned.
 
 **Principle.** The dashboard has no logic and no data of its own. Everything it shows is the stdout of an `acp ... --json` command, and everything it does is an `acp` command. If a screen needs a fact the CLI cannot print, the CLI gets it first (with tests), so scripts, the band and the dashboard share one implementation.
 
@@ -335,7 +308,6 @@ Flags may appear before or after positional arguments on commands that use the f
 | `acp stop` | | Force-stop queued or live tickets you own: kills the worker and drops the ticket | Orchestrator (ticket owner) |
 | `acp watch` | | Monitor tickets and print an event per change | Anyone |
 | `acp quota` | `acp quota status` | Display current non-expired provider quota readings | Anyone (operator, orchestrator, worker) |
-| `acp tui` | | Open the terminal dashboard (frozen) | Operator (interactive terminal) |
 | `acp dashboard` | | Serve the local web dashboard | Anyone (read-only in this version) |
 | `acp doctor` | | Check config, ledger, terminal host, providers, roles, tmux, and PATH | Anyone (operator, orchestrator, worker) |
 | `acp tick` | | Run one scheduler pass (reconcile terminals, admit queued tickets, deliver pending messages; `--json`) | Anyone (operator, orchestrator, worker) |
@@ -429,15 +401,16 @@ Record work completion and verification evidence for a ticket owned by the calli
 
 Accept, fail, or drop a ticket as its owning orchestrator and run one scheduler pass.
 
-- **Usage**: `acp close [--failed|--dropped --reason TEXT] [TICKET]`
+- **Usage**: `acp close [--failed|--dropped --reason TEXT [--operator]] [TICKET]`
 - **Flags**:
   - `--failed` (`bool`, default `false`): close the ticket as `failed` (mutually exclusive with `--dropped`).
   - `--dropped` (`bool`, default `false`): close the ticket as `dropped` (mutually exclusive with `--failed`).
   - `--reason` (`string`, default `""`): reason text (required non-whitespace when `--failed` or `--dropped` is set).
   - `--json` (`bool`, default `false`): print `{"ticket":ID,"action":"close","state":STATE}` (next release).
+  - `--operator` (`bool`, default `false`): fail or drop a ticket you do not own, for one whose orchestrator is gone. Needs `--failed` or `--dropped` and an interactive terminal; a managed worker is refused; it never accepts work.
 - **Required arguments**: `TICKET` is required as a positional argument unless `$ACP_TICKET` is set and no positional argument is passed.
 - **Exit codes**: `0` closed and ticked; `1` caller not `orchestrator`, caller does not own the ticket, missing reason for `--failed`/`--dropped`, invalid state transition, or store/kill/tick error; `2` missing `TICKET`, >1 positional arg, `--failed` and `--dropped` both set, or invalid flag.
-- **Who may run it**: enrolled `orchestrator` that owns the ticket.
+- **Who may run it**: enrolled `orchestrator` that owns the ticket; with `--operator`, the operator.
 - **Example**:
   ```
   acp close parser --failed --reason "unit tests failed on race check"
@@ -577,21 +550,6 @@ Serve the local web dashboard (ADR-4) until Ctrl-C. The URL is printed once the 
   acp dashboard --open
   ```
 
-### `acp tui`
-
-Open the interactive Bubble Tea dashboard for inspecting agents, queue, health, ticket output/logs, and operator closes.
-
-- **Usage**: `acp tui [--ascii]`
-- **Flags**:
-  - `--ascii` (`bool`, default `false`): render borders and glyphs in ASCII instead of Unicode.
-- **Required arguments**: none.
-- **Exit codes**: `0` exited cleanly; `1` stdin is not an interactive terminal, store/config error, or TUI error; `2` invalid flag.
-- **Who may run it**: operator (requires an interactive terminal on stdin).
-- **Example**:
-  ```
-  acp tui --ascii
-  ```
-
 ### `acp doctor`
 
 Check ruleset validity, SQLite ledger status, terminal host reachability, enabled provider CLI flag canaries, custom role files, `tmux` (>= 3.2), `acp` on `PATH`, and `rtk`.
@@ -702,7 +660,7 @@ Ingest a host subagent or advisor hook JSON payload from stdin, or a managed wor
 
 Print the grouped top-level summary, or the help block of one command. `acp help --json` prints every command (name, group, description, usage, example, aliases, and each flag's name, `bool` or `value` type, default and usage) and the exit codes as JSON. The flags come from the same probe completion uses.
 
-The commands an agent calls take `--json`. Under `config` only `show` does, and under `roles` only `list`; `completion` (a script for people) and the frozen `tui` do not. A failed command with `--json` also prints one JSON object (`error`, `exit_code`, `command`, `kind`) on stderr.
+The commands an agent calls take `--json`. Under `config` only `show` does, and under `roles` only `list`; `completion` (a script for people) does not. A failed command with `--json` also prints one JSON object (`error`, `exit_code`, `command`, `kind`) on stderr.
 
 - **Usage**: `acp help [COMMAND]` or `acp help --json`
 - **Flags**: `--json`.
