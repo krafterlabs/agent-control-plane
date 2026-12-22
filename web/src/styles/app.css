@@ -206,6 +206,7 @@ svg.i { width: 1rem; height: 1rem; flex: none; fill: none; stroke: currentColor;
 .canvas .world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .canvas svg.edges { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 .edge { fill: none; stroke: var(--color-text-muted); stroke-width: 1.5; opacity: .4; }
+.arrowhead { fill: var(--color-text-muted); }
 .edge[data-dashed="true"] { stroke-dasharray: 5 4; }
 .edge[data-trace="on"] { stroke: var(--color-accent-base); opacity: 1; stroke-width: 2; }
 .edge[data-trace="off"] { opacity: .1; }
