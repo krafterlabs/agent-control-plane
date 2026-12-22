@@ -138,22 +138,27 @@ func dashRestartAfterSetup(bin string, replaced, asJSON bool, io IO) {
 
 func dashRunning(statePath string) (types.DashboardState, bool, error) {
 	st, ok, err := dashLoadState(statePath)
-	if err != nil || !ok || !dashOwns(st) {
+	if err != nil || !ok || !dashboardPidAlive(st.PID) {
 		return st, false, err
+	}
+	birth, err := dashboardBirth(st.PID)
+	if st.Birth == "" || err != nil {
+		if dashboardHTTPProbe(st.Port) {
+			return st, false, fmt.Errorf(constants.DASHBOARD_ERR_PORT_HELD_FMT, st.Port, st.Port)
+		}
+		return st, false, nil
+	}
+	if birth != st.Birth {
+		return st, false, nil
+	}
+	if st.Build != dashCurrentBuild() {
+		return st, true, nil
 	}
 	answered, err := dashPoll(constants.DASHBOARD_ENSURE_POLL_TIMEOUT, func() (bool, error) { return dashboardHTTPProbe(st.Port), nil })
 	if err == nil && !answered {
 		err = fmt.Errorf(constants.DASHBOARD_ERR_NOT_ANSWERING_FMT, st.PID, st.Port, st.PID)
 	}
 	return st, answered, err
-}
-
-func dashOwns(st types.DashboardState) bool {
-	if st.Birth == "" || !dashboardPidAlive(st.PID) {
-		return false
-	}
-	birth, err := dashboardBirth(st.PID)
-	return err == nil && birth == st.Birth
 }
 
 func dashArgv(port int, portSet bool) []string {
