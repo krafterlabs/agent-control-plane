@@ -251,3 +251,29 @@ func TestCompletionZshBlockLoadsWithAndWithoutCompinit(t *testing.T) {
 		})
 	}
 }
+
+func TestCompletionInstallReplacesTheRCFileInsteadOfRewritingIt(t *testing.T) {
+	h := completionTerminal(t)
+	home := h.env["HOME"]
+	rc := filepath.Join(home, ".zshrc")
+	const BEFORE = "export A=1\n"
+	if err := os.WriteFile(rc, []byte(BEFORE), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(rc, 0o640); err != nil {
+		t.Fatal(err)
+	}
+	old := filepath.Join(home, "old")
+	if err := os.Link(rc, old); err != nil {
+		t.Fatal(err)
+	}
+	if code, out, errs := h.run("completion", "zsh"); code != ExitOK {
+		t.Fatalf("%d %q %q", code, out, errs)
+	}
+	if got := readFile(t, old); got != BEFORE {
+		t.Fatalf("the rc file was rewritten in place: %q", got)
+	}
+	if fi, err := os.Stat(rc); err != nil || fi.Mode().Perm() != 0o640 {
+		t.Fatalf("mode = %v %v", fi.Mode(), err)
+	}
+}

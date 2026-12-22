@@ -52,7 +52,7 @@ func installCompletion(shell, script, goos string, getenv func(string) string, o
 		fmt.Fprintf(out, "wrote %s\n", utils.Safe(file))
 	}
 	if rcChanged {
-		if err := os.WriteFile(target, []byte(merged), 0o644); err != nil {
+		if err := writeThrough(target, []byte(merged), 0o644); err != nil {
 			return fmt.Errorf("write %s: %w", target, err)
 		}
 		fmt.Fprintf(out, "added the acp completion block to %s\n", utils.Safe(target))
