@@ -30,3 +30,8 @@ type UsageQuota struct {
 	At      time.Time
 	Resets  time.Time
 }
+
+type UsageRollout struct {
+	Path string
+	Mod  time.Time
+}

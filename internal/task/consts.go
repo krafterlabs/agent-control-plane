@@ -33,6 +33,8 @@ const (
 	Stale     State = "stale"
 )
 
+var HOLDING_STATES = []State{Reserved, Running, Reported, Uncertain, Blocked}
+
 var ErrBadTransition = errors.New("task: invalid state transition")
 
 const (

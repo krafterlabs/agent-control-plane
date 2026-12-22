@@ -2,6 +2,7 @@ package task
 
 import (
 	"fmt"
+	"slices"
 
 	"acp/internal/constants"
 )
@@ -13,11 +14,7 @@ func (s State) Terminal() bool {
 }
 
 func (s State) HoldsCapacity() bool {
-	switch s {
-	case Reserved, Running, Reported, Uncertain, Blocked:
-		return true
-	}
-	return false
+	return slices.Contains(HOLDING_STATES, s)
 }
 
 func CanTransition(from, to State) bool {

@@ -101,7 +101,9 @@ func Apply(ctx context.Context, current, exePath string, opt types.UpdateOptions
 	if wantSum == "" {
 		return out, fmt.Errorf("update: %s missing from checksums.txt", archive)
 	}
-	tgz, err := fetchBytes(ctx, cl, base+"/"+archive)
+	download := *cl
+	download.Timeout = constants.UPDATE_DOWNLOAD_TIMEOUT
+	tgz, err := fetchBytes(ctx, &download, base+"/"+archive)
 	if err != nil {
 		return out, err
 	}

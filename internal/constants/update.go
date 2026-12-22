@@ -6,14 +6,15 @@ import (
 )
 
 const (
-	UPDATE_REPO           = "krafterlabs/agent-control-plane"
-	UPDATE_LATEST_URL     = "https://github.com/" + UPDATE_REPO + "/releases/latest"
-	UPDATE_DOWNLOAD_BASE  = "https://github.com/" + UPDATE_REPO + "/releases/download/"
-	UPDATE_USER_AGENT     = "acp-update"
-	UPDATE_MAX_DOWNLOAD   = 128 << 20
-	UPDATE_HTTP_TIMEOUT   = 15 * time.Second
-	UPDATE_CACHE_FILE     = "update-check.json"
-	UPDATE_WARN_SETUP_FMT = "warning: the new acp could not refresh the installed files: %v; run acp setup -g"
+	UPDATE_REPO             = "krafterlabs/agent-control-plane"
+	UPDATE_LATEST_URL       = "https://github.com/" + UPDATE_REPO + "/releases/latest"
+	UPDATE_DOWNLOAD_BASE    = "https://github.com/" + UPDATE_REPO + "/releases/download/"
+	UPDATE_USER_AGENT       = "acp-update"
+	UPDATE_MAX_DOWNLOAD     = 128 << 20
+	UPDATE_HTTP_TIMEOUT     = 15 * time.Second
+	UPDATE_DOWNLOAD_TIMEOUT = 10 * time.Minute
+	UPDATE_CACHE_FILE       = "update-check.json"
+	UPDATE_WARN_SETUP_FMT   = "warning: the new acp could not refresh the installed files: %v; run acp setup -g"
 )
 
 var ERR_UPDATE_CHECKSUM_MISMATCH = errors.New("update: checksum mismatch")

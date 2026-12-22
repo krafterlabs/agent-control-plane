@@ -98,7 +98,7 @@ SOLID, YAGNI, KISS and DRY all apply. "Try" in a request means DRY. When they co
 
 ## 7. Security rules
 
-- Brief text never goes in argv or the environment. The scheduler writes it to `<state>/briefs/<ticket>.md` (file 0600, dir 0700) and passes `ACP_BRIEF_FILE`. Argv carries only a fixed pointer, placed after `--`. **Checked by:** `TestBriefTextNeverReachesArgv`, `TestBriefTravelsInAPrivateFileNotArgvOrEnv`, `TestLargeBriefLaunchesThroughTmux`.
+- Brief text never goes in argv or the environment. The scheduler writes it to `<state>/briefs/<ticket>.md` (file 0600, dir 0700) and passes `ACP_BRIEF_FILE`. Argv carries only a fixed pointer, placed after `--` (Gemini takes it as the value of `--prompt-interactive`). **Checked by:** `TestBriefTextNeverReachesArgv`, `TestBriefTravelsInAPrivateFileNotArgvOrEnv`, `TestLargeBriefLaunchesThroughTmux`.
 - Text from tickets, reports and terminals is untrusted: strip escape sequences and control characters on ingestion (`tui` `clean*`, CLI `safe()`). **Checked by:** `internal/tui` and `internal/cli` tests.
 - Roles are enforced: only an orchestrator launches, closes, reworks or sends messages; a managed worker cannot enroll as orchestrator; acceptance is owner-only. The operator can also give a running unmanaged agent a role from the dashboard, never a managed worker (ADR 0046). **Checked by:** `internal/cli` and `cmd/acp` e2e tests, `internal/session` `TestAssignRefuses`.
 - The ledger and its `-wal`/`-shm` files are mode 0600. **Checked by:** `internal/store` tests.

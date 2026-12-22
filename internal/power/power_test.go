@@ -96,10 +96,12 @@ func TestOnBatteryFromSysfs(t *testing.T) {
 		files  map[string]string
 		on, ok bool
 	}{
-		"unplugged laptop": {map[string]string{"AC/type": "Mains", "AC/online": "0", "BAT0/type": "Battery"}, true, true},
-		"plugged laptop":   {map[string]string{"AC/type": "Mains", "AC/online": "1", "BAT0/type": "Battery"}, false, true},
-		"desktop":          {map[string]string{"AC/type": "Mains", "AC/online": "1"}, false, true},
-		"no supply info":   {map[string]string{}, false, false},
+		"unplugged laptop":              {map[string]string{"AC/type": "Mains", "AC/online": "0", "BAT0/type": "Battery"}, true, true},
+		"plugged laptop":                {map[string]string{"AC/type": "Mains", "AC/online": "1", "BAT0/type": "Battery"}, false, true},
+		"desktop":                       {map[string]string{"AC/type": "Mains", "AC/online": "1"}, false, true},
+		"desktop with a mouse battery":  {map[string]string{"AC/type": "Mains", "AC/online": "0", "hid/type": "Battery", "hid/scope": "Device"}, false, true},
+		"unplugged laptop with a mouse": {map[string]string{"BAT0/type": "Battery", "BAT0/scope": "System", "hid/type": "Battery", "hid/scope": "Device"}, true, true},
+		"no supply info":                {map[string]string{}, false, false},
 	}
 	for name, c := range cases {
 		on, ok := readSysfs(supply(t, c.files))

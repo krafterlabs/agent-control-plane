@@ -3,7 +3,7 @@ package usage
 import (
 	"bufio"
 	"encoding/json"
-	"io/fs"
+	"errors"
 	"math"
 	"os"
 	"path/filepath"
@@ -123,25 +123,25 @@ func AgyQuota(output []byte, now time.Time) []types.UsageQuota {
 }
 
 func CodexQuota(codexHome string) []types.UsageQuota {
-	type file struct {
-		path string
-		mod  time.Time
-	}
-	var files []file
-	_ = filepath.WalkDir(filepath.Join(codexHome, "sessions"), func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasPrefix(d.Name(), "rollout-") || filepath.Ext(p) != ".jsonl" {
-			return nil
+	pending := []string{filepath.Join(codexHome, "sessions")}
+	var files []types.UsageRollout
+	folders := 0
+	for len(pending) > 0 {
+		dir := pending[len(pending)-1]
+		pending = pending[:len(pending)-1]
+		subdirs, found := readRolloutDir(dir)
+		pending = append(pending, subdirs...)
+		if len(found) > 0 {
+			files = append(files, found...)
+			folders++
 		}
-		if fi, err := d.Info(); err == nil {
-			files = append(files, file{p, fi.ModTime()})
+		if folders < constants.QUOTA_CODEX_DAYS && len(pending) > 0 {
+			continue
 		}
-		return nil
-	})
-	sort.Slice(files, func(i, j int) bool { return files[i].mod.After(files[j].mod) })
-	for _, f := range files[:min(len(files), constants.QUOTA_CODEX_FILES)] {
-		if got := codexFileQuota(f.path); got != nil {
+		if got := newestRolloutQuota(files); got != nil {
 			return got
 		}
+		files, folders = nil, 0
 	}
 	return nil
 }
@@ -189,6 +189,37 @@ func usedPercent(v float64) int {
 	return int(math.Ceil(min(max(v, 0), 100) - 1e-9))
 }
 
+func readRolloutDir(dir string) (subdirs []string, files []types.UsageRollout) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, nil
+	}
+	for _, e := range entries {
+		p := filepath.Join(dir, e.Name())
+		if e.IsDir() {
+			subdirs = append(subdirs, p)
+			continue
+		}
+		if !strings.HasPrefix(e.Name(), "rollout-") || filepath.Ext(p) != ".jsonl" {
+			continue
+		}
+		if fi, err := e.Info(); err == nil {
+			files = append(files, types.UsageRollout{Path: p, Mod: fi.ModTime()})
+		}
+	}
+	return subdirs, files
+}
+
+func newestRolloutQuota(files []types.UsageRollout) []types.UsageQuota {
+	sort.Slice(files, func(i, j int) bool { return files[i].Mod.After(files[j].Mod) })
+	for _, f := range files[:min(len(files), constants.QUOTA_CODEX_FILES)] {
+		if got := codexFileQuota(f.Path); got != nil {
+			return got
+		}
+	}
+	return nil
+}
+
 func codexFileQuota(path string) []types.UsageQuota {
 	f, err := os.Open(path)
 	if err != nil {
@@ -196,14 +227,28 @@ func codexFileQuota(path string) []types.UsageQuota {
 	}
 	defer f.Close()
 	var last []types.UsageQuota
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 64*1024), constants.USAGE_CLAUDE_MAX_LINE)
-	for sc.Scan() {
-		if got := codexLineQuota(sc.Bytes()); got != nil {
-			last = got
+	var line []byte
+	oversized := false
+	r := bufio.NewReader(f)
+	for {
+		chunk, err := r.ReadSlice('\n')
+		if !oversized {
+			line = append(line, chunk...)
+			oversized = len(line) > constants.USAGE_CLAUDE_MAX_LINE
 		}
+		if errors.Is(err, bufio.ErrBufferFull) {
+			continue
+		}
+		if !oversized {
+			if got := codexLineQuota(line); got != nil {
+				last = got
+			}
+		}
+		if err != nil {
+			return last
+		}
+		line, oversized = line[:0], false
 	}
-	return last
 }
 
 func codexLineQuota(line []byte) []types.UsageQuota {

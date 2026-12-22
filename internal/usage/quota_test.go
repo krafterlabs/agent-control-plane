@@ -1,10 +1,13 @@
 package usage
 
 import (
+	"acp/internal/constants"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -163,6 +166,57 @@ func TestCodexQuotaPicksTheNewestFileByModTime(t *testing.T) {
 	now := time.Now()
 	write("2026/12/17/rollout-older.jsonl", "10", now.Add(-time.Hour))
 	write("2026/12/16/rollout-newer.jsonl", "20", now)
+	if got := CodexQuota(dir); len(got) != 1 || got[0].Percent != 20 {
+		t.Fatalf("%+v", got)
+	}
+}
+
+func codexReading(pct string) string {
+	return `{"timestamp":"2026-12-16T10:00:00Z","payload":{"type":"token_count","rate_limits":{"primary":{"used_percent":` + pct + `,"window_minutes":300,"resets_at":1797430000}}}}` + "\n"
+}
+
+func writeRollout(t *testing.T, dir, name, body string, mod time.Time) {
+	t.Helper()
+	p := filepath.Join(dir, "sessions", name)
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(p, mod, mod); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCodexQuotaReadsOnlyTheNewestDayFolders(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Now()
+	writeRollout(t, dir, "2025/01/01/rollout-old.jsonl", codexReading("99"), now)
+	for day := 1; day <= constants.QUOTA_CODEX_DAYS; day++ {
+		writeRollout(t, dir, fmt.Sprintf("2026/11/%02d/rollout-a.jsonl", day), codexReading("10"), now.Add(-time.Hour))
+	}
+	if got := CodexQuota(dir); len(got) != 1 || got[0].Percent != 10 {
+		t.Fatalf("an old folder was walked: %+v", got)
+	}
+}
+
+func TestCodexQuotaFallsBackToOlderFolders(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Now()
+	writeRollout(t, dir, "2025/01/01/rollout-old.jsonl", codexReading("30"), now)
+	for day := 1; day <= constants.QUOTA_CODEX_DAYS; day++ {
+		writeRollout(t, dir, fmt.Sprintf("2026/11/%02d/rollout-a.jsonl", day), "{}\n", now)
+	}
+	if got := CodexQuota(dir); len(got) != 1 || got[0].Percent != 30 {
+		t.Fatalf("%+v", got)
+	}
+}
+
+func TestCodexQuotaReadsPastAnOversizedLine(t *testing.T) {
+	dir := t.TempDir()
+	body := codexReading("10") + strings.Repeat("x", constants.USAGE_CLAUDE_MAX_LINE+1) + "\n" + codexReading("20")
+	writeRollout(t, dir, "2026/12/16/rollout-a.jsonl", body, time.Now())
 	if got := CodexQuota(dir); len(got) != 1 || got[0].Percent != 20 {
 		t.Fatalf("%+v", got)
 	}

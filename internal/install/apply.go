@@ -219,6 +219,10 @@ func (l Layout) restoreGeneration(g int, prev, cur *Manifest, exact bool) ([]str
 	var notes []string
 	for _, ch := range rec.Changes {
 		path := l.abs(ch.Rel)
+		if l.behindSymlink(ch.Rel) {
+			notes = append(notes, fmt.Sprintf("left %s alone: it is behind a symlink", ch.Rel))
+			continue
+		}
 		if ch.Rel == binaryRel && !exact && cur != nil {
 			if e, owned := cur.Files[ch.Rel]; owned {
 				if disk, err := os.ReadFile(path); err == nil && sha(disk) != e.SHA {
@@ -294,8 +298,10 @@ func (l Layout) recover() error {
 	if err != nil {
 		return err
 	}
-	if _, err := l.restoreGeneration(rec.Generation, m, nil, true); err != nil {
-		return fmt.Errorf("install: recovering interrupted apply: %w", err)
+	if m.Generation < rec.Generation {
+		if _, err := l.restoreGeneration(rec.Generation, m, nil, true); err != nil {
+			return fmt.Errorf("install: recovering interrupted apply: %w", err)
+		}
 	}
 	return os.Remove(pend)
 }
@@ -311,7 +317,7 @@ func (l Layout) checkDrift(g int, cur *Manifest) error {
 	}
 	var bad []string
 	for _, ch := range rec.Changes {
-		if ch.Rel == binaryRel {
+		if ch.Rel == binaryRel || l.behindSymlink(ch.Rel) {
 			continue
 		}
 		disk, err := os.ReadFile(l.abs(ch.Rel))

@@ -838,3 +838,13 @@ Consequences and limits:
 - Tickets recorded before this change without a working directory block anchored scopes until closed.
 
 If the pane list cannot be read, the command is refused only when the caller descends from a `tmux` process, so a broken `tmux` never blocks the owner from setup rollback or uninstall.
+
+## 0077 Codex quota reads the newest session day folders first
+
+Status: accepted (2026-12-22).
+
+Decision: a Codex quota refresh reads rollout files from the newest 14 day folders, takes the reading from the most recently modified of them, and looks at older folders only when those hold no reading.
+
+Why: every refresh walked every session ever recorded.
+
+Consequences and limits: a session resumed from a folder older than the newest 14 is not seen while a newer folder holds a reading.

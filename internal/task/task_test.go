@@ -2,6 +2,7 @@ package task
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -81,8 +82,11 @@ func TestTransitions(t *testing.T) {
 			t.Errorf("%v accepted", g)
 		}
 	}
-	if Queued.HoldsCapacity() || !Running.HoldsCapacity() || !Uncertain.HoldsCapacity() {
-		t.Error("capacity semantics")
+	for s := range transitions {
+		holds := s == Reserved || s == Running || s == Reported || s == Uncertain || s == Blocked
+		if s.HoldsCapacity() != holds || slices.Contains(HOLDING_STATES, s) != holds {
+			t.Errorf("%s: capacity semantics", s)
+		}
 	}
 }
 

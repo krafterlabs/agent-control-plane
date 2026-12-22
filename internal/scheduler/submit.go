@@ -19,7 +19,7 @@ func (s *Scheduler) Preview(ctx context.Context, b task.Brief, optedIn map[strin
 	var in config.RouteInput
 	if s.Store != nil {
 		err := s.Store.View(ctx, func(tx *store.Tx) error {
-			held, err := tx.List(holding...)
+			held, err := tx.List(task.HOLDING_STATES...)
 			live = countByProvider(held)
 			if err != nil {
 				return err
