@@ -182,7 +182,7 @@ Built-in roles are orchestrator, implementer, writer, reviewer, explorer, resear
 | `ACP_BACKEND` | `fake` selects the in-memory terminal (tests); default is tmux |
 | `ACP_TMUX_SOCKET` | tmux socket name for isolated runs |
 | `ACP_INSTALL_HOME` | With `acp setup -g`, install into this scratch directory instead of the real home (used by tests and `make setup DRY_RUN=1`) |
-| (config) `keep_awake` | `ask`, `yes` or `no`: with `yes` each worker runs under `caffeinate -i` (macOS) or `systemd-inhibit` (Linux) so the computer does not idle-sleep while it works. On Linux ACP blocks only what polkit allows the session: sleep and idle, idle only, or nothing (ADR 0069, 0074) |
+| (config) `keep_awake` | `ask`, `yes` or `no`: with `yes` each worker runs under `caffeinate -i` (macOS) or `systemd-inhibit` (Linux) so the computer does not idle-sleep while it works. On Linux ACP blocks only what polkit allows the worker's own session, probed in its pane: sleep and idle, idle only, or nothing (ADR 0069, 0079) |
 | `ACP_TUI_TESTS` | Set to `1` to run the frozen TUI tests (`internal/tui` in `make test`, the PTY dashboard tests in `cmd/acp`; ADR 0068) |
 | `ACP_TICKET`, `ACP_ROLE`, `ACP_ATTEMPT`, `ACP_BRIEF_FILE` | Set for workers by the scheduler; never read as configuration |
 | `ACP_AGENT_SCAN` | Dashboard: `off` stops it listing agent processes that run without an ACP role |

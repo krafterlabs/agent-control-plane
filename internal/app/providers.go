@@ -88,6 +88,6 @@ func keepAwake(mode string, argv func(task.Ticket) []string) func(task.Ticket) [
 		if len(a) == 0 {
 			return a
 		}
-		return power.KeepAwakeArgv(mode, runtime.GOOS, exec.LookPath, power.CanInhibit, a)
+		return power.KeepAwakeArgv(mode, runtime.GOOS, exec.LookPath, a)
 	}
 }

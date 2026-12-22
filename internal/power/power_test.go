@@ -1,12 +1,15 @@
 package power
 
 import (
+	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"acp/internal/constants"
 )
@@ -22,26 +25,64 @@ func found(names ...string) func(string) (string, error) {
 
 func TestKeepAwakeArgv(t *testing.T) {
 	argv := []string{"claude", "--", "read the brief"}
+	wrapped := append([]string{"/bin/sh", "-c", constants.POWER_INHIBIT_SCRIPT, "acp-keep-awake", "5", "idle:sleep idle", "/usr/bin/systemd-inhibit", constants.POWER_INHIBIT_WHY}, argv...)
 	cases := []struct {
 		name, mode, goos string
 		look             func(string) (string, error)
-		allowed          []string
 		want             []string
 	}{
-		{"off", constants.KEEP_AWAKE_NO, "darwin", found("caffeinate"), nil, argv},
-		{"not answered", constants.KEEP_AWAKE_ASK, "darwin", found("caffeinate"), nil, argv},
-		{"macOS", constants.KEEP_AWAKE_YES, "darwin", found("caffeinate"), nil, append([]string{"/usr/bin/caffeinate", "-i", "--"}, argv...)},
-		{"linux", constants.KEEP_AWAKE_YES, "linux", found("systemd-inhibit"), []string{"idle:sleep", "idle"}, append([]string{"/usr/bin/systemd-inhibit", "--no-ask-password", "--what=idle:sleep", "--who=acp", "--why=" + constants.POWER_INHIBIT_WHY, "--"}, argv...)},
-		{"linux may only block idle", constants.KEEP_AWAKE_YES, "linux", found("systemd-inhibit"), []string{"idle"}, append([]string{"/usr/bin/systemd-inhibit", "--no-ask-password", "--what=idle", "--who=acp", "--why=" + constants.POWER_INHIBIT_WHY, "--"}, argv...)},
-		{"linux may block nothing", constants.KEEP_AWAKE_YES, "linux", found("systemd-inhibit"), nil, argv},
-		{"tool missing", constants.KEEP_AWAKE_YES, "linux", found(), nil, argv},
-		{"other system", constants.KEEP_AWAKE_YES, "freebsd", found("caffeinate", "systemd-inhibit"), nil, argv},
+		{"off", constants.KEEP_AWAKE_NO, "darwin", found("caffeinate"), argv},
+		{"not answered", constants.KEEP_AWAKE_ASK, "darwin", found("caffeinate"), argv},
+		{"macOS", constants.KEEP_AWAKE_YES, "darwin", found("caffeinate"), append([]string{"/usr/bin/caffeinate", "-i", "--"}, argv...)},
+		{"linux decides in the pane", constants.KEEP_AWAKE_YES, "linux", found("systemd-inhibit"), wrapped},
+		{"tool missing", constants.KEEP_AWAKE_YES, "linux", found(), argv},
+		{"other system", constants.KEEP_AWAKE_YES, "freebsd", found("caffeinate", "systemd-inhibit"), argv},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			probe := func(_, what string) bool { return slices.Contains(c.allowed, what) }
-			if got := KeepAwakeArgv(c.mode, c.goos, c.look, probe, argv); !slices.Equal(got, c.want) {
+			if got := KeepAwakeArgv(c.mode, c.goos, c.look, argv); !slices.Equal(got, c.want) {
 				t.Fatalf("got %q want %q", got, c.want)
+			}
+		})
+	}
+}
+
+func TestPaneBlocksSleepOnlyAsFarAsItsOwnSessionMay(t *testing.T) {
+	cases := map[string]struct{ allows, want string }{
+		"both":                {"idle:sleep|idle", "--what=idle:sleep"},
+		"idle only":           {"idle", "--what=idle"},
+		"nothing":             {"none", ""},
+		"caller only allowed": {"", ""},
+	}
+	worker := []string{"/bin/sh", "-c", `printf '[%s]' "$@"; exit 7`, "worker", "two words", `q"'`, "$(echo no)"}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			held, tool := filepath.Join(dir, "held"), filepath.Join(dir, "systemd-inhibit")
+			stub := `#!/bin/sh
+what=${2#--what=}
+case "|` + c.allows + `|" in *"|$what|"*) ;; *) echo 'Access denied' >&2; exit 1 ;; esac
+while [ "$#" -gt 0 ] && [ "$1" != -- ] && [ "$1" != true ]; do shift; done
+[ "$1" = true ] && exit 0
+shift
+echo "--what=$what" >'` + held + `'
+exec "$@"
+`
+			if err := os.WriteFile(tool, []byte(stub), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			look := func(string) (string, error) { return tool, nil }
+			argv := KeepAwakeArgv(constants.KEEP_AWAKE_YES, "linux", look, worker)
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			defer cancel()
+			out, err := exec.CommandContext(ctx, argv[0], argv[1:]...).CombinedOutput()
+			var exit *exec.ExitError
+			if !errors.As(err, &exit) || exit.ExitCode() != 7 || string(out) != `[two words][q"'][$(echo no)]` {
+				t.Fatalf("out %q err %v", out, err)
+			}
+			got, _ := os.ReadFile(held)
+			if strings.TrimSpace(string(got)) != c.want {
+				t.Fatalf("held %q want %q", got, c.want)
 			}
 		})
 	}
