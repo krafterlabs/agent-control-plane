@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"slices"
 	"sort"
 	"strconv"
 	"time"
@@ -46,9 +47,5 @@ func quotaEvents(tickets []watchQuotaTicket, readings map[string]int, profiles m
 }
 
 func watchQuotaLive(st task.State) bool {
-	switch st {
-	case task.Running, task.Reserved, task.Reported, task.Blocked, task.Uncertain:
-		return true
-	}
-	return false
+	return slices.Contains(task.HOLDING_STATES, st)
 }

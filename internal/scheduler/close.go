@@ -19,28 +19,12 @@ func (s *Scheduler) Close(ctx context.Context, id, byOwner string, d task.Dispos
 	if d != task.Accepted && strings.TrimSpace(reason) == "" {
 		return errors.New("scheduler: a non-accepted disposition needs a reason")
 	}
-	var sess store.Session
-	var attempt string
-	err = s.Store.Tx(ctx, func(tx *store.Tx) error {
-		t, err := tx.Get(id)
-		if err != nil {
-			return err
-		}
+	return s.end(ctx, id, target, reason, func(t task.Ticket) error {
 		if t.Owner == "" || t.Owner != byOwner {
 			return fmt.Errorf("%w: %q", ErrNotOwner, byOwner)
 		}
-		if err := tx.Move(id, t.State, target, reason); err != nil {
-			return err
-		}
-		attempt = t.Attempt
-		sess, _ = tx.GetSession(task.SessionID(id))
 		return nil
-	})
-	if err != nil {
-		return err
-	}
-	s.dropBrief(id)
-	return s.killAttempt(ctx, sess, attempt)
+	}, "")
 }
 
 func (s *Scheduler) Rework(ctx context.Context, id, byOwner string) error {
@@ -127,29 +111,61 @@ func (s *Scheduler) OperatorClose(ctx context.Context, id, attempt string, d tas
 	if strings.TrimSpace(reason) == "" {
 		return errors.New("scheduler: a reason is required")
 	}
+	return s.end(ctx, id, target, reason, func(t task.Ticket) error {
+		if t.Attempt != attempt {
+			return ErrChanged
+		}
+		return nil
+	}, string(d)+": "+reason)
+}
+
+func (s *Scheduler) end(ctx context.Context, id string, target task.State, reason string, allowed func(task.Ticket) error, operatorNote string) error {
+	var before task.Ticket
 	var sess store.Session
-	err = s.Store.Tx(ctx, func(tx *store.Tx) error {
+	read := func(tx *store.Tx) error {
 		t, err := tx.Get(id)
 		if err != nil {
 			return err
 		}
-		if t.Attempt != attempt {
+		if err := allowed(t); err != nil {
+			return err
+		}
+		before = t
+		sess, _ = tx.GetSession(task.SessionID(id))
+		_, err = task.Transition(t.State, target)
+		return err
+	}
+	if err := s.Store.View(ctx, read); err != nil {
+		return err
+	}
+	attempt := before.Attempt
+	if err := s.killAttempt(ctx, sess, attempt); err != nil {
+		return err
+	}
+	launching := before.State == task.Reserved
+	err := s.Store.Tx(ctx, func(tx *store.Tx) error {
+		if err := read(tx); err != nil {
+			return err
+		}
+		if before.Attempt != attempt {
 			return ErrChanged
 		}
-		if err := tx.Move(id, t.State, target, reason); err != nil {
+		if err := tx.Move(id, before.State, target, reason); err != nil {
 			return err
 		}
-		if err := tx.Event(id, "operator-close", string(d)+": "+reason); err != nil {
-			return err
+		if operatorNote == "" {
+			return nil
 		}
-		sess, _ = tx.GetSession(task.SessionID(id))
-		return nil
+		return tx.Event(id, "operator-close", operatorNote)
 	})
 	if err != nil {
 		return err
 	}
 	s.dropBrief(id)
-	return s.killAttempt(ctx, sess, attempt)
+	if launching {
+		return s.killAttempt(ctx, sess, attempt)
+	}
+	return nil
 }
 
 func (s *Scheduler) killAttempt(ctx context.Context, sess store.Session, attempt string) error {

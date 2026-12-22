@@ -305,6 +305,24 @@ grep -q "rollback failed" "$tmp/rfail.err" || fail "rollback failure error messa
 [ -e "$rfail_root/state" ] || fail "rollback failure purged the rollback records"
 [ ! -e "$rfail_tmux_log" ] || fail "rollback failure went on to stop tmux"
 
+for stop_case in "flag provided but not defined: -stop" "port 6900 is held by a process acp did not record"; do
+	stop_dir=$(mktemp -d "$tmp/stop.XXXXXX")
+	mkdir -p "$stop_dir/home" "$stop_dir/bin"
+	cat >"$stop_dir/bin/acp" <<EOF
+#!/bin/sh
+case "\$*" in
+"dashboard --stop")
+	printf '%s\n' "$stop_case" >&2
+	exit 1
+	;;
+esac
+EOF
+	chmod 0755 "$stop_dir/bin/acp"
+	HOME="$stop_dir/home" ACP_INSTALL_DIR="$stop_dir/bin" PATH="$rfail_dir/fakebin:$PATH" \
+		sh "$uninstaller" --yes </dev/null >/dev/null 2>"$stop_dir/err" || fail "an unstoppable dashboard blocked uninstall: $(cat "$stop_dir/err")"
+	grep -q "dashboard may still be running" "$stop_dir/err" || fail "a failed dashboard stop was hidden ($stop_case): $(cat "$stop_dir/err")"
+done
+
 safe_home="$tmp/safe-home"
 mkdir -p "$safe_home"
 : >"$safe_home/keep"

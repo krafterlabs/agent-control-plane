@@ -16,6 +16,8 @@ type Host struct {
 	ReuseLocator string
 
 	UncertainAfterLaunch bool
+
+	KillErr error
 }
 
 type pane struct {

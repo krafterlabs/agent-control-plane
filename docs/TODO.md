@@ -41,6 +41,7 @@ Owner feedback on the preview (port 6911). Do these before the P items below. Sa
 
 ## Open from the #77 review
 
+- [ ] A managed worker can run `acp dashboard --stop`.
 - [x] `setup --rollback` still removes files through a symlinked folder (it no longer unlinks the symlink).
 - [ ] A native Claude subagent that runs `acp role worker` may overwrite the parent orchestrator's session.
 
@@ -92,7 +93,7 @@ Owner decisions (2026-12-21): no MCP server, improve the CLI instead; ask once a
 | [P4](#p4-five-decisions-instead-of-69-adrs) | 69 ADRs into five decisions, no context lost | open | next session |
 | [P5](#p5-shell-completion-that-works) | Shell completion (zsh fix, flags, roles, tickets) | done | - |
 | [P7](#p7-keep-the-computer-awake) | Keep the computer awake while workers run | done | - |
-| [P8](#p8-audit-for-speed-security-and-gaps) | Audit for speed, security and gaps | open | next session |
+| [P8](#p8-audit-for-speed-security-and-gaps) | Audit for speed, security and gaps | done | - |
 
 The next session is to be started by the owner (Sonnet, medium effort) with this section as its only brief: "Implement the open items of the Plan section in docs/TODO.md, in its order, following its Rules."
 
@@ -161,14 +162,13 @@ Goal: shorter local and CI builds without dropping any check.
 - [x] `acp state --json` reports `power`; `acp doctor` shows "keep awake"; `acp launch` hints on battery; the web console shows a banner while steps run.
 
 ### P8 Audit for speed, security and gaps
-- [ ] Review the whole repository for Must (a bug, a security hole, a broken rule from AGENTS.md section 7, data loss), Should (slow path, duplicated fact, dead code, missing test for existing behavior, unclear name) and Could (style). Look especially at: argv building and `--` placement in `internal/provider`, every `exec.Command` call, file modes of everything ACP writes, the dashboard server guard in `internal/dashserver`, path handling in `internal/install` (symlinks, `..`), parsing of untrusted JSON in `web/src/lib/api`, and `npm audit --audit-level=high` in `web/`.
-- [ ] Record each Must and Should finding here as `- [ ] P8.n file:line finding -> fix`.
-- [ ] Fix every Must and as many Should findings as fit, test first, highest risk first.
+- [x] Review the whole repository for Must (a bug, a security hole, a broken rule from AGENTS.md section 7, data loss), Should (slow path, duplicated fact, dead code, missing test for existing behavior, unclear name) and Could (style). Look especially at: argv building and `--` placement in `internal/provider`, every `exec.Command` call, file modes of everything ACP writes, the dashboard server guard in `internal/dashserver`, path handling in `internal/install` (symlinks, `..`), parsing of untrusted JSON in `web/src/lib/api`, and `npm audit --audit-level=high` in `web/`.
+- [x] Record each Must and Should finding here as `- [x] P8.n file:line finding -> fix`.
+- [x] Fix every Must and as many Should findings as fit, test first, highest risk first.
 - Acceptance: no open Must; open Should items listed with a reason; the full check set (see "Rules") green.
 
 ## Next up (2026-12-19)
 
-- [ ] **Merge the open pull request** "Release 0.14.1: fix setup skipping the Claude agent files; leaner CI (ADR 0063)". It fixes a bug shipped in 0.14.0 (with `claude` on `PATH`, `acp setup -g` wrote no `.claude/agents/acp-*.md`) and cuts 0.14.1. Until it merges, tell users on 0.14.0 to run `acp setup -g --no-marketplace` to get the agents.
 - [ ] **Check the CI savings** on the first pull request after this merges: compare its run against run 50392133871 (5 jobs, about 6 billed minutes) and record the numbers in ADR 0063.
 - [ ] **Same consolidation for the `skills` repository** (6 jobs, a two-version Python matrix for a suite that runs in under a second).
 - [ ] **Habit:** open pull requests as drafts (the `ci` job skips drafts), push once, then mark ready; many pushes were a large share of the minutes.
@@ -249,7 +249,7 @@ Goal: an AI agent can set up, drive and orchestrate ACP with no TTY and no promp
 
 ## Cost per agent (ADR 0055, partly built)
 
-Done: `usage.ClaudeSession` and `usage.GrokSession` read one session's tokens by kind and model; `usage.Cost` and the `pricing:` config table with `Ruleset.PriceFor` (no prices ship by default).
+Done: `usage.ClaudeSession` and `usage.GrokSession` read one session's tokens by kind and model; `usage.Cost` and the `pricing:` config table (no prices ship by default).
 
 - [ ] Join a ticket to its vendor session ID. Open question: Claude's `sessionId` is in hook payloads, Grok's is in `~/.grok/sessions/<folder>/prompt_history.jsonl`; neither is stored on the ACP session row today. An explorer run on this failed (three times) on shell-policy refusals, so the code still needs reading by hand.
 - [ ] `COST` column on the Agents screen, `acp status` and `acp state --json` (`tokens`, `cost`, `source`); `--` when unknown.
