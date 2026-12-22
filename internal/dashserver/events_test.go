@@ -508,3 +508,22 @@ func TestServeEventsScannerErrorComment(t *testing.T) {
 		t.Fatalf("missing scanner error comment in %q", body)
 	}
 }
+
+func TestServeEventsSendsHeadersBeforeAnyEvent(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		serveHubEvents(w, r, newWatchHub(&idleStreamRun{}, constants.DASHBOARD_RESTART_DELAY), time.Hour)
+	}))
+	defer srv.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, constants.DASHBOARD_METHOD_GET, srv.URL, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := srv.Client().Do(req)
+	if err != nil {
+		t.Fatalf("no response while idle: %v", err)
+	}
+	cancel()
+	_ = resp.Body.Close()
+}

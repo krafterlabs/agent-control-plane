@@ -23,12 +23,16 @@ func serveHubEvents(w http.ResponseWriter, r *http.Request, hub *watchHub, pingE
 	w.WriteHeader(http.StatusOK)
 
 	fl, _ := w.(http.Flusher)
-	send := func(frame string) {
-		_, _ = w.Write([]byte(frame))
+	flush := func() {
 		if fl != nil {
 			fl.Flush()
 		}
 	}
+	send := func(frame string) {
+		_, _ = w.Write([]byte(frame))
+		flush()
+	}
+	flush()
 	for _, frame := range backlog {
 		send(frame)
 	}

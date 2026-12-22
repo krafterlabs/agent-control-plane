@@ -6,6 +6,11 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.22.1] - 2026-12-22
+
+### Fixed
+- Web console: it no longer shows "Disconnected" while no agent is running.
+
 ## [0.22.0] - 2026-12-22
 
 ### Added
