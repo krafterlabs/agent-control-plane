@@ -43,7 +43,6 @@ Owner feedback on the preview (port 6911). Do these before the P items below. Sa
 
 - [ ] A managed worker can run `acp dashboard --stop`.
 - [x] `setup --rollback` still removes files through a symlinked folder (it no longer unlinks the symlink).
-- [ ] A native Claude subagent that runs `acp role worker` may overwrite the parent orchestrator's session.
 
 ## Audit findings (P8, 2026-12-21)
 
