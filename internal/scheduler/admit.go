@@ -18,10 +18,13 @@ func (s *Scheduler) Tick(ctx context.Context) ([]task.Ticket, error) {
 	}
 	var launched []task.Ticket
 	for _, p := range reserved {
-		if err := s.launch(ctx, p); err != nil {
+		ran, err := s.launch(ctx, p)
+		if err != nil {
 			return launched, err
 		}
-		launched = append(launched, p)
+		if ran {
+			launched = append(launched, p)
+		}
 	}
 	return launched, nil
 }

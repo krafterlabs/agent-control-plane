@@ -963,3 +963,144 @@ func TestWeeklyCeilingOfTheModelHoldsAdmission(t *testing.T) {
 		t.Fatalf("%s %q launches=%d", got.State, got.Reason, e.host.Launches)
 	}
 }
+
+func alivePanes(t *testing.T, e *env) int {
+	t.Helper()
+	obs, err := e.host.Inventory(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, o := range obs {
+		if o.Alive {
+			n++
+		}
+	}
+	return n
+}
+
+func TestTicketDroppedWhileLaunchingLeavesNoWorker(t *testing.T) {
+	for name, launchErr := range map[string]error{"launched": nil, "uncertain": terminal.ErrUncertain, "failed": errors.New("no such binary")} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t)
+			tk := submit(t, e, brief("implementer", task.PriorityNormal, "a/**"), "o")
+			e.host.UncertainAfterLaunch = errors.Is(launchErr, terminal.ErrUncertain)
+			e.host.LaunchErr = func(terminal.LaunchSpec) error {
+				if err := e.s.Close(ctx, tk.ID, "o", task.DroppedD, "not needed"); err != nil {
+					t.Error(err)
+				}
+				if e.host.UncertainAfterLaunch {
+					return nil
+				}
+				return launchErr
+			}
+			if _, err := e.s.Tick(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if got := get(t, e, tk.ID); got.State != task.Dropped {
+				t.Fatalf("state %s", got.State)
+			}
+			if n := alivePanes(t, e); n != 0 {
+				t.Fatalf("%d workers left running", n)
+			}
+		})
+	}
+}
+
+func TestSupersededAttemptIsKilledAndLeavesTheNewOneAlone(t *testing.T) {
+	e := newEnv(t)
+	tk := submit(t, e, brief("implementer", task.PriorityNormal, "a/**"), "o")
+	e.host.LaunchErr = func(terminal.LaunchSpec) error {
+		return e.s.Store.Tx(ctx, func(tx *store.Tx) error {
+			if err := tx.Move(tk.ID, task.Reserved, task.Queued, "requeued"); err != nil {
+				return err
+			}
+			return tx.Reserve(tk.ID, "att-newer", "claude", tk.Profile, e.s.now())
+		})
+	}
+	if _, err := e.s.Tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := get(t, e, tk.ID); got.State != task.Reserved || got.Attempt != "att-newer" {
+		t.Fatalf("%s %s", got.State, got.Attempt)
+	}
+	if n := alivePanes(t, e); n != 0 {
+		t.Fatalf("%d stale workers left running", n)
+	}
+}
+
+func TestTicketDroppedBeforeItsLaunchIsNotLaunched(t *testing.T) {
+	e := newEnv(t)
+	submit(t, e, brief("implementer", task.PriorityNormal, "a/**"), "o")
+	second := submit(t, e, brief("implementer", task.PriorityNormal, "b/**"), "o")
+	e.host.LaunchErr = func(terminal.LaunchSpec) error {
+		if e.host.Launches == 0 {
+			return e.s.Close(ctx, second.ID, "o", task.DroppedD, "not needed")
+		}
+		return nil
+	}
+	got, err := e.s.Tick(ctx)
+	if err != nil || len(got) != 1 {
+		t.Fatal(got, err)
+	}
+	if e.host.Launches != 1 {
+		t.Fatalf("launches %d", e.host.Launches)
+	}
+}
+
+func TestClosingAnUncertainTicketKillsItsPane(t *testing.T) {
+	for name, closeIt := range map[string]func(e *env, id, attempt string) error{
+		"owner":    func(e *env, id, _ string) error { return e.s.Close(ctx, id, "o", task.DroppedD, "x") },
+		"operator": func(e *env, id, a string) error { return e.s.OperatorClose(ctx, id, a, task.DroppedD, "x") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t)
+			e.host.UncertainAfterLaunch = true
+			tk := submit(t, e, brief("implementer", task.PriorityNormal, "a/**"), "o")
+			e.s.Tick(ctx)
+			got := get(t, e, tk.ID)
+			if got.State != task.Uncertain || alivePanes(t, e) != 1 {
+				t.Fatal(got.State, alivePanes(t, e))
+			}
+			if err := closeIt(e, tk.ID, got.Attempt); err != nil {
+				t.Fatal(err)
+			}
+			if n := alivePanes(t, e); n != 0 {
+				t.Fatalf("%d workers left running", n)
+			}
+		})
+	}
+}
+
+func TestReworkedDependentWaitsForTheNewGenerationThenRuns(t *testing.T) {
+	e := newEnv(t)
+	a := submit(t, e, brief("implementer", task.PriorityNormal, "a/**"), "o")
+	bb := brief("implementer", task.PriorityNormal, "b/**")
+	bb.After = []string{a.ID}
+	b := submit(t, e, bb, "o")
+	accept := func() {
+		e.s.Tick(ctx)
+		e.s.Report(ctx, a.ID, task.SessionID(a.ID), "ok")
+		if err := e.s.Close(ctx, a.ID, "o", task.Accepted, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	accept()
+	if err := e.s.Rework(ctx, a.ID, "o"); err != nil {
+		t.Fatal(err)
+	}
+	if got := get(t, e, b.ID); got.State != task.Stale {
+		t.Fatalf("dependent %s", got.State)
+	}
+	accept()
+	if err := e.s.Close(ctx, b.ID, "o", task.FailedD, "stale"); err != nil && get(t, e, b.ID).State != task.Stale {
+		t.Fatal(err)
+	}
+	if err := e.s.Rework(ctx, b.ID, "o"); err != nil {
+		t.Fatal(err)
+	}
+	e.s.Tick(ctx)
+	if got := get(t, e, b.ID); got.State != task.Running {
+		t.Fatalf("reworked dependent is %s: %s", got.State, got.Reason)
+	}
+}
