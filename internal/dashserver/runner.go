@@ -3,10 +3,12 @@ package dashserver
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"os"
 	"os/exec"
 	"strings"
+	"syscall"
 
 	"acp/internal/constants"
 	"acp/internal/types"
@@ -35,8 +37,7 @@ func ChildEnv() []string {
 }
 
 func (e execRunner) Run(ctx context.Context, args ...string) (stdout []byte, stderr string, code int, err error) {
-	cmd := exec.CommandContext(ctx, e.bin, args...)
-	cmd.Env = ChildEnv()
+	cmd := dashCommand(ctx, e.bin, args)
 	var outBuf, errBuf bytes.Buffer
 	cmd.Stdout = &outBuf
 	cmd.Stderr = &errBuf
@@ -50,8 +51,7 @@ func (e execRunner) Run(ctx context.Context, args ...string) (stdout []byte, std
 }
 
 func (e execRunner) Stream(ctx context.Context, args ...string) (io.ReadCloser, error) {
-	cmd := exec.CommandContext(ctx, e.bin, args...)
-	cmd.Env = ChildEnv()
+	cmd := dashCommand(ctx, e.bin, args)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return nil, err
@@ -61,6 +61,23 @@ func (e execRunner) Stream(ctx context.Context, args ...string) (io.ReadCloser, 
 		return nil, err
 	}
 	return &streamProc{ReadCloser: stdout, cmd: cmd}, nil
+}
+
+func dashCommand(ctx context.Context, bin string, args []string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, bin, args...)
+	cmd.Env = ChildEnv()
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error { return dashKillGroup(cmd.Process.Pid) }
+	cmd.WaitDelay = constants.DASHBOARD_RUNNER_WAIT_DELAY
+	return cmd
+}
+
+func dashKillGroup(pid int) error {
+	err := syscall.Kill(-pid, syscall.SIGKILL)
+	if errors.Is(err, syscall.ESRCH) {
+		return os.ErrProcessDone
+	}
+	return err
 }
 
 func dashTrimStderr(s string) string {
@@ -74,7 +91,7 @@ func dashTrimStderr(s string) string {
 func (s *streamProc) Close() error {
 	_ = s.ReadCloser.Close()
 	if s.cmd.Process != nil {
-		_ = s.cmd.Process.Kill()
+		_ = dashKillGroup(s.cmd.Process.Pid)
 	}
 	_ = s.cmd.Wait()
 	return nil

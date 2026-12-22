@@ -51,6 +51,7 @@ const (
 	DASHBOARD_FLAG_REFRESH = "--refresh"
 
 	DASHBOARD_RUNNER_STDERR_LIMIT = 4096
+	DASHBOARD_RUNNER_WAIT_DELAY   = time.Second
 
 	DASHBOARD_GUARD_REASON_HOST   = "host not allowed"
 	DASHBOARD_GUARD_REASON_ORIGIN = "origin not allowed"
