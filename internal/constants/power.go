@@ -15,8 +15,17 @@ const (
 	POWER_KEEP_AWAKE_ASK  = "Keep the computer awake while acp workers run? Sleep pauses them; a shutdown or a dead battery ends them. [Y/n] "
 	POWER_BATTERY_HINT    = "acp: on battery with keep_awake %q; if the computer sleeps the workers pause, and a dead battery ends them (acp config set keep_awake yes)"
 	POWER_DOCTOR_CHECK    = "keep awake"
-	POWER_REFUSED         = "keep_awake yes, but this session cannot block sleep; workers run without it"
+	POWER_REFUSED         = "keep_awake yes, but this session cannot block sleep; workers may run without it"
 	POWER_PROBE_TIMEOUT   = 5 * time.Second
+	POWER_SHELL           = "/bin/sh"
+	POWER_SHELL_NAME      = "acp-keep-awake"
+	POWER_INHIBIT_SCRIPT  = `secs=$1 whats=$2 tool=$3 why=$4; shift 4
+for what in $whats; do
+	if timeout "$secs" "$tool" --no-ask-password --what="$what" --who=acp --why="$why" true </dev/null >/dev/null 2>&1; then
+		exec "$tool" --no-ask-password --what="$what" --who=acp --why="$why" -- "$@"
+	fi
+done
+exec "$@"`
 )
 
 var POWER_INHIBIT_WHATS = []string{"idle:sleep", "idle"}

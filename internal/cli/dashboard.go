@@ -56,6 +56,9 @@ func cmdDashboard(ctx context.Context, args []string, io IO) (int, error) {
 	portSet := false
 	fs.Visit(func(f *flag.Flag) { portSet = portSet || f.Name == "port" })
 	if *stopIt {
+		if err := refuseManagedWorker(ctx, io); err != nil {
+			return ExitError, err
+		}
 		return dashStopRecorded(io)
 	}
 	paths, err := app.ResolvePaths(io.Getenv)

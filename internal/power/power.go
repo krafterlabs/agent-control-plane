@@ -7,13 +7,15 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 
 	"acp/internal/constants"
 )
 
-func KeepAwakeArgv(mode, goos string, lookPath func(string) (string, error), allowed func(path, what string) bool, argv []string) []string {
+func KeepAwakeArgv(mode, goos string, lookPath func(string) (string, error), argv []string) []string {
 	if mode != constants.KEEP_AWAKE_YES {
 		return argv
 	}
@@ -25,11 +27,10 @@ func KeepAwakeArgv(mode, goos string, lookPath func(string) (string, error), all
 		}
 	case "linux":
 		if p, err := lookPath(constants.POWER_SYSTEMD_INHIBIT); err == nil {
-			for _, what := range constants.POWER_INHIBIT_WHATS {
-				if allowed(p, what) {
-					prefix = append(inhibitArgv(p, what), "--")
-					break
-				}
+			prefix = []string{
+				constants.POWER_SHELL, "-c", constants.POWER_INHIBIT_SCRIPT, constants.POWER_SHELL_NAME,
+				strconv.Itoa(int(constants.POWER_PROBE_TIMEOUT.Seconds())),
+				strings.Join(constants.POWER_INHIBIT_WHATS, " "), p, constants.POWER_INHIBIT_WHY,
 			}
 		}
 	}
@@ -45,7 +46,14 @@ func CanInhibit(path, what string) bool {
 }
 
 func Refused(mode, goos string, lookPath func(string) (string, error), allowed func(path, what string) bool) bool {
-	return mode == constants.KEEP_AWAKE_YES && len(KeepAwakeArgv(mode, goos, lookPath, allowed, []string{""})) == 1
+	if mode != constants.KEEP_AWAKE_YES {
+		return false
+	}
+	if goos != "linux" {
+		return len(KeepAwakeArgv(mode, goos, lookPath, []string{""})) == 1
+	}
+	p, err := lookPath(constants.POWER_SYSTEMD_INHIBIT)
+	return err != nil || !slices.ContainsFunc(constants.POWER_INHIBIT_WHATS, func(what string) bool { return allowed(p, what) })
 }
 
 func Describe(mode string, refused, onBattery, known bool) (bool, string) {
@@ -55,7 +63,7 @@ func Describe(mode string, refused, onBattery, known bool) (bool, string) {
 	case !known:
 		return false, fmt.Sprintf("power source unknown; keep_awake %s", mode)
 	case onBattery && mode == constants.KEEP_AWAKE_YES:
-		return false, "on battery; workers are kept awake while they run"
+		return false, "on battery; workers are kept awake while they run, if their session may block sleep"
 	case onBattery:
 		return true, fmt.Sprintf("on battery with keep_awake %s: sleep pauses workers and a dead battery ends them (acp config set keep_awake yes)", mode)
 	}

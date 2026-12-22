@@ -9,7 +9,7 @@ const PID_LOCATOR_PREFIX = "pid:"
 
 var ErrNotPermitted = errors.New("session: not permitted")
 
-var ERR_MANAGED_WRITE = fmt.Errorf("%w: a managed worker cannot change ACP config, roles or installation", ErrNotPermitted)
+var ERR_MANAGED_WRITE = fmt.Errorf("%w: a managed worker cannot change ACP config, roles, installation or dashboard", ErrNotPermitted)
 
 var ErrUnknownCaller = errors.New("session: caller is not an enrolled session (run `acp role worker|orchestrator`)")
 

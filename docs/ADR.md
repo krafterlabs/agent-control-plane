@@ -79,9 +79,11 @@ Every design decision in one place, compressed. Each entry has a number, title, 
 | [0071](#0071-a-release-run-warns-about-unreleased-entries) | A release run warns about unreleased entries | Accepted |
 | [0072](#0072-the-web-dashboard-has-no-token) | The web dashboard has no token | Accepted |
 | [0073](#0073-claude-quota-from-a-status-line-copy-and-a-sonnet-week) | Claude quota from a status line copy, and a Sonnet week | Accepted |
-| [0074](#0074-cross-site-requests-are-refused-and-sleep-is-blocked-only-as-far-as-allowed) | Cross-site requests are refused and sleep is blocked only as far as allowed | Accepted |
+| [0074](#0074-cross-site-requests-are-refused-and-sleep-is-blocked-only-as-far-as-allowed) | Cross-site requests are refused and sleep is blocked only as far as allowed | Accepted, amended by 0079 |
 | [0075](#0075-two-acp-skills-the-worker-role-and-a-tool-list-per-agent) | Two ACP skills, the worker role and a tool list per agent | Accepted |
-| [0076](#0076-workers-cannot-change-acp-and-write-scopes-follow-the-working-directory) | Workers cannot change ACP, and write scopes follow the working directory | Accepted |
+| [0076](#0076-workers-cannot-change-acp-and-write-scopes-follow-the-working-directory) | Workers cannot change ACP, and write scopes follow the working directory | Accepted, amended by 0078 |
+| [0078](#0078-workers-cannot-stop-the-dashboard) | Workers cannot stop the dashboard | Accepted |
+| [0079](#0079-the-sleep-block-is-probed-in-the-workers-pane) | The sleep block is probed in the worker's pane | Accepted |
 | [0080](#0080-an-orchestrator-is-not-demoted-by-acp-role-worker) | An orchestrator is not demoted by `acp role worker` | Accepted |
 
 ## 0001 Python core behind a backend adapter
@@ -849,6 +851,30 @@ Decision: a Codex quota refresh reads rollout files from the newest 14 day folde
 Why: every refresh walked every session ever recorded.
 
 Consequences and limits: a session resumed from a folder older than the newest 14 is not seen while a newer folder holds a reading.
+
+## 0078 Workers cannot stop the dashboard
+
+Status: Accepted (2026-12-22). Amends 0076.
+
+Decision: `dashboard --stop` refuses a managed worker, by the same check as the commands in 0076.
+
+Why: the dashboard is the operator's view of the workers, and one of them could end it.
+
+Consequences and limits: `dashboard --ensure` still replaces a dashboard of another build, and a worker may run it. The limits of the 0076 guard apply.
+
+## 0079 The sleep block is probed in the worker's pane
+
+Status: Accepted (2026-12-22). Amends 0074.
+
+Decision: on Linux with `keep_awake: yes`, a worker starts under `/bin/sh` with a fixed script. It probes `idle:sleep`, then `idle`, each for at most 5 seconds, and `exec`s `systemd-inhibit` with the first one allowed, else the worker itself. Worker arguments are positional parameters, never part of the script.
+
+Why: the tmux server may belong to another login session than the `acp` that launches. A probe by the launcher could pass while polkit refused the pane, and the worker never ran.
+
+Consequences and limits:
+- The pane keeps one process and start time, so worker identity is unchanged.
+- `acp state` and `acp doctor` still probe the caller's session, so their keep awake text may not hold for workers.
+- Without `timeout` the probes fail and the worker runs unwrapped.
+- Tested with a stand-in `systemd-inhibit`, not against polkit across two logins.
 
 ## 0080 An orchestrator is not demoted by `acp role worker`
 
