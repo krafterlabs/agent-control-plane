@@ -1,4 +1,4 @@
-import { STREAM_RECONNECT_CAP_MS, STREAM_RECONNECT_INITIAL_MS } from "./constants";
+import { STREAM_RECONNECT_CAP_MS, STREAM_RECONNECT_INITIAL_MS, STREAM_SEEN_LIMIT } from "./constants";
 import { watchEventContentHash } from "./parse-event";
 import { feedSseBuffer } from "./stream-parse";
 import type { ConnectionStatus, WatchEvent } from "./types";
@@ -70,52 +70,29 @@ export function createEventStream(
     internal.reconnectMs = Math.min(internal.reconnectMs * 2, STREAM_RECONNECT_CAP_MS);
   };
 
-  const shouldSkipEvent = (event: WatchEvent, knownTicketIds: Set<string>): boolean => {
-    if (event.kind === "done") {
-      return true;
-    }
-    const hash = watchEventContentHash(event);
-    if (internal.seenHashes.has(hash)) {
-      return true;
-    }
-    if (event.kind === "new") {
-      const nid = event.ticket || event.name;
-      if (nid && (internal.seenNewTickets.has(nid) || knownTicketIds.has(nid))) {
-        return true;
-      }
-      if (nid) {
-        internal.seenNewTickets.add(nid);
-      }
-    }
-    internal.seenHashes.add(hash);
-    return false;
-  };
-
   const handleEvent = (event: WatchEvent, knownTicketIds: Set<string>) => {
     internal.reconnectMs = STREAM_RECONNECT_INITIAL_MS;
-    if (shouldSkipEvent(event, knownTicketIds)) {
+    if (!acceptReplayEvent(internal.seenHashes, internal.seenNewTickets, event, knownTicketIds)) {
       return;
     }
     handlers.onStatus({ kind: "live" });
     handlers.onEvent(event);
   };
 
-  const pump = async (
-    reader: ReadableStreamDefaultReader<Uint8Array>,
-    decoder: TextDecoder,
-    buf: string,
-    knownTicketIds: Set<string>,
-  ): Promise<string> => {
-    const { done, value } = await reader.read();
-    if (done) {
-      return buf;
+  const pump = async (reader: ReadableStreamDefaultReader<Uint8Array>, knownTicketIds: Set<string>) => {
+    const decoder = new TextDecoder();
+    let buffer = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) {
+        return;
+      }
+      const fed = feedSseBuffer(buffer, decoder.decode(value, { stream: true }));
+      buffer = fed.buffer;
+      for (const event of fed.events) {
+        handleEvent(event, knownTicketIds);
+      }
     }
-    const chunk = decoder.decode(value, { stream: true });
-    const fed = feedSseBuffer(buf, chunk);
-    for (const event of fed.events) {
-      handleEvent(event, knownTicketIds);
-    }
-    return pump(reader, decoder, fed.buffer, knownTicketIds);
   };
 
   const knownIds = (): Set<string> => {
@@ -152,9 +129,7 @@ export function createEventStream(
       if (reopen) {
         handlers.onReconnect?.();
       }
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      await pump(reader, decoder, "", knownTicketIds);
+      await pump(response.body.getReader(), knownTicketIds);
       scheduleReconnect(false);
     } catch (err) {
       if (stopped || (err instanceof DOMException && err.name === "AbortError")) {
@@ -176,6 +151,13 @@ export function createEventStream(
   };
 }
 
+function remember(seen: Set<string>, key: string) {
+  seen.add(key);
+  if (seen.size > STREAM_SEEN_LIMIT) {
+    seen.delete(seen.values().next().value as string);
+  }
+}
+
 export function acceptReplayEvent(
   internalSeen: Set<string>,
   seenNew: Set<string>,
@@ -195,9 +177,9 @@ export function acceptReplayEvent(
       return false;
     }
     if (nid) {
-      seenNew.add(nid);
+      remember(seenNew, nid);
     }
   }
-  internalSeen.add(hash);
+  remember(internalSeen, hash);
   return true;
 }

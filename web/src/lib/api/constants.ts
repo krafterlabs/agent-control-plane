@@ -12,3 +12,5 @@ export const STREAM_RECONNECT_INITIAL_MS = 1_000;
 
 export const STREAM_RECONNECT_CAP_MS = 30_000;
 export const QUOTA_REFRESH_MS = 60_000;
+
+export const STREAM_SEEN_LIMIT = 2_000;

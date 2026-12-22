@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { STREAM_RECONNECT_CAP_MS, STREAM_RECONNECT_INITIAL_MS } from "./constants";
+import { STREAM_RECONNECT_CAP_MS, STREAM_RECONNECT_INITIAL_MS, STREAM_SEEN_LIMIT } from "./constants";
 import { acceptReplayEvent, createEventStream } from "./stream";
 import type { WatchEvent } from "./types";
 
@@ -61,5 +61,20 @@ describe("createEventStream reconnect backoff", () => {
     expect(delays[0]).toBe(STREAM_RECONNECT_INITIAL_MS);
     expect(delays[1]).toBe(STREAM_RECONNECT_INITIAL_MS * 2);
     expect(delays[2]).toBeLessThanOrEqual(STREAM_RECONNECT_CAP_MS);
+  });
+});
+describe("createEventStream replay memory", () => {
+  it("forgets the oldest event once the seen limit is reached", async () => {
+    const line = (i: number) => `data: ${JSON.stringify({ ...baseEvent, ticket: `t${i}`, name: `t${i}` })}\n\n`;
+    const body = [...Array.from({ length: STREAM_SEEN_LIMIT + 1 }, (_, i) => line(i)), line(STREAM_SEEN_LIMIT), line(0)].join("");
+    const got: string[] = [];
+    const stream = createEventStream(
+      { onStatus: () => {}, onEvent: (e) => got.push(e.ticket) },
+      { fetchImpl: async () => new Response(body, { status: 200 }), setTimeoutImpl: (() => 0) as unknown as typeof setTimeout },
+    );
+    await vi.waitFor(() => expect(got.length).toBeGreaterThanOrEqual(STREAM_SEEN_LIMIT + 2));
+    stream.abort();
+    expect(got).toHaveLength(STREAM_SEEN_LIMIT + 2);
+    expect(got.at(-1)).toBe("t0");
   });
 });
