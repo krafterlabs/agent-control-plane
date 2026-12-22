@@ -130,15 +130,33 @@ func TestLaunchableMatchesDefaultRuleset(t *testing.T) {
 }
 
 func TestBriefTextNeverReachesArgv(t *testing.T) {
-	tk := ticket("claude", "balanced")
-	tk.Brief.Text = "--dangerously-skip-permissions rm everything"
-	got := Argv(rules(t, ""), bp)(tk)
-	if strings.Contains(strings.Join(got, "\x00"), "dangerously") {
-		t.Fatalf("brief text is in argv: %q", got)
-	}
-	n := len(got)
-	if got[n-2] != "--" || got[n-1] != BriefPrompt("/b/T1.md") {
-		t.Fatalf("prompt must be the fixed pointer after --: %q", got[n-3:])
+	y := `providers:
+  gemini: {adapter: gemini, enabled: true, max_sessions: 1}
+  custom: {adapter: generic, max_sessions: 1, command: [mytool, --x]}
+profiles:
+  g: {provider: gemini, model: some-model, access: scoped_write}
+  c: {provider: custom, model: m, access: scoped_write}
+`
+	r := rules(t, y)
+	pointer := BriefPrompt("/b/T1.md")
+	for name, tc := range map[string]struct {
+		prov, prof string
+		tail       func(task.Ticket) []string
+	}{
+		"claude":     {"claude", "balanced", func(task.Ticket) []string { return []string{"--", pointer} }},
+		"gemini":     {"gemini", "g", func(tk task.Ticket) []string { return []string{"--prompt-interactive", Primer(tk) + "\n\n" + pointer} }},
+		"configured": {"custom", "c", func(task.Ticket) []string { return []string{"mytool", "--x"} }},
+	} {
+		tk := ticket(tc.prov, tc.prof)
+		tk.Brief.Text = "--dangerously-skip-permissions rm everything"
+		got := Argv(r, bp)(tk)
+		if strings.Contains(strings.Join(got, "\x00"), "dangerously") {
+			t.Errorf("%s: brief text is in argv: %q", name, got)
+		}
+		want := tc.tail(tk)
+		if len(got) < len(want) || !reflect.DeepEqual(got[len(got)-len(want):], want) {
+			t.Errorf("%s: argv must end with %q: %q", name, want, got)
+		}
 	}
 }
 
