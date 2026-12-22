@@ -105,6 +105,33 @@ func TestCheckAndApply(t *testing.T) {
 	}
 }
 
+func TestArchiveDownloadOutlivesTheMetadataTimeout(t *testing.T) {
+	tgz := makeArchive(t, []byte("new"))
+	sum := sha256.Sum256(tgz)
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/releases/latest":
+			http.Redirect(w, r, srv.URL+"/releases/tag/v0.4.0", http.StatusFound)
+		case "/dl/checksums.txt":
+			fmt.Fprintf(w, "%s  acp_0.4.0_linux_amd64.tar.gz\n", hex.EncodeToString(sum[:]))
+		case "/dl/acp_0.4.0_linux_amd64.tar.gz":
+			w.Write(tgz[:1])
+			w.(http.Flusher).Flush()
+			time.Sleep(500 * time.Millisecond)
+			w.Write(tgz[1:])
+		}
+	}))
+	defer srv.Close()
+	cl := srv.Client()
+	cl.Timeout = 200 * time.Millisecond
+	exe := filepath.Join(t.TempDir(), "acp")
+	opt := types.UpdateOptions{Client: cl, LatestURL: srv.URL + "/releases/latest", BaseURL: srv.URL + "/dl", OS: "linux", Arch: "amd64"}
+	if _, err := Apply(context.Background(), "v0.3.0", exe, opt); err != nil {
+		t.Fatalf("a slow download must not hit the metadata timeout: %v", err)
+	}
+}
+
 func TestNewerOrdersPrereleaseBeforeRelease(t *testing.T) {
 	cases := []struct {
 		cur, latest string
