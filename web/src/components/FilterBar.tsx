@@ -30,7 +30,7 @@ export function FilterBar({ full }: { full: boolean }) {
             <RadioMenu label="Group" value={v.group} display={GROUP_LABELS[v.group]} options={(Object.keys(GROUP_LABELS) as GroupBy[]).map((k) => ({ value: k, label: GROUP_LABELS[k] }))} onChange={(x) => app.setView({ group: x as GroupBy })} />
           </>
         ) : null}
-        <input className="field search" type="search" aria-label="Search step ids" placeholder="Filter by step id" value={v.query} onChange={(e) => app.setView({ query: e.target.value })} />
+        <input className="field search" type="search" aria-label="Search step names and ids" placeholder="Filter by name or id" value={v.query} onChange={(e) => app.setView({ query: e.target.value })} />
         {!isDefaultView(v) ? <button type="button" className="btn quiet" onClick={app.clearView}>Clear</button> : null}
       </div>
     </div>

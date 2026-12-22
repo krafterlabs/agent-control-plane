@@ -13,11 +13,20 @@ export function ticks(t0: number, ppm: number, scale: number, width: number, tx:
   const gapFor = (m: number) => (manyDays && m < DAY_MIN ? MIN_DATED_GAP_PX : MIN_GAP_PX);
   const stepMin = STEPS_MIN.find((m) => m * ppm * scale >= gapFor(m)) ?? STEPS_MIN[STEPS_MIN.length - 1]!;
   const stepPx = stepMin * ppm;
-  const first = Math.floor((-tx / scale - PAD) / stepPx);
+  const first = Math.max(0, Math.floor((-tx / scale - PAD) / stepPx));
+  const days = stepMin / DAY_MIN;
   const out: Tick[] = [];
-  for (let i = Math.max(0, first); i < first + width / (stepPx * scale) + 3; i += 1) {
-    const at = t0 + i * stepMin * 60_000;
-    out.push({ x: PAD + i * stepPx, label: stepMin >= DAY_MIN ? day(at) : manyDays ? `${day(at)} ${clock(at)}` : clock(at) });
+  for (let i = first; i < first + width / (stepPx * scale) + 3; i += 1) {
+    const at = days >= 1 ? midnight(t0, i * days) : t0 + i * stepMin * 60_000;
+    const label = days >= 1 ? day(at) : manyDays ? `${day(at)} ${clock(at)}` : clock(at);
+    out.push({ x: PAD + ((at - t0) / 60_000) * ppm, label });
   }
   return out;
+}
+
+function midnight(t0: number, addDays: number): number {
+  const d = new Date(t0);
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() + addDays);
+  return d.getTime();
 }

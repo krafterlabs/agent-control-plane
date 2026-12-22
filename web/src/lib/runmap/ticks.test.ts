@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { PAD } from "./layout";
 import { ticks } from "./ticks";
 
 const HOUR = 3_600_000;
@@ -13,8 +14,14 @@ describe("ticks", () => {
 
   it("labels a run of many days by date, never the same label twice", () => {
     const span = 158 * HOUR;
-    const out = ticks(T0, 1000 / (span / 60_000), 0.4, 1000, 0, span);
-    expect(out[0]!.label).toBe("14 Dec");
+    const out = ticks(T0, 1000 / (span / 60_000), 1, 1000, 0, span);
+    const dateAt = (ms: number) => {
+      const x = PAD + ((ms - T0) / 60_000) * (1000 / (span / 60_000));
+      return out.filter((t) => t.x <= x).at(-1)!.label;
+    };
+    expect(dateAt(new Date(2026, 11, 15, 15, 10).getTime())).toBe("15 Dec");
+    expect(dateAt(new Date(2026, 11, 16, 0, 5).getTime())).toBe("16 Dec");
+    expect(dateAt(new Date(2026, 11, 20, 10, 22).getTime())).toBe("20 Dec");
     expect(new Set(out.map((t) => t.label)).size).toBe(out.length);
   });
 
