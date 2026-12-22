@@ -275,7 +275,7 @@ Status: Accepted.
 
 - Installed hooks call `acp hook ...`, so `~/.local/bin` must be on `PATH` (doctor reports it). `flock` ties the installer to Unix; Windows is out of scope.
 - The plugin step needs the network; a failure is a warning with the command to run, never a different exit code or an undone install. Plugin and `acp` are versioned separately; the plugins rely on `acp state --json` and `acp quota status --json`, so changing that output needs a plugin version bump.
-- The skill text exists both here and in `plugins/acp` of the skills repository; change both. The skills repository still ships `acp-driver` until it copies the two new skills. An edited `acp-driver` copy stops setup with a conflict.
+- The skill text exists both here and in `plugins/acp` of the skills repository; change both. An edited `acp-driver` copy stops setup with a conflict.
 - With the marketplace, Claude counts as set up when its agent files are present.
 - Checksums come from the same release as the archive: integrity, not authenticity; `gh attestation verify` stays manual.
 - Update must handle a non-writable or cross-filesystem `~/.local/bin`.
