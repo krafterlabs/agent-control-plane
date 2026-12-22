@@ -74,7 +74,7 @@ func TestTypesLiveInTypesPackage(t *testing.T) {
 				if path.Base(g.rel) == "types.go" && RESIDUAL_SERVICE_TYPES[g.dir+"."+name] {
 					continue
 				}
-				t.Errorf("%s:%d: type %s belongs in internal/types/<domain>.go (service types: list them in the ADR 0024 residual note and RESIDUAL_SERVICE_TYPES)", g.rel, g.line(s.Pos()), name)
+				t.Errorf("%s:%d: type %s belongs in internal/types/<domain>.go (service types: list them in the ADR-1 residual note and RESIDUAL_SERVICE_TYPES)", g.rel, g.line(s.Pos()), name)
 			}
 		}
 	}

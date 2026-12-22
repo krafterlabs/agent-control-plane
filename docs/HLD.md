@@ -10,10 +10,10 @@ ACP is one Go binary, `acp`. It routes scoped tasks to providers, records owners
 | Front ends | `internal/cli`, `internal/tui` | Turn input into backend calls and backend data into text or a screen. `cli` is the only package that prints; `tui` never does I/O |
 | Composition | `internal/app` | Builds the backend with google/wire and is the only place that picks concrete adapters (tmux or fake terminal, store or none) |
 | Backend | `task`, `config`, `store`, `scheduler`, `session`, `terminal`, `provider`, `monitor`, `install`, `buildinfo`, `graph`, `update`, `usage` | Decide, record, launch, observe. No printing, no keys, no screens |
-| Foundation | `internal/constants`, `internal/types`, `internal/utils` (one file per domain) and `configs/` (the embedded default config) | Names, plain data and shared helpers; `types` imports the standard library only, `constants` imports `types`, `utils` imports both (ADR 0024) |
-| Test data | `testdata/` at the root | Every fixture, golden and capture, at the path of the package that uses it (`testdata/internal/tui/`); no `testdata` folder anywhere else (ADR 0037) |
+| Foundation | `internal/constants`, `internal/types`, `internal/utils` (one file per domain) and `configs/` (the embedded default config) | Names, plain data and shared helpers; `types` imports the standard library only, `constants` imports `types`, `utils` imports both (ADR-1) |
+| Test data | `testdata/` at the root | Every fixture, golden and capture, at the path of the package that uses it (`testdata/internal/tui/`); no `testdata` folder anywhere else (ADR-1) |
 
-Import directions: the entry imports front ends and `app`; front ends import the backend; backend packages never import `cli`, `tui` or `app`; `tui` reads through `Source` and mutates through `Actions`, which `cli` implements; concrete adapters (`terminal/tmux`, `terminal/fake`) are imported only by `app` and tests. `internal/archtest` checks the conventions (`TestImportDirections` checks these directions; ADR 0035).
+Import directions: the entry imports front ends and `app`; front ends import the backend; backend packages never import `cli`, `tui` or `app`; `tui` reads through `Source` and mutates through `Actions`, which `cli` implements; concrete adapters (`terminal/tmux`, `terminal/fake`) are imported only by `app` and tests. `internal/archtest` checks the conventions (`TestImportDirections` checks these directions; ADR-1).
 
 ## Components
 
@@ -46,7 +46,7 @@ flowchart TD
 
 - **cmd/acp** is the entry point. It holds nothing but `main`, so the whole program is testable from `cli`.
 - **cli** parses commands, enrolls the caller, enforces roles, calls the backend and prints. It supplies the `Source` and `Actions` the dashboard uses.
-- **tui** is the Bubble Tea v2 dashboard: four screens (Agents, Graph, Setup, Config). Agents is a filterable tree of agent sessions, the tickets they own and their sub-agents, built by a pure function (`tree.go`) from the snapshot; details (status, output, deps, log) open on demand. `cli` collects the snapshot: it links each session to its ticket, asks `session.Liveness` whether it is live, adds agent processes found by `session.Manager.Agents` and reads per-app install state from `install`. Role changes go through `Actions.SetRole` to `session.Manager.Assign` (ADR 0046). `View` does no I/O and all text from tickets and sessions is cleaned before display.
+- **tui** is the Bubble Tea v2 dashboard: four screens (Agents, Graph, Setup, Config). Agents is a filterable tree of agent sessions, the tickets they own and their sub-agents, built by a pure function (`tree.go`) from the snapshot; details (status, output, deps, log) open on demand. `cli` collects the snapshot: it links each session to its ticket, asks `session.Liveness` whether it is live, adds agent processes found by `session.Manager.Agents` and reads per-app install state from `install`. Role changes go through `Actions.SetRole` to `session.Manager.Assign` (ADR-4). `View` does no I/O and all text from tickets and sessions is cleaned before display.
 - **app** is the composition root. It wires providers into the backend and decides the runtime choices, so everything else depends on small contracts.
 - **task** holds pure rules for tickets, states, briefs, dependencies and write-scope leases. It has no I/O, so it is the cheapest to test and the safest to change.
 - **config** loads `config.yml` over the embedded defaults with Viper, validates it strictly and computes routes. A schema change changes its `Generation()`.
@@ -56,7 +56,7 @@ flowchart TD
 - **terminal** defines the `Host` contract with a tmux backend and an in-memory fake used by scheduler, CLI and the existing end-to-end tests.
 - **provider** turns a ticket into a vendor command line (Claude, Gemini, generic) and runs flag canaries, so brief text never reaches argv and vendor flag drift is detected. It also holds the per-adapter pane hint (`PaneHint`), which cleans and caps pane text and today only recognises Claude input dialogs.
 - **monitor** summarizes native subagents and the advisor from hook events, and decides each live ticket's activity (hook reading for the current attempt, else a labelled pane hint, else `unknown`); observation is never counted as managed work and never moves a ticket.
-- **install** writes agents, the two ACP skills and subagent hooks for each host with a manifest, generations and rollback. The Claude Code band is not installed by ACP any more (ADR 0058).
+- **install** writes agents, the two ACP skills and subagent hooks for each host with a manifest, generations and rollback. The Claude Code band is not installed by ACP any more (ADR-3).
 
 ## A ticket from launch to close
 
@@ -110,7 +110,7 @@ If the spawn outcome is unknown the ticket is Uncertain and keeps its reservatio
 | `cli` | Briefs written to `<state>/briefs/` through the scheduler; nothing else durable |
 | `tui` | View state only (selection, tab, last good snapshot) |
 
-Everything ACP owns lives in one directory, `~/.acp/` (or `$ACP_HOME`): `config.yml`, custom roles in `roles/`, the ledger `acp.db` (with `-wal` and `-shm`), `briefs/`, setup state in `install/go/` and the update check cache. `XDG_*` variables do not move it. The `acp` binary and the files setup writes into other tools' folders (`~/.claude`, `~/.gemini`, `~/.cursor`, `~/.codex`, `~/.agents`) stay where they are. When `~/.acp` does not exist but the old `~/.config/acp` or `~/.local/state/acp` (or the same under an absolute `XDG_CONFIG_HOME` or `XDG_STATE_HOME`) does, the first `acp` command that changes data (never `hook` or a read-only command) copies them into `~/.acp` ([ADR 0044](ADR.md#0044-everything-acp-owns-lives-in-acp)).
+Everything ACP owns lives in one directory, `~/.acp/` (or `$ACP_HOME`): `config.yml`, custom roles in `roles/`, the ledger `acp.db` (with `-wal` and `-shm`), `briefs/`, setup state in `install/go/` and the update check cache. `XDG_*` variables do not move it. The `acp` binary and the files setup writes into other tools' folders (`~/.claude`, `~/.gemini`, `~/.cursor`, `~/.codex`, `~/.agents`) stay where they are. When `~/.acp` does not exist but the old `~/.config/acp` or `~/.local/state/acp` (or the same under an absolute `XDG_CONFIG_HOME` or `XDG_STATE_HOME`) does, the first `acp` command that changes data (never `hook` or a read-only command) copies them into `~/.acp` ([ADR-1](ADR.md#adr-1-product-and-code)).
 
 ## Security boundaries
 
@@ -119,12 +119,12 @@ Everything ACP owns lives in one directory, `~/.acp/` (or `$ACP_HOME`): `config.
 - Activity is observation only: a reading never moves a ticket or kills a pane, and a turn hook is attributed by process evidence and attempt, never by `ACP_TICKET`.
 - Messages (`acp send`) reach only a ticket's owning orchestrator's worker, are one line of printable text (no control or bidi characters, at most 4 KB), travel to tmux on stdin and never in argv, and are delivered only after a hook reports the current attempt idle; a send that fails or times out is never retried, so a message is never typed twice.
 - Identity comes from process evidence (pid plus start time, pane birth, attempt ID), never from a claimed name; a reused terminal address is refused.
-- Roles are enforced: only an orchestrator launches, closes, reworks or sends messages, a managed worker cannot enroll as orchestrator, `acp role worker` does not demote an external (unmanaged) orchestrator (a native subagent shares its parent's session, ADR 0080), and acceptance is owner-only.
-- A managed worker cannot change ACP config, roles or the installation: `config set|init|edit`, `roles add|edit`, `setup` (except `--plan` and `--rollback --dry-run`), `update` (except `--check`), `dashboard --stop` and installing completion refuse it. It is recognised by the process evidence behind roles, and also by `ACP_TICKET`; if the terminal inventory cannot be read, the command is refused. Reading stays allowed. Claude workers get `acp role`, `report`, `status`, `help` and `doctor` pre-approved, nothing else of `acp` (ADR 0076, 0078).
-- Write scopes are compared as paths anchored at each ticket's working directory, so different repositories and worktrees do not block each other. An omitted `--paths` still blocks every writer. A relative scope of a ticket without an absolute working directory blocks every anchored scope (ADR 0076).
+- Roles are enforced: only an orchestrator launches, closes, reworks or sends messages, a managed worker cannot enroll as orchestrator, `acp role worker` does not demote an external (unmanaged) orchestrator (a native subagent shares its parent's session, ADR-2), and acceptance is owner-only.
+- A managed worker cannot change ACP config, roles or the installation: `config set|init|edit`, `roles add|edit`, `setup` (except `--plan` and `--rollback --dry-run`), `update` (except `--check`), `dashboard --stop` and installing completion refuse it. It is recognised by the process evidence behind roles, and also by `ACP_TICKET`; if the terminal inventory cannot be read, the command is refused. Reading stays allowed. Claude workers get `acp role`, `report`, `status`, `help` and `doctor` pre-approved, nothing else of `acp` (ADR-2).
+- Write scopes are compared as paths anchored at each ticket's working directory, so different repositories and worktrees do not block each other. An omitted `--paths` still blocks every writer. A relative scope of a ticket without an absolute working directory blocks every anchored scope (ADR-2).
 - The ledger and its `-wal` and `-shm` files are mode 0600.
 - Configuration is strict (unknown keys, wrong types and duplicates fail) and the environment never becomes configuration; `ACP_TICKET`, `ACP_ROLE`, `ACP_ATTEMPT` and `ACP_BRIEF_FILE` are set for workers only.
-- `acp setup -g` is the only way to write the real home; without `-g` or `--home`, `acp setup --apply` refuses. Writes are journaled and backed up, and rollback refuses on drift. Running it again is a no-op when nothing changed: owned files are replaced in place and ACP hooks are found by program name, so `settings.json` keeps one ACP entry per event (ADR 0067).
+- `acp setup -g` is the only way to write the real home; without `-g` or `--home`, `acp setup --apply` refuses. Writes are journaled and backed up, and rollback refuses on drift. Running it again is a no-op when nothing changed: owned files are replaced in place and ACP hooks are found by program name, so `settings.json` keeps one ACP entry per event (ADR-3).
 - A vanished Running worker is Blocked, never auto-relaunched, and rework never frees the scope of a live (Running, Reported, Uncertain) process.
 
 ## Added in 0.4
@@ -133,11 +133,11 @@ Everything ACP owns lives in one directory, `~/.acp/` (or `$ACP_HOME`): `config.
 |---|---|
 | `buildinfo` | One answer to "what is installed": version facts, host CLI versions, install stamp |
 | config commands | `acp config path/show/validate/edit/init/set` and `acp roles`, strict validation and atomic 0600 writes |
-| `usage` | Read-only, opt-in usage collector for Claude (and Gemini, unverified); cached for a minute, shown in the Config view, not fed to quota severity (ADR 0033) |
-| `graph` | One pure model and renderers (text, Mermaid, DOT, JSON) for `acp graph` and the dashboard Graph view (ADR 0034) |
-| `update` | `acp update`: release check, SHA-256 verified download, atomic replace (ADR 0028); then the new binary runs `acp setup -g` when the home was installed by it (ADR 0067) |
+| `usage` | Read-only, opt-in usage collector for Claude (and Gemini, unverified); cached for a minute, shown in the Config view, not fed to quota severity (ADR-2) |
+| `graph` | One pure model and renderers (text, Mermaid, DOT, JSON) for `acp graph` and the dashboard Graph view (ADR-1) |
+| `update` | `acp update`: release check, SHA-256 verified download, atomic replace (ADR-3); then the new binary runs `acp setup -g` when the home was installed by it |
 
-Still planned: a command registry in `cli` that also drives dispatch (ADR 0025; the help table already exists) and the stepwise migration of the remaining packages into the foundation layout (ADR 0024). The order and open items are in [TODO.md](TODO.md).
+Still planned: a command registry in `cli` that also drives dispatch (ADR-1; the help table already exists) and the stepwise migration of the remaining packages into the foundation layout (ADR-1). The order and open items are in [TODO.md](TODO.md).
 
 ## Hosts and roles
 
@@ -150,7 +150,7 @@ Still planned: a command registry in `cli` that also drives dispatch (ADR 0025; 
 | Hooks file | `~/.claude/settings.json` | none | `~/.cursor/hooks.json` | `~/.codex/hooks.json` |
 | Hook events | `SubagentStart`, `SubagentStop`, `UserPromptSubmit`, `Stop`, `PermissionRequest` | none (no documented subagent hook) | `subagentStart`, `subagentStop` | `SubagentStart`, `SubagentStop` |
 
-- The Claude Code band (`krafterlabs-core`) is a plugin in the `skills` marketplace, not part of ACP; `acp setup -g` installs it, and the `acp` plugin with the ACP skills, through `claude plugin` (ADR 0060, 0062). It reads `acp state --json`, `acp quota status --json` and runs `acp tui`.
+- The Claude Code band (`krafterlabs-core`) is a plugin in the `skills` marketplace, not part of ACP; `acp setup -g` installs it, and the `acp` plugin with the ACP skills, through `claude plugin` (ADR-3). It reads `acp state --json`, `acp quota status --json` and runs `acp tui`.
 - Hook entries are merged, never replaced: foreign hooks are kept and rollback restores them. Hook commands call `$HOME/.local/bin/acp`, not `acp` from `PATH`.
 - Codex agent files cannot enforce read-only, so reviewer and explorer carry a read-only instruction there. Cursor enforces `readonly: true`.
 - `acp hook` never stores the `user_email` Cursor sends on stdin.
@@ -182,8 +182,8 @@ Built-in roles are orchestrator, implementer, writer, reviewer, explorer, resear
 | `ACP_BACKEND` | `fake` selects the in-memory terminal (tests); default is tmux |
 | `ACP_TMUX_SOCKET` | tmux socket name for isolated runs |
 | `ACP_INSTALL_HOME` | With `acp setup -g`, install into this scratch directory instead of the real home (used by tests and `make setup DRY_RUN=1`) |
-| (config) `keep_awake` | `ask`, `yes` or `no`: with `yes` each worker runs under `caffeinate -i` (macOS) or `systemd-inhibit` (Linux) so the computer does not idle-sleep while it works. On Linux ACP blocks only what polkit allows the worker's own session, probed in its pane: sleep and idle, idle only, or nothing (ADR 0069, 0079) |
-| `ACP_TUI_TESTS` | Set to `1` to run the frozen TUI tests (`internal/tui` in `make test`, the PTY dashboard tests in `cmd/acp`; ADR 0068) |
+| (config) `keep_awake` | `ask`, `yes` or `no`: with `yes` each worker runs under `caffeinate -i` (macOS) or `systemd-inhibit` (Linux) so the computer does not idle-sleep while it works. On Linux ACP blocks only what polkit allows the worker's own session, probed in its pane: sleep and idle, idle only, or nothing (ADR-2) |
+| `ACP_TUI_TESTS` | Set to `1` to run the frozen TUI tests (`internal/tui` in `make test`, the PTY dashboard tests in `cmd/acp`; ADR-4) |
 | `ACP_TICKET`, `ACP_ROLE`, `ACP_ATTEMPT`, `ACP_BRIEF_FILE` | Set for workers by the scheduler; never read as configuration |
 | `ACP_AGENT_SCAN` | Dashboard: `off` stops it listing agent processes that run without an ACP role |
 | `ACP_THEME`, `ACP_ASCII` | Dashboard: `light` or `dark` theme; `1` for ASCII borders and glyphs |
@@ -203,7 +203,7 @@ The operator file is `config.yml`:
 
 The default `review` profile (used by the reviewer role, and by explorer in the normal and complex bands) is Claude Opus, medium effort, read-only, so it launches on a default machine. To review with Codex instead, override it in `config.yml`: `profiles: {review: {provider: codex, model: "", model_ref: operator_review_model}}`, and map `operator_review_model` to an approved Codex model; until that reference resolves, preview reports `cannot launch`.
 
-Example: [configs/example.yml](configs/example.yml). Changing the schema changes the config generation, so regenerate the route goldens only after checking the diff is just that line.
+Example: [configs/example.yml](../configs/example.yml). Changing the schema changes the config generation, so regenerate the route goldens only after checking the diff is just that line.
 
 ## Dashboard
 
@@ -227,7 +227,7 @@ Agents rows at least 44 columns wide show the worker's activity after the state 
 
 Keys: `Tab` and `Shift+Tab` pane, `1` `2` `3` jump to a pane, `↑↓` or `k` `j` select, `Enter` open the detail, `[` `]` tab, `/` filter (on the Graph screen: jump to any agent), `g` dependency graph (`[` `]` switch orchestrator), `c` config view, `Esc` back, `x` drop, `f` fail, `r` refresh, `?` help and color legend, `q` quit. `View` reads no clock and does no I/O: the age shown comes from the last tick. The state word always shows, so color is never the only signal; `NO_COLOR` removes all color.
 
-## Web dashboard (ADR 0057, 0065)
+## Web dashboard (ADR-4)
 
 Status: the read-only version is built (`acp dashboard`: Agents, Queue, Events, Graph, Progress and a Config summary); actions, queue control, `tail` and the settings editor are planned. The TUI above is frozen (bug fixes only) until the web dashboard reaches parity, then deprecated.
 
@@ -240,11 +240,11 @@ Status: the read-only version is built (`acp dashboard`: Agents, Queue, Events, 
 - `internal/cli/dashboard.go`: `acp dashboard [--port N] [--open] [--json]`. Prints the URL. It is the only place that joins `dashserver` and `web`.
 - `internal/archtest` learns the two packages: backend packages never import `dashserver` or `web`; `dashserver` imports no backend package; `web` imports only `embed`.
 
-**Page stack (ADR 0059).** `web/src` is a Vite app (React, TypeScript, Radix, cmdk, plain CSS over the tokens in rem; ADR 0065 and 0067); `web/dist` is built output, git-ignored, produced by `make web` (ADR 0066) and embedded; a checkout without it still compiles and serves a "not built" page. The server serves `index.html` and `/assets/*` from it. Design reference: https://claude.ai/artifact/N8kvqwmgXVNongtvGUhRPX.
+**Page stack (ADR-4).** `web/src` is a Vite app (React, TypeScript, Radix, cmdk, plain CSS over the tokens in rem; ADR-4); `web/dist` is built output, git-ignored, produced by `make web` (ADR-4) and embedded; a checkout without it still compiles and serves a "not built" page. The server serves `index.html` and `/assets/*` from it. Design reference: https://claude.ai/artifact/N8kvqwmgXVNongtvGUhRPX.
 
-To work on the page with hot reload, keep a dashboard running and run `ACP_DASHBOARD_URL=<its URL> npm --prefix web run dev`, then open `http://localhost:5173/` (ADR 0070).
+To work on the page with hot reload, keep a dashboard running and run `ACP_DASHBOARD_URL=<its URL> npm --prefix web run dev`, then open `http://localhost:5173/` (ADR-4).
 
-**Background start (ADR 0064).** A foreground `acp dashboard` writes `<state>/dashboard.json` (`pid`, `port`, `url`, `build`, `birth`; file 0600 in a 0700 folder) once it listens and removes it on exit. `acp dashboard --ensure` reads it: if the pid is alive and the page answers, it prints that URL and starts nothing; otherwise it starts the same executable detached (own session, no terminal, the worker environment names removed), waits up to 5 seconds for the file, and prints the URL. It stops an old dashboard only when the process at `pid` still has the recorded `birth` (start time); otherwise it signals nothing and says the port is held. The Claude Code band's Dashboard button runs `acp dashboard --ensure --open`.
+**Background start (ADR-4).** A foreground `acp dashboard` writes `<state>/dashboard.json` (`pid`, `port`, `url`, `build`, `birth`; file 0600 in a 0700 folder) once it listens and removes it on exit. `acp dashboard --ensure` reads it: if the pid is alive and the page answers, it prints that URL and starts nothing; otherwise it starts the same executable detached (own session, no terminal, the worker environment names removed), waits up to 5 seconds for the file, and prints the URL. It stops an old dashboard only when the process at `pid` still has the recorded `birth` (start time); otherwise it signals nothing and says the port is held. The Claude Code band's Dashboard button runs `acp dashboard --ensure --open`.
 
 **Process model.** `acp dashboard` is one foreground process. It binds `127.0.0.1:PORT` (default `dashboard.port`, 6900; the flag wins). There is no way to bind another address: the dashboard is local only by decision (a request on any other Host is refused anyway). It stops on Ctrl-C: open event streams are cancelled with the server, which kills the `acp watch --json` children. The server runs `acp watch --json --follow`, which stays quiet and alive when every ticket has settled. It exits at once only while there is no ledger, or on an error; the server then restarts it after 5 seconds on the same open stream.
 
@@ -258,7 +258,7 @@ To work on the page with hot reload, keep a dashboard running and run `ACP_DASHB
 - `GET /api/events`: `text/event-stream`. Each line of `acp watch --json --follow` is one `data:` event; a `: ping` comment every 15 seconds. All connections share one child: a late one first gets up to the last 500 events, one that stops reading is disconnected, and the child's process group is killed when the last one leaves.
 - `POST /api/quota`: stdout of `acp quota --json`; the page calls it once a minute. `POST /api/quota/refresh`: stdout of `acp quota --json --refresh`, for the Refresh button.
 - `POST /api/do` (phase 4): body `{"cmd": "stop|pause|resume|hold|release|priority|send|close|rework|queue-pause|queue-resume|config-set", "args": [...]}`. The server holds a fixed table from `cmd` to an argv template; it never runs a free-form command, and user text is passed after `--` as the CLI rules require. The response is the command's own `--json` output.
-- There is no token (ADR 0072). Host must be `127.0.0.1:PORT` or `localhost:PORT`; Origin, when present, must equal `http://<Host>`, and a POST must carry it; a `Sec-Fetch-Site` header, when present, must be `same-origin` or `none`; no CORS headers. Anything else is 403. A failing command is 502 with `{"error": first line of stderr, "exit_code": N}`. Text from tickets and terminals is already cleaned by the CLI (`safe()`); the page still inserts it with `textContent`, never `innerHTML`.
+- There is no token (ADR-4). Host must be `127.0.0.1:PORT` or `localhost:PORT`; Origin, when present, must equal `http://<Host>`, and a POST must carry it; a `Sec-Fetch-Site` header, when present, must be `same-origin` or `none`; no CORS headers. Anything else is 403. A failing command is 502 with `{"error": first line of stderr, "exit_code": N}`. Text from tickets and terminals is already cleaned by the CLI (`safe()`); the page still inserts it with `textContent`, never `innerHTML`.
 
 **CLI additions (phase 2; each tests first).**
 
@@ -297,13 +297,13 @@ To work on the page with hot reload, keep a dashboard running and run `ACP_DASHB
 
 **Design tokens (from the approved mock).** Paper `#E7ECE9`, panel `#F3F6F4`, ink `#17262B`, line `#C5D0CB`; states: running `#0E8A8C` (circle), needs review `#C58A12` (diamond), blocked `#B23B2A` (triangle), paused `#5A5FC4` (double bar), done `#6E808A` (square); dark theme swaps the same tokens. One grotesk family (Schibsted Grotesk) with tabular figures; monospace only inside terminal panes. Visible focus rings, `prefers-reduced-motion` respected, keyboard operation of every row and button.
 
-**Permissions.** The dashboard process acts as the operator. Commands that need the orchestrator role (stop, close, rework, send, hold, release, priority, queue pause) run through an explicit "act as orchestrator" switch in the header that enrolls the dashboard's process as an orchestrator for the run (AGENTS.md section 7, ADR 0015); it is off by default and the page says plainly which actions are unavailable while it is off.
+**Permissions.** The dashboard process acts as the operator. Commands that need the orchestrator role (stop, close, rework, send, hold, release, priority, queue pause) run through an explicit "act as orchestrator" switch in the header that enrolls the dashboard's process as an orchestrator for the run (AGENTS.md section 7, ADR-2); it is off by default and the page says plainly which actions are unavailable while it is off.
 
 ## Verify pipeline and merging
 
-Releases: on a push to `master` that changes `CHANGELOG.md` (or a hand-pushed `v*` tag), the `version` job of `release.yml` (1-core runner) reads the newest `## [X.Y.Z] - date` heading in `CHANGELOG.md` with `scripts/release-version.sh`. If `vX.Y.Z` is not tagged yet, it creates the tag through the REST API and the `release` job checks it out and runs GoReleaser and the provenance attestation in the same workflow; a version below the latest tag fails the job. If there is nothing to tag but `[Unreleased]` has entries, the run warns (`scripts/release-pending.sh`, ADR 0071). A hand-pushed `v*` tag runs the same `release` job (ADR 0041).
+Releases: on a push to `master` that changes `CHANGELOG.md` (or a hand-pushed `v*` tag), the `version` job of `release.yml` (1-core runner) reads the newest `## [X.Y.Z] - date` heading in `CHANGELOG.md` with `scripts/release-version.sh`. If `vX.Y.Z` is not tagged yet, it creates the tag through the REST API and the `release` job checks it out and runs GoReleaser and the provenance attestation in the same workflow; a version below the latest tag fails the job. If there is nothing to tag but `[Unreleased]` has entries, the run warns (`scripts/release-pending.sh`, ADR-5). A hand-pushed `v*` tag runs the same `release` job (ADR-5).
 
-`make verify` runs `scripts/verify.sh`: named stages (fmt, vet for linux and both darwin targets, check-generated, tidy, build, vuln (govulncheck), unit, race, cmd-race, scripts, no-python, goreleaser-check, goreleaser-snapshot, setup-dry-run) that stop at the first failure and print PASS or FAIL with seconds per stage. `scripts/verify.sh fast` runs fmt, vet, check-generated, build and unit tests; the pre-push hook uses it and skips docs-only pushes. `make ci` is an alias of `make verify`. CI is two jobs (ADR 0063). `ci` runs on 2-core `ubuntu-latest` (1 core hit the 15-minute limit) and `ci-ok` runs on the 1-core `ubuntu-slim` runner. `ci` checks out, greps for committed merge conflict markers (no toolchain, on every change), decides what changed with `dorny/paths-filter`, and then runs the Go stages in one `verify` step, the GoReleaser stages and actionlint when release files change, and the web steps when `web/**` changes. Only named documentation paths skip the Go stages; everything else counts as code, because tests read embedded skill files, `configs/` and `testdata/`. It skips drafts. A pull request runs every stage except `cmd-race`; the nightly run on `master` and a manual run add `cmd-race` (the three-pass flake check, about 2 of the 4 minutes). There is no run on a push to `master`: the ruleset requires an up-to-date branch, so that run would repeat the pull request run on the same tree. Caching is the built-in caching of `setup-go` (module and build cache, keyed on `go.sum`) and `setup-node` (npm); nothing is hand-built, and test results are never cached (`-count=1`). `scripts/test-ci.sh` holds these rules. The race stage writes a coverage profile; the `cover` stage fails below the 77% floor in `codecov.yml`. There is no Codecov upload (ADR 0061). `make verify` needs `goreleaser` on `PATH` locally; without it the `goreleaser-check` stage fails. `make ship` runs `make verify` and then pushes the current branch (never master, never with a dirty tree, never forced).
+`make verify` runs `scripts/verify.sh`: named stages (fmt, vet for linux and both darwin targets, check-generated, tidy, build, vuln (govulncheck), unit, race, cmd-race, scripts, no-python, goreleaser-check, goreleaser-snapshot, setup-dry-run) that stop at the first failure and print PASS or FAIL with seconds per stage. `scripts/verify.sh fast` runs fmt, vet, check-generated, build and unit tests; the pre-push hook uses it and skips docs-only pushes. `make ci` is an alias of `make verify`. CI is two jobs (ADR-5). `ci` runs on 2-core `ubuntu-latest` (1 core hit the 15-minute limit) and `ci-ok` runs on the 1-core `ubuntu-slim` runner. `ci` checks out, greps for committed merge conflict markers (no toolchain, on every change), decides what changed with `dorny/paths-filter`, and then runs the Go stages in one `verify` step, the GoReleaser stages and actionlint when release files change, and the web steps when `web/**` changes. Only named documentation paths skip the Go stages; everything else counts as code, because tests read embedded skill files, `configs/` and `testdata/`. It skips drafts. A pull request runs every stage except `cmd-race`; the nightly run on `master` and a manual run add `cmd-race` (the three-pass flake check, about 2 of the 4 minutes). There is no run on a push to `master`: the ruleset requires an up-to-date branch, so that run would repeat the pull request run on the same tree. Caching is the built-in caching of `setup-go` (module and build cache, keyed on `go.sum`) and `setup-node` (npm); nothing is hand-built, and test results are never cached (`-count=1`). `scripts/test-ci.sh` holds these rules. The race stage writes a coverage profile; the `cover` stage fails below the 77% floor in `codecov.yml`. There is no Codecov upload (ADR-5). `make verify` needs `goreleaser` on `PATH` locally; without it the `goreleaser-check` stage fails. `make ship` runs `make verify` and then pushes the current branch (never master, never with a dirty tree, never forced).
 
 `master` takes pull requests only. The `ci-ok` check runs on every pull request, but tests and builds run only when code changes. When `ci` passes, `ci-ok` also approves the pull request as the GitHub Actions bot (a failed approval never turns `ci-ok` red), and one approval is required to merge. Any new commit on the branch discards the approval and the bot approves again after CI passes on the new commit. Pull requests from forks, drafts and Dependabot are not auto-approved.
 
@@ -557,21 +557,21 @@ if [ -d "$home" ]; then
 fi
 ```
 
-The Sonnet week is shown beside the overall week and only holds profiles whose model is Sonnet (ADR 0073).
+The Sonnet week is shown beside the overall week and only holds profiles whose model is Sonnet (ADR-2).
 
 ### `acp dashboard`
 
-Serve the local web dashboard (ADR 0057) until Ctrl-C. The URL is printed once the port is bound.
+Serve the local web dashboard (ADR-4) until Ctrl-C. The URL is printed once the port is bound.
 
 - **Usage**: `acp dashboard [--port N] [--open] [--json] [--ensure]`
 - **Flags**:
   - `--port` (`int`, default from `dashboard.port`, which defaults to 6900): TCP port, 1 to 65535.
   - `--open` (`bool`, default `false`): open the URL with `xdg-open` (Linux) or `open` (macOS).
   - `--json` (`bool`, default `false`): print `{"url", "port"}` (with `--ensure`: `{"url", "port", "started"}`).
-  - `--ensure` (`bool`, default `false`): print the running dashboard's URL, or start one in the background first (ADR 0064). Combines with `--port`, `--open` and `--json`.
+  - `--ensure` (`bool`, default `false`): print the running dashboard's URL, or start one in the background first (ADR-4). Combines with `--port`, `--open` and `--json`.
 - **Required arguments**: none.
 - **Exit codes**: `0` stopped by Ctrl-C or SIGTERM; `1` port in use, config or store error; `2` invalid flag or port outside 1 to 65535.
-- **Who may run it**: anyone; this version only reads. `--stop` refuses a managed worker (ADR 0078).
+- **Who may run it**: anyone; this version only reads. `--stop` refuses a managed worker (ADR-2).
 - **Example**:
   ```
   acp dashboard --open
@@ -679,8 +679,8 @@ Print a human-readable control-plane summary, or a machine-readable JSON snapsho
 - `acp config [show|path|validate|init|set KEY VALUE|edit]`: manage `config.yml` with strict validation before atomic `0600` writes. `show --effective` prints the merged ruleset with real key names. `set` splits KEY on `.`, or on `::` when present (`models::gpt-5.1`), and rewrites the file without comments. `edit` keeps a rejected edit and prints its path.
 - `config edit` and `roles edit NAME` need stdin to be a terminal; otherwise they exit `2` without starting an editor, even with `EDITOR` set.
 - `acp roles [list|path|add NAME|edit NAME]`: manage built-in and custom Markdown roles (`~/.acp/roles/`).
-- `acp graph [--mermaid | --dot | --json | --layers]`: render ticket dependency layers and edges; ticket text is stripped of control characters (ADR 0034).
-- `acp completion [--print] bash|zsh|fish`: on a terminal, install the completion script (ADR 0045); piped or with `--print`, print it. The scripts are thin: each Tab runs the hidden `acp __complete WORDS...`, which offers commands, the flags each command really declares (read from its flag set, so a new flag completes without editing a script), roles, ticket names from the ledger (read-only), subcommands and shells. The zsh script works from `fpath` and when sourced before or after `compinit`.
+- `acp graph [--mermaid | --dot | --json | --layers]`: render ticket dependency layers and edges; ticket text is stripped of control characters (ADR-1).
+- `acp completion [--print] bash|zsh|fish`: on a terminal, install the completion script (ADR-3); piped or with `--print`, print it. The scripts are thin: each Tab runs the hidden `acp __complete WORDS...`, which offers commands, the flags each command really declares (read from its flag set, so a new flag completes without editing a script), roles, ticket names from the ledger (read-only), subcommands and shells. The zsh script works from `fpath` and when sourced before or after `compinit`.
 - `acp update [--check] [--force] [--json]`: verify SHA-256 and atomically replace `acp` from GitHub Releases (backing up to `.acp.prev`). `ACP_UPDATE_LATEST_URL` and `ACP_UPDATE_BASE_URL` must be https or loopback http.
 
 ### `acp hook`

@@ -240,6 +240,6 @@ func TestDashboardArrowReachesQueuePTY(t *testing.T) {
 func skipFrozenTUI(t *testing.T) {
 	t.Helper()
 	if os.Getenv(constants.ENV_ACP_TUI_TESTS) == "" {
-		t.Skip("the TUI is frozen (ADR 0068); set ACP_TUI_TESTS=1 to run its tests")
+		t.Skip("the TUI is frozen (ADR-4); set ACP_TUI_TESTS=1 to run its tests")
 	}
 }

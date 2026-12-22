@@ -13,7 +13,7 @@ function sources(dir: string): string[] {
   });
 }
 
-describe("lengths are rem only (ADR 0070)", () => {
+describe("lengths are rem only (ADR-4)", () => {
   it("no source file sets a length in px", () => {
     const hits = sources(SRC).flatMap((file) =>
       readFileSync(file, "utf8").split("\n").flatMap((line, i) => (PX.test(line) ? [`${path.relative(SRC, file)}:${i + 1}: ${line.trim()}`] : [])),
