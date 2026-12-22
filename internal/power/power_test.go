@@ -48,11 +48,14 @@ func TestKeepAwakeArgv(t *testing.T) {
 }
 
 func TestPaneBlocksSleepOnlyAsFarAsItsOwnSessionMay(t *testing.T) {
-	cases := map[string]struct{ allows, want string }{
-		"both":                {"idle:sleep|idle", "--what=idle:sleep"},
-		"idle only":           {"idle", "--what=idle"},
-		"nothing":             {"none", ""},
-		"caller only allowed": {"", ""},
+	cases := map[string]struct {
+		allows, want string
+		noTimeout    bool
+	}{
+		"both":            {allows: "idle:sleep|idle", want: "--what=idle:sleep"},
+		"idle only":       {allows: "idle", want: "--what=idle"},
+		"nothing":         {allows: "none"},
+		"timeout missing": {allows: "idle:sleep|idle", noTimeout: true},
 	}
 	worker := []string{"/bin/sh", "-c", `printf '[%s]' "$@"; exit 7`, "worker", "two words", `q"'`, "$(echo no)"}
 	for name, c := range cases {
@@ -71,6 +74,12 @@ exec "$@"
 			if err := os.WriteFile(tool, []byte(stub), 0o755); err != nil {
 				t.Fatal(err)
 			}
+			if !c.noTimeout {
+				if err := os.WriteFile(filepath.Join(dir, "timeout"), []byte("#!/bin/sh\nshift\nexec \"$@\"\n"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			t.Setenv("PATH", dir)
 			look := func(string) (string, error) { return tool, nil }
 			argv := KeepAwakeArgv(constants.KEEP_AWAKE_YES, "linux", look, worker)
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
