@@ -151,3 +151,42 @@ func TestWorkerEnrollingBeforeItsLaunchIsRecordedGetsTheTicketSession(t *testing
 		t.Fatalf("caller resolved to %+v %v", got, err)
 	}
 }
+
+func TestOrchestratorIsNotDemotedByASharedAgentProcess(t *testing.T) {
+	for _, role := range []string{"worker", "driver"} {
+		t.Run(role, func(t *testing.T) {
+			m, _ := setup(t)
+			ctx := context.Background()
+			p := fakeProc{
+				parent: map[int]int{300: 200, 310: 210, 200: 100, 210: 100, 100: 1},
+				birth:  map[int]string{200: "200:5000", 210: "210:5001", 100: "100:4000"},
+				cmd:    map[int][]string{200: {"bash", "-c", "x"}, 210: {"bash", "-c", "y"}, 100: {"claude"}},
+			}
+			parent, err := m.EnrollCaller(ctx, p, 300, "orchestrator")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := m.EnrollCaller(ctx, p, 310, role); !errors.Is(err, ErrNotPermitted) {
+				t.Fatalf("subagent enrolled over its parent: %v", err)
+			}
+			got, err := m.Caller(ctx, p, 300)
+			if err != nil || got.ID != parent.ID || got.Role != "orchestrator" {
+				t.Fatalf("parent session: %+v %v", got, err)
+			}
+			if _, err := m.EnrollCaller(ctx, p, 300, "orchestrator"); err != nil {
+				t.Fatalf("orchestrator cannot enroll again: %v", err)
+			}
+		})
+	}
+}
+
+func TestExternalWorkerCanBecomeOrchestrator(t *testing.T) {
+	m, _ := setup(t)
+	ctx := context.Background()
+	p := fakeProc{parent: map[int]int{300: 200, 200: 1}, birth: map[int]string{200: "200:5000"}}
+	for _, role := range []string{"worker", "worker", "orchestrator"} {
+		if s, err := m.EnrollCaller(ctx, p, 300, role); err != nil || s.Role != role {
+			t.Fatalf("%s: %+v %v", role, s, err)
+		}
+	}
+}

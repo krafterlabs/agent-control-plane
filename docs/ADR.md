@@ -82,6 +82,7 @@ Every design decision in one place, compressed. Each entry has a number, title, 
 | [0074](#0074-cross-site-requests-are-refused-and-sleep-is-blocked-only-as-far-as-allowed) | Cross-site requests are refused and sleep is blocked only as far as allowed | Accepted |
 | [0075](#0075-two-acp-skills-the-worker-role-and-a-tool-list-per-agent) | Two ACP skills, the worker role and a tool list per agent | Accepted |
 | [0076](#0076-workers-cannot-change-acp-and-write-scopes-follow-the-working-directory) | Workers cannot change ACP, and write scopes follow the working directory | Accepted |
+| [0080](#0080-an-orchestrator-is-not-demoted-by-acp-role-worker) | An orchestrator is not demoted by `acp role worker` | Accepted |
 
 ## 0001 Python core behind a backend adapter
 
@@ -848,3 +849,17 @@ Decision: a Codex quota refresh reads rollout files from the newest 14 day folde
 Why: every refresh walked every session ever recorded.
 
 Consequences and limits: a session resumed from a folder older than the newest 14 is not seen while a newer folder holds a reading.
+
+## 0080 An orchestrator is not demoted by `acp role worker`
+
+Status: Accepted (2026-12-22). Amends 0015.
+
+Decision: `acp role worker` (or `driver`) from an external (unmanaged) agent process already enrolled as orchestrator is refused and changes nothing. The operator still changes or clears the role from `acp tui` (0046).
+
+Why: a native subagent runs inside its parent's process, so both resolve to one session. A subagent following worker instructions turned the orchestrating parent into a worker, which then could not launch or close. No process evidence tells the two apart, and environment variables are unverified claims.
+
+Consequences and limits:
+- Managed sessions are not covered: a ticket routed to an `orchestrator` role can still be re-enrolled as `worker`, as 0076 expects.
+- An orchestrator can no longer make itself a worker from the CLI.
+- A native subagent still shares its parent's session and can do what the parent's role allows (0015).
+- A subagent that enrolls first as `worker` does not stop the parent from enrolling as orchestrator afterwards.

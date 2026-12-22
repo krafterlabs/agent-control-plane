@@ -280,6 +280,8 @@ func TestWatchDriverMayRun(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	h.proc.parent[400], h.proc.parent[350] = 350, 1
+	h.proc.birth[350], h.proc.cmd[350], h.pid = "350:9000", []string{"codex"}, 400
 	if code, _, errs := h.run("role", "driver"); code != ExitOK {
 		t.Fatalf("driver %d %q", code, errs)
 	}
