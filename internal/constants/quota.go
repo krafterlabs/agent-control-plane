@@ -35,6 +35,7 @@ const (
 	QUOTA_COMMAND_TIMEOUT = 20 * time.Second
 	QUOTA_DASHBOARD_EVERY = time.Minute
 	QUOTA_CODEX_FILES     = 5
+	QUOTA_CODEX_DAYS      = 14
 )
 
 const QUOTA_CLAUDE_USAGE_LINE = `^Current (session|week \(all models\)): (\d+)% used(?: · resets (.+) \(([^()]+)\))?$`
