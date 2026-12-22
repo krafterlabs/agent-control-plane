@@ -11,6 +11,7 @@ import (
 	"acp/internal/proc"
 	"acp/internal/store"
 	"acp/internal/task"
+	"acp/internal/utils"
 )
 
 func (ProcFS) Parent(pid int) (int, error) { return proc.Parent(pid) }
@@ -83,7 +84,28 @@ func (m *Manager) EnrollCaller(ctx context.Context, p Proc, pid int, role string
 		return store.Session{}, err
 	}
 	s := store.Session{ID: "ext-" + strings.ReplaceAll(b, ":", "-"), Role: role, Locator: PID_LOCATOR_PREFIX + strconv.Itoa(agent), Birth: b}
-	return s, m.Store.Tx(ctx, func(tx *store.Tx) error { return tx.PutSession(s) })
+	return s, m.Store.Tx(ctx, func(tx *store.Tx) error {
+		if err := refuseDemotion(tx, b, role); err != nil {
+			return err
+		}
+		return tx.PutSession(s)
+	})
+}
+
+func refuseDemotion(tx *store.Tx, birth, role string) error {
+	if utils.SessionRole(role) != constants.SESSION_ROLE_WORKER {
+		return nil
+	}
+	old, err := tx.SessionByBirth(birth)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		return nil
+	case err != nil:
+		return err
+	case old.Role == constants.SESSION_ROLE_ORCHESTRATOR:
+		return fmt.Errorf("%w: this agent is already enrolled as orchestrator (a native subagent shares that session and needs no enrollment; the operator can change roles in `acp tui`)", ErrNotPermitted)
+	}
+	return nil
 }
 
 func ancestors(p Proc, pid int) []int {
