@@ -104,6 +104,41 @@ func dashEnsure(port int, portSet, open, asJSON bool, io IO) (int, error) {
 	return dashEnsurePrint(st.URL, st.Port, true, open, asJSON, io)
 }
 
+func dashStopRecorded(io IO) (int, error) {
+	statePath, err := dashStateFilePath(io.Getenv)
+	if err != nil {
+		return ExitError, err
+	}
+	if _, ok, err := dashLoadState(statePath); err != nil || !ok {
+		return ExitOK, err
+	}
+	unlock, err := dashLock(statePath)
+	if err != nil {
+		return ExitError, err
+	}
+	defer unlock()
+	st, ok, err := dashLoadState(statePath)
+	if err != nil || !ok || !dashboardPidAlive(st.PID) {
+		return ExitOK, err
+	}
+	birth, err := dashboardBirth(st.PID)
+	if st.Birth == "" || err != nil {
+		if dashboardHTTPProbe(st.Port) {
+			return ExitError, fmt.Errorf(constants.DASHBOARD_ERR_PORT_HELD_FMT, st.Port, st.Port)
+		}
+		return ExitOK, nil
+	}
+	if birth != st.Birth {
+		return ExitOK, nil
+	}
+	if err := dashStop(st); err != nil {
+		return ExitError, err
+	}
+	dashDropStateIfMine(statePath, st.PID)
+	fmt.Fprintln(io.Out, constants.DASHBOARD_STOPPED)
+	return ExitOK, nil
+}
+
 func dashRestartAfterSetup(bin string, replaced, asJSON bool, io IO) {
 	statePath, err := dashStateFilePath(io.Getenv)
 	if err != nil {

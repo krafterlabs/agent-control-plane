@@ -166,6 +166,7 @@ yes_out=$(
 [ -e "$yes_state/logs/acp.log" ] || fail "--yes without --purge removed logs"
 case "$yes_out" in *"$yes_cfg"*) ;; *) fail "--yes output did not print kept config path" ;; esac
 case "$yes_out" in *"$yes_state"*) ;; *) fail "--yes output did not print kept state path" ;; esac
+grep -q -- "^dashboard --stop$" "$yes_acp_log" || fail "dashboard was not stopped"
 grep -q -- "setup --rollback -g" "$yes_acp_log" || fail "rollback was not called with -g: $(cat "$yes_acp_log")"
 assert_tmux_only_acp "$yes_tmux_log"
 grep -q -- "^-L acp kill-server$" "$yes_tmux_log" || fail "kill-server was not called for acp socket"
@@ -299,10 +300,10 @@ ACP_HOME="$rfail_root" \
 sh "$uninstaller" --yes --purge </dev/null >/dev/null 2>"$tmp/rfail.err" || rfail_rc=$?
 [ "$rfail_rc" -eq 1 ] || fail "rollback failure returned $rfail_rc, want 1"
 grep -q "rollback failed" "$tmp/rfail.err" || fail "rollback failure error message missing"
-[ ! -e "$rfail_bin/acp" ] || fail "rollback failure did not remove binary"
-[ ! -e "$rfail_root/config" ] || fail "rollback failure did not purge config"
-[ ! -e "$rfail_root/state" ] || fail "rollback failure did not purge state"
-assert_tmux_only_acp "$rfail_tmux_log"
+[ -x "$rfail_bin/acp" ] || fail "rollback failure removed the binary needed to finish"
+[ -e "$rfail_root/config" ] || fail "rollback failure purged config"
+[ -e "$rfail_root/state" ] || fail "rollback failure purged the rollback records"
+[ ! -e "$rfail_tmux_log" ] || fail "rollback failure went on to stop tmux"
 
 safe_home="$tmp/safe-home"
 mkdir -p "$safe_home"

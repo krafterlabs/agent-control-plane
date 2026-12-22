@@ -212,9 +212,14 @@ func (l Layout) restoreGeneration(g int, prev, cur *Manifest, exact bool) ([]str
 	var notes []string
 	for _, ch := range rec.Changes {
 		path := l.abs(ch.Rel)
-		if l.behindSymlink(ch.Rel) {
-			notes = append(notes, fmt.Sprintf("left %s alone: it is behind a symlink", ch.Rel))
-			continue
+		linked := l.behindSymlink(ch.Rel)
+		if linked {
+			real, err := filepath.EvalSymlinks(path)
+			if err != nil || !ch.Hooked || exact {
+				notes = append(notes, fmt.Sprintf("left %s alone: it is behind a symlink", ch.Rel))
+				continue
+			}
+			path = real
 		}
 		if ch.Rel == binaryRel && !exact && cur != nil {
 			if e, owned := cur.Files[ch.Rel]; owned {
@@ -230,7 +235,7 @@ func (l Layout) restoreGeneration(g int, prev, cur *Manifest, exact bool) ([]str
 			if err != nil {
 				return notes, err
 			}
-			if !ch.Had && len(prev.Hooks[ch.Rel]) == 0 && strings.TrimSpace(string(merged)) == "{}" {
+			if !linked && !ch.Had && len(prev.Hooks[ch.Rel]) == 0 && strings.TrimSpace(string(merged)) == "{}" {
 				os.Remove(path)
 				l.pruneEmptyDirs(filepath.Dir(path))
 				continue

@@ -550,3 +550,22 @@ func TestDashboardEnsureReplacesAHungDashboardFromAnotherBuild(t *testing.T) {
 		t.Fatalf("%d out %q err %q killed %v started %v", code, out, errs, k.killed, spy.calls)
 	}
 }
+
+func TestDashboardStopStopsOnlyTheRecordedDashboard(t *testing.T) {
+	for name, c := range map[string]struct {
+		birth  string
+		killed int
+		code   int
+	}{"recorded dashboard": {"42:test", 1, ExitOK}, "reused pid": {"42:earlier", 0, ExitOK}, "birth unknown": {"", 0, ExitError}} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t)
+			writeDashState(t, h.home, types.DashboardState{PID: 42, Port: 6924, URL: "http://127.0.0.1:6924/", Birth: c.birth})
+			k := &dashKillSpy{alive: map[int]bool{42: true}}
+			stubDashboard(t, func(string, []string) error { return nil }, k.isAlive, func(int) bool { return true }, k.kill, func(time.Duration) {})
+			code, _, errs := h.run("dashboard", "--stop")
+			if code != c.code || len(k.killed) != c.killed {
+				t.Fatalf("code %d killed %v err %q", code, k.killed, errs)
+			}
+		})
+	}
+}
