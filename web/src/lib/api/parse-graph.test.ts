@@ -22,3 +22,8 @@ describe("parseGraph", () => {
     expect(graph?.nodes.some((n) => n.id === "session-join")).toBe(true);
   });
 });
+describe("an empty ledger", () => {
+  it("accepts the null lists acp prints", () => {
+    expect(parseGraph({ nodes: null, edges: null, layers: null }).graph).toEqual({ nodes: [], edges: [], layers: [] });
+  });
+});

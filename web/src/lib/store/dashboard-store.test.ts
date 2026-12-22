@@ -148,3 +148,23 @@ describe("retry and quota refresh", () => {
     expect(log.filter((l) => l === "POST /api/quota").length).toBe(3);
   });
 });
+
+describe("a payload the parser rejects", () => {
+  const serve = (bad: { route: string | null }): typeof fetch => async (url) => {
+    const u = String(url);
+    if (bad.route && u.includes(bad.route)) return new Response('{"schema":"nope"}', { status: 200 });
+    return new Response(u.includes("graph") ? graphBody : stateBody, { status: 200 });
+  };
+
+  it.each(["state", "graph"])("keeps the last good %s and reports the error", async (route) => {
+    const bad = { route: null as string | null };
+    const store = createDashboardStore({ fetchImpl: serve(bad) });
+    await store.retry();
+    bad.route = route;
+    await store.retry();
+    const snap = store.getSnapshot();
+    expect(snap.state?.tickets.length).toBe(8);
+    expect(snap.graph?.nodes.length).toBe(6);
+    expect(snap.error?.name).toBe("ApiParseError");
+  });
+});

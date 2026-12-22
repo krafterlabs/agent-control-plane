@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { apiGet } from "@/lib/api/client";
 import { BACKSTOP_REFETCH_MS, QUOTA_FORCE_TIMEOUT_MS, QUOTA_REFRESH_MS, REFETCH_DEBOUNCE_MS } from "@/lib/api/constants";
 import { prependEventRing } from "@/lib/api/event-buffer";
-import { ApiForbiddenError, ApiUnavailableError } from "@/lib/api/errors";
+import { ApiForbiddenError, ApiParseError, ApiUnavailableError } from "@/lib/api/errors";
 import { parseGraph } from "@/lib/api/parse-graph";
 import { parseState } from "@/lib/api/parse-state";
 import { createEventStream } from "@/lib/api/stream";
@@ -87,9 +87,9 @@ export function createDashboardStore(deps: StoreDeps = {}): DashboardStore {
       const stateParsed = parseState(stateRaw);
       const graphParsed = parseGraph(graphRaw);
       setSnapshot({
-        state: stateParsed.state,
-        graph: graphParsed.graph,
-        error: null,
+        state: stateParsed.state ?? snapshot.state,
+        graph: graphParsed.graph ?? snapshot.graph,
+        error: stateParsed.state && graphParsed.graph ? null : new ApiParseError(),
         droppedParseRecords: stateParsed.droppedRecords + graphParsed.droppedRecords,
       });
       if (reason === "reconnect") {
@@ -99,7 +99,7 @@ export function createDashboardStore(deps: StoreDeps = {}): DashboardStore {
       if (gen !== pullGeneration) {
         return;
       }
-      if (err instanceof ApiForbiddenError || err instanceof ApiUnavailableError) {
+      if (err instanceof ApiForbiddenError || err instanceof ApiUnavailableError || err instanceof ApiParseError) {
         setSnapshot({ error: err });
       } else {
         setSnapshot({ error: new ApiUnavailableError() });

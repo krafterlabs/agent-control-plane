@@ -46,6 +46,9 @@ function parseEdge(raw: unknown): GraphEdge | null {
 }
 
 function parseLayers(raw: unknown): string[][] | null {
+  if (raw === null) {
+    return [];
+  }
   if (!Array.isArray(raw)) {
     return null;
   }
