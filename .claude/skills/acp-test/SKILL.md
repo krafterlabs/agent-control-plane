@@ -14,7 +14,7 @@ Always `export PATH=$HOME/.local/go/bin:$PATH` first. Run from the repo root.
 |---|---|---|
 | Unit | `internal/<pkg>/*_test.go` | Rules, parsing, routing, store behavior. Table tests; real temp SQLite for `store`, `scheduler`, `cli` (never a mocked store). |
 | Golden | `testdata/internal/config/*.golden`, `testdata/internal/tui/frame_*.txt`, `testdata/internal/cli/help_top.golden` | Route explanations and dashboard frames at 140x40, 100x28, 70x20, 40x10. |
-| End to end | `cmd/acp/e2e_test.go` | The real binary through real tmux (isolated `-L` socket): launch, report, close, quota, rework, large brief. Existing only: new behavior gets unit tests, not e2e (ADR 0037). |
+| End to end | `cmd/acp/e2e_test.go` | The real binary through real tmux (isolated `-L` socket): launch, report, close, quota, rework, large brief. Existing only: new behavior gets unit tests, not e2e (ADR-1). |
 | PTY | `cmd/acp/pty_test.go` | The dashboard in a real pane: resize, refresh. |
 | Conventions | `internal/archtest` | File layout, declaration order, no comments. |
 

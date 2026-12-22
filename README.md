@@ -1,141 +1,123 @@
 <p align="center"><img src="web/public/assets/favicon.svg" width="96" height="96" alt="ACP logo: a hub routing to three agents"></p>
 
-# ACP
+<h1 align="center">ACP: Agent Control Plane</h1>
 
-[![ci](https://github.com/krafterlabs/agent-control-plane/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/krafterlabs/agent-control-plane/actions/workflows/ci.yml)
+<p align="center">
+<a href="https://github.com/krafterlabs/agent-control-plane/actions/workflows/ci.yml"><img src="https://github.com/krafterlabs/agent-control-plane/actions/workflows/ci.yml/badge.svg?branch=master" alt="CI status"></a>
+<a href="https://github.com/krafterlabs/agent-control-plane/releases/latest"><img src="https://img.shields.io/github/v/release/krafterlabs/agent-control-plane" alt="Latest release"></a>
+<img src="https://img.shields.io/badge/platform-linux%20%7C%20macOS-4a55d0" alt="Platforms: Linux and macOS">
+<a href="LICENSE"><img src="https://img.shields.io/github/license/krafterlabs/agent-control-plane" alt="License"></a>
+</p>
 
-A local control plane for coding agents, as one Go binary. It routes scoped tasks to providers (Claude, Gemini, Cursor, Codex, generic commands), tracks ownership and write scopes in a SQLite ledger, runs workers in tmux, and shows a dashboard of every agent.
+One Go binary that runs several coding agents on your machine without them stepping on each other. It routes each task to a provider (Claude, Gemini, Cursor, Codex or any command), runs workers in tmux and records who owns what in a SQLite ledger.
 
-- **Routes** a task by impact, quota and consent and explains the choice (`launch --preview` writes nothing).
+- **Routes** tasks by impact, quota and consent, and explains the choice.
 - **Prevents collisions** with write-scope leases, capacity limits and dependencies.
-- **Runs workers in tmux.** Brief text travels in a private 0600 file, never in argv or the environment.
-- **Enforces roles:** only an orchestrator launches, closes, reworks or messages a worker; only the worker running a ticket reports it; only the ticket's owner accepts it.
-- **Installs agents, the ACP skills and subagent hooks** for every supported host with rollback (`acp setup -g`).
-- **Installs the Claude Code band** (running agents, quota) from the Krafterlabs plugin marketplace during `acp setup -g`.
-- **Shows what each worker is doing:** `working`, `idle`, `waiting_input` or `unknown`, from provider hooks, with a labelled guess from the pane when no hook has fired (`acp state`, dashboard).
-- **Shows the plan:** a dependency graph (`acp graph`), a read-only config view and opt-in local token usage.
+- **Enforces roles:** orchestrators delegate and accept, workers report.
+- **Shows everything:** a local web dashboard, a dependency graph and what each worker is doing.
 
-## Quick start
+## Status
 
-```
-curl -fsSL https://raw.githubusercontent.com/krafterlabs/agent-control-plane/master/install.sh | sh
-acp doctor            # or: acp setup --plan
-acp tui
-```
+| Area | State |
+|---|---|
+| CLI, scheduler, ledger, tmux workers | Released |
+| Claude workers | Supported; hooks and messages not yet confirmed on a live login |
+| Codex, Gemini, Cursor workers | Partial: not verified against a real CLI |
+| Web dashboard | Read-only; actions are planned |
+| Terminal dashboard (`acp tui`) | Frozen, to be replaced by the web one |
+
+What is open: [docs/TODO.md](docs/TODO.md).
 
 ## Install
 
-Needs Linux or macOS (amd64 or arm64), tmux 3.2 or newer and curl. The command in Quick start downloads the archive, verifies its checksum and installs `acp` to `~/.local/bin`; it never runs `acp setup`. `ACP_VERSION=vX.Y.Z` pins a version and `ACP_INSTALL_DIR` changes the folder.
+Needs Linux or macOS (amd64 or arm64), tmux 3.2 or newer and curl.
+
+```
+curl -fsSL https://raw.githubusercontent.com/krafterlabs/agent-control-plane/master/install.sh | sh
+```
+
+This verifies the checksum and installs `acp` to `~/.local/bin`. It changes nothing else. `ACP_VERSION=vX.Y.Z` pins a version; `ACP_INSTALL_DIR` changes the folder.
 
 ## First run
 
 ```
-acp doctor            # check tmux, PATH and provider CLIs
-acp setup -g --plan   # preview what setup would write
-acp setup -g          # install agents, skills and hooks for every host
-acp tui               # open the dashboard
+acp doctor              # check tmux, PATH and provider CLIs
+acp setup -g --plan     # preview what setup would write
+acp setup -g            # install agents, skills and hooks into your real home
+acp dashboard --open    # http://127.0.0.1:6900
 ```
 
-`acp setup -g` writes into your real home. Undo it with `acp setup -g --rollback`. Without `-g` or `--home DIR`, `--apply` refuses.
-
-### Plugins
-
-When `claude` is on your `PATH`, `acp setup -g` takes Claude's pieces from the [skills](https://github.com/krafterlabs/skills) marketplace: it runs `claude plugin marketplace add krafterlabs/skills`, then installs `acp` (the ACP skills) and `krafterlabs-core` (the band above the prompt) with `claude plugin install NAME@krafterlabs`. In that case it does not write its own skills for Claude. If `claude` is missing or offline, setup still succeeds, writes the embedded skills and prints the commands to run by hand. `--plan` shows them, `--no-marketplace` skips them, `--rollback` uninstalls (ADR 0060, 0062).
+`acp setup -g --rollback` undoes setup. With `claude` on your `PATH`, setup also installs the `acp` and `krafterlabs-core` plugins from the [skills](https://github.com/krafterlabs/skills) marketplace (`--no-marketplace` skips this).
 
 ## Commands
 
-`acp help` lists them, `acp help COMMAND` or `acp COMMAND -h` explains one. Exit codes: 0 ok, 1 error, 2 usage, 3 ticket queued.
-
 | Command | What it does |
 |---|---|
-| `acp doctor` | Check ruleset, ledger, tmux, provider flags and PATH |
-| `acp setup -g [--plan\|--rollback]` | Install, preview or roll back agents, skills and hooks |
-| `acp tui` | Open the dashboard |
-| `acp dashboard` | Serve the local web dashboard (port 6900): agents, queue, events, graph, quota. |
-| `acp launch ROLE[/KIND] --text TEXT` | Submit a ticket, preview its routing (`--preview`) or wait for its report (`--wait`) |
-| `acp status [TICKET]` | Show one ticket or the queue |
-| `acp report TICKET --evidence TEXT` | Report work done and how it was verified |
-| `acp close TICKET` / `acp rework TICKET` | Accept, fail or drop a ticket; requeue one (orchestrator) |
-| `acp send TICKET MESSAGE` | Send one line to a running worker at its next idle turn (orchestrator) |
-| `acp quota` | Show how much of each provider's quota is used (read automatically from Claude Code, Codex and Antigravity; [sources](docs/HLD.md#quota-sources)) |
-| `acp graph [--layers\|--mermaid\|--dot\|--json]` | Show ticket dependencies |
-| `acp config [show\|path\|validate\|init\|set\|edit]` | Read and change `config.yml` (`show --effective` merges the defaults) |
-| `acp roles [list\|path\|add\|edit]` | Manage built-in and custom agent roles |
-| `acp role worker\|orchestrator` | Enroll this process as a role |
-| `acp state [--json]` / `acp tick` | Snapshot (human or JSON), one scheduler pass |
-| `acp version [--json]` | Version and build info |
-| `acp update [--check]` | Check for or install a newer release |
-| `acp completion bash\|zsh\|fish` | Install shell completions (prints the script when piped or with `--print`) |
+| `acp doctor` | Check ledger, tmux, providers and PATH |
+| `acp setup -g [--plan\|--rollback]` | Install, preview or undo host setup |
+| `acp role worker\|orchestrator` | Enroll this process |
+| `acp launch ROLE --text TEXT` | Submit a ticket (`--preview` explains, `--wait` blocks) |
+| `acp status [TICKET]` / `acp state [--json]` | Show the queue or a full snapshot |
+| `acp report TICKET --evidence TEXT` | Report finished work |
+| `acp close TICKET` / `acp rework TICKET` | Accept, fail, drop or requeue |
+| `acp send TICKET MESSAGE` | Send a line to a worker when it is idle |
+| `acp tick` | Run one scheduler pass |
+| `acp quota` / `acp graph` | Provider quota, ticket dependencies |
+| `acp config` / `acp roles` | Edit `config.yml` and agent roles |
+| `acp dashboard` / `acp tui` | Web or terminal dashboard |
+| `acp update` / `acp version` / `acp completion SHELL` | Upkeep |
 
-The full per-command reference is in [docs/HLD.md](docs/HLD.md#cli-reference).
+`acp help COMMAND` explains one. Exit codes: 0 ok, 1 error, 2 usage, 3 queued. Flags are in the [CLI reference](docs/HLD.md#cli-reference).
 
-## Using ACP from an AI agent
+## For AI agents
 
-An agent takes part through the `acp-worker` and `acp-orchestrator` skills that `acp setup -g` installs, and through `--json` on nearly every command. The short version:
+`acp setup -g` installs the `acp-worker` and `acp-orchestrator` skills. Use `--json` for output.
 
 ```
-acp role worker                      # a worker enrolls; an orchestrator runs `acp role orchestrator`
-acp launch --preview ROLE --text "..." --paths "a/**"      # read-only routing explanation
-acp launch --wait --timeout 20m ROLE --paths "a/**" --text "..."   # submit and block for the report
-acp status --json                    # exit 3 means queued, not failed
-acp report --evidence "what changed, which checks ran, what remains"
-acp close TICKET                     # or: --failed|--dropped --reason "..."; acp rework TICKET
+acp role orchestrator
+acp launch --wait --timeout 20m ROLE --paths "a/**" --text "..."
+acp role worker                  # inside a worker
+acp report TICKET --evidence "what changed, which checks ran, what remains"
 ```
 
-Exit codes: 0 ok, 1 refused or failed (do not retry blindly), 2 bad usage, 3 queued. `acp help --json` lists every command with its usage; with `--json`, a failed command also prints one JSON error object on stderr. Only an orchestrator launches, closes, reworks or sends; only the worker running a ticket reports it; only the ticket's owner accepts it.
-
-## Web dashboard
-
-`acp dashboard --open` serves a local page on `http://127.0.0.1:6900` (`--port` or `dashboard.port` changes it) and prints its URL. It has four views: Inbox (what waits on you), Ledger (every ticket), Pipeline (steps and what they wait on along time, long idle gaps left out) and Usage (quota). `acp dashboard --ensure --open` starts it in the background if it is not already running and opens it (the Claude Code band's Dashboard button does this); `acp dashboard --stop` stops it. It has no login (local users and processes can read it). It is read-only: it binds to loopback, checks Host and Origin, and shows only what `acp ... --json` returns. The Usage page has a Refresh button and reads quota once a minute while open. The terminal dashboard (`acp tui`, press `?` for keys) is frozen until the web one has actions (ADR 0057).
+Exit code 3 means queued, not failed. Only an orchestrator launches, closes or sends; only the ticket's owner accepts it.
 
 ## Configuration
 
-Everything ACP owns lives in `~/.acp/` (`$ACP_HOME` when set): `config.yml`, `roles/`, the ledger `acp.db`, `briefs/` and setup state. Files `acp setup` writes into other tools' folders (`~/.claude`, `~/.codex`, ...) are the only exception. An install from the old XDG folders is copied over by the first `acp` command that changes data, once no ticket is open. No `config.yml` means the embedded defaults (`configs/default.yml`). Loading is strict: unknown keys, wrong types and duplicate keys are errors, and the environment never becomes configuration. Example: [configs/example.yml](configs/example.yml).
+Everything lives in `~/.acp/` (`$ACP_HOME`): `config.yml`, `roles/`, the ledger and briefs. Without a `config.yml` the [defaults](configs/default.yml) apply; see the [example](configs/example.yml). Unknown keys are errors.
 
 ```
-acp config init                              # write the defaults to config.yml
-acp config set retention_days 30             # validated, then written atomically (0600)
-acp config set 'models::gpt-5.1' my-model    # use :: when a name contains a dot
-acp config edit                              # open $VISUAL or $EDITOR; invalid files are rejected
+acp config init                   # write the defaults
+acp config set retention_days 30  # validated; drops YAML comments
+acp config edit                   # keeps comments
 ```
-
-`config set` drops YAML comments; `config edit` keeps them. Custom roles are Markdown files in `~/.acp/roles/` (`acp roles add`). Token usage is off by default (`usage.enabled: true`); it reads local transcripts and never leaves the machine.
 
 ## Update and uninstall
 
-`acp update --check` reports a newer release; `acp update` downloads it, verifies the SHA-256 against `checksums.txt`, keeps the old binary as `.acp.prev` and refuses while workers are running unless `--force`. Running the install command again also works. Uninstall everything (hooks, agents, skills, binary):
-
 ```
+acp update                        # --check only reports
 curl -fsSL https://raw.githubusercontent.com/krafterlabs/agent-control-plane/master/uninstall.sh | sh -s -- --yes
 ```
 
-Add `--dry-run` to preview or `--purge` to also delete config and state, which are kept by default. It rolls back host setup with `acp setup -g --rollback --generation 0`, then removes the binary. If that rollback fails, nothing is removed; fix the error it prints and run it again.
-
-## Releases
-
-Merging a pull request that adds a new `## [X.Y.Z] - date` section to `CHANGELOG.md` releases it: GoReleaser builds static archives for linux and darwin (amd64, arm64) with checksums and provenance attestations. `master` takes pull requests only; the `ci-ok` check must pass and the CI bot approves. Details: [docs/HLD.md](docs/HLD.md#verify-pipeline-and-merging).
+Uninstall keeps config and state unless you add `--purge`; `--dry-run` previews.
 
 ## Contributing
 
-Read [AGENTS.md](AGENTS.md) first; it is the source of truth for every rule (Claude Code reads `CLAUDE.md` and `.claude/rules/`, Cursor reads `.cursor/rules/`, and both point back to it).
+[AGENTS.md](AGENTS.md) holds the rules.
 
 ```
-make hooks    # pre-commit and pre-push hooks
+make hooks    # pre-commit and pre-push
 make test     # gofmt, vet, generated files, race tests
-make verify   # every stage CI runs, with timings
-make cover    # coverage; fails below the floor in codecov.yml
+make verify   # everything CI runs
 ```
-
-Tests sit beside the code; all test data lives in the root `testdata/`. New behavior gets unit tests, not end-to-end tests.
 
 ## Docs
 
-- [AGENTS.md](AGENTS.md): rules for every agent and human
-- [docs/ADR.md](docs/ADR.md): design decisions
-- [docs/HLD.md](docs/HLD.md): structure, hosts, security boundaries, CLI reference
-- [docs/TODO.md](docs/TODO.md): what is open
-- [CHANGELOG.md](CHANGELOG.md): release history
+| File | Holds |
+|---|---|
+| [docs/HLD.md](docs/HLD.md) | Structure, hosts, security, CLI reference, releases |
+| [docs/ADR.md](docs/ADR.md) | Five design decisions and why |
+| [docs/TODO.md](docs/TODO.md) | Open work |
+| [CHANGELOG.md](CHANGELOG.md) | Release history |
 
-## License
-
-[MIT](LICENSE).
+[MIT](LICENSE)

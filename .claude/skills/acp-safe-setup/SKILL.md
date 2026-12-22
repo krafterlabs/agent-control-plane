@@ -38,4 +38,4 @@ Expected: the plan lists `create` lines for skills, agents and `.claude/settings
 2. Run `bin/acp setup --plan --home <scratch>` to reproduce on a copy.
 3. Tell the user what happened and which generation to roll back to; they run the rollback.
 
-Tests for the installer: `go test ./internal/install ./internal/cli`; procedure in `acp-test`. Design: ADR 0017 in `docs/ADR.md`.
+Tests for the installer: `go test ./internal/install ./internal/cli`; procedure in `acp-test`. Design: ADR-3 in `docs/ADR.md`.

@@ -34,7 +34,7 @@ step_block() {
 on_block "$ci" | grep -q 'types: \[opened, synchronize, reopened, ready_for_review\]' || fail "pull_request must list its activity types so draft edits can be skipped"
 on_block "$ci" | grep -q '^  schedule:' || fail "a nightly schedule must run the full checks and warm the caches"
 on_block "$ci" | grep -q '^  workflow_dispatch:' || fail "ci must be runnable by hand"
-on_block "$ci" | grep -q '^  push:' && fail "ci must not run on pushes to master: the ruleset requires an up-to-date branch, so the merge run repeats the pull request run (ADR 0063)"
+on_block "$ci" | grep -q '^  push:' && fail "ci must not run on pushes to master: the ruleset requires an up-to-date branch, so the merge run repeats the pull request run (ADR-5)"
 grep -q '"strict_required_status_checks_policy": true' "$ruleset" || fail "dropping the push run is safe only while the ruleset requires up-to-date branches"
 grep -q '"context": "ci-ok"' "$ruleset" || fail "the ruleset must require ci-ok"
 

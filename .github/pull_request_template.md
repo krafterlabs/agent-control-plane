@@ -1,29 +1,25 @@
-<!--
-Fill every section. Each section has at most 4 bullets; each bullet is at most 300 words.
-Write for someone who has not seen the change: plain words, no internal shorthand.
-Delete these comments before you open the pull request.
--->
+<!-- Plain words, at most 4 bullets per section. Delete the comments before opening. -->
 
 ## What
 
-<!-- What changes, as the user or operator sees it. One bullet per visible change. -->
+<!-- What changes for the user or operator. -->
 
 -
 
 ## Why
 
-<!-- The problem or request behind it, and the ADR or issue it follows (for example ADR-3, #42). -->
+<!-- The problem or request, and the decision or issue (for example ADR-3, #42). -->
 
 -
 
 ## How
 
-<!-- The approach, the main files, and how it was verified: tests added (test first for a fix), make test, make verify, a manual check. -->
+<!-- Approach, and what you ran: tests added (test first for a fix), make test, make verify, manual checks. -->
 
 -
 
 ## Impact
 
-<!-- Who is affected, compatibility, migration or rollout steps, risks and how to undo it. Write "None" when there is none. -->
+<!-- Who is affected, risk, migration and how to undo. Write "None" if none. -->
 
 -
