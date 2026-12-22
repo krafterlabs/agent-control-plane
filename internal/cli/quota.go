@@ -35,18 +35,12 @@ func quotaStatus(ctx context.Context, io IO, asJSON, force bool) (int, error) {
 	}
 	defer a.Close()
 	refreshQuota(ctx, a, io.Getenv, force)
-	var rows []store.QuotaRow
-	if a.Store != nil {
-		if err := a.Store.View(ctx, func(tx *store.Tx) (e error) { rows, e = tx.Quotas(time.Now()); return }); err != nil {
-			return ExitError, err
-		}
+	rows, err := quotaRows(ctx, a)
+	if err != nil {
+		return ExitError, err
 	}
 	if asJSON {
-		out := []map[string]any{}
-		for _, r := range rows {
-			out = append(out, map[string]any{"provider": r.Provider, "pool": r.Pool, "percent": r.Percent, "recorded_at": r.RecordedAt, "expires_at": r.ExpiresAt})
-		}
-		printJSON(io, out)
+		printJSON(io, quotaJSON(a, rows))
 		return ExitOK, nil
 	}
 	if len(rows) == 0 {
@@ -100,4 +94,24 @@ func cmdRework(ctx context.Context, args []string, io IO) (int, error) {
 	}
 	fmt.Fprintf(io.Out, "reworking %s; dependents were invalidated\n", tk.Label())
 	return ExitOK, nil
+}
+
+func quotaRows(ctx context.Context, a *app.App) (rows []store.QuotaRow, err error) {
+	if a.Store == nil {
+		return nil, nil
+	}
+	err = a.Store.View(ctx, func(tx *store.Tx) (e error) { rows, e = tx.Quotas(time.Now()); return })
+	return rows, err
+}
+
+func quotaJSON(a *app.App, rows []store.QuotaRow) []map[string]any {
+	out := []map[string]any{}
+	for _, r := range rows {
+		row := map[string]any{"provider": r.Provider, "pool": r.Pool, "percent": r.Percent, "recorded_at": r.RecordedAt, "expires_at": r.ExpiresAt}
+		if c := a.Rules.Providers[r.Provider].QuotaCeilingPct; c > 0 {
+			row["ceiling_pct"] = c
+		}
+		out = append(out, row)
+	}
+	return out
 }

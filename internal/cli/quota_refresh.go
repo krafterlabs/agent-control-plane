@@ -13,6 +13,7 @@ import (
 	"acp/internal/store"
 	"acp/internal/types"
 	"acp/internal/usage"
+	"acp/internal/utils"
 )
 
 var quotaCommand = func(ctx context.Context, dir, name string, args ...string) ([]byte, error) {
@@ -119,9 +120,11 @@ func readStatusLineQuota(path string) []types.UsageQuota {
 
 func runQuotaCommand(ctx context.Context, state, adapter string, force bool, name string, args ...string) ([]byte, bool) {
 	dir := filepath.Join(state, constants.QUOTA_DIR)
-	if os.MkdirAll(dir, 0o700) != nil {
+	unlock, err := utils.LockFile(filepath.Join(dir, adapter+constants.LOCK_FILE_SUFFIX))
+	if err != nil {
 		return nil, false
 	}
+	defer unlock()
 	stamp := filepath.Join(dir, adapter+".stamp")
 	if fi, err := os.Stat(stamp); !force && err == nil && time.Since(fi.ModTime()) < constants.QUOTA_COMMAND_EVERY {
 		return nil, false

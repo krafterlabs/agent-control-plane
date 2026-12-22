@@ -44,3 +44,20 @@ func TestWriteFileAtomicCleansUpWhenRenameFails(t *testing.T) {
 		t.Fatalf("temp files left behind: %v", entries)
 	}
 }
+
+func TestLockFileExcludesASecondHolderUntilUnlocked(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "sub", "f.lock")
+	unlock, err := LockFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LockFile(p); err == nil {
+		t.Fatal("a held lock was taken twice")
+	}
+	unlock()
+	again, err := LockFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again()
+}

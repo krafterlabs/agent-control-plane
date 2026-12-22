@@ -364,3 +364,24 @@ func TestQuotaReadsGroksWeeklyFigureForAGenericProvider(t *testing.T) {
 		t.Fatalf("calls %v", calls)
 	}
 }
+
+func TestQuotaNeverRunsAVendorCommandTwiceAtOnce(t *testing.T) {
+	var h *harness
+	nested := false
+	h, home, calls := quotaHarness(t, func(string, []string) ([]byte, error) {
+		if !nested {
+			nested = true
+			h.run("quota", "--refresh")
+		}
+		return nil, nil
+	})
+	claudeCache(t, home, time.Now().Add(-48*time.Hour), 41, 54)
+	h.run("quota", "--refresh")
+	if len(*calls) != 1 {
+		t.Fatalf("want one run while it is in flight, got %v", *calls)
+	}
+	h.run("quota", "--refresh")
+	if len(*calls) != 2 {
+		t.Fatalf("the lock was not released: %v", *calls)
+	}
+}

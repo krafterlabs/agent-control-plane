@@ -82,7 +82,8 @@ func TestDashboardEnsureReusesHealthyState(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantURL := "http://127.0.0.1:6910/"
-	writeDashState(t, home, types.DashboardState{PID: 42, Port: 6910, URL: wantURL, Build: dashCurrentBuild()})
+	writeDashState(t, home, types.DashboardState{PID: 42, Port: 6910, URL: wantURL, Build: dashCurrentBuild(), Birth: "42:test"})
+	stubDashboardBirth(t)
 	spy := &dashEnsureStarterSpy{}
 	oldStart := dashboardDetachedStart
 	oldAlive := dashboardPidAlive
@@ -119,7 +120,8 @@ func TestDashboardEnsureReuseJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantURL := "http://127.0.0.1:6911/"
-	writeDashState(t, home, types.DashboardState{PID: 7, Port: 6911, URL: wantURL, Build: dashCurrentBuild()})
+	writeDashState(t, home, types.DashboardState{PID: 7, Port: 6911, URL: wantURL, Build: dashCurrentBuild(), Birth: "7:test"})
+	stubDashboardBirth(t)
 	oldStart := dashboardDetachedStart
 	oldAlive := dashboardPidAlive
 	oldProbe := dashboardHTTPProbe
@@ -327,9 +329,7 @@ func (k *dashKillSpy) isAlive(pid int) bool {
 func stubDashboard(t *testing.T, start func(string, []string) error, alive func(int) bool, probe func(int) bool, kill func(int) error, sleep func(time.Duration)) {
 	t.Helper()
 	oldStart, oldAlive, oldProbe, oldKill, oldSleep, oldNow := dashboardDetachedStart, dashboardPidAlive, dashboardHTTPProbe, dashboardKill, dashboardSleep, dashboardNow
-	oldBirth := dashboardBirth
-	dashboardBirth = testBirth
-	t.Cleanup(func() { dashboardBirth = oldBirth })
+	stubDashboardBirth(t)
 	tick := 0
 	dashboardDetachedStart, dashboardPidAlive, dashboardHTTPProbe, dashboardKill = start, alive, probe, kill
 	dashboardSleep = func(d time.Duration) {
@@ -368,6 +368,13 @@ func TestDashboardEnsureRestartsADashboardFromAnotherBuild(t *testing.T) {
 	}
 }
 
+func stubDashboardBirth(t *testing.T) {
+	t.Helper()
+	old := dashboardBirth
+	dashboardBirth = testBirth
+	t.Cleanup(func() { dashboardBirth = old })
+}
+
 func testBirth(pid int) (string, error) { return strconv.Itoa(pid) + ":test", nil }
 
 func TestDashboardEnsureNeverSignalsAProcessItCannotProveIsTheDashboard(t *testing.T) {
@@ -384,6 +391,10 @@ func TestDashboardEnsureNeverSignalsAProcessItCannotProveIsTheDashboard(t *testi
 			}
 			if code != ExitError || !strings.Contains(errs, want) {
 				t.Fatalf("%d err %q", code, errs)
+			}
+			_, kept, err := dashLoadState(filepath.Join(h.home, constants.DASHBOARD_STATE_FILE))
+			if err != nil || (birth == "" && !kept) {
+				t.Fatalf("the state file of a dashboard that may be live is gone: %v", err)
 			}
 		})
 	}
@@ -446,5 +457,96 @@ func TestDashboardProbeGivesUpOnASilentPort(t *testing.T) {
 		}
 	case <-time.After(constants.DASHBOARD_PROBE_TIMEOUT + 3*time.Second):
 		t.Fatal("the probe never gave up")
+	}
+}
+
+func TestDashboardEnsureKeepsTheStateOfASlowDashboard(t *testing.T) {
+	h := newHarness(t)
+	writeDashState(t, h.home, types.DashboardState{PID: 42, Port: 6930, URL: "http://127.0.0.1:6930/", Build: dashCurrentBuild(), Birth: "42:test"})
+	spy := &dashEnsureStarterSpy{}
+	stubDashboard(t, spy.record, func(int) bool { return true }, func(int) bool { return false }, func(int) error { return nil }, func(time.Duration) {})
+	code, _, errs := h.run("dashboard", "--ensure", "--port", "6930")
+	want := fmt.Sprintf(constants.DASHBOARD_ERR_NOT_ANSWERING_FMT, 42, 6930, 42)
+	if code != ExitError || !strings.Contains(errs, want) {
+		t.Fatalf("%d err %q want %q", code, errs, want)
+	}
+	if spy.lastArgv() != nil {
+		t.Fatalf("started a second dashboard: %v", spy.lastArgv())
+	}
+	if _, ok, err := dashLoadState(filepath.Join(h.home, constants.DASHBOARD_STATE_FILE)); !ok || err != nil {
+		t.Fatalf("the state file is gone: %v", err)
+	}
+}
+
+func TestDashboardEnsureWaitsForASlowDashboardToAnswer(t *testing.T) {
+	h := newHarness(t)
+	const URL = "http://127.0.0.1:6931/"
+	writeDashState(t, h.home, types.DashboardState{PID: 42, Port: 6931, URL: URL, Build: dashCurrentBuild(), Birth: "42:test"})
+	spy := &dashEnsureStarterSpy{}
+	probes := 0
+	stubDashboard(t, spy.record, func(int) bool { return true }, func(int) bool { probes++; return probes > 2 }, func(int) error { return nil }, func(time.Duration) {})
+	code, out, errs := h.run("dashboard", "--ensure", "--port", "6931")
+	if code != ExitOK || strings.TrimSpace(out) != URL || spy.lastArgv() != nil {
+		t.Fatalf("%d out %q err %q started %v", code, out, errs, spy.lastArgv())
+	}
+}
+
+func TestDashboardEnsureDoesNotReuseAReusedPID(t *testing.T) {
+	h := newHarness(t)
+	const URL = "http://127.0.0.1:6932/new"
+	writeDashState(t, h.home, types.DashboardState{PID: 42, Port: 6932, URL: "http://127.0.0.1:6932/old", Build: dashCurrentBuild(), Birth: "42:earlier"})
+	spy := &dashEnsureStarterSpy{}
+	k := &dashKillSpy{alive: map[int]bool{42: true}}
+	stubDashboard(t, spy.record, k.isAlive, func(int) bool { return true }, k.kill, func(time.Duration) {
+		writeDashState(t, h.home, types.DashboardState{PID: 43, Port: 6932, URL: URL, Build: dashCurrentBuild(), Birth: "43:test"})
+	})
+	code, out, errs := h.run("dashboard", "--ensure", "--port", "6932")
+	if code != ExitOK || strings.TrimSpace(out) != URL || spy.lastArgv() == nil || len(k.killed) != 0 {
+		t.Fatalf("%d out %q err %q started %v killed %v", code, out, errs, spy.lastArgv(), k.killed)
+	}
+}
+
+func TestDashboardEnsureWaitsForAnotherEnsure(t *testing.T) {
+	h := newHarness(t)
+	const URL = "http://127.0.0.1:6933/"
+	statePath := filepath.Join(h.home, constants.DASHBOARD_STATE_FILE)
+	spy := &dashEnsureStarterSpy{}
+	stubDashboard(t, spy.record, func(int) bool { return true }, func(int) bool { return true }, func(int) error { return nil }, func(time.Duration) { time.Sleep(5 * time.Millisecond) })
+	unlock, err := utils.LockFile(statePath + constants.LOCK_FILE_SUFFIX)
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan string, 1)
+	go func() {
+		_, out, _ := h.run("dashboard", "--ensure", "--port", "6933")
+		done <- out
+	}()
+	select {
+	case out := <-done:
+		unlock()
+		t.Fatalf("did not wait for the lock: %q", out)
+	case <-time.After(200 * time.Millisecond):
+	}
+	writeDashState(t, h.home, types.DashboardState{PID: 42, Port: 6933, URL: URL, Build: dashCurrentBuild(), Birth: "42:test"})
+	unlock()
+	if out := <-done; strings.TrimSpace(out) != URL || spy.lastArgv() != nil {
+		t.Fatalf("out %q started %v", out, spy.lastArgv())
+	}
+}
+
+func TestDashboardEnsureReplacesAHungDashboardFromAnotherBuild(t *testing.T) {
+	h := newHarness(t)
+	const URL = "http://127.0.0.1:6934/"
+	writeDashState(t, h.home, types.DashboardState{PID: 42, Port: 6934, URL: "http://127.0.0.1:6934/old", Build: "old", Birth: "42:test"})
+	spy := &dashEnsureStarterSpy{}
+	k := &dashKillSpy{alive: map[int]bool{42: true}}
+	stubDashboard(t, spy.record, k.isAlive, func(int) bool { return spy.lastArgv() != nil }, k.kill, func(time.Duration) {
+		if spy.lastArgv() != nil {
+			writeDashState(t, h.home, types.DashboardState{PID: 43, Port: 6934, URL: URL, Build: dashCurrentBuild(), Birth: "43:test"})
+		}
+	})
+	code, out, errs := h.run("dashboard", "--ensure", "--port", "6934")
+	if code != ExitOK || strings.TrimSpace(out) != URL || len(k.killed) != 1 || k.killed[0] != 42 || len(spy.calls) != 1 {
+		t.Fatalf("%d out %q err %q killed %v started %v", code, out, errs, k.killed, spy.calls)
 	}
 }

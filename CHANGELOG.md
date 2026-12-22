@@ -7,6 +7,11 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 ## [Unreleased]
 
 ### Fixed
+- `acp completion` now replaces your shell rc file atomically, keeping its mode and any symlink.
+- `acp config set`, `init` and `edit`, and `acp roles add` and `edit`, no longer replace a symlinked file and keep the file's mode.
+- A slow dashboard keeps its state file, two `acp dashboard --ensure` runs no longer start over each other, and a reused process ID is not taken for the dashboard.
+- Two `acp` processes no longer run the same vendor quota command at the same time.
+- `acp quota --json` now includes `ceiling_pct`, like `acp state --json`.
 - `acp update` no longer fails when the download takes longer than 15 seconds; the archive now has a 10 minute limit.
 - A setup interrupted just after it finished no longer reports its own files as modified.
 - `acp setup --rollback` leaves files behind a symlink alone and says so, including ACP's hook entries in a linked settings file.

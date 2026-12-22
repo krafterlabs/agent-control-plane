@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -13,6 +14,7 @@ import (
 	"acp/internal/dashserver"
 	"acp/internal/proc"
 	"acp/internal/types"
+	"acp/internal/utils"
 )
 
 var (
@@ -71,6 +73,11 @@ func dashEnsure(port int, portSet, open, asJSON bool, io IO) (int, error) {
 	if err != nil {
 		return ExitError, err
 	}
+	unlock, err := dashLock(statePath)
+	if err != nil {
+		return ExitError, err
+	}
+	defer unlock()
 	st, running, err := dashRunning(statePath)
 	if err != nil {
 		return ExitError, err
@@ -102,12 +109,23 @@ func dashRestartAfterSetup(bin string, replaced, asJSON bool, io IO) {
 	if err != nil {
 		return
 	}
-	st, running, err := dashRunning(statePath)
-	if err != nil || !running || (!replaced && st.Build == dashCurrentBuild()) {
+	if _, ok, err := dashLoadState(statePath); err == nil && !ok {
 		return
 	}
-	if err = dashStop(st); err == nil {
-		st, err = dashStart(statePath, bin, dashArgv(st.Port, true), st.Port)
+	unlock, err := dashLock(statePath)
+	if err != nil {
+		fmt.Fprintf(io.Err, constants.DASHBOARD_WARN_RESTART_FMT+"\n", err)
+		return
+	}
+	defer unlock()
+	st, running, err := dashRunning(statePath)
+	if err == nil {
+		if !running || (!replaced && st.Build == dashCurrentBuild()) {
+			return
+		}
+		if err = dashStop(st); err == nil {
+			st, err = dashStart(statePath, bin, dashArgv(st.Port, true), st.Port)
+		}
 	}
 	if err != nil {
 		fmt.Fprintf(io.Err, constants.DASHBOARD_WARN_RESTART_FMT+"\n", err)
@@ -120,10 +138,27 @@ func dashRestartAfterSetup(bin string, replaced, asJSON bool, io IO) {
 
 func dashRunning(statePath string) (types.DashboardState, bool, error) {
 	st, ok, err := dashLoadState(statePath)
-	if err != nil || !ok {
+	if err != nil || !ok || !dashboardPidAlive(st.PID) {
 		return st, false, err
 	}
-	return st, dashboardPidAlive(st.PID) && dashboardHTTPProbe(st.Port), nil
+	birth, err := dashboardBirth(st.PID)
+	if st.Birth == "" || err != nil {
+		if dashboardHTTPProbe(st.Port) {
+			return st, false, fmt.Errorf(constants.DASHBOARD_ERR_PORT_HELD_FMT, st.Port, st.Port)
+		}
+		return st, false, nil
+	}
+	if birth != st.Birth {
+		return st, false, nil
+	}
+	if st.Build != dashCurrentBuild() {
+		return st, true, nil
+	}
+	answered, err := dashPoll(constants.DASHBOARD_ENSURE_POLL_TIMEOUT, func() (bool, error) { return dashboardHTTPProbe(st.Port), nil })
+	if err == nil && !answered {
+		err = fmt.Errorf(constants.DASHBOARD_ERR_NOT_ANSWERING_FMT, st.PID, st.Port, st.PID)
+	}
+	return st, answered, err
 }
 
 func dashArgv(port int, portSet bool) []string {
@@ -141,14 +176,11 @@ func dashStop(st types.DashboardState) error {
 	if err := dashboardKill(pid); err != nil && dashboardPidAlive(pid) {
 		return err
 	}
-	deadline := dashboardNow().Add(constants.DASHBOARD_STOP_TIMEOUT)
-	for dashboardPidAlive(pid) {
-		if !dashboardNow().Before(deadline) {
-			return fmt.Errorf(constants.DASHBOARD_ERR_DID_NOT_STOP_FMT, pid, pid)
-		}
-		dashboardSleep(constants.DASHBOARD_ENSURE_POLL_INTERVAL)
+	stopped, err := dashPoll(constants.DASHBOARD_STOP_TIMEOUT, func() (bool, error) { return !dashboardPidAlive(pid), nil })
+	if err == nil && !stopped {
+		err = fmt.Errorf(constants.DASHBOARD_ERR_DID_NOT_STOP_FMT, pid, pid)
 	}
-	return nil
+	return err
 }
 
 func dashStart(statePath, bin string, argv []string, port int) (types.DashboardState, error) {
@@ -158,18 +190,43 @@ func dashStart(statePath, bin string, argv []string, port int) (types.DashboardS
 	if err := dashboardDetachedStart(bin, argv); err != nil {
 		return types.DashboardState{}, err
 	}
-	deadline := dashboardNow().Add(constants.DASHBOARD_ENSURE_POLL_TIMEOUT)
-	for dashboardNow().Before(deadline) {
-		dashboardSleep(constants.DASHBOARD_ENSURE_POLL_INTERVAL)
-		st, ok, err := dashLoadState(statePath)
-		if err != nil {
-			return types.DashboardState{}, err
-		}
-		if ok {
-			return st, nil
-		}
+	var st types.DashboardState
+	started, err := dashPoll(constants.DASHBOARD_ENSURE_POLL_TIMEOUT, func() (ok bool, err error) {
+		st, ok, err = dashLoadState(statePath)
+		return ok, err
+	})
+	if err == nil && !started {
+		err = fmt.Errorf(constants.DASHBOARD_ERR_DID_NOT_START_FMT, port)
 	}
-	return types.DashboardState{}, fmt.Errorf(constants.DASHBOARD_ERR_DID_NOT_START_FMT, port)
+	return st, err
+}
+
+func dashLock(statePath string) (unlock func(), err error) {
+	locked, err := dashPoll(constants.DASHBOARD_LOCK_TIMEOUT, func() (bool, error) {
+		var lockErr error
+		if unlock, lockErr = utils.LockFile(statePath + constants.LOCK_FILE_SUFFIX); errors.Is(lockErr, syscall.EWOULDBLOCK) {
+			return false, nil
+		}
+		return lockErr == nil, lockErr
+	})
+	if err == nil && !locked {
+		err = errors.New(constants.DASHBOARD_ERR_LOCKED)
+	}
+	return unlock, err
+}
+
+func dashPoll(timeout time.Duration, done func() (bool, error)) (bool, error) {
+	deadline := dashboardNow().Add(timeout)
+	for left := timeout / constants.DASHBOARD_ENSURE_POLL_INTERVAL; ; left-- {
+		ok, err := done()
+		if ok || err != nil {
+			return ok, err
+		}
+		if left <= 0 || !dashboardNow().Before(deadline) {
+			return false, nil
+		}
+		dashboardSleep(constants.DASHBOARD_ENSURE_POLL_INTERVAL)
+	}
 }
 
 func dashEnsurePrint(url string, port int, started, open, asJSON bool, io IO) (int, error) {
