@@ -31,6 +31,9 @@ step_block() {
 	' "$ci"
 }
 
+step_block release-cut | grep -q 'scripts/release-pending.sh CHANGELOG.md' || fail "ci must refuse unreleased changelog entries, so a merge releases them (ADR-5)"
+step_block release-cut | grep -q '^        if:' && fail "the release-cut step must run on every pull request"
+
 on_block "$ci" | grep -q 'types: \[opened, synchronize, reopened, ready_for_review\]' || fail "pull_request must list its activity types so draft edits can be skipped"
 on_block "$ci" | grep -q '^  schedule:' || fail "a nightly schedule must run the full checks and warm the caches"
 on_block "$ci" | grep -q '^  workflow_dispatch:' || fail "ci must be runnable by hand"

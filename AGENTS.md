@@ -32,7 +32,7 @@ web/                 the dashboard app: Vite, React, Radix in src/, build output
 internal/cli/        commands; the only package that prints for users (front end)
 internal/app/        composition root (wire)
 internal/archtest/   repository-wide convention checks
-scripts/             verify.sh, cover-check.sh, release-version.sh, release-pending.sh, release-notes.sh, no-python.sh, apply-ruleset.sh, apply-settings.sh, test-*.sh (POSIX sh; test-truncation.sh checks install.sh and uninstall.sh run nothing when cut short)
+scripts/             verify.sh, cover-check.sh, release-version.sh, release-pending.sh, release-cut.sh, release-notes.sh, no-python.sh, apply-ruleset.sh, apply-settings.sh, test-*.sh (POSIX sh; test-truncation.sh checks install.sh and uninstall.sh run nothing when cut short)
 .githooks/           pre-commit, pre-push (enable with make hooks)
 .github/             workflows/ci.yml, workflows/release.yml, dependabot.yml
 .claude/             rules/ (go, tests, web, docs, ci) and skills/
@@ -50,7 +50,7 @@ Migrated so far: `internal/buildinfo`, `internal/graph`, `internal/update`, `int
 - Modular code: one job per file and one responsibility per package. One file per CLI command, one per provider adapter. A function does I/O or decides, never both: decisions are pure functions over `types` values; callers are thin. **Reviewer judgment.** Soft ceilings: files over 400 lines and functions over 60 lines are listed by `TestSizeReport` as a split backlog and never fail the build.
 - Do not move packages without a concrete reason; `docs/HLD.md` documents this layout. **Reviewer judgment.**
 
-Commands: `make test` (gofmt, vet, check-generated, race tests), `make generate`, `make check-generated`, `make bench`, `make bench-baseline`, `make bench-compare`, `make verify` (every stage CI runs, with timings; `make ci` is an alias; `scripts/verify.sh fast` is the quick subset), `make hooks`, `make ship`, `make cover` (fails below the coverage floor in `codecov.yml`), `make dist` (snapshot build into `dist/`), `make test-scripts`, `make setup DRY_RUN=1`. Releases cover Ubuntu and macOS (amd64 and arm64) and are built by GoReleaser when a merge to `master` adds a new `## [X.Y.Z] - date` section to `CHANGELOG.md` (the workflow tags it) or a `v*` tag is pushed (ADR-5).
+Commands: `make test` (gofmt, vet, check-generated, race tests), `make generate`, `make check-generated`, `make bench`, `make bench-baseline`, `make bench-compare`, `make verify` (every stage CI runs, with timings; `make ci` is an alias; `scripts/verify.sh fast` is the quick subset), `make hooks`, `make ship`, `make cover` (fails below the coverage floor in `codecov.yml`), `make dist` (snapshot build into `dist/`), `make test-scripts`, `make setup DRY_RUN=1`, `make release-cut` (versions the `[Unreleased]` entries; CI fails until it is run). Releases cover Ubuntu and macOS (amd64 and arm64) and are built by GoReleaser when a merge to `master` adds a new `## [X.Y.Z] - date` section to `CHANGELOG.md` (the workflow tags it) or a `v*` tag is pushed (ADR-5).
 
 ## 3. Naming, declaration order and files
 

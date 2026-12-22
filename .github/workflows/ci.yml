@@ -31,6 +31,13 @@ jobs:
             echo "merge conflict markers are committed" >&2
             exit 1
           fi
+      - name: release-cut
+        run: |
+          pending=$(sh scripts/release-pending.sh CHANGELOG.md)
+          if [ -n "$pending" ]; then
+            echo "Run make release-cut and commit CHANGELOG.md: $pending" >&2
+            exit 1
+          fi
       - uses: dorny/paths-filter@v4
         if: github.event_name == 'pull_request'
         id: filter

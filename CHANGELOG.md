@@ -6,6 +6,11 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-22
+
+### Added
+- `acp setup -g` turns on Claude Code auto-update for the skills marketplace, so plugins update themselves. A setting you made yourself is left alone.
+
 ## [0.21.0] - 2026-12-22
 
 ### Added

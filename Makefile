@@ -2,7 +2,7 @@ GO ?= go
 TEST_PKGS = $(shell $(GO) list ./...)
 BIN := bin/acp
 
-.PHONY: build web-test test test-pkgs fmt vet setup rollback generate check-generated bench bench-baseline bench-compare dist test-scripts lint ci hooks cover verify ship web web-check
+.PHONY: release-cut build web-test test test-pkgs fmt vet setup rollback generate check-generated bench bench-baseline bench-compare dist test-scripts lint ci hooks cover verify ship web web-check
 
 build: web
 	@mkdir -p bin
@@ -65,6 +65,9 @@ cover: web
 	@mkdir -p bin
 	$(GO) test -count=1 -covermode=atomic -coverprofile=bin/cover.out ./...
 	sh scripts/cover-check.sh bin/cover.out
+
+release-cut:
+	sh scripts/release-cut.sh CHANGELOG.md "$$(date -u +%F)"
 
 test-scripts:
 	sh scripts/no-python.sh
