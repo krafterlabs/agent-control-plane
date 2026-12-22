@@ -7,6 +7,9 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 ## [Unreleased]
 
 ### Fixed
+- A reworked ticket that depends on another reworked ticket no longer goes stale again.
+- A message left half-sent by an interrupted process is marked failed instead of staying "sending".
+- A damaged ticket record is reported as an error instead of being read as empty.
 - A ticket closed, dropped or requeued while its worker was starting no longer leaves that worker running.
 - Closing a ticket whose launch outcome was unknown now stops its worker.
 

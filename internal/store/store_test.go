@@ -373,3 +373,23 @@ func TestOpenAcceptsARelativePath(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestCorruptTicketColumnsAreReported(t *testing.T) {
+	for _, col := range []string{"scope", "scores", "after_ids"} {
+		s, path := open(t)
+		ctx := context.Background()
+		if err := s.Tx(ctx, func(tx *Tx) error { _, _, err := tx.Submit(mk("T1", "r1")); return err }); err != nil {
+			t.Fatal(err)
+		}
+		_ = path
+		if err := s.Tx(ctx, func(tx *Tx) error {
+			_, err := tx.q.ExecContext(ctx, `UPDATE tickets SET `+col+`='{broken'`)
+			return err
+		}); err != nil {
+			t.Fatal(col, err)
+		}
+		if err := s.View(ctx, func(tx *Tx) error { _, err := tx.List(); return err }); err == nil {
+			t.Errorf("%s: corrupt JSON ignored", col)
+		}
+	}
+}

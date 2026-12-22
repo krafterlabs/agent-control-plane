@@ -41,6 +41,10 @@ func (t *Tx) PendingMessages() ([]MessageRow, error) {
 	return t.queryMessages(`WHERE state = ?1`, constants.MESSAGE_PENDING)
 }
 
+func (t *Tx) SendingMessages() ([]MessageRow, error) {
+	return t.queryMessages(`WHERE state = ?1`, constants.MESSAGE_SENDING)
+}
+
 func (t *Tx) queryMessages(where, arg string) ([]MessageRow, error) {
 	rows, err := t.q.QueryContext(t.ctx, `SELECT id,ticket,attempt,sender,text,state,reason,created,updated FROM messages `+where+` ORDER BY id`, arg)
 	if err != nil {

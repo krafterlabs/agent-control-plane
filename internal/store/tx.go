@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -86,12 +87,12 @@ func (t *Tx) List(states ...task.State) ([]task.Ticket, error) {
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	for i := range out {
-		if err := t.loadDeps(&out[i]); err != nil {
-			return nil, err
-		}
-	}
-	return out, nil
+	return out, t.loadAllDeps(out)
+}
+
+func (t *Tx) RefreshDeps(id string) error {
+	_, err := t.q.ExecContext(t.ctx, `UPDATE deps SET generation=COALESCE((SELECT generation FROM tickets WHERE id=deps.on_id), generation) WHERE ticket_id=?`, id)
+	return err
 }
 
 func (t *Tx) Move(id string, from, to task.State, reason string) error {
@@ -204,9 +205,17 @@ func scanTicket(r scanner) (task.Ticket, error) {
 	}
 	tk.State = task.State(state)
 	tk.Brief.Priority = task.Priority(pri)
-	json.Unmarshal([]byte(scope), &tk.Brief.Scope.Paths)
-	json.Unmarshal([]byte(scores), &tk.Brief.Scores)
-	json.Unmarshal([]byte(after), &tk.Brief.After)
+	for _, c := range []struct {
+		raw  string
+		into any
+	}{{scope, &tk.Brief.Scope.Paths}, {scores, &tk.Brief.Scores}, {after, &tk.Brief.After}} {
+		if c.raw == "" {
+			continue
+		}
+		if err := json.Unmarshal([]byte(c.raw), c.into); err != nil {
+			return tk, fmt.Errorf("store: ticket %s: %w", tk.ID, err)
+		}
+	}
 	return tk, nil
 }
 
@@ -222,6 +231,30 @@ func (t *Tx) loadDeps(tk *task.Ticket) error {
 			return err
 		}
 		tk.Deps = append(tk.Deps, d)
+	}
+	return rows.Err()
+}
+
+func (t *Tx) loadAllDeps(tickets []task.Ticket) error {
+	if len(tickets) == 0 {
+		return nil
+	}
+	rows, err := t.q.QueryContext(t.ctx, `SELECT ticket_id, on_id, generation FROM deps ORDER BY ticket_id, on_id`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	deps := map[string][]task.Dep{}
+	for rows.Next() {
+		var id string
+		var d task.Dep
+		if err := rows.Scan(&id, &d.On, &d.Generation); err != nil {
+			return err
+		}
+		deps[id] = append(deps[id], d)
+	}
+	for i := range tickets {
+		tickets[i].Deps = deps[tickets[i].ID]
 	}
 	return rows.Err()
 }

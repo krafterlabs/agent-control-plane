@@ -168,8 +168,17 @@ func (s *Scheduler) sweepBriefs(ctx context.Context) {
 }
 
 func (s *Scheduler) dropBriefIfEnded(ctx context.Context, id string) {
+	ended := false
+	check := func(tx *store.Tx) error {
+		cur, err := tx.Get(id)
+		ended = errors.Is(err, store.ErrNotFound) || err == nil && cur.State.Terminal()
+		return nil
+	}
+	if s.Store.View(ctx, check) != nil || !ended {
+		return
+	}
 	s.Store.Tx(ctx, func(tx *store.Tx) error {
-		if cur, err := tx.Get(id); errors.Is(err, store.ErrNotFound) || err == nil && cur.State.Terminal() {
+		if check(tx); ended {
 			s.dropBrief(id)
 		}
 		return nil

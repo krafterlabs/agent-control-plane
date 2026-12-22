@@ -1071,3 +1071,36 @@ func TestClosingAnUncertainTicketKillsItsPane(t *testing.T) {
 		})
 	}
 }
+
+func TestReworkedDependentWaitsForTheNewGenerationThenRuns(t *testing.T) {
+	e := newEnv(t)
+	a := submit(t, e, brief("implementer", task.PriorityNormal, "a/**"), "o")
+	bb := brief("implementer", task.PriorityNormal, "b/**")
+	bb.After = []string{a.ID}
+	b := submit(t, e, bb, "o")
+	accept := func() {
+		e.s.Tick(ctx)
+		e.s.Report(ctx, a.ID, task.SessionID(a.ID), "ok")
+		if err := e.s.Close(ctx, a.ID, "o", task.Accepted, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	accept()
+	if err := e.s.Rework(ctx, a.ID, "o"); err != nil {
+		t.Fatal(err)
+	}
+	if got := get(t, e, b.ID); got.State != task.Stale {
+		t.Fatalf("dependent %s", got.State)
+	}
+	accept()
+	if err := e.s.Close(ctx, b.ID, "o", task.FailedD, "stale"); err != nil && get(t, e, b.ID).State != task.Stale {
+		t.Fatal(err)
+	}
+	if err := e.s.Rework(ctx, b.ID, "o"); err != nil {
+		t.Fatal(err)
+	}
+	e.s.Tick(ctx)
+	if got := get(t, e, b.ID); got.State != task.Running {
+		t.Fatalf("reworked dependent is %s: %s", got.State, got.Reason)
+	}
+}

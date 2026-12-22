@@ -81,6 +81,9 @@ func (s *Scheduler) Rework(ctx context.Context, id, byOwner string) error {
 		if _, err := tx.BumpGeneration(id); err != nil {
 			return err
 		}
+		if err := tx.RefreshDeps(id); err != nil {
+			return err
+		}
 		from := t.State
 		if from == task.Closed {
 			if err := tx.Move(id, from, task.Stale, "rework requested"); err != nil {

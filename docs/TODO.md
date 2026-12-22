@@ -53,16 +53,16 @@ Must:
 - [x] P8.1 `scheduler/launch.go:71` a ticket closed or dropped while launching leaves its worker running -> kill the handle and continue.
 - [x] P8.2 `store/tx.go:105` `Move` ignores the attempt, so a requeued ticket can get two workers -> check state and attempt before and after launch.
 - [x] P8.3 `scheduler/close.go:34` closing an Uncertain or Reserved ticket frees its scope while the pane may live -> find the pane by attempt and kill it.
-- [ ] P8.4 `scheduler/close.go:79` rework never refreshes dependency generations, so a reworked dependent goes Stale again -> refresh deps on rework.
+- [x] P8.4 `scheduler/close.go:79` rework never refreshes dependency generations, so a reworked dependent goes Stale again -> refresh deps on rework.
 - [ ] P8.5 `cli/completion_install.go:55` the shell rc is rewritten non-atomically -> resolve symlinks, then write atomically.
 - [ ] P8.6 `web/src/lib/store/dashboard-store.ts:115` the 10 s web timeout can kill `acp quota` before it stores a reading -> long timeout, kill the process group.
 - [ ] P8.7 `cli/dashboard_ensure.go:155` a slow dashboard loses its state file and can no longer be found -> remove only when the PID or birth differs, and lock.
 
 Should:
 
-- [ ] P8.8 `store/tx.go:90` one deps query per ticket; `:207` JSON errors dropped -> one query; return the error.
-- [ ] P8.9 `scheduler/launch.go:117` write transaction only to read -> `View` first.
-- [ ] P8.10 `scheduler/message.go:116` a message stuck in `sending` is never recovered.
+- [x] P8.8 `store/tx.go:90` one deps query per ticket; `:207` JSON errors dropped -> one query; return the error.
+- [x] P8.9 `scheduler/launch.go:117` write transaction only to read -> `View` first.
+- [x] P8.10 `scheduler/message.go:116` a message stuck in `sending` is never recovered.
 - [ ] P8.11 `provider/provider_test.go:132` argv test covers only claude; Gemini puts the pointer before no `--`.
 - [ ] P8.12 `update/update.go:173` the 15 s client timeout covers the whole download.
 - [ ] P8.13 `install/apply.go:124` a crash between manifest save and pending removal reports modified files.

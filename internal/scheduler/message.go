@@ -39,6 +39,9 @@ func (s *Scheduler) Message(ctx context.Context, id, byOwner, text string) (int6
 func (s *Scheduler) Deliver(ctx context.Context) (int, error) {
 	var claims []claim
 	err := s.Store.Tx(ctx, func(tx *store.Tx) (err error) {
+		if err = s.failAbandoned(tx); err != nil {
+			return err
+		}
 		claims, err = s.claimDeliverable(tx)
 		return
 	})
@@ -122,6 +125,26 @@ func (s *Scheduler) claimDeliverable(tx *store.Tx) ([]claim, error) {
 		out = append(out, claim{msg: m, sess: sess, at: now})
 	}
 	return out, nil
+}
+
+func (s *Scheduler) failAbandoned(tx *store.Tx) error {
+	stuck, err := tx.SendingMessages()
+	if err != nil {
+		return err
+	}
+	now := s.now()
+	for _, m := range stuck {
+		if now.Sub(m.Updated) < constants.MESSAGE_SEND_TIMEOUT {
+			continue
+		}
+		if err := tx.FinishMessage(m.ID, constants.MESSAGE_FAILED, "delivery was interrupted; the text may have reached the pane, so it is not retried", now); err != nil {
+			return err
+		}
+		if err := tx.Event(m.Ticket, eventMessageFailed, fmt.Sprintf("message %d delivery interrupted", m.ID)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func sendFailure(err error) string {

@@ -210,3 +210,29 @@ func TestMissingTerminalRecordFailsTheMessageNotThePass(t *testing.T) {
 		t.Fatalf("%+v", ms)
 	}
 }
+
+func TestMessageStuckInSendingIsFailedNotResent(t *testing.T) {
+	e := newEnv(t)
+	tk := running(t, e, "o")
+	id, err := e.s.Message(ctx, tk.ID, "o", "hello")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.s.Store.Tx(ctx, func(tx *store.Tx) error { return tx.ClaimMessage(id, e.s.now()) }); err != nil {
+		t.Fatal(err)
+	}
+	e.s.Deliver(ctx)
+	if ms := messages(t, e, tk.ID); ms[0].State != constants.MESSAGE_SENDING {
+		t.Fatalf("a send in progress was touched: %+v", ms[0])
+	}
+	*e.clk = e.clk.Add(time.Hour)
+	if _, err := e.s.Deliver(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if ms := messages(t, e, tk.ID); ms[0].State != constants.MESSAGE_FAILED {
+		t.Fatalf("still stuck: %+v", ms[0])
+	}
+	if out := pane(t, e, tk); out != "" {
+		t.Fatalf("resent: %q", out)
+	}
+}
