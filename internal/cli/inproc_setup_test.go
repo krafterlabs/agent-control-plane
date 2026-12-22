@@ -24,26 +24,6 @@ func TestDefaultIOWiresTheProcess(t *testing.T) {
 	}
 }
 
-func TestTUIRefusesWithoutATerminal(t *testing.T) {
-	r, w, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer r.Close()
-	defer w.Close()
-	old := os.Stdin
-	os.Stdin = r
-	defer func() { os.Stdin = old }()
-	h := newHarness(t)
-	code, _, errs := h.run("tui")
-	if code != ExitError || !strings.Contains(errs, "interactive terminal") {
-		t.Fatalf("%d %q", code, errs)
-	}
-	if code, _, _ := h.run("tui", "--nope"); code != ExitUsage {
-		t.Fatalf("bad flag %d", code)
-	}
-}
-
 func TestSetupApplyIsIdempotentAndRollsBack(t *testing.T) {
 	h := newHarness(t)
 	scratch := t.TempDir()

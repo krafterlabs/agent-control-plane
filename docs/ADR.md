@@ -7,7 +7,7 @@ Five decisions hold every design choice. Each says what is true today, why, what
 | [ADR-1 Product and code](#adr-1-product-and-code) | Language, layout, conventions, configuration, CLI, tests |
 | [ADR-2 Work model and safety](#adr-2-work-model-and-safety) | Ledger, scheduling, identity, roles, providers, quota, messages |
 | [ADR-3 Install, setup and update](#adr-3-install-setup-and-update) | Installer, hooks, plugins, update, uninstall |
-| [ADR-4 Dashboards](#adr-4-dashboards) | Web console, frozen terminal dashboard |
+| [ADR-4 Dashboards](#adr-4-dashboards) | Web console |
 | [ADR-5 Delivery](#adr-5-delivery) | Repository, CI, coverage, releases |
 
 ## ADR-1 Product and code
@@ -23,7 +23,7 @@ Status: Accepted. Two parts are still in progress: the package migration and the
 - A relative `XDG_CONFIG_HOME` or `XDG_STATE_HOME` is ignored, as the XDG specification requires.
 
 **Migration from the old folders** (`~/.config/acp`, `~/.local/state/acp`, or the same under an absolute `XDG_*`)
-- Tried only at the start of commands that change ACP data: `role`, `launch` without `--preview`, `report`, `close`, `send`, `rework`, `tick`, `tui`, `config init|set|edit`, `roles add|edit`, `quota record`, and `setup` without `--home`, `--plan` or `--dry-run`. Never by `hook` or read-only commands, which keep using the old folders until then.
+- Tried only at the start of commands that change ACP data: `role`, `launch` without `--preview`, `report`, `close`, `send`, `rework`, `tick`, `config init|set|edit`, `roles add|edit`, `quota record`, and `setup` without `--home`, `--plan` or `--dry-run`. Never by `hook` or read-only commands, which keep using the old folders until then.
 - Runs only when `~/.acp` is absent and an old folder exists, and never under `ACP_HOME` or `ACP_INSTALL_HOME`. A symlinked old folder is resolved and its target copied.
 - Copies into a `~/.acp-migrate-*` sibling: the ledger first (`acp.db` and `-wal`, re-copied until size and mtime hold still, never opened in place; `-shm` is rebuilt), checked with `PRAGMA quick_check`. It refuses while any ticket holds capacity (`task.State.HoldsCapacity`: reserved, running, reported, uncertain, blocked). Then the config and state trees, with modes kept; symlinks are recreated, and a relative target that leaves its tree becomes the absolute path it named.
 - A byte comparison follows, including what every link resolves to. If the old ledger changed meanwhile the copy is dropped; otherwise one `rename` makes it `~/.acp`. A lost race removes its own copy and uses the winner's. Any failure removes the copy, prints the reason on stderr and carries on with the old folders. Old folders are never changed or deleted.
@@ -68,7 +68,6 @@ Status: Accepted. Two parts are still in progress: the package migration and the
 - The other packages are unmigrated on purpose; 40 legacy files without a sibling test were the backlog at 0.5, not failures.
 - Generated files are committed and must be regenerated after changing a provider or a mocked interface. Viper, wire and mockgen work offline only once in the module cache.
 - A command without a help table entry fails a test. The table does not drive dispatch yet, and completion offers no flags. The owner's decision on replacing the end-to-end and PTY tests with in-process tests (plus one smoke check of the built binary) is pending; deleting them would drop real-binary, escape-handling and timing coverage. Real tmux stays covered in `internal/terminal/tmux`.
-- A new snapshot field must also be copied in `tui` sanitising (a test covers `Layer`).
 - `config set` drops YAML comments and sorts keys; `config edit` keeps them.
 - Real tmux, process ancestry and the built binary are not exercised for new features. Each test reaches `testdata` by a relative path that must change if a package moves.
 - An `ACP_HOME` with the old `config/` and `state/` split is not migrated; move its contents up one level by hand. `uninstall.sh` ignores a relative `XDG_*` and still refuses a relative `ACP_HOME`.
@@ -116,7 +115,7 @@ Status: Accepted. Cost per agent is partly built.
 - Each attempt stores a terminal identity (pane, birth, attempt) that every terminal action re-verifies and refuses on mismatch. A session closes only its own children.
 - Launch and close need the orchestrator role, close also needs ownership. A managed worker cannot enroll as orchestrator. Roles are `orchestrator` and `worker` (`driver` is an accepted alias and reads as `worker`).
 - A worker that enrolls before its launch is recorded gets the ticket's `run-<ticket>` session, found by the attempt ID stored at reservation (`task.SessionID`, `constants.SESSION_RUN_PREFIX`).
-- `acp role worker` from an external agent already enrolled as orchestrator is refused; the operator changes it from `acp tui`.
+- `acp role worker` from an external agent already enrolled as orchestrator is refused; to change the role, restart the agent.
 
 **What a worker may not do**
 - `config set|init|edit`, `roles add|edit`, `setup` (except `--plan` and `--rollback --dry-run`), `update` (except `--check`), installing shell completion and `dashboard --stop` refuse a managed worker: a process at or under a pane of the terminal inventory, or one with `ACP_TICKET` set. An unreadable inventory or ancestor refuses. A missing `tmux` means there are no workers. If the pane list cannot be read, refusal applies only when the caller descends from a `tmux` process, so a broken `tmux` never blocks rollback or uninstall.
@@ -140,7 +139,7 @@ Status: Accepted. Cost per agent is partly built.
 - Every string from a ticket, report or terminal is stripped of escape sequences and control characters on ingestion; single-line fields lose newlines. Unreadable data shows as Unknown with its source; a failed refresh keeps the last good snapshot marked STALE.
 
 **Activity state**
-- Live tickets (Running, Reported, Uncertain) are `working`, `idle`, `waiting_input` or `unknown`, shown in `acp state` (`activity`: `state`, `source`, `heuristic`, `since`) and both dashboards (`~` marks a heuristic). The TUI takes word and color from one `activityLabels` table and hides it in Agents rows narrower than 44 columns, never in the detail pane.
+- Live tickets (Running, Reported, Uncertain) are `working`, `idle`, `waiting_input` or `unknown`, shown in `acp state` (`activity`: `state`, `source`, `heuristic`, `since`) and the web console (`~` marks a heuristic).
 - The source is the provider's hook events. Setup installs Claude `UserPromptSubmit` (working), `Stop` (idle) and `PermissionRequest` (waiting_input); `acp hook claude turn-*` records the latest reading in the `activity` table. Hooks end in `|| true` because exit 2 blocks Claude. The hook exits at once without `ACP_TICKET`, gives up after 2 seconds, and attributes an event only when the caller resolves to the ticket's `run-` session with the current attempt.
 - With no hook reading, and only for Claude, ACP reads the pane (`Host.Read`: screen plus 40 lines, at most 16 panes, cleaned, capped at 8 KB, never stored or logged). The guess is labelled `heuristic` and can only be `waiting_input` (the `↑/↓ to navigate` footer and a `❯ 1.` choice, from Claude 2.1.348). Activity never moves a ticket's state or kills anything.
 
@@ -301,7 +300,7 @@ Status: Accepted.
 
 ## ADR-4 Dashboards
 
-Status: Accepted. The web console is read-only; the terminal dashboard is frozen.
+Status: Accepted. The web console is read-only.
 
 ### Decision
 
@@ -331,13 +330,9 @@ Status: Accepted. The web console is read-only; the terminal dashboard is frozen
 - Tickets carry `started_at` (reserved) and `ended_at` (closed, failed or dropped; the ledger's `closed_at`). For an older `acp` the map falls back to the graph's `elapsed_ns` and a closing event seen since the page opened; `activity.since` is never a start. A step with no time is dashed and labelled "time unknown", after what it waited on. Queued steps sit after the now line. A blocked or reported step counts as running until now.
 - Cost, context use, model, brief file, working directory, last message and changed files have no source and are left out. Quota rows carry `ceiling_pct` when set; without it the page warns from 70% and claims no ceiling.
 
-**Terminal dashboard (frozen)**
-- `acp tui` is frozen: bug fixes only, until the web console has actions; then it is deprecated and removed in a later release.
-- Four screens (Agents, Graph, Setup, Config; `1` to `4` or Tab). Agents is one tree with status filters (Active, Done, Dropped, Failed, All), Enter for details (beside the list from 150 columns), `/` to search. It holds enrolled sessions with their tickets and sub-agents, and agent processes without a role (`session.Manager.Agents`); `R` gives one a role (`orchestrator` or `worker`) only if it has the listed start time, is a known binary and is outside any managed worker (`session.Manager.Assign`). Liveness is computed in `Source`; an unreadable inventory shows `unknown`.
-- The Graph screen shows one orchestrator at a time (`[` `]`; unowned tickets under `no orchestrator`), left to right, with four or more childless children in a grid of at most four columns (boxes 34 wide). A ticket with several prerequisites is expanded once and marked `(also above)`; a prerequisite from another orchestrator is only named (`waits for <name>`). Arrows select a box, Enter opens its details, `/` searches every orchestrator, and finished tickets stay openable. `reported` shows as READY.
-- The detail Status tab loads once per ticket: brief (capped at 1200 characters), last report, and Took for finished tickets. Output loses its colors.
-- `View` does no I/O; the model reads through `Source` and mutates through `Actions`. Frames are plain strings (p95 2.2 ms for 1000 tickets).
-- Its tests are skipped by default (`make test-pkgs` leaves out `internal/tui`; four PTY tests in `cmd/acp` skip). `ACP_TUI_TESTS=1` runs them.
+**No terminal dashboard**
+- `acp tui` was removed (2026-12-22). The web console is the only dashboard. CLI color comes from one table (`STATE_LABELS`).
+- `acp close TICKET --failed|--dropped --reason TEXT --operator` keeps the one thing only it could do: the operator frees a ticket whose orchestrator is gone. It needs an interactive terminal, refuses a managed worker and can never accept work.
 
 ### Why
 
@@ -348,7 +343,7 @@ Status: Accepted. The web console is read-only; the terminal dashboard is frozen
 - A committed bundle made large diffs and hash conflicts, and could be stale.
 - rem follows the browser's font size; Tailwind is what the owner prefers to write.
 - After a setup, the old dashboard kept serving the old page.
-- The frozen TUI's tests were the slowest part of CI.
+- Two dashboards meant two implementations of every screen; the owner had the terminal one removed before the console reached full parity.
 
 ### Limits and accepted risks
 
@@ -360,8 +355,7 @@ Status: Accepted. The web console is read-only; the terminal dashboard is frozen
 - The quota line `claude -p /usage` is human text; a format change falls back to the file.
 - A checkout without `make web` compiles and serves `web/fallback.html`; `go install ...@latest` gives that page too. `make build` needs Node (`web/.nvmrc`); `go build` and `go vet` do not. `go test ./web` skips bundle checks without `dist/index.html` and fails when `CI` is set. The offline `make setup DRY_RUN=1` check covers Go modules only.
 - Run map: distance is not elapsed time across a cut; a tall run is not all on screen; a very wide run shrinks. Tickets closed before `closed_at` existed carry the migration time, a stale ticket has no end, and a reworked ticket has no times until reserved again.
-- TUI: the process scan runs on every snapshot (`ACP_AGENT_SCAN=off` disables it); folders are read on Linux only; a sub-agent shows as running only if its start hook fired; session rows cannot be selected; `ext-*` sessions are never pruned; cross-orchestrator dependencies show only as text. `internal/proc` reports most read failures as gone, which shows `ended`.
-- TUI changes must be tested by hand with `ACP_TUI_TESTS=1 make test`; coverage is measured without it. It is deleted, not unfrozen, if it breaks.
+- The process scan behind `agents` in `acp state --json` reads folders on Linux only (`ACP_AGENT_SCAN=off` disables it). `internal/proc` reports most read failures as gone. Nothing gives a running unmanaged agent a role any more, and there is no screen for setup or config until the console gets one.
 
 ### History
 
@@ -381,6 +375,7 @@ Status: Accepted. The web console is read-only; the terminal dashboard is frozen
 - 0074 (2026-12-21): cross-site requests refused.
 - 0081 (2026-12-22): run map stays readable.
 - 0082 (2026-12-22): idle time cut from the run map.
+- 2026-12-22: terminal dashboard removed; `close --operator` added.
 
 ## ADR-5 Delivery
 

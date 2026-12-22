@@ -74,7 +74,7 @@ func cmdState(ctx context.Context, args []string, io IO) (int, error) {
 	for _, o := range obs {
 		sessions = append(sessions, map[string]any{"locator": o.Locator, "attempt": o.AttemptID, "alive": o.Alive})
 	}
-	agents := runningAgents(agentSessions(a, agentScanner(io.Getenv), obs, err, ss, ts))
+	agents := runningAgents(a, agentScanner(io.Getenv), obs, err, ss, ts)
 	counts := map[task.State]int{}
 	for _, t := range tickets {
 		counts[t["state"].(task.State)]++
@@ -88,6 +88,7 @@ func cmdState(ctx context.Context, args []string, io IO) (int, error) {
 			"quota":                       quotaJSON(a, quota),
 			"native":                      monitor.Summarize(native, time.Now(), 10*time.Minute),
 			constants.STATE_FIELD_ADVISOR: adv,
+			constants.STATE_FIELD_USAGE:   usageReadings(a.Rules.Usage),
 			constants.STATE_FIELD_POWER:   powerJSON(a.Rules.KeepAwake),
 		})
 		return ExitOK, nil
@@ -237,9 +238,9 @@ func cmdDoctor(ctx context.Context, args []string, io IO) (int, error) {
 	} else {
 		th := io.theme()
 		for _, c := range checks {
-			mark := th.Paint("RUN", "ok  ")
+			mark := paint(th, constants.COLOR_RUN, "ok  ")
 			if !c.OK {
-				mark = th.Paint("FAIL", "FAIL")
+				mark = paint(th, constants.COLOR_FAIL, "FAIL")
 			}
 			fmt.Fprintf(io.Out, "%s %-24s %s\n", mark, c.Name, c.Detail)
 		}

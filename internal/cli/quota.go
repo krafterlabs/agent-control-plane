@@ -8,7 +8,6 @@ import (
 	"acp/internal/app"
 	"acp/internal/constants"
 	"acp/internal/store"
-	"acp/internal/tui"
 )
 
 func cmdQuota(ctx context.Context, args []string, io IO) (int, error) {
@@ -48,7 +47,7 @@ func quotaStatus(ctx context.Context, io IO, asJSON, force bool) (int, error) {
 	}
 	th := io.theme()
 	for _, r := range rows {
-		pct := th.Paint(tui.Severity(r.Percent, a.Rules.Providers[r.Provider].QuotaCeilingPct), fmt.Sprintf("%3d%%", r.Percent))
+		pct := paint(th, severity(r.Percent, a.Rules.Providers[r.Provider].QuotaCeilingPct), fmt.Sprintf("%3d%%", r.Percent))
 		fmt.Fprintf(io.Out, "%-10s %-13s %s  resets %s  as of %s ago\n", r.Provider, constants.QUOTA_POOL_LABELS[r.Pool], pct, r.ExpiresAt.Local().Format("Mon 15:04"), time.Since(r.RecordedAt).Round(time.Second))
 	}
 	return ExitOK, nil

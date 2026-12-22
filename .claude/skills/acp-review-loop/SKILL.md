@@ -25,7 +25,7 @@ Stop when step 1-3 are green and a fresh review has nothing in Must or Should. N
 ## Running reviewers in parallel
 
 Review is independent work; use forks or the `reviewer` agent so the author does not grade their own change:
-- One reviewer on the whole diff; add reviewers per area for a large change (config and security; scheduler and store; tui and cli).
+- One reviewer on the whole diff; add reviewers per area for a large change (config and security; scheduler and store; web and cli).
 - Reviewers must not edit Go files and must not commit. Each reports back.
 - Give each reviewer: the files in scope, `AGENTS.md` as the standard, and the instruction to verify claims by running a probe on a scratch copy, never leaving probe files in the repo.
 - Tell parallel workers which packages they own; only one process runs `make test` at a time, others run `go test` on their own package.

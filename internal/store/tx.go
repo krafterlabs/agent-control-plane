@@ -168,26 +168,6 @@ func (t *Tx) BumpGeneration(id string) (int, error) {
 	return g, err
 }
 
-func (t *Tx) TicketUpdated() (map[string]time.Time, error) {
-	rows, err := t.q.QueryContext(t.ctx, `SELECT ticket, MAX(ts) FROM events WHERE ticket != '' GROUP BY ticket`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := map[string]time.Time{}
-	for rows.Next() {
-		var id string
-		var ms int64
-		if err := rows.Scan(&id, &ms); err != nil {
-			return nil, err
-		}
-		if ms > 0 {
-			out[id] = time.UnixMilli(ms)
-		}
-	}
-	return out, rows.Err()
-}
-
 func marshal(v any) string { b, _ := json.Marshal(v); return string(b) }
 
 func scanTicket(r scanner) (task.Ticket, error) {

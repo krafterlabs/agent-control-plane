@@ -54,7 +54,7 @@ func TestEveryCommandHasDescriptionUsageAndExample(t *testing.T) {
 			t.Errorf("%s usage %q does not start with the command", e.Name, e.Usage)
 		}
 	}
-	for _, name := range []string{"role", "launch", "status", "report", "close", "rework", "quota", "tui", "dashboard", "doctor", "tick", "version", "setup", "state", "hook", "config", "roles", "graph", "completion", "update"} {
+	for _, name := range []string{"role", "launch", "status", "report", "close", "rework", "quota", "dashboard", "doctor", "tick", "version", "setup", "state", "hook", "config", "roles", "graph", "completion", "update"} {
 		if !seen[name] {
 			t.Errorf("command %s has no help entry", name)
 		}
@@ -172,7 +172,7 @@ func TestHelpJSONListsEveryCommandAndExitCodes(t *testing.T) {
 }
 
 func TestEveryCommandKeepsTheAgentContract(t *testing.T) {
-	forPeople := map[string]bool{"tui": true, "completion": true}
+	forPeople := map[string]bool{"completion": true}
 	for _, e := range commandTable {
 		if e.Group == "" {
 			continue
@@ -263,8 +263,5 @@ func TestAliasesAreOneLineUnderTheirCommand(t *testing.T) {
 	}
 	if strings.Contains(out, "--version") {
 		t.Errorf("flag spelling listed as an alias:\n%s", out)
-	}
-	if !strings.Contains(out, "\nFrozen:\n  tui ") {
-		t.Errorf("tui is not under Frozen:\n%s", out)
 	}
 }

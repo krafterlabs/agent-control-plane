@@ -6,6 +6,12 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+### Added
+- `acp close TICKET --failed|--dropped --reason TEXT --operator` frees a ticket whose orchestrator is gone, from your own terminal.
+
+### Removed
+- The terminal dashboard (`acp tui`). Use `acp dashboard`. Giving a running unmanaged agent a role, and the Setup and Config screens, went with it.
+
 ## [0.20.1] - 2026-12-22
 
 ### Fixed

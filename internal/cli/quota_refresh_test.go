@@ -217,7 +217,8 @@ func TestQuotaAsksClaudeToRefreshAStaleFile(t *testing.T) {
 }
 
 func TestQuotaReadsTheUsageCommandOutputWhenClaudeLeavesItsFileStale(t *testing.T) {
-	out := `{"is_error":false,"total_cost_usd":0,"result":"Current session: 39% used · resets 11pm (UTC)\nCurrent week (all models): 67% used · resets Dec 22 at 5:30pm (Asia/Calcutta)\n"}`
+	weekly := time.Now().UTC().Add(72 * time.Hour).Format("Jan 2 at 3:04pm")
+	out := `{"is_error":false,"total_cost_usd":0,"result":"Current session: 39% used · resets 11pm (UTC)\nCurrent week (all models): 67% used · resets ` + weekly + ` (UTC)\n"}`
 	h, home, calls := quotaHarness(t, func(string, []string) ([]byte, error) { return []byte(out), nil })
 	claudeCache(t, home, time.Now().Add(-25*time.Hour), 10, 52)
 	_, got, _ := h.run("quota")
@@ -317,25 +318,6 @@ func TestTickRefreshesQuota(t *testing.T) {
 	if !strings.Contains(out, "57%") {
 		t.Fatalf("tick did not pick up the reading:\n%s", out)
 	}
-}
-
-func TestDashboardQuotaRefreshNeverBlocksOrOverlaps(t *testing.T) {
-	q := &quotaTimer{}
-	release, started := make(chan struct{}), make(chan struct{}, 2)
-	slow := func() { started <- struct{}{}; <-release }
-	t0 := time.Now()
-	q.start(slow)
-	q.start(slow)
-	if time.Since(t0) > time.Second {
-		t.Fatal("start waited for the refresh")
-	}
-	<-started
-	select {
-	case <-started:
-		t.Fatal("a second refresh ran while the first was still going")
-	case <-time.After(100 * time.Millisecond):
-	}
-	close(release)
 }
 
 func TestQuotaReadsGroksWeeklyFigureForAGenericProvider(t *testing.T) {

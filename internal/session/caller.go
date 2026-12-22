@@ -103,7 +103,7 @@ func refuseDemotion(tx *store.Tx, birth, role string) error {
 	case err != nil:
 		return err
 	case old.Role == constants.SESSION_ROLE_ORCHESTRATOR:
-		return fmt.Errorf("%w: this agent is already enrolled as orchestrator (a native subagent shares that session and needs no enrollment; the operator can change roles in `acp tui`)", ErrNotPermitted)
+		return fmt.Errorf("%w: this agent is already enrolled as orchestrator (a native subagent shares that session and needs no enrollment; to change the role, restart the agent)", ErrNotPermitted)
 	}
 	return nil
 }

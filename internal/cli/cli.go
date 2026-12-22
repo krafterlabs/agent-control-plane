@@ -95,7 +95,7 @@ var commands = map[string]func(context.Context, []string, IO) (int, error){
 	"role": cmdRole, "launch": cmdLaunch, "status": cmdStatus, "watch": cmdWatch, "report": cmdReport,
 	"close": cmdClose, "send": cmdSend, "stop": cmdStop, "state": cmdState, "doctor": cmdDoctor,
 	"quota": cmdQuota, "rework": cmdRework, "tick": cmdTick, "hook": cmdHook, "setup": cmdSetup,
-	"tui": cmdTUI, "dashboard": cmdDashboard, "version": cmdVersion, "config": cmdConfig,
+	"dashboard": cmdDashboard, "version": cmdVersion, "config": cmdConfig,
 	"roles": cmdRoles, "graph": cmdGraph, "completion": cmdCompletion, "update": cmdUpdate,
 }
 
@@ -226,7 +226,7 @@ func migrates(cmd string, rest []string) bool {
 		}
 	}
 	switch cmd {
-	case "role", "report", "close", "send", "rework", "tick", "tui":
+	case "role", "report", "close", "send", "rework", "tick":
 		return true
 	case "launch":
 		return !hasFlag(rest, "preview")

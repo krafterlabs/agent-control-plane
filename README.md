@@ -24,7 +24,6 @@ One Go binary that runs several coding agents on your machine without them stepp
 | Claude workers | Supported; hooks and messages not yet confirmed on a live login |
 | Codex, Gemini, Cursor workers | Partial: not verified against a real CLI |
 | Web dashboard | Read-only; actions are planned |
-| Terminal dashboard (`acp tui`) | Frozen, to be replaced by the web one |
 
 What is open: [docs/TODO.md](docs/TODO.md).
 
@@ -64,7 +63,7 @@ acp dashboard --open    # http://127.0.0.1:6900
 | `acp tick` | Run one scheduler pass |
 | `acp quota` / `acp graph` | Provider quota, ticket dependencies |
 | `acp config` / `acp roles` | Edit `config.yml` and agent roles |
-| `acp dashboard` / `acp tui` | Web or terminal dashboard |
+| `acp dashboard` | Web dashboard |
 | `acp update` / `acp version` / `acp completion SHELL` | Upkeep |
 
 `acp help COMMAND` explains one. Exit codes: 0 ok, 1 error, 2 usage, 3 queued. Flags are in the [CLI reference](docs/HLD.md#cli-reference).

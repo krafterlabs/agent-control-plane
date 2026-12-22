@@ -29,7 +29,6 @@ Design reference (interactive, sample data only): https://claude.ai/artifact/N8k
 - [ ] **`acp config keys --json`** (T3) and the config editor in the page (T10).
 - [ ] **`acp state --json` adds `held`, `queue_paused`, `tokens`, `cost`** (T8), after the session join under "Cost per agent".
 - [ ] **Actions in the page** (T9): `POST /api/do` with a fixed command table, an explicit "act as orchestrator" switch, a confirm step naming the ticket for force stop.
-- [ ] **Retire the TUI** (T11): parity checklist, deprecation line, then removal of `internal/tui` in a release the owner dates.
 
 Out of scope for version 1: freezing a running process (it would keep its scope lease and quota slot), remote or multi-user access, any authentication (ADR-4).
 
@@ -39,7 +38,7 @@ Out of scope for version 1: freezing a running process (it would keep its scope 
 - [ ] **Habit:** open pull requests as drafts (the `ci` job skips drafts), push once, then mark ready; many pushes were a large share of the minutes.
 - [ ] Parallel e2e tests: with `t.Parallel`, `TestFullFlowWithGenericProvider` failed two of three passes. Find out whether load explains it or reconcile can block a live worker, then parallelize (10 s instead of 31 s).
 - [ ] Registry-driven CLI dispatch (ADR-1) would let `help --json`, dispatch and completion share one table; owner decision on the e2e tests is pending.
-- [~] Rules rollout ([ADR-1](ADR.md#adr-1-product-and-code)): `buildinfo`, `graph`, `update`, `usage` are migrated. Remaining: `task`, `config`, `store`, `scheduler`, `session`, `terminal`, `provider`, `proc`, `monitor`, `install`, `tui`, `cli`, `app`; one package per pull request, in dependency order.
+- [~] Rules rollout ([ADR-1](ADR.md#adr-1-product-and-code)): `buildinfo`, `graph`, `update`, `usage` are migrated. Remaining: `task`, `config`, `store`, `scheduler`, `session`, `terminal`, `provider`, `proc`, `monitor`, `install`, `cli`, `app`; one package per pull request, in dependency order.
 - [ ] CLI registry and test strategy ([ADR-1](ADR.md#adr-1-product-and-code)): the help table exists; the registry that also drives dispatch, role and app mode, and completion does not. Owner decision pending on replacing e2e and PTY tests.
 
 ## Needs a tool, an account or a machine

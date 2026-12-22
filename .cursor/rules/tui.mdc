@@ -1,7 +1,0 @@
----
-description: Terminal dashboard rules
-globs: internal/tui/**,internal/cli/color.go,internal/cli/tui.go
-alwaysApply: false
----
-
-Follow `AGENTS.md` and the shared rule file @.claude/rules/tui.md; it holds the detail for this area and is the single copy.

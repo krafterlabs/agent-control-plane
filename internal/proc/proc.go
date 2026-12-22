@@ -15,5 +15,3 @@ func Birth(pid int) (string, error) {
 func Cmdline(pid int) ([]string, error) { return cmdline(pid) }
 
 func Pids() ([]int, error) { return pids() }
-
-func Cwd(pid int) string { return cwd(pid) }

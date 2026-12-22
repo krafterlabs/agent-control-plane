@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"acp/internal/app"
@@ -147,5 +149,28 @@ func TestLaunchRecordsAnAbsoluteWorkingDirectory(t *testing.T) {
 		if err != nil || tk.Brief.CWD != c.want {
 			t.Fatalf("cwd %q: recorded %q (%v)", c.flag, tk.Brief.CWD, err)
 		}
+	}
+}
+
+func TestOperatorCloseFreesATicketWithoutTheOwner(t *testing.T) {
+	h := newHarness(t)
+	id := runningTicket(t, h, "parser")
+	h.proc = procMap{parent: map[int]int{300: 1}, birth: map[int]string{}, cmd: map[int][]string{}}
+	if code, _, errs := h.run("close", id, "--dropped", "--reason", "x", "--operator"); code != ExitError || !strings.Contains(errs, "interactive terminal") {
+		t.Fatalf("without a terminal: %d %q", code, errs)
+	}
+	old := operatorTerminal
+	operatorTerminal = func(io.Reader) bool { return true }
+	t.Cleanup(func() { operatorTerminal = old })
+	if code, _, _ := h.run("close", id, "--operator"); code != ExitUsage {
+		t.Fatalf("accepting as operator: %d", code)
+	}
+	h.env["ACP_TICKET"] = id
+	if code, _, errs := h.run("close", id, "--dropped", "--reason", "x", "--operator"); code != ExitError || !strings.Contains(errs, "managed worker") {
+		t.Fatalf("from a worker: %d %q", code, errs)
+	}
+	delete(h.env, "ACP_TICKET")
+	if code, out, errs := h.run("close", id, "--dropped", "--reason", "x", "--operator"); code != ExitOK || out != "closed parser as dropped\n" {
+		t.Fatalf("%d %q %q", code, out, errs)
 	}
 }
