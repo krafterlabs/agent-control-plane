@@ -105,7 +105,7 @@ func TestServeEventsLines(t *testing.T) {
 	rec := newMutexRecorder()
 	done := make(chan struct{})
 	go func() {
-		serveEventsWithRestart(rec, req, run, time.Hour, time.Hour)
+		serveHubEvents(rec, req, newWatchHub(run, time.Hour), time.Hour)
 		close(done)
 	}()
 	deadline := time.Now().Add(2 * time.Second)
@@ -324,7 +324,7 @@ func TestServeEventsReplayStreamOnEOF(t *testing.T) {
 	rec := newMutexRecorder()
 	done := make(chan struct{})
 	go func() {
-		serveEventsWithRestart(rec, req, run, time.Hour, delay)
+		serveHubEvents(rec, req, newWatchHub(run, delay), time.Hour)
 		close(done)
 	}()
 	deadline := time.Now().Add(3 * time.Second)
@@ -365,7 +365,7 @@ func TestServeEventsLongLine(t *testing.T) {
 	rec := newMutexRecorder()
 	done := make(chan struct{})
 	go func() {
-		serveEventsWithRestart(rec, req, run, time.Hour, time.Hour)
+		serveHubEvents(rec, req, newWatchHub(run, time.Hour), time.Hour)
 		close(done)
 	}()
 	deadline := time.Now().Add(2 * time.Second)
@@ -437,7 +437,7 @@ func TestServeEventsRestartStreamErrorComment(t *testing.T) {
 	rec := newMutexRecorder()
 	done := make(chan struct{})
 	go func() {
-		serveEventsWithRestart(rec, req, run, time.Hour, delay)
+		serveHubEvents(rec, req, newWatchHub(run, delay), time.Hour)
 		close(done)
 	}()
 	deadline := time.Now().Add(3 * time.Second)
@@ -487,7 +487,7 @@ func TestServeEventsScannerErrorComment(t *testing.T) {
 	rec := newMutexRecorder()
 	done := make(chan struct{})
 	go func() {
-		serveEventsWithRestart(rec, req, run, time.Hour, time.Hour)
+		serveHubEvents(rec, req, newWatchHub(run, time.Hour), time.Hour)
 		close(done)
 	}()
 	deadline := time.Now().Add(2 * time.Second)

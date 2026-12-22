@@ -2,7 +2,7 @@ package dashserver
 
 import (
 	"bufio"
-	"fmt"
+	"context"
 	"io"
 	"net/http"
 	"time"
@@ -12,47 +12,49 @@ import (
 )
 
 func serveEvents(w http.ResponseWriter, r *http.Request, run types.Runner, pingEvery time.Duration) {
-	serveEventsWithRestart(w, r, run, pingEvery, constants.DASHBOARD_RESTART_DELAY)
+	serveHubEvents(w, r, newWatchHub(run, constants.DASHBOARD_RESTART_DELAY), pingEvery)
 }
 
-func serveEventsWithRestart(w http.ResponseWriter, r *http.Request, run types.Runner, pingEvery, restartDelay time.Duration) {
-	reader, err := run.Stream(r.Context(), constants.DASHBOARD_CMD_WATCH, constants.DASHBOARD_FLAG_JSON, constants.DASHBOARD_FLAG_FOLLOW)
+func serveHubEvents(w http.ResponseWriter, r *http.Request, hub *watchHub, pingEvery time.Duration) {
+	tab, backlog, err := hub.subscribe()
 	if err != nil {
 		dashWriteJSONError(w, http.StatusBadGateway, err.Error(), 0)
 		return
 	}
+	defer hub.unsubscribe(tab)
 
 	w.Header().Set("Content-Type", constants.DASHBOARD_CONTENT_TYPE_SSE)
 	w.Header().Set("Cache-Control", constants.DASHBOARD_CACHE_CONTROL_NO_STORE)
 	w.WriteHeader(http.StatusOK)
 
 	fl, _ := w.(http.Flusher)
+	send := func(frame string) {
+		_, _ = w.Write([]byte(frame))
+		if fl != nil {
+			fl.Flush()
+		}
+	}
+	for _, frame := range backlog {
+		send(frame)
+	}
 	tick := time.NewTicker(pingEvery)
 	defer tick.Stop()
-
 	for {
-		scanErr := relayEventStream(w, r, reader, tick, fl)
-		_ = reader.Close()
-		if r.Context().Err() != nil {
+		select {
+		case <-r.Context().Done():
 			return
-		}
-		if scanErr != nil {
-			dashWriteSSEComment(w, fl, scanErr.Error())
-		}
-		for {
-			if !waitRestart(w, r, restartDelay, tick, fl) {
+		case frame, open := <-tab:
+			if !open {
 				return
 			}
-			reader, err = run.Stream(r.Context(), constants.DASHBOARD_CMD_WATCH, constants.DASHBOARD_FLAG_JSON, constants.DASHBOARD_FLAG_FOLLOW)
-			if err == nil {
-				break
-			}
-			dashWriteSSEComment(w, fl, dashFirstLine(err.Error()))
+			send(frame)
+		case <-tick.C:
+			send(": ping\n\n")
 		}
 	}
 }
 
-func relayEventStream(w http.ResponseWriter, r *http.Request, reader io.Reader, tick *time.Ticker, fl http.Flusher) error {
+func dashScan(ctx context.Context, reader io.Reader) (<-chan string, <-chan error) {
 	lines := make(chan string, 1)
 	errc := make(chan error, 1)
 	go func() {
@@ -60,67 +62,15 @@ func relayEventStream(w http.ResponseWriter, r *http.Request, reader io.Reader, 
 		sc.Buffer(make([]byte, 0, 64*1024), constants.DASHBOARD_SSE_SCANNER_MAX)
 		for sc.Scan() {
 			select {
-			case <-r.Context().Done():
+			case <-ctx.Done():
 				return
 			case lines <- sc.Text():
 			}
 		}
 		select {
-		case <-r.Context().Done():
+		case <-ctx.Done():
 		case errc <- sc.Err():
 		}
 	}()
-	for {
-		select {
-		case <-r.Context().Done():
-			return r.Context().Err()
-		case line := <-lines:
-			_, _ = fmt.Fprintf(w, "data: %s\n\n", line)
-			if fl != nil {
-				fl.Flush()
-			}
-		case err := <-errc:
-			for {
-				select {
-				case line := <-lines:
-					_, _ = fmt.Fprintf(w, "data: %s\n\n", line)
-					if fl != nil {
-						fl.Flush()
-					}
-				default:
-					return err
-				}
-			}
-		case <-tick.C:
-			_, _ = fmt.Fprint(w, ": ping\n\n")
-			if fl != nil {
-				fl.Flush()
-			}
-		}
-	}
-}
-
-func waitRestart(w http.ResponseWriter, r *http.Request, delay time.Duration, tick *time.Ticker, fl http.Flusher) bool {
-	deadline := time.NewTimer(delay)
-	defer deadline.Stop()
-	for {
-		select {
-		case <-r.Context().Done():
-			return false
-		case <-deadline.C:
-			return true
-		case <-tick.C:
-			_, _ = fmt.Fprint(w, ": ping\n\n")
-			if fl != nil {
-				fl.Flush()
-			}
-		}
-	}
-}
-
-func dashWriteSSEComment(w http.ResponseWriter, fl http.Flusher, msg string) {
-	_, _ = fmt.Fprintf(w, ": error %s\n\n", dashFirstLine(msg))
-	if fl != nil {
-		fl.Flush()
-	}
+	return lines, errc
 }

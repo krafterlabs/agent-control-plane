@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"time"
@@ -125,7 +126,7 @@ func watchRun(ctx context.Context, a *app.App, io IO, names []string, asJSON boo
 func loadWatch(ctx context.Context, a *app.App, names []string, prev snapshot) (snapshot, error) {
 	var ts []task.Ticket
 	if a.Store != nil {
-		if err := a.Store.View(ctx, func(tx *store.Tx) (err error) { ts, err = tx.List(); return }); err != nil {
+		if err := a.Store.View(ctx, func(tx *store.Tx) (err error) { ts, err = watchTickets(tx, names, prev); return }); err != nil {
 			return snapshot{}, err
 		}
 	}
@@ -145,6 +146,34 @@ func loadWatch(ctx context.Context, a *app.App, names []string, prev snapshot) (
 		}
 	}
 	return s, nil
+}
+
+func watchTickets(tx *store.Tx, names []string, prev snapshot) ([]task.Ticket, error) {
+	if len(names) > 0 {
+		return tx.List()
+	}
+	ts, err := tx.List(task.Queued, task.Reserved, task.Running, task.Reported, task.Blocked, task.Uncertain, task.Failed, task.Stale)
+	if err != nil {
+		return nil, err
+	}
+	listed := make(map[string]bool, len(ts))
+	for _, t := range ts {
+		listed[t.ID] = true
+	}
+	for id := range prev.byID {
+		if listed[id] {
+			continue
+		}
+		t, err := tx.Get(id)
+		if errors.Is(err, store.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		ts = append(ts, t)
+	}
+	return ts, nil
 }
 
 func watchSelect(all []task.Ticket, names []string, prev snapshot) ([]task.Ticket, error) {
