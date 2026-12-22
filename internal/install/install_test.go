@@ -570,3 +570,69 @@ func TestOmittingTheClaudeSkillKeepsEveryOtherClaudeFile(t *testing.T) {
 		}
 	}
 }
+
+func TestCommittedApplyWithALeftoverPendingFileIsNotUndone(t *testing.T) {
+	l := scratch(t)
+	v1 := Item{Rel: ".claude/skills/x/SKILL.md", Content: []byte("v1"), Mode: 0o644}
+	v2 := v1
+	v2.Content = []byte("v2")
+	for _, it := range []Item{v1, v2} {
+		if _, err := l.Apply([]Item{it}, Options{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rec, err := os.ReadFile(filepath.Join(l.genDir(2), "changes.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pending := filepath.Join(l.StateDir, "pending.json")
+	if err := os.WriteFile(pending, rec, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.Apply([]Item{v2}, Options{}); err != nil {
+		t.Fatalf("committed apply reported as modified: %v", err)
+	}
+	if b, _ := os.ReadFile(l.abs(v2.Rel)); string(b) != "v2" {
+		t.Fatalf("committed file was undone: %q", b)
+	}
+	if _, err := os.Stat(pending); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("pending file left behind: %v", err)
+	}
+}
+
+func TestRollbackLeavesFilesBehindASymlinkAlone(t *testing.T) {
+	v1 := Item{Rel: ".claude/skills/x/SKILL.md", Content: []byte("v1"), Mode: 0o644}
+	v2 := v1
+	v2.Content = []byte("v2")
+	for name, link := range map[string]string{"symlinked parent": ".claude/skills", "symlinked file": v1.Rel} {
+		t.Run(name, func(t *testing.T) {
+			l := scratch(t)
+			for _, it := range []Item{v1, v2} {
+				if _, err := l.Apply([]Item{it}, Options{}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			moved := filepath.Join(t.TempDir(), "moved")
+			if err := os.Rename(l.abs(link), moved); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(moved, l.abs(link)); err != nil {
+				t.Fatal(err)
+			}
+			zero := 0
+			did, err := l.Rollback(&zero, false)
+			if err != nil {
+				t.Fatal(did, err)
+			}
+			if b, err := os.ReadFile(l.abs(v1.Rel)); err != nil || string(b) != "v2" {
+				t.Fatalf("file behind the symlink was changed: %q %v", b, err)
+			}
+			if fi, err := os.Lstat(l.abs(link)); err != nil || fi.Mode()&fs.ModeSymlink == 0 {
+				t.Fatalf("symlink was replaced: %v", err)
+			}
+			if !strings.Contains(strings.Join(did, "\n"), "symlink") {
+				t.Fatalf("no note about the skipped file: %q", did)
+			}
+		})
+	}
+}

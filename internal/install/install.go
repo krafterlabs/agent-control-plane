@@ -127,7 +127,7 @@ func (l Layout) Plan(items []Item) ([]Action, error) {
 	sort.Strings(stale)
 	for _, rel := range stale {
 		a := Action{Rel: rel, Op: "remove"}
-		if fi, err := os.Lstat(l.abs(rel)); l.symlinkedAncestor(rel) != "" || err == nil && fi.Mode()&fs.ModeSymlink != 0 {
+		if l.behindSymlink(rel) {
 			a.Op, a.Reason = "noop", "behind a symlink, left alone"
 		} else if disk, err := os.ReadFile(l.abs(rel)); err == nil && sha(disk) != m.Files[rel].SHA && rel != binaryRel {
 			a.Op, a.Reason = "conflict", "owned file was modified on disk"
@@ -212,6 +212,14 @@ func (l Layout) symlinkedAncestor(rel string) string {
 		}
 	}
 	return ""
+}
+
+func (l Layout) behindSymlink(rel string) bool {
+	if l.symlinkedAncestor(rel) != "" {
+		return true
+	}
+	fi, err := os.Lstat(l.abs(rel))
+	return err == nil && fi.Mode()&fs.ModeSymlink != 0
 }
 
 func (l Layout) planHooks(a Action, it *Item, disk []byte, exists bool, m *Manifest) Action {
