@@ -43,4 +43,11 @@ describe("parseState", () => {
     expect(droppedRecords).toBe(0);
     expect(state?.tickets[0]?.id).toBe("session-join");
   });
+
+  it("keeps no field the console never shows", () => {
+    const raw = JSON.parse(readFileSync(path.join(TESTDATA, "state.json"), "utf8"));
+    const state = parseState(raw).state;
+    expect(state).not.toHaveProperty("native");
+    expect(state?.advisor).toEqual({ state: raw.advisor.state });
+  });
 });

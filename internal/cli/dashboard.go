@@ -29,7 +29,11 @@ var (
 	dashboardOpen       = dashOpenBrowser
 	dashboardGOOS       = runtime.GOOS
 	dashboardContext    = func() (context.Context, context.CancelFunc) {
-		return signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		stop := []os.Signal{os.Interrupt, syscall.SIGTERM}
+		if !signal.Ignored(syscall.SIGHUP) {
+			stop = append(stop, syscall.SIGHUP)
+		}
+		return signal.NotifyContext(context.Background(), stop...)
 	}
 )
 

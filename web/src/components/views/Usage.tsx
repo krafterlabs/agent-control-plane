@@ -1,4 +1,5 @@
 import { useApp } from "@/app/AppContext";
+import { useNow } from "@/app/useNow";
 import { RefreshQuotaButton } from "@/components/ui/RefreshQuotaButton";
 import { Gate } from "@/components/views/Gate";
 import { Meter, QuotaTile } from "@/components/views/Strip";
@@ -10,6 +11,7 @@ import { ago } from "@/lib/format";
 
 export function UsageView() {
   const app = useApp();
+  const now = useNow();
   const quota = quotaByProvider(app.snapshot.state?.quota ?? []);
   const families = quota.map((q) => providerFamily(q.provider));
   const queued = app.steps.filter((s) => s.state === "queued");
@@ -24,7 +26,7 @@ export function UsageView() {
               {quota.map((q) => q.fiveHour === null ? null : <Meter key={q.provider} label={q.provider} glyph={providerGlyph(providerFamily(q.provider), families)} percent={q.fiveHour} ceiling={q.ceiling} pool="five-hour" />)}
             </div>
           ) : <p className="muted">No five-hour usage recorded.</p>}
-          {quota.length > 0 ? <div className="foot-note flex items-center justify-between gap-2"><span>Recorded {ago(Math.max(...quota.map((q) => Date.parse(q.recordedAt))), app.now)}</span><RefreshQuotaButton /></div> : null}
+          {quota.length > 0 ? <div className="foot-note flex items-center justify-between gap-2"><span>Recorded {ago(Math.max(...quota.map((q) => Date.parse(q.recordedAt))), now)}</span><RefreshQuotaButton /></div> : null}
         </section>
         {quota.some((q) => q.sonnetWeekly !== null) ? (
           <section className="tile" aria-labelledby="t-sonnet">

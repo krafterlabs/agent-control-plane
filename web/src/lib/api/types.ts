@@ -63,7 +63,6 @@ export type StateSummary = {
 
 export type AdvisorSnapshot = {
   state: string;
-  calls_remaining?: number;
 };
 
 export type State = {
@@ -76,7 +75,6 @@ export type State = {
   quota: QuotaRow[];
   running_agents: number;
   terminals: TerminalSession[];
-  native: unknown[];
   advisor: AdvisorSnapshot;
   summary: StateSummary;
   power?: PowerStatus;

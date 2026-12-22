@@ -1,10 +1,15 @@
 package dashserver
 
 import (
+	"context"
 	"fmt"
 	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"acp/internal/constants"
 )
@@ -91,4 +96,65 @@ func TestExecRunnerStderrCap(t *testing.T) {
 	if len(stderr) > constants.DASHBOARD_RUNNER_STDERR_LIMIT {
 		t.Fatalf("stderr len %d > cap", len(stderr))
 	}
+}
+
+func TestExecRunnerCancelKillsTheGrandchild(t *testing.T) {
+	for name, start := range map[string]func(context.Context, string) <-chan struct{}{
+		"run": func(ctx context.Context, script string) <-chan struct{} {
+			done := make(chan struct{})
+			go func() {
+				_, _, _, _ = NewExecRunner("/bin/sh").Run(ctx, "-c", script)
+				close(done)
+			}()
+			return done
+		},
+		"stream": func(ctx context.Context, script string) <-chan struct{} {
+			done := make(chan struct{})
+			reader, err := NewExecRunner("/bin/sh").Stream(ctx, "-c", script)
+			if err != nil {
+				t.Fatal(err)
+			}
+			go func() {
+				<-ctx.Done()
+				_ = reader.Close()
+				close(done)
+			}()
+			return done
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			pidFile := filepath.Join(t.TempDir(), "pid")
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			done := start(ctx, "sleep 20 & echo $! > "+pidFile+"; wait")
+			var pid int
+			for deadline := time.Now().Add(5 * time.Second); pid == 0 && time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+				b, _ := os.ReadFile(pidFile)
+				pid, _ = strconv.Atoi(strings.TrimSpace(string(b)))
+			}
+			if pid == 0 {
+				t.Fatal("the grandchild never started")
+			}
+			defer func() { _ = syscall.Kill(pid, syscall.SIGKILL) }()
+			cancel()
+			select {
+			case <-done:
+			case <-time.After(5 * time.Second):
+				t.Fatal("cancel did not return")
+			}
+			for deadline := time.Now().Add(2 * time.Second); processRuns(pid); time.Sleep(10 * time.Millisecond) {
+				if time.Now().After(deadline) {
+					t.Fatalf("grandchild %d still runs", pid)
+				}
+			}
+		})
+	}
+}
+
+func processRuns(pid int) bool {
+	if syscall.Kill(pid, 0) != nil {
+		return false
+	}
+	stat, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
+	return err != nil || !strings.Contains(string(stat), ") Z ")
 }

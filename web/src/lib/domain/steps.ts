@@ -48,7 +48,6 @@ export type Step = {
   profile: string;
   startedAt: number | null;
   endedAt: number | null;
-  elapsedMs: number | null;
 };
 
 export function providerFamily(providerKey: string): string {
@@ -79,7 +78,7 @@ export function seenFromEvents(events: WatchEvent[]): Map<string, Seen> {
   return out;
 }
 
-export function buildSteps(state: State | null, graph: Graph | null, events: WatchEvent[], now: number, graphAt: number = now): Step[] {
+export function buildSteps(state: State | null, graph: Graph | null, events: WatchEvent[], graphAt: number = Date.now()): Step[] {
   if (!state) return [];
   const nodes = new Map<string, GraphNode>((graph?.nodes ?? []).map((n) => [n.id, n]));
   const seen = seenFromEvents(events);
@@ -98,11 +97,6 @@ export function buildSteps(state: State | null, graph: Graph | null, events: Wat
     const ownEnd = toMs(t.ended_at);
     const startedAt = ownStart ?? (sinceReserved !== null ? graphAt - sinceReserved : (fromEvents?.startedAt ?? null));
     const endedAt = step === "done" ? (ownEnd ?? fromEvents?.endedAt ?? null) : null;
-    let elapsedMs: number | null = null;
-    if (startedAt !== null) {
-      if (step === "done") elapsedMs = endedAt !== null ? endedAt - startedAt : null;
-      else if (step !== "queued") elapsedMs = now - startedAt;
-    }
     return {
       id: t.id,
       name: t.name,
@@ -121,9 +115,14 @@ export function buildSteps(state: State | null, graph: Graph | null, events: Wat
       profile: t.profile,
       startedAt,
       endedAt,
-      elapsedMs,
     };
   });
+}
+
+export function elapsedMs(step: Step, now: number): number | null {
+  if (step.startedAt === null || step.state === "queued") return null;
+  if (step.state !== "done") return now - step.startedAt;
+  return step.endedAt !== null ? step.endedAt - step.startedAt : null;
 }
 
 export function pendingDeps(step: Step, all: Step[]): string[] {

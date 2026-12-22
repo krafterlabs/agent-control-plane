@@ -1,4 +1,5 @@
 import { useApp } from "@/app/AppContext";
+import { useNow } from "@/app/useNow";
 import { BREAKPOINT_FULL, BREAKPOINT_RAIL } from "@/app/constants";
 import { useWidth } from "@/app/useWidth";
 import { Icon, type IconName } from "@/components/icons";
@@ -33,6 +34,7 @@ const DENSITY_LABEL: Record<Density, string> = { compact: "Compact", comfortable
 
 export function Sidebar({ mode }: { mode: SidebarMode }) {
   const app = useApp();
+  const now = useNow();
   const { mode: theme, setMode, density, setDensity } = useTheme();
   const attention = app.counts.needs + app.counts.blocked;
   const rows = app.snapshot.state?.quota ?? [];
@@ -86,7 +88,7 @@ export function Sidebar({ mode }: { mode: SidebarMode }) {
         </div>
         <div className="spacer" />
         <div className="foot">
-          <div className="navitem conn" role="status" title={app.lastDataAt ? `Updated ${ago(app.lastDataAt, app.now)}` : conn}>
+          <div className="navitem conn" role="status" title={app.lastDataAt ? `Updated ${ago(app.lastDataAt, now)}` : conn}>
             <span className="ico"><span className="dotc" data-live={live} aria-hidden="true" /></span>
             <span className="label">{conn}{updated}</span>
           </div>

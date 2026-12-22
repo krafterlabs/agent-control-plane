@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -379,4 +380,38 @@ func stopWatchAfter(t *testing.T, n int) *int {
 		return nil
 	})
 	return &sleeps
+}
+
+func TestWatchTicketsLeavesFinishedHistoryInTheLedger(t *testing.T) {
+	h := newHarness(t)
+	h.run("role", "orchestrator")
+	gone := launchNamed(t, h, "lexer")
+	st := ledger(t, h)
+	if err := st.Tx(context.Background(), func(tx *store.Tx) error {
+		return tx.Move(gone.ID, task.Running, task.Dropped, "")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	open := launchNamed(t, h, "parser")
+	for _, c := range []struct {
+		prev snapshot
+		want []string
+	}{
+		{snapshot{}, []string{open.ID}},
+		{snapshot{byID: map[string]watchItem{gone.ID: {}}}, []string{open.ID, gone.ID}},
+	} {
+		var got []string
+		if err := st.View(context.Background(), func(tx *store.Tx) error {
+			ts, err := watchTickets(tx, nil, c.prev)
+			for _, tk := range ts {
+				got = append(got, tk.ID)
+			}
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(got, c.want) {
+			t.Fatalf("got %v want %v", got, c.want)
+		}
+	}
 }

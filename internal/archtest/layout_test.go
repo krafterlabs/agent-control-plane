@@ -17,6 +17,7 @@ var SCREAMING_SNAKE = regexp.MustCompile(`^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$`)
 var RESIDUAL_SERVICE_TYPES = map[string]bool{
 	"internal/dashserver.execRunner": true,
 	"internal/dashserver.streamProc": true,
+	"internal/dashserver.watchHub":   true,
 }
 
 var SIBLING_TEST_EXEMPT = map[string]bool{"main.go": true, "wire.go": true, "wire_gen.go": true, "aliases.go": true}

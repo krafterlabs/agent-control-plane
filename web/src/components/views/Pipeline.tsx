@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "@/app/AppContext";
+import { useNow } from "@/app/useNow";
 import { ProviderMark, StateGlyph } from "@/components/glyphs";
 import { Gate } from "@/components/views/Gate";
 import { PROVIDER_GLYPHS, providerGlyph } from "@/lib/domain/providers";
-import { STATE_WORD, STEP_STATES, type Step } from "@/lib/domain/steps";
+import { elapsedMs, STATE_WORD, STEP_STATES, type Step } from "@/lib/domain/steps";
 import { matches } from "@/lib/domain/view";
 import { clock, duration } from "@/lib/format";
 import { layoutRunMap, PAD } from "@/lib/runmap/layout";
@@ -42,13 +43,14 @@ function ticks(t0: number, ppm: number, scale: number, width: number, tx: number
 
 export function PipelineView() {
   const app = useApp();
+  const now = useNow();
   const host = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [vp, setVp] = useState<Viewport>({ scale: 1, tx: 0, ty: 0 });
   const [auto, setAuto] = useState(true);
   const [hover, setHover] = useState<string | null>(null);
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
-  const layout = useMemo(() => layoutRunMap(app.steps, app.now, Math.max(MIN_TARGET_W, size.w - 2 * PAD)), [app.steps, app.now, size.w]);
+  const layout = useMemo(() => layoutRunMap(app.steps, now, Math.max(MIN_TARGET_W, size.w - 2 * PAD)), [app.steps, now, size.w]);
   const fit = useCallback(() => fitViewport({ w: layout.width, h: layout.height }, size), [layout.width, layout.height, size]);
 
   useLayoutEffect(() => {
@@ -118,7 +120,7 @@ export function PipelineView() {
   const traced = useMemo(() => (focus ? trace(app.steps, focus) : null), [app.steps, focus]);
   const icon = isIconOnly(vp);
   const byId = new Map(app.steps.map((s) => [s.id, s]));
-  const start = layout.hasData ? layout.t0 : app.now;
+  const start = layout.hasData ? layout.t0 : now;
   const counts = app.counts;
   const view = visibleRect(vp, size);
   const mm = { w: 160, h: 72 };
@@ -156,7 +158,7 @@ export function PipelineView() {
                   onClick={() => app.select(n.id)} onPointerEnter={() => setHover(n.id)} onPointerLeave={() => setHover(null)} onFocus={() => setHover(n.id)} onBlur={() => setHover(null)}>
                   <span className="l1"><StateGlyph state={s.state} /><span className="mono">{s.id}</span></span>
                   <span className="l2"><ProviderMark family={s.provider} /><span>{s.role}</span></span>
-                  <span className="l3"><span>{STATE_WORD[s.state]}</span>{s.elapsedMs !== null ? <span>· {duration(s.elapsedMs)}</span> : null}{!n.timeKnown ? <span>· time unknown</span> : null}</span>
+                  <span className="l3"><span>{STATE_WORD[s.state]}</span>{elapsedMs(s, now) !== null ? <span>· {duration(elapsedMs(s, now))}</span> : null}{!n.timeKnown ? <span>· time unknown</span> : null}</span>
                   <span className="dur" style={{ width: n.durW }} />
                 </button>
               );

@@ -55,11 +55,7 @@ function parseAdvisor(raw: unknown): AdvisorSnapshot | null {
   if (state === null) {
     return null;
   }
-  const calls = asNumber(raw.calls_remaining);
-  return {
-    state,
-    calls_remaining: calls === null ? undefined : calls,
-  };
+  return { state };
 }
 
 function parseTickets(raw: unknown): ParseBatch<State["tickets"][number]> {
@@ -153,7 +149,6 @@ export function parseState(raw: unknown): StateParseResult {
   const tickets = parseTickets(raw.tickets);
   const quota = parseQuota(raw.quota);
   const terminals = parseTerminals(raw.terminals);
-  const native = Array.isArray(raw.native) ? raw.native : [];
   const droppedRecords = tickets.dropped + quota.dropped + terminals.dropped;
   const power = parsePower(raw.power);
   return {
@@ -167,7 +162,6 @@ export function parseState(raw: unknown): StateParseResult {
       quota: quota.items,
       running_agents,
       terminals: terminals.items,
-      native,
       advisor,
       summary: buildSummary(counts),
       ...(power ? { power } : {}),

@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from "react";
 import { apiGet } from "@/lib/api/client";
-import { BACKSTOP_REFETCH_MS, QUOTA_FORCE_TIMEOUT_MS, QUOTA_REFRESH_MS, REFETCH_DEBOUNCE_MS } from "@/lib/api/constants";
+import { BACKSTOP_REFETCH_MS, QUOTA_TIMEOUT_MS, QUOTA_REFRESH_MS, REFETCH_DEBOUNCE_MS } from "@/lib/api/constants";
 import { prependEventRing } from "@/lib/api/event-buffer";
-import { ApiForbiddenError, ApiUnavailableError } from "@/lib/api/errors";
+import { ApiForbiddenError, ApiParseError, ApiUnavailableError } from "@/lib/api/errors";
 import { parseGraph } from "@/lib/api/parse-graph";
 import { parseState } from "@/lib/api/parse-state";
 import { createEventStream } from "@/lib/api/stream";
@@ -33,7 +33,11 @@ type StoreDeps = {
   now?: () => number;
 };
 
-const RELEVANT_EVENT_KINDS = new Set(["state", "new", "quota", "stalled", "activity", "done"]);
+const GRAPH_EVENT_KINDS = new Set(["state", "new"]);
+
+type Scope = "state" | "all";
+
+const isHidden = () => typeof document !== "undefined" && document.visibilityState === "hidden";
 
 export function createDashboardStore(deps: StoreDeps = {}): DashboardStore {
   const setTimeoutImpl = deps.setTimeoutImpl ?? setTimeout;
@@ -54,7 +58,13 @@ export function createDashboardStore(deps: StoreDeps = {}): DashboardStore {
   let quotaTimer: ReturnType<typeof setTimeout> | null = null;
   let stream: { abort: () => void } | null = null;
   let started = false;
-  let pullGeneration = 0;
+  let stateGeneration = 0;
+  let graphGeneration = 0;
+  let pendingScope: Scope = "state";
+  let stateRejected = false;
+  let graphRejected = false;
+  let stateDropped = 0;
+  let graphDropped = 0;
 
   const emit = () => {
     for (const listener of listeners) {
@@ -74,32 +84,43 @@ export function createDashboardStore(deps: StoreDeps = {}): DashboardStore {
     }
   };
 
-  const pullAll = async (reason: "refetch" | "backstop" | "reconnect") => {
-    const gen = ++pullGeneration;
+  const pull = async (scope: Scope, reconnect = false) => {
+    const stateGen = ++stateGeneration;
+    const graphGen = scope === "all" ? ++graphGeneration : null;
     try {
       const [stateRaw, graphRaw] = await Promise.all([
         apiGet("/api/state", { fetchImpl: deps.fetchImpl }),
-        apiGet("/api/graph", { fetchImpl: deps.fetchImpl }),
+        graphGen === null ? null : apiGet("/api/graph", { fetchImpl: deps.fetchImpl }),
       ]);
-      if (gen !== pullGeneration) {
+      const patch: Partial<DashboardSnapshot> = {};
+      if (stateGen === stateGeneration) {
+        const parsed = parseState(stateRaw);
+        stateRejected = parsed.state === null;
+        stateDropped = parsed.droppedRecords;
+        if (parsed.state) patch.state = parsed.state;
+      }
+      if (graphGen === graphGeneration) {
+        const parsed = parseGraph(graphRaw);
+        graphRejected = parsed.graph === null;
+        graphDropped = parsed.droppedRecords;
+        if (parsed.graph) patch.graph = parsed.graph;
+      }
+      if (stateGen !== stateGeneration && graphGen !== graphGeneration) {
         return;
       }
-      const stateParsed = parseState(stateRaw);
-      const graphParsed = parseGraph(graphRaw);
       setSnapshot({
-        state: stateParsed.state,
-        graph: graphParsed.graph,
-        error: null,
-        droppedParseRecords: stateParsed.droppedRecords + graphParsed.droppedRecords,
+        ...patch,
+        error: stateRejected || graphRejected ? new ApiParseError() : null,
+        droppedParseRecords: stateDropped + graphDropped,
       });
-      if (reason === "reconnect") {
+      if (reconnect) {
         setSnapshot({ connection: { kind: "live" } });
       }
     } catch (err) {
-      if (gen !== pullGeneration) {
+      if (stateGen !== stateGeneration && graphGen !== graphGeneration) {
         return;
       }
-      if (err instanceof ApiForbiddenError || err instanceof ApiUnavailableError) {
+      if (err instanceof ApiForbiddenError || err instanceof ApiUnavailableError || err instanceof ApiParseError) {
         setSnapshot({ error: err });
       } else {
         setSnapshot({ error: new ApiUnavailableError() });
@@ -107,43 +128,66 @@ export function createDashboardStore(deps: StoreDeps = {}): DashboardStore {
     }
   };
 
-  const refreshQuota = async (force = false): Promise<boolean> => {
+  const readQuota = async (force: boolean): Promise<boolean> => {
     try {
       await apiGet(force ? "/api/quota/refresh" : "/api/quota", {
         fetchImpl: deps.fetchImpl,
         method: "POST",
-        timeoutMs: force ? QUOTA_FORCE_TIMEOUT_MS : undefined,
+        timeoutMs: QUOTA_TIMEOUT_MS,
       });
     } catch {
       return false;
     }
-    await pullAll("refetch");
     return true;
   };
 
+  const refreshQuota = async (force = false): Promise<boolean> => {
+    const ok = await readQuota(force);
+    if (ok) await pull("state");
+    return ok;
+  };
+
+  let quotaPolling = false;
+
+  const pollQuota = async () => {
+    if (quotaPolling || isHidden()) return;
+    quotaPolling = true;
+    await readQuota(false);
+    quotaPolling = false;
+  };
+
   const startQuota = () => {
-    void refreshQuota();
+    void pollQuota();
     quotaTimer = setTimeoutImpl(() => {
       quotaTimer = null;
       if (started) startQuota();
     }, QUOTA_REFRESH_MS);
   };
 
-  const scheduleRefetch = () => {
+  const scheduleRefetch = (scope: Scope) => {
+    if (scope === "all") pendingScope = "all";
     if (debounceTimer !== null) {
       return;
     }
     debounceTimer = setTimeoutImpl(() => {
       debounceTimer = null;
-      void pullAll("refetch");
+      const next = pendingScope;
+      pendingScope = "state";
+      void pull(next);
     }, REFETCH_DEBOUNCE_MS);
   };
 
   const onStreamEvent = (event: WatchEvent) => {
-    if (RELEVANT_EVENT_KINDS.has(event.kind)) {
-      scheduleRefetch();
+    if (GRAPH_EVENT_KINDS.has(event.kind)) {
+      scheduleRefetch("all");
+    } else if (!isHidden()) {
+      scheduleRefetch("state");
     }
     setSnapshot({ events: prependEventRing(snapshot.events, event) });
+  };
+
+  const onVisibility = () => {
+    if (!isHidden()) void pull("all");
   };
 
   const startBackstop = () => {
@@ -152,7 +196,7 @@ export function createDashboardStore(deps: StoreDeps = {}): DashboardStore {
     }
     backstopTimer = setTimeoutImpl(() => {
       backstopTimer = null;
-      void pullAll("backstop");
+      if (!isHidden()) void pull("all");
       startBackstop();
     }, BACKSTOP_REFETCH_MS);
   };
@@ -162,7 +206,8 @@ export function createDashboardStore(deps: StoreDeps = {}): DashboardStore {
       return;
     }
     started = true;
-    void pullAll("refetch");
+    void pull("all");
+    document.addEventListener("visibilitychange", onVisibility);
     startBackstop();
     startQuota();
     stream = createEventStream(
@@ -170,7 +215,7 @@ export function createDashboardStore(deps: StoreDeps = {}): DashboardStore {
         onStatus: (connection) => setSnapshot({ connection }),
         onEvent: onStreamEvent,
         onReconnect: () => {
-          void pullAll("reconnect");
+          void pull("all", true);
         },
       },
       {
@@ -185,6 +230,7 @@ export function createDashboardStore(deps: StoreDeps = {}): DashboardStore {
 
   const stop = () => {
     started = false;
+    document.removeEventListener("visibilitychange", onVisibility);
     clearDebounce();
     if (backstopTimer !== null) {
       clearTimeoutImpl(backstopTimer);
@@ -208,7 +254,7 @@ export function createDashboardStore(deps: StoreDeps = {}): DashboardStore {
     },
     start,
     stop,
-    retry: () => pullAll("refetch"),
+    retry: () => pull("all"),
     refreshQuota,
   };
 }

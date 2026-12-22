@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { QUOTA_REFRESH_MS, REFETCH_DEBOUNCE_MS } from "@/lib/api/constants";
+import { STALE_AFTER_MS } from "@/app/constants";
+import { BACKSTOP_REFETCH_MS, QUOTA_REFRESH_MS, REFETCH_DEBOUNCE_MS } from "@/lib/api/constants";
 import { TESTDATA } from "@/lib/api/testdata-path";
 import { createDashboardStore } from "./dashboard-store";
 
@@ -146,5 +147,146 @@ describe("retry and quota refresh", () => {
     await vi.advanceTimersByTimeAsync(QUOTA_REFRESH_MS * 2 + 10);
     store.stop();
     expect(log.filter((l) => l === "POST /api/quota").length).toBe(3);
+  });
+});
+
+describe("a payload the parser rejects", () => {
+  const serve = (bad: { route: string | null }): typeof fetch => async (url) => {
+    const u = String(url);
+    if (bad.route && u.includes(bad.route)) return new Response('{"schema":"nope"}', { status: 200 });
+    return new Response(u.includes("graph") ? graphBody : stateBody, { status: 200 });
+  };
+
+  it.each(["state", "graph"])("keeps the last good %s and reports the error", async (route) => {
+    const bad = { route: null as string | null };
+    const store = createDashboardStore({ fetchImpl: serve(bad) });
+    await store.retry();
+    bad.route = route;
+    await store.retry();
+    const snap = store.getSnapshot();
+    expect(snap.state?.tickets.length).toBe(8);
+    expect(snap.graph?.nodes.length).toBe(6);
+    expect(snap.error?.name).toBe("ApiParseError");
+  });
+});
+
+describe("a slow quota reading", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("is not aborted after the normal request timeout, and polls do not pile up", async () => {
+    vi.useFakeTimers();
+    let posts = 0;
+    let aborted = 0;
+    const fetchImpl: typeof fetch = (url, init) => {
+      const u = String(url);
+      if (u.includes("events")) return new Promise(() => {});
+      if (!u.includes("quota")) return Promise.resolve(new Response(u.includes("graph") ? graphBody : stateBody, { status: 200 }));
+      posts += 1;
+      return new Promise((resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          aborted += 1;
+          reject(new Error("aborted"));
+        });
+        setTimeout(() => resolve(new Response("[]", { status: 200 })), QUOTA_REFRESH_MS + 5_000);
+      });
+    };
+    const store = createDashboardStore({ fetchImpl });
+    store.start();
+    await vi.advanceTimersByTimeAsync(QUOTA_REFRESH_MS + 1_000);
+    store.stop();
+    expect(aborted).toBe(0);
+    expect(posts).toBe(1);
+  });
+});
+
+describe("how much is refetched", () => {
+  afterEach(() => {
+    setVisibility("visible");
+    vi.useRealTimers();
+  });
+
+  const setVisibility = (value: "visible" | "hidden") => {
+    Object.defineProperty(document, "visibilityState", { value, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  };
+
+  const boot = async () => {
+    vi.useFakeTimers();
+    const log: string[] = [];
+    let push: (kind: string) => void = () => {};
+    let n = 0;
+    const fetchImpl: typeof fetch = async (url) => {
+      const u = String(url);
+      if (u.includes("events")) {
+        return new Response(
+          new ReadableStream({
+            start(controller) {
+              push = (kind) => {
+                n += 1;
+                const event = { time: `2026-12-18T12:50:0${n}Z`, ticket: "session-join", name: "session-join", kind, from: "a", to: "b" };
+                controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`));
+              };
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      log.push(u);
+      if (u.includes("quota")) return new Response("[]", { status: 200 });
+      return new Response(u.includes("graph") ? graphBody : stateBody, { status: 200 });
+    };
+    const store = createDashboardStore({ fetchImpl });
+    store.start();
+    await vi.advanceTimersByTimeAsync(10);
+    log.length = 0;
+    const emit = async (kind: string) => {
+      push(kind);
+      await vi.advanceTimersByTimeAsync(REFETCH_DEBOUNCE_MS + 10);
+    };
+    return { store, log, emit };
+  };
+
+  it("fetches only the state for activity, and the graph too for a state change", async () => {
+    const { store, log, emit } = await boot();
+    await emit("activity");
+    expect(log).toEqual(["/api/state"]);
+    log.length = 0;
+    await emit("state");
+    expect(log).toEqual(["/api/state", "/api/graph"]);
+    store.stop();
+  });
+
+  it("does not refetch after the periodic quota poll", async () => {
+    const { store, log } = await boot();
+    await vi.advanceTimersByTimeAsync(QUOTA_REFRESH_MS);
+    expect(log.filter((u) => u === "/api/quota")).toHaveLength(1);
+    expect(log.filter((u) => u === "/api/state")).toHaveLength(2);
+    store.stop();
+  });
+
+  it("stays quiet in a hidden tab but still follows state changes, for notifications", async () => {
+    const { store, log, emit } = await boot();
+    setVisibility("hidden");
+    await emit("activity");
+    await vi.advanceTimersByTimeAsync(QUOTA_REFRESH_MS * 3);
+    expect(log).toEqual([]);
+    await emit("state");
+    expect(log).toEqual(["/api/state", "/api/graph"]);
+    log.length = 0;
+    setVisibility("visible");
+    await vi.advanceTimersByTimeAsync(10);
+    expect(log).toEqual(["/api/state", "/api/graph"]);
+    store.stop();
+    log.length = 0;
+    setVisibility("visible");
+    expect(log).toEqual([]);
+  });
+});
+
+describe("the backstop", () => {
+  it("leaves room for a slow fetch before the data counts as stale", () => {
+    expect(BACKSTOP_REFETCH_MS + 5_000).toBeLessThanOrEqual(STALE_AFTER_MS);
   });
 });

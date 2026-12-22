@@ -1,4 +1,5 @@
 import { useApp } from "@/app/AppContext";
+import { useNow } from "@/app/useNow";
 import { STALE_AFTER_MS } from "@/app/constants";
 import { providerGlyph } from "@/lib/domain/providers";
 import { LEVEL_WORD, quotaByProvider, quotaLevel, type QuotaLevel } from "@/lib/domain/quota";
@@ -21,9 +22,10 @@ export function Meter({ label, glyph, percent, ceiling, pool = "weekly" }: { lab
 
 export function QuotaTile({ wide = true }: { wide?: boolean }) {
   const app = useApp();
+  const now = useNow();
   const rows = quotaByProvider(app.snapshot.state?.quota ?? []);
   const families = rows.map((r) => providerFamily(r.provider));
-  const stale = app.lastDataAt !== null && app.now - app.lastDataAt > STALE_AFTER_MS;
+  const stale = app.lastDataAt !== null && now - app.lastDataAt > STALE_AFTER_MS;
   return (
     <section className={`tile${wide ? " wide" : ""}`} aria-labelledby="t-quota">
       <h2 id="t-quota"><span>Weekly quota</span>{rows.some((r) => r.ceiling !== null) ? <span className="cap">the mark is the ceiling</span> : null}</h2>
@@ -32,7 +34,7 @@ export function QuotaTile({ wide = true }: { wide?: boolean }) {
           {rows.map((r) => r.weekly === null ? null : <Meter key={r.provider} label={r.provider} glyph={providerGlyph(providerFamily(r.provider), families)} percent={r.weekly} ceiling={r.ceiling} />)}
         </div>
       )}
-      <div className={`foot-note${stale ? " stale" : ""}`}>{stale && app.lastDataAt ? `▲ Updated ${ago(app.lastDataAt, app.now)}` : (rows.some((r) => r.ceiling !== null) ? "" : "No ceiling is configured, so the warning starts at 70%.")}</div>
+      <div className={`foot-note${stale ? " stale" : ""}`}>{stale && app.lastDataAt ? `▲ Updated ${ago(app.lastDataAt, now)}` : (rows.some((r) => r.ceiling !== null) ? "" : "No ceiling is configured, so the warning starts at 70%.")}</div>
     </section>
   );
 }

@@ -13,6 +13,7 @@ import (
 
 func Handler(cfg types.DashConfig, run types.Runner, page []byte, assets fs.FS) http.Handler {
 	wantHost := constants.DASHBOARD_WANT_HOST_PREFIX + ":" + strconv.Itoa(cfg.Port)
+	hub := newWatchHub(run, constants.DASHBOARD_RESTART_DELAY)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case constants.DASHBOARD_ROUTE_INDEX:
@@ -47,7 +48,7 @@ func Handler(cfg types.DashConfig, run types.Runner, page []byte, assets fs.FS) 
 				dashWriteJSONError(w, http.StatusForbidden, reason, 0)
 				return
 			}
-			serveEvents(w, r, run, constants.DASHBOARD_PING_INTERVAL)
+			serveHubEvents(w, r, hub, constants.DASHBOARD_PING_INTERVAL)
 			return
 		default:
 			if strings.HasPrefix(r.URL.Path, constants.DASHBOARD_ROUTE_ASSETS_PREFIX) {
