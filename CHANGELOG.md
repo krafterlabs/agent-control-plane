@@ -6,6 +6,8 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-22
+
 ### Added
 - `acp close TICKET --failed|--dropped --reason TEXT --operator` frees a ticket whose orchestrator is gone, from your own terminal.
 
