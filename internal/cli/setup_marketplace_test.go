@@ -378,3 +378,65 @@ func installRecordingSetupExec(t *testing.T) *recordingSetupExec {
 	})
 	return rec
 }
+
+func TestWithMarketplaceAutoUpdate(t *testing.T) {
+	source := `"source":{"repo":"krafterlabs/skills","source":"github"}`
+	cases := []struct {
+		name, in string
+		changed  bool
+		want     bool
+	}{
+		{"no file", "", true, true},
+		{"declared without the key", `{"model":"x","extraKnownMarketplaces":{"krafterlabs":{` + source + `}}}`, true, true},
+		{"operator turned it off", `{"extraKnownMarketplaces":{"krafterlabs":{` + source + `,"autoUpdate":false}}}`, false, false},
+	}
+	for _, c := range cases {
+		out, changed, err := withMarketplaceAutoUpdate([]byte(c.in))
+		if err != nil || changed != c.changed {
+			t.Fatalf("%s: changed %v err %v", c.name, changed, err)
+		}
+		if !changed {
+			continue
+		}
+		var got struct {
+			Model   string `json:"model"`
+			Markets map[string]struct {
+				Source     map[string]string `json:"source"`
+				AutoUpdate bool              `json:"autoUpdate"`
+			} `json:"extraKnownMarketplaces"`
+		}
+		if err := json.Unmarshal(out, &got); err != nil {
+			t.Fatal(err)
+		}
+		m := got.Markets[constants.MARKETPLACE_NAME]
+		if m.AutoUpdate != c.want || m.Source["repo"] != constants.MARKETPLACE_REPO {
+			t.Fatalf("%s: %s", c.name, out)
+		}
+		if strings.Contains(c.in, `"model"`) && got.Model != "x" {
+			t.Fatalf("%s: lost other settings: %s", c.name, out)
+		}
+	}
+	if _, _, err := withMarketplaceAutoUpdate([]byte("{broken")); err == nil {
+		t.Fatal("broken settings must not be overwritten")
+	}
+}
+
+func TestSetupApplyGlobalTurnsPluginAutoUpdateOn(t *testing.T) {
+	rec := installRecordingSetupExec(t)
+	h := newHarness(t)
+	h.env["HOME"] = h.home
+	delete(h.env, "ACP_INSTALL_HOME")
+	rec.claudeFound = true
+	bin := filepath.Join(t.TempDir(), "acp-fake")
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", h.home)
+	if code, _, errs := h.run("setup", "--apply", "-g", "--binary", bin); code != ExitOK || errs != "" {
+		t.Fatalf("apply %d %q", code, errs)
+	}
+	b, err := os.ReadFile(filepath.Join(h.home, ".claude", "settings.json"))
+	if err != nil || !strings.Contains(string(b), `"autoUpdate": true`) || !strings.Contains(string(b), `"hooks"`) {
+		t.Fatalf("%v %s", err, b)
+	}
+}

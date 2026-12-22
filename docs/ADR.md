@@ -406,6 +406,8 @@ Status: Accepted.
 - Static binaries (`CGO_ENABLED=0`) for linux and darwin, amd64 and arm64, with `checksums.txt`, `install.sh`, `uninstall.sh` and provenance, built by GoReleaser (pinned v2.20.6). The release job does not restore the Go cache. There is no `VERSION` file.
 - `release.yml` runs on a push to `master` that changes `CHANGELOG.md`, on a `v*` tag, and by hand (from another branch it releases nothing). Its `version` job (1-core) takes the newest dated `## [X.Y.Z] - date` heading (`scripts/release-version.sh`): an existing tag stops; a version that is not `X.Y.Z` or is below the latest tag fails; else it tags the merged commit through the REST API (`contents: write` in those two jobs only, no stored credentials) and the `release` job builds it. The `release` concurrency group never cancels a run.
 - When the newest version is already tagged and `[Unreleased]` has entries, the run warns in its summary (`scripts/release-pending.sh`) and still succeeds.
+- Every merge with a user-visible change releases it: `ci` fails while `[Unreleased]` has entries, and `make release-cut` (`scripts/release-cut.sh`) moves them under the next version, a patch when they are only fixes, else a minor.
+- Installed copies update themselves: the Claude Code band runs `acp update` once a day (ADR-3), and `acp setup -g` turns on marketplace auto-update unless the operator has set it.
 - The release text is that CHANGELOG section plus install and update lines (`scripts/release-notes.sh`), never commit subjects.
 
 ### Why
@@ -413,7 +415,7 @@ Status: Accepted.
 - A green CI run is the review gate on a one-owner repository.
 - Each job bills a rounded-up minute: five jobs cost about 6 minutes for 130 seconds of work (December 2026: 375 Linux and 362 slim minutes). The merge run repeated the pull request on the same tree. Both repositories are public, so the real cost is waiting and free-tier headroom.
 - `ubuntu-slim` took 6m10s for vet (5s on 2 cores) and never finished race within 15 minutes, so tests stay on 2 cores.
-- A token-created tag starts no workflow, so tagging and building are jobs in one workflow. SemVer needs a person to choose the version.
+- A token-created tag starts no workflow, so tagging and building are jobs in one workflow. The version is cut in the pull request because no bot may push to `master`, and a bot-opened pull request starts no checks.
 - A deny-list cannot skip tests by accident when an embedded Markdown file changes.
 - A hand-built cache is code to own.
 
@@ -445,6 +447,7 @@ Status: Accepted.
 - 0061: Codecov removed, floor kept.
 - 0063: two jobs, no merge run, built-in caching.
 - 0071 (2026-12-21): warn about unreleased entries.
+- 2026-12-22: the owner asked for automatic releases and updates: entries must be cut before merge, and a major version is still chosen by hand.
 
 ## Old numbers
 

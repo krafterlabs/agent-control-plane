@@ -56,4 +56,19 @@ out=$(sh "$root/scripts/release-pending.sh" "$tmp/CHANGELOG.md") || fail "an emp
 
 if sh "$root/scripts/release-pending.sh" "$tmp/missing.md" >/dev/null 2>&1; then fail "a missing changelog was accepted"; fi
 
+cut() {
+	printf '## [Unreleased]\n\n### %s\n- a\n\n## [0.4.2] - 2026-12-16\n- old\n' "$1" >"$tmp/CHANGELOG.md"
+	sh "$root/scripts/release-cut.sh" "$tmp/CHANGELOG.md" 2026-12-20
+}
+
+for pair in Fixed:v0.4.3 Added:v0.5.0 Changed:v0.5.0 Removed:v0.5.0; do
+	out=$(cut "${pair%:*}") || fail "cutting a ${pair%:*} release failed"
+	[ "$out" = "${pair#*:}" ] || fail "${pair%:*}: want ${pair#*:}, got '$out'"
+done
+printf '## [Unreleased]\n\n## [0.5.0] - 2026-12-20\n\n### Removed\n- a\n\n## [0.4.2] - 2026-12-16\n- old\n' >"$tmp/want"
+cmp -s "$tmp/CHANGELOG.md" "$tmp/want" || fail "cut changelog differs: $(cat "$tmp/CHANGELOG.md")"
+out=$(sh "$root/scripts/release-cut.sh" "$tmp/CHANGELOG.md" 2026-12-21) || fail "nothing to cut must not be an error"
+[ -z "$out" ] || fail "nothing to cut must print nothing, got '$out'"
+cmp -s "$tmp/CHANGELOG.md" "$tmp/want" || fail "nothing to cut must not change the changelog"
+
 echo "ok: release version verified"
