@@ -6,6 +6,8 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-22
+
 ### Added
 - `acp dashboard --stop` stops the background dashboard.
 
