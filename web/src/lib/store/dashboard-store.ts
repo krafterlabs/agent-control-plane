@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { apiGet } from "@/lib/api/client";
-import { BACKSTOP_REFETCH_MS, QUOTA_FORCE_TIMEOUT_MS, QUOTA_REFRESH_MS, REFETCH_DEBOUNCE_MS } from "@/lib/api/constants";
+import { BACKSTOP_REFETCH_MS, QUOTA_TIMEOUT_MS, QUOTA_REFRESH_MS, REFETCH_DEBOUNCE_MS } from "@/lib/api/constants";
 import { prependEventRing } from "@/lib/api/event-buffer";
 import { ApiForbiddenError, ApiParseError, ApiUnavailableError } from "@/lib/api/errors";
 import { parseGraph } from "@/lib/api/parse-graph";
@@ -112,7 +112,7 @@ export function createDashboardStore(deps: StoreDeps = {}): DashboardStore {
       await apiGet(force ? "/api/quota/refresh" : "/api/quota", {
         fetchImpl: deps.fetchImpl,
         method: "POST",
-        timeoutMs: force ? QUOTA_FORCE_TIMEOUT_MS : undefined,
+        timeoutMs: QUOTA_TIMEOUT_MS,
       });
     } catch {
       return false;
@@ -121,8 +121,17 @@ export function createDashboardStore(deps: StoreDeps = {}): DashboardStore {
     return true;
   };
 
+  let quotaPolling = false;
+
+  const pollQuota = async () => {
+    if (quotaPolling) return;
+    quotaPolling = true;
+    await refreshQuota();
+    quotaPolling = false;
+  };
+
   const startQuota = () => {
-    void refreshQuota();
+    void pollQuota();
     quotaTimer = setTimeoutImpl(() => {
       quotaTimer = null;
       if (started) startQuota();

@@ -168,3 +168,34 @@ describe("a payload the parser rejects", () => {
     expect(snap.error?.name).toBe("ApiParseError");
   });
 });
+
+describe("a slow quota reading", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("is not aborted after the normal request timeout, and polls do not pile up", async () => {
+    vi.useFakeTimers();
+    let posts = 0;
+    let aborted = 0;
+    const fetchImpl: typeof fetch = (url, init) => {
+      const u = String(url);
+      if (u.includes("events")) return new Promise(() => {});
+      if (!u.includes("quota")) return Promise.resolve(new Response(u.includes("graph") ? graphBody : stateBody, { status: 200 }));
+      posts += 1;
+      return new Promise((resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          aborted += 1;
+          reject(new Error("aborted"));
+        });
+        setTimeout(() => resolve(new Response("[]", { status: 200 })), QUOTA_REFRESH_MS + 5_000);
+      });
+    };
+    const store = createDashboardStore({ fetchImpl });
+    store.start();
+    await vi.advanceTimersByTimeAsync(QUOTA_REFRESH_MS + 1_000);
+    store.stop();
+    expect(aborted).toBe(0);
+    expect(posts).toBe(1);
+  });
+});
