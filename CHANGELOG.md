@@ -7,6 +7,10 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 ## [Unreleased]
 
 ### Fixed
+- The web console no longer cuts off a slow quota reading after 10 seconds, and a cancelled dashboard command stops the programs it started.
+- The console refetches only what changed, stays mostly quiet in a hidden tab and no longer re-renders everything every 5 seconds.
+- All dashboard tabs share one `acp watch`, which no longer loads closed or dropped tickets.
+- A response the console cannot read keeps the last good data and shows an error, and an empty ledger's graph is accepted.
 - `acp completion` now replaces your shell rc file atomically, keeping its mode and any symlink.
 - `acp config set`, `init` and `edit`, and `acp roles add` and `edit`, no longer replace a symlinked file and keep the file's mode.
 - A slow dashboard keeps its state file, two `acp dashboard --ensure` runs no longer start over each other, and a reused process ID is not taken for the dashboard.
