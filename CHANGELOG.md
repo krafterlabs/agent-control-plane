@@ -7,6 +7,11 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 ## [Unreleased]
 
 ### Fixed
+- `acp update` no longer fails when the download takes longer than 15 seconds; the archive now has a 10 minute limit.
+- A setup interrupted just after it finished no longer reports its own files as modified.
+- `acp setup --rollback` leaves files behind a symlink alone and says so, including ACP's hook entries in a linked settings file.
+- A mouse or keyboard battery no longer counts as running on battery.
+- Codex quota refresh reads recent sessions first, and a very long line no longer hides newer readings.
 - A reworked ticket that depends on another reworked ticket no longer goes stale again.
 - A message left half-sent by an interrupted process is marked failed instead of staying "sending".
 - A damaged ticket record is reported as an error instead of being read as empty.
