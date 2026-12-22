@@ -134,7 +134,7 @@ func TestServeEventsPing(t *testing.T) {
 	req := httptest.NewRequestWithContext(ctx, constants.DASHBOARD_METHOD_GET, constants.DASHBOARD_ROUTE_API_EVENTS, nil)
 	req.Host = wantHostPort()
 	rec := httptest.NewRecorder()
-	serveEvents(rec, req, run, 20*time.Millisecond)
+	serveHubEvents(rec, req, newWatchHub(run, constants.DASHBOARD_RESTART_DELAY), 20*time.Millisecond)
 	body := rec.Body.String()
 	if !strings.Contains(body, ": ping") {
 		t.Fatalf("missing ping in %q", body)
@@ -164,7 +164,7 @@ func TestServeEventsCancelClosesReader(t *testing.T) {
 	rec := httptest.NewRecorder()
 	done := make(chan struct{})
 	go func() {
-		serveEvents(rec, req, run, time.Hour)
+		serveHubEvents(rec, req, newWatchHub(run, constants.DASHBOARD_RESTART_DELAY), time.Hour)
 		close(done)
 	}()
 	time.Sleep(30 * time.Millisecond)
@@ -184,7 +184,7 @@ func TestServeEventsStreamStart502(t *testing.T) {
 	req := httptest.NewRequest(constants.DASHBOARD_METHOD_GET, constants.DASHBOARD_ROUTE_API_EVENTS, nil)
 	req.Host = wantHostPort()
 	rec := httptest.NewRecorder()
-	serveEvents(rec, req, run, time.Hour)
+	serveHubEvents(rec, req, newWatchHub(run, constants.DASHBOARD_RESTART_DELAY), time.Hour)
 	if rec.Code != http.StatusBadGateway {
 		t.Fatalf("status %d body %q", rec.Code, rec.Body.Bytes())
 	}
@@ -254,7 +254,7 @@ func TestServeEventsCancelDoesNotLeakReaderGoroutine(t *testing.T) {
 	tap := &sseTapWriter{notify: make(chan struct{}), release: make(chan struct{}), eventCap: 2}
 	done := make(chan struct{})
 	go func() {
-		serveEvents(tap, req, run, time.Hour)
+		serveHubEvents(tap, req, newWatchHub(run, constants.DASHBOARD_RESTART_DELAY), time.Hour)
 		close(done)
 	}()
 	select {

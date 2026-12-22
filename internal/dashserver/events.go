@@ -8,12 +8,7 @@ import (
 	"time"
 
 	"acp/internal/constants"
-	"acp/internal/types"
 )
-
-func serveEvents(w http.ResponseWriter, r *http.Request, run types.Runner, pingEvery time.Duration) {
-	serveHubEvents(w, r, newWatchHub(run, constants.DASHBOARD_RESTART_DELAY), pingEvery)
-}
 
 func serveHubEvents(w http.ResponseWriter, r *http.Request, hub *watchHub, pingEvery time.Duration) {
 	tab, backlog, err := hub.subscribe()
