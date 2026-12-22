@@ -133,8 +133,9 @@ export function PipelineView() {
           onPointerUp={() => setDrag(null)} onPointerCancel={() => setDrag(null)}>
           <div className="world" style={{ transform: `translate(${vp.tx}px, ${vp.ty}px) scale(${vp.scale})`, width: layout.width, height: layout.height }}>
             <svg className="edges" width={layout.width} height={layout.height} aria-hidden="true">
+              <defs><marker id="edge-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path className="arrowhead" d="M0 0L8 4L0 8z" /></marker></defs>
               {layout.edges.map((e) => (
-                <path key={`${e.from}\u0000${e.to}`} className="edge" d={e.path} data-dashed={e.dashed} data-trace={traced ? (traced.has(e.from) && traced.has(e.to) ? "on" : "off") : undefined} />
+                <path key={`${e.from}\u0000${e.to}`} className="edge" d={e.path} data-dashed={e.dashed} markerEnd="url(#edge-arrow)" data-trace={traced ? (traced.has(e.from) && traced.has(e.to) ? "on" : "off") : undefined} />
               ))}
             </svg>
             {layout.finished ? null : <div className="nowline" style={{ left: layout.nowX, top: 0, height: layout.height }} aria-hidden="true" />}

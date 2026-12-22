@@ -347,3 +347,14 @@ describe("other views", () => {
     expect(screen.getByText(/Cost is not shown/)).toBeInTheDocument();
   });
 });
+
+describe("Pipeline", () => {
+  it("draws each dependency line with an arrowhead", () => {
+    window.location.hash = "#/pipeline";
+    render(<App />);
+    const edges = [...document.querySelectorAll("path.edge")];
+    expect(edges.length).toBeGreaterThan(0);
+    for (const edge of edges) expect(edge.getAttribute("marker-end")).toBe("url(#edge-arrow)");
+    expect(document.getElementById("edge-arrow")).not.toBeNull();
+  });
+});
