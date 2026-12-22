@@ -79,12 +79,13 @@ func cmdState(ctx context.Context, args []string, io IO) (int, error) {
 	for _, t := range tickets {
 		counts[t["state"].(task.State)]++
 	}
+	quota, _ := quotaRows(ctx, a)
 	adv := monitor.Advisor(a.Rules.Native.Advisor.Enabled, a.Rules.Native.Advisor.MaxCallsPerTask, native)
 	if *asJSON {
 		printJSON(io, map[string]any{
 			"schema": stateSchema, "ruleset_generation": a.Rules.Generation(), "host": a.Host.Name(),
 			"degraded": degraded, "tickets": tickets, "terminals": sessions, "counts": counts, "running_agents": agents,
-			"quota":                       quotaJSON(ctx, a),
+			"quota":                       quotaJSON(a, quota),
 			"native":                      monitor.Summarize(native, time.Now(), 10*time.Minute),
 			constants.STATE_FIELD_ADVISOR: adv,
 			constants.STATE_FIELD_POWER:   powerJSON(a.Rules.KeepAwake),
@@ -110,7 +111,7 @@ func cmdState(ctx context.Context, args []string, io IO) (int, error) {
 	if line := activitySummary(act); line != "" {
 		fmt.Fprintf(io.Out, "activity: %s\n", line)
 	}
-	if q := quotaJSON(ctx, a); len(q) == 0 {
+	if q := quotaJSON(a, quota); len(q) == 0 {
 		fmt.Fprintln(io.Out, "quota: Unknown")
 	} else {
 		var qparts []string
@@ -292,23 +293,4 @@ func addInstallCheck(add func(string, bool, string), l install.Layout) {
 	default:
 		add("host setup", true, fmt.Sprintf("generation %d (%s, %d files)", st.Generation, st.Version, st.Files))
 	}
-}
-
-func quotaJSON(ctx context.Context, a *app.App) []map[string]any {
-	out := []map[string]any{}
-	if a.Store == nil {
-		return out
-	}
-	a.Store.View(ctx, func(tx *store.Tx) error {
-		rows, err := tx.Quotas(time.Now())
-		for _, r := range rows {
-			row := map[string]any{"provider": r.Provider, "pool": r.Pool, "percent": r.Percent, "recorded_at": r.RecordedAt, "expires_at": r.ExpiresAt}
-			if c := a.Rules.Providers[r.Provider].QuotaCeilingPct; c > 0 {
-				row["ceiling_pct"] = c
-			}
-			out = append(out, row)
-		}
-		return err
-	})
-	return out
 }
