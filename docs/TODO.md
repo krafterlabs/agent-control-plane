@@ -37,11 +37,9 @@ Owner feedback on the preview (port 6911). Do these before the P items below. Sa
 
 - [ ] Owner: add the status line snippet (HLD, under `acp quota`) to `~/.claude/statusline.sh`; until then ACP has no live Claude reading.
 - [ ] An orchestrator session that is resumed or forked gets a new identity and can no longer close its own tickets, which then hold their write scope.
-- [ ] The sleep-block probe may run in another login session than the worker.
 
 ## Open from the #77 review
 
-- [ ] A managed worker can run `acp dashboard --stop`.
 - [x] `setup --rollback` still removes files through a symlinked folder (it no longer unlinks the symlink).
 
 ## Audit findings (P8, 2026-12-21)

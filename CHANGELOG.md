@@ -13,6 +13,8 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 - Uninstall stops before removing anything when the setup rollback fails, so you can fix the cause and run it again.
 
 ### Fixed
+- On Linux, a worker no longer fails to start when `acp` may block sleep but the tmux session may not; the check now runs in the worker's own pane.
+- A managed worker can no longer stop the dashboard with `acp dashboard --stop`.
 - A native subagent that runs `acp role worker` no longer turns its orchestrator parent into a worker; the command now refuses.
 - `acp close` stops the worker before freeing its write scope, and leaves the ticket as it is when the worker cannot be stopped.
 - Uninstall warns when it cannot stop the dashboard.
