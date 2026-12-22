@@ -389,6 +389,7 @@ func TestDashboardEnsureNeverSignalsAProcessItCannotProveIsTheDashboard(t *testi
 			if len(k.killed) != 0 {
 				t.Fatalf("signalled %v", k.killed)
 			}
+			assertPortHeldAdvice(t, errs)
 			if code != ExitError || !strings.Contains(errs, want) {
 				t.Fatalf("%d err %q", code, errs)
 			}
@@ -416,8 +417,29 @@ func TestDashboardEnsureNamesAPortHeldByAnUnknownProcess(t *testing.T) {
 	stubDashboard(t, func(string, []string) error { return nil }, func(int) bool { return false }, func(p int) bool { return p == 6922 }, func(int) error { return nil }, func(time.Duration) {})
 	code, _, errs := h.run("dashboard", "--ensure", "--port", "6922")
 	want := fmt.Sprintf(constants.DASHBOARD_ERR_PORT_HELD_FMT, 6922, 6922)
+	assertPortHeldAdvice(t, errs)
 	if code != ExitError || !strings.Contains(errs, want) {
 		t.Fatalf("%d err %q want %q", code, errs, want)
+	}
+}
+
+func assertPortHeldAdvice(t *testing.T, errs string) {
+	t.Helper()
+	if !strings.Contains(errs, "-sTCP:LISTEN") || strings.Contains(errs, "did not record") || strings.Contains(errs, "run again") {
+		t.Fatalf("misleading advice: %q", errs)
+	}
+}
+
+func TestSetupRestartWarningSaysHowToStartTheDashboard(t *testing.T) {
+	h := newHarness(t)
+	writeDashState(t, h.home, types.DashboardState{PID: 42, Port: 6924, URL: "http://127.0.0.1:6924/", Build: "v0.0.1-oldpage"})
+	k := &dashKillSpy{alive: map[int]bool{42: true}}
+	stubDashboard(t, func(string, []string) error { return nil }, k.isAlive, func(int) bool { return true }, k.kill, func(time.Duration) {})
+	var out, errs strings.Builder
+	dashRestartAfterSetup("acp", true, false, IO{Out: &out, Err: &errs, Getenv: func(k string) string { return h.env[k] }})
+	assertPortHeldAdvice(t, errs.String())
+	if len(k.killed) != 0 || !strings.Contains(errs.String(), "acp dashboard --ensure") {
+		t.Fatalf("killed %v err %q", k.killed, errs.String())
 	}
 }
 

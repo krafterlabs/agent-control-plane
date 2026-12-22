@@ -226,7 +226,7 @@ run_rollback() {
 if [ -x "$bin_path" ]; then
 	if ! stop_err=$("$bin_path" dashboard --stop 2>&1 >/dev/null); then
 		printf 'uninstall: warning: the dashboard may still be running: %s\n' "$stop_err" >&2
-		printf 'uninstall: stop it with: kill \044(lsof -ti tcp:6900) (use your dashboard.port)\n' >&2
+		printf 'uninstall: stop it with: kill \044(lsof -ti tcp:6900 -sTCP:LISTEN) (use your dashboard.port)\n' >&2
 	fi
 	printf 'uninstall: rolling back host setup (%s setup --rollback -g --generation 0)\n' "$bin_path"
 	if run_rollback; then

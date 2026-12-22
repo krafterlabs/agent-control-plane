@@ -87,7 +87,7 @@ const (
 	DASHBOARD_ERR_NOT_ANSWERING_FMT = "the dashboard (pid %d) is not answering on port %d; run again, or stop it with kill %d"
 	DASHBOARD_STOPPED               = "stopped the dashboard"
 	DASHBOARD_ERR_LOCKED            = "another acp is starting or stopping the dashboard; run again"
-	DASHBOARD_ERR_PORT_HELD_FMT     = "port %d is held by a process acp did not record, probably a dashboard from an older acp; stop it with kill $(lsof -ti tcp:%d) and run again"
-	DASHBOARD_WARN_RESTART_FMT      = "warning: could not restart the dashboard on the new acp: %v"
+	DASHBOARD_ERR_PORT_HELD_FMT     = "port %d is held by a process acp cannot confirm is its dashboard, probably one from an older acp; stop it with kill $(lsof -ti tcp:%d -sTCP:LISTEN)"
+	DASHBOARD_WARN_RESTART_FMT      = "warning: could not restart the dashboard on the new acp: %v; then start it with acp dashboard --ensure"
 	DASHBOARD_RESTARTED_FMT         = "restarted dashboard %s"
 )
