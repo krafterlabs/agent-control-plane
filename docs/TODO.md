@@ -174,11 +174,9 @@ Measured 2026-12-22 on the 3 GB arm64 machine. No change made: no candidate save
 - [ ] **Same consolidation for the `skills` repository** (6 jobs, a two-version Python matrix for a suite that runs in under a second).
 - [ ] **Habit:** open pull requests as drafts (the `ci` job skips drafts), push once, then mark ready; many pushes were a large share of the minutes.
 - [ ] **Real Claude install:** run `acp setup -g --plan`, then `acp setup -g` on a machine with `claude`, and confirm `claude plugin list` shows `acp` and `krafterlabs-core` and that `/acp:acp-worker` and `/acp:acp-orchestrator` load. Only fakes have run so far.
-- [ ] **Web console C6** (below): C2 to C5 are built (ADR 0065); the owner does the real-ACP and screen-reader pass, then releases.
 
 ## Owner actions
 
-- [ ] **Dashboard**: `acp dashboard --ensure` is released in 0.15.0 and the band (skills #11) calls it. Next: C4 overview, then C5 pipeline (one worker at a time: three at once killed the tmux server on this 3 GB machine), then C6 and the page switch.
 
 Repository settings are the owner's; agents do not apply them.
 
@@ -187,7 +185,6 @@ Repository settings are the owner's; agents do not apply them.
 - [ ] Secret scanning and push protection are off: `sh scripts/apply-settings.sh --yes` (includes them).
 - [ ] Confirm "Allow GitHub Actions to create and approve pull requests" is on.
 - [ ] Decide: `config set` drops YAML comments (ADR 0033); usage readings do not feed quota severity (ADR 0033); pre-release tags sort as text (`rc10` before `rc9`, use `rc.10`).
-- [ ] Three branches were left on purpose because no merged pull request covers them: local `backup-pending-work` (a backup of earlier uncommitted work), and remote `claude/krafterlabs-refs` and `v0.4.0`. Delete them if you do not need them.
 
 ## Web console (ADR 0059)
 
@@ -199,7 +196,7 @@ Design reference (interactive, sample data only): https://claude.ai/artifact/N8k
 - [x] **C3 data-layer**: typed client for `/api/state`, `/api/graph`, `/api/events` (token from the URL, then removed from the address bar), SSE with backoff and the replay filter, fixtures in `testdata/web`. Built on branch dash/ensure.
 - [x] **C4 inbox, Ledger, Usage** (ADR 0065): sidebar shell, grouped inbox with the row action (shows the `acp` command), strip, filter bar shared by every view, inspector, palette, shortcuts, toasts, states (loading, empty, calm, disconnected, stale, error).
 - [x] **C5 run map** (ADR 0065): one time-axis canvas with curved dependency arrows, hover trace, minimap, zoom, fit-until-moved, legend; layout and viewport are tested pure functions.
-- [ ] **C6 polish-release**: PR #69 is ready with CI green and 0.16.0 prepared in CHANGELOG; it cuts when the owner merges. The owner still runs the real-ACP, screen-reader and macOS pass.
+- [ ] **C6 polish**: the owner still runs the real-ACP, screen-reader and macOS pass.
 - [x] **Console fixes** (ADR 0067): layout aligned with `preview.html`, rem units, light stack (no Tailwind), run map fits long runs, 30 s stale, dashboard restarts on a new build and after `acp setup -g`; CI runs web tests before `verify` and Dependabot watches `web/`.
 - [x] **TUI tests frozen** (ADR 0068): left out of `make test` and CI; `ACP_TUI_TESTS=1` runs them.
 - [ ] **Console follow-ups** (need ACP backend work, so the console leaves them out): cost, context use, model, working directory and last message per step (T8); Pause, Resume, Undo and the Paused state, which need new commands and an actions endpoint (T9).
@@ -284,7 +281,6 @@ Done: `profiles.<name>.weekly_ceiling_pct` (default 70 on the Claude profiles) h
 - [ ] **Antigravity (`agy`) host.** Verified read-only with a scratch HOME: `agy agents` lists markdown agents with `name` and `description` front matter from `~/.gemini/agents` (and `~/.gemini/antigravity-cli/agents`), not from `~/.claude/agents`, `~/.cursor/agents` or `~/.config/agy`. So the existing Gemini host already installs agents that agy reads, and gemini stays. Not verified: where agy reads skills (`~/.agents/skills` is unconfirmed), the hooks file schema and subagent hook events (agy loads `hooks.json` files from `~/.gemini/` and `~/.gemini/config/`, but the format is undocumented here), and the CLI flags for launch. Verify with a real agy session before adding an `agy` host or hook entries.
 - [ ] Darwin binaries are cross-compiled and format-checked only; CI never runs them natively. A native macOS test run is the owner's step.
 - [ ] Nobody has used the dashboard in a real macOS terminal. The macOS amd64 binary is cross-compiled and format-checked only.
-- [ ] Launch a real `claude` worker through `acp launch` end to end (the flag canary passes against claude 2.1.347; no full launch has been run).
 - [ ] Install from the published release on a clean machine (needs the repo readable without login).
 - [ ] Gemini, Cursor and Codex: agent, skill and hook file formats follow vendor docs (see docs/HLD.md, hosts and roles) and are tested for validity and rollback only; none of those CLIs is installed here. Gemini launch flags (`--approval-mode`, `--prompt-interactive`) are provisional too.
 - [ ] Gemini has no documented subagent hook, so ACP records no native subagent events for it. Codex agent files cannot enforce read-only; Cursor's hook timeout unit and `cursor-agent` hook parity are unconfirmed.
