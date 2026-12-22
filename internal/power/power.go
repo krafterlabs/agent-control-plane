@@ -103,8 +103,10 @@ func readSysfs(dir string) (bool, bool) {
 	}
 	battery, mainsOnline := false, false
 	for _, e := range entries {
-		kind := readTrim(filepath.Join(dir, e.Name(), "type"))
-		switch kind {
+		if readTrim(filepath.Join(dir, e.Name(), "scope")) == "Device" {
+			continue
+		}
+		switch readTrim(filepath.Join(dir, e.Name(), "type")) {
 		case "Battery":
 			battery = true
 		case "Mains", "USB":
