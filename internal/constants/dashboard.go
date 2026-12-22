@@ -77,9 +77,12 @@ const (
 	DASHBOARD_ENSURE_POLL_INTERVAL  = 100 * time.Millisecond
 	DASHBOARD_ENSURE_POLL_TIMEOUT   = 5 * time.Second
 	DASHBOARD_ERR_DID_NOT_START_FMT = "dashboard did not start (port %d in use?)"
+	DASHBOARD_LOCK_TIMEOUT          = 20 * time.Second
 	DASHBOARD_STOP_TIMEOUT          = 3 * time.Second
 	DASHBOARD_BUILD_HASH_BYTES      = 6
 	DASHBOARD_ERR_DID_NOT_STOP_FMT  = "the running dashboard (pid %d) is from another acp build and did not stop; stop it with kill %d and run again"
+	DASHBOARD_ERR_NOT_ANSWERING_FMT = "the dashboard (pid %d) is not answering on port %d; run again, or stop it with kill %d"
+	DASHBOARD_ERR_LOCKED            = "another acp is starting or stopping the dashboard; run again"
 	DASHBOARD_ERR_PORT_HELD_FMT     = "port %d is held by a process acp did not record, probably a dashboard from an older acp; stop it with kill $(lsof -ti tcp:%d) and run again"
 	DASHBOARD_WARN_RESTART_FMT      = "warning: could not restart the dashboard on the new acp: %v"
 	DASHBOARD_RESTARTED_FMT         = "restarted dashboard %s"
