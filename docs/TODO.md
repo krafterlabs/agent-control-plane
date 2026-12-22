@@ -2,137 +2,39 @@
 
 What is left, by who can unblock it. Finished work is in [CHANGELOG.md](../CHANGELOG.md), decisions in [ADR.md](ADR.md), structure in [HLD.md](HLD.md), rules in [AGENTS.md](../AGENTS.md). Delete an item when it is done.
 
-## Plan: web console feedback (2026-12-21)
+## Waiting on the owner
 
-Owner feedback on the preview (port 6911). Do these before the P items below. Same Rules as below (no git, test first, scratch homes only).
+- [ ] Decide: an orchestrator session that is resumed or forked gets a new identity and can no longer close its own tickets, which then hold their write scope. Proposed: the operator hands them to a named live session, only once the old owner has ended.
+- [ ] Add the status line snippet (HLD, under `acp quota`) to `~/.claude/statusline.sh`; until then ACP has no live Claude reading.
+- [ ] Update to 0.20.0 where you use the console (`acp update`), then stop a dashboard from before 0.15 by hand once: it recorded no process birth, so ACP will not signal it.
+- [ ] Run the real-ACP, screen-reader and macOS pass on the web console.
+- [ ] **Codecov upload is off** (ADR 0061). To bring it back, an organization owner allows `codecov/codecov-action@*` in the organization's Actions settings and installs the Codecov GitHub App, then `coverage.yml` is restored from git history (it needs `id-token: write`, no secret).
+- [ ] A second ruleset `protect-master` (id 29615511) sits beside `master-protection` and is not in `.github/rulesets/`; keep one: `gh api -X DELETE repos/krafterlabs/agent-control-plane/rulesets/29615511`.
+- [ ] Secret scanning and push protection are off: `sh scripts/apply-settings.sh --yes` (includes them).
+- [ ] Confirm "Allow GitHub Actions to create and approve pull requests" is on.
+- [ ] Decide: `config set` drops YAML comments (ADR 0033); usage readings do not feed quota severity (ADR 0033); pre-release tags sort as text (`rc10` before `rc9`, use `rc.10`).
 
-**Next, in priority order** (checkpoint 2026-12-21: web 180/180; `make test`, `./cmd/...` three times, dry-run setup and script tests green):
-1. Owner: restart the real dashboard to get the new UI: stop the old one by hand once (it recorded no process birth, so ACP will not signal it), then run `acp dashboard --ensure --open`. Nothing else to do for the UI; `make web` runs as part of `make build` and `make setup`.
-2. Look at Pipeline, Inbox, Ledger and Usage in both densities in a real browser.
-3. W5 rest: move the remaining `app.css` styles (see the W5 row) to Tailwind utilities, one view per change.
-4. Then the P plan below: P3, P4, P8.
+## Web console (ADR 0059)
 
-| Item | What | Status |
-|---|---|---|
-| W1 | Quota is stale on the web page; add a Refresh button | [x] |
-| W2 | Compact and comfortable density do nothing useful | [x] |
-| W4 | Pipeline page: centred, padded, fits the canvas | [x] empty state; canvas fit unchanged |
-| W5 | Tailwind v4 back, reusable components in `web/src/components/ui` | [x] set up (ADR 0070); Usage, Ledger (not the table), Pipeline bars, Inspector, dialogs, toasts, palette footer and filter tags moved; left: shell, header, strip tiles and meters, inbox rows, table, run map, menu, dialog and palette frames |
-| W6 | rem only: guide, ADR, and a check that fails on `px` | [x] |
-| W7 | Where each agent keeps its quota (research) | [x] |
-| W8 | `?t=` token in the URL | [x] token removed (ADR 0072) |
+Design reference (interactive, sample data only): https://claude.ai/artifact/N8kvqwmgXVNongtvGUhRPX. Rebuilds the read-only dashboard of 0.13.0 with the same server and the same four routes; no new backend feature. Each ticket is test first.
 
-**W1 Quota refresh.** Open:
-- Check in a real browser: the button updates the shown percentage and its "recorded" time; the tests pass.
+- [ ] Move the remaining `web/src/styles/app.css` styles to Tailwind utilities (ADR 0070), one view per change: shell, header, strip tiles and meters, inbox rows, table, run map, menu, dialog and palette frames.
+- [ ] In a real browser, check comfortable density on every view and that Refresh on Usage updates the percentage and its "recorded" time.
+- [ ] Run map: some dependency lines pass behind cards.
+- [ ] **Console follow-ups** (need ACP backend work, so the console leaves them out): cost, context use, model, working directory and last message per step (T8); Pause, Resume, Undo and the Paused state, which need new commands and an actions endpoint (T9).
+- [ ] **Console polish left from review**: `acp send` and `acp close` argument parsing for text that starts with `-`; after a rework the event-based start fallback keeps the first "running" time (only for an older `acp`).
+- [ ] **Delegation setup**: independent reviews by Grok, Gemini and Cursor need the folder trusted in Grok (done for one run), `agy` signed in and `cursor-agent` logged in; Claude workers wait while the weekly quota is above its 90% ceiling.
+- [ ] **Queue control** (T1, T5): `held` and queue pause in the store and scheduler, `acp pause|resume|queue`, priorities. Pause holds queued work only, never freezes a running process.
+- [ ] **`acp tail TICKET`** (T6): last lines of a worker's terminal, cleaned by `safe()`, 200 at most.
+- [ ] **`acp config keys --json`** (T3) and the config editor in the page (T10).
+- [ ] **`acp state --json` adds `held`, `queue_paused`, `tokens`, `cost`** (T8), after the session join under "Cost per agent".
+- [ ] **Actions in the page** (T9): `POST /api/do` with a fixed command table, an explicit "act as orchestrator" switch, a confirm step naming the ticket for force stop.
+- [ ] **Retire the TUI** (T11): parity checklist, deprecation line, then removal of `internal/tui` in a release the owner dates.
 
-**W2 Density.** `web/src/styles/app.css` sets 2.5rem and 3rem rows and the same label size for both. Spec (`docs/design/web-console/preview.html`): compact is 2rem rows with sm text; comfortable is 2.5rem rows with md text, for rows, table cells and labels. Check: an App test reads the root variables for each density.
+Out of scope for version 1: freezing a running process (it would keep its scope lease and quota slot), remote or multi-user access, any authentication (ADR 0072).
 
-**W4 Pipeline.** In `.main.flush` the empty text sits in the top-left corner with no padding. Use the shared `StatePanel` centred in the canvas, and fit the graph to the view. Check: a headless screenshot at 1280 and 800 width.
+## Decision records (P4)
 
-**W5 Tailwind.** The owner prefers Tailwind (this replaces the "no Tailwind" part of ADR 0067; write a new ADR). Pin `tailwindcss` and `@tailwindcss/vite` 4.3.5, map the design tokens in `@theme` in rem, and move view styling to shared components (Button, Card, Badge, Alert, EmptyState, ErrorState, Menu). Check: build plus tests; `web/dist` stays within its budget.
-
-**W6 rem only.** Convert every `px` in `web/src` (91 today, including hairlines as 0.0625rem and media queries). Write the rule in `.claude/rules/web.md` and in the ADR. Add a web test that fails on `[0-9]px` in `src/**/*.{css,ts,tsx}`. Check: the test passes and `grep -rE '[0-9]px' web/src` is empty.
-
-## Open from the 2026-12-21 review
-
-- [ ] Owner: add the status line snippet (HLD, under `acp quota`) to `~/.claude/statusline.sh`; until then ACP has no live Claude reading.
-- [ ] An orchestrator session that is resumed or forked gets a new identity and can no longer close its own tickets, which then hold their write scope.
-
-## Open from the #77 review
-
-- [x] `setup --rollback` still removes files through a symlinked folder (it no longer unlinks the symlink).
-
-## Audit findings (P8, 2026-12-21)
-
-Found by reading the code; reproduce each with a failing test before fixing.
-
-Must:
-
-- [x] P8.1 `scheduler/launch.go:71` a ticket closed or dropped while launching leaves its worker running -> kill the handle and continue.
-- [x] P8.2 `store/tx.go:105` `Move` ignores the attempt, so a requeued ticket can get two workers -> check state and attempt before and after launch.
-- [x] P8.3 `scheduler/close.go:34` closing an Uncertain or Reserved ticket frees its scope while the pane may live -> find the pane by attempt and kill it.
-- [x] P8.4 `scheduler/close.go:79` rework never refreshes dependency generations, so a reworked dependent goes Stale again -> refresh deps on rework.
-- [x] P8.5 `cli/completion_install.go:55` the shell rc is rewritten non-atomically -> resolve symlinks, then write atomically.
-- [x] P8.6 `web/src/lib/store/dashboard-store.ts:115` the 10 s web timeout can kill `acp quota` before it stores a reading -> long timeout, kill the process group.
-- [x] P8.7 `cli/dashboard_ensure.go:155` a slow dashboard loses its state file and can no longer be found -> remove only when the PID or birth differs, and lock.
-
-Should:
-
-- [x] P8.8 `store/tx.go:90` one deps query per ticket; `:207` JSON errors dropped -> one query; return the error.
-- [x] P8.9 `scheduler/launch.go:117` write transaction only to read -> `View` first.
-- [x] P8.10 `scheduler/message.go:116` a message stuck in `sending` is never recovered.
-- [-] P8.11 (not a bug: Gemini takes the pointer as a flag value; a test now covers every launcher) `provider/provider_test.go:132` argv test covers only claude; Gemini puts the pointer before no `--`.
-- [x] P8.12 `update/update.go:173` the 15 s client timeout covers the whole download.
-- [x] P8.13 `install/apply.go:124` a crash between manifest save and pending removal reports modified files.
-- [x] P8.14 a failed rollback still removed the binary and backups -> uninstall now stops and removes nothing (owner: uninstall must be clean, 2026-12-22).
-- [x] P8.15 dead code: `install.go:17,21`, `session/identity.go:11,27`, `config/pricing.go:9`; duplicate list `scheduler/scheduler.go:62`.
-- [x] P8.16 `cli/dashboard_ensure.go:126` reuse does not check the process birth.
-- [x] P8.17 `cli/quota_refresh.go:126` two processes can both run a vendor CLI -> lock file.
-- [x] P8.18 `usage/quota.go:131` every refresh walks all Codex sessions; scanner error ignored.
-- [x] P8.19 `web` refetches state and graph on every event, every minute and in hidden tabs.
-- [x] P8.20 `dashserver/events.go:19` each tab runs a `watch` that loads all history every 5 s.
-- [x] P8.21 `web/src/app/AppContext.tsx:81` the 5 s tick re-sorts events and re-renders everything.
-- [x] P8.22 `web/src/lib/api/stream.ts:25` seen sets grow forever and `pump` recurses.
-- [x] P8.23 `dashboard-store.ts:87` a rejected payload wipes good data with no error.
-- [x] P8.24 `parse-state.ts:58` dead `calls_remaining` and `native` fields.
-- [x] P8.25 `power/power.go:105` a mouse battery reads as "on battery" -> skip `Device` scope.
-- [x] P8.26 `cli/config.go:187` writing `config.yml` replaces a dotfiles symlink.
-- [x] P8.27 `cli/state.go:305` and `quota.go:47` build quota rows twice and have drifted.
-
-## Plan: faster, safer, easier to use (2026-12-21)
-
-Owner decisions (2026-12-21): no MCP server, improve the CLI instead; ask once about keeping the computer awake and remember it; fixes first; the remaining items are implemented by a separate session (Sonnet, medium effort) from this section alone.
-
-| Item | What | Status | Who |
-|---|---|---|---|
-| [P2](#p2-release-notes-say-what-and-when) | Release text from the CHANGELOG section | done | - |
-| [P3](#p3-faster-build) | Faster build, measured before and after | done, no change | - |
-| [P4](#p4-five-decisions-instead-of-69-adrs) | 69 ADRs into five decisions, no context lost | open | next session |
-| [P5](#p5-shell-completion-that-works) | Shell completion (zsh fix, flags, roles, tickets) | done | - |
-| [P7](#p7-keep-the-computer-awake) | Keep the computer awake while workers run | done | - |
-| [P8](#p8-audit-for-speed-security-and-gaps) | Audit for speed, security and gaps | done | - |
-
-The next session is to be started by the owner (Sonnet, medium effort) with this section as its only brief: "Implement the open items of the Plan section in docs/TODO.md, in its order, following its Rules."
-
-Status marks: `[ ]` pending, `[x]` done (its acceptance check passed), `[-]` dropped (with the reason). Mark an item only after its check passed; never delete an item; add new items when new work is found.
-
-### Rules for whoever implements this
-
-- Work only in this worktree. **No git operation of any kind** (no commit, branch, stash, push, reset, checkout); the owner commits. Leave the git index alone.
-- Read `AGENTS.md`, `CLAUDE.md` and `.claude/rules/*.md` first; they are binding (no comments in Go files, constants in `internal/constants` as SCREAMING_SNAKE_CASE, types in `internal/types` or the package's `types.go` while it is unmigrated, one job per file, a sibling `_test.go` for every Go file with a function, test data under `testdata/`).
-- Test first: write the failing test, run it and see it fail for the right reason, then implement.
-- Never run `acp setup -g` or `make setup` against the real home. Use `make setup DRY_RUN=1 ACP_INSTALL_HOME=<scratch dir>`.
-- Go tools: start shell commands with `export PATH=$HOME/.local/go/bin:$PATH`. Temporary files go in the session scratchpad, never in the repo.
-- Stop only processes you started. Do not touch `~/.claude`, `~/.acp` or any file outside this worktree.
-- After each item run its acceptance check, then `go test ./internal/archtest`, and update this file. At the end run the full set: `npm --prefix web run build && npm --prefix web test`, `make test`, `go test -race -count=3 ./cmd/...`, `make setup DRY_RUN=1 ACP_INSTALL_HOME=<scratch>`, `make -s test-scripts`.
-- If a step needs a decision that changes shared behavior, the owner's goal or anything outside the worktree, stop and write the question at the top of this section.
-
-Order: P3, P4, P8. P4 rewrites `docs/ADR.md`, so do it after the code items, which may add ADR lines.
-
-### P2 Release notes say what and when
-- [x] `scripts/release-notes.sh VERSION CHANGELOG` prints the version's section with its date, the install line and the update line; tested by `scripts/test-release-notes.sh` (in `make test-scripts`).
-- [x] `release.yml` passes it to GoReleaser with `--release-notes`; `.goreleaser.yaml` has `changelog: disable: true`; `scripts/test-ci.sh` checks both.
-- [x] CHANGELOG convention line at the top of `CHANGELOG.md`.
-
-### P3 Faster build
-Measured 2026-12-22 on the 3 GB arm64 machine. No change made: no candidate saves more than about a second.
-
-| Step | Time |
-|---|---|
-| `make build` cold (empty Go cache) / warm | 29.7s / 1.0s |
-| `make web` cold / warm | 3.6s / 0.03s |
-| `make test` warm | 76s |
-| `verify.sh fast` warm | 30s |
-| `npm ci`; `tsc -b` full / again; `vite build` | 2.3s; 1.0s / 0.2s; 0.6s |
-| `go vet` host, darwin/amd64, darwin/arm64 (warm) | 1.4s, 0.7s, 0.6s |
-| CI `verify` step / `web-build` | 67s / 4s |
-
-- [-] Second type check: `tsc -b` is incremental (0.2s).
-- [-] Parallel darwin vet: saves under 1s warm.
-- [x] `npm ci` stamp: a warm `make web` takes 0.03s.
-
-### P4 Five decisions instead of 69 ADRs
-`docs/ADR.md` has 69 entries, and 16 files cite them by number: `.claude/rules/*.md`, `.claude/skills/acp-safe-setup/SKILL.md`, `.claude/skills/acp-test/SKILL.md`, `AGENTS.md`, `CHANGELOG.md`, `README.md`, `docs/HLD.md`, `docs/TODO.md`, `cmd/acp/pty_test.go`, `internal/archtest/layout_test.go`, `scripts/test-ci.sh`. The owner wants five decisions anyone can read quickly, with no context lost.
 - [ ] Rewrite `docs/ADR.md` as:
   - A short intro: what the file is, how to add to it (amend a decision with a dated line in its History; never add a sixth without the owner), and a one-line index of the five.
   - Five decisions, each with these headings, in plain words:
@@ -152,149 +54,57 @@ Measured 2026-12-22 on the 3 GB arm64 machine. No change made: no candidate save
 - [ ] `AGENTS.md` section 3 and `.claude/rules/docs.md`: a new decision amends one of the five with a dated History line; the index of five stays in sync.
 - Acceptance: `rg -n "ADR[ -]?0[0-9]{3}" --glob '!docs/ADR.md' --glob '!CHANGELOG.md'` finds nothing (CHANGELOG `[Unreleased]` checked by eye); every old number is in the mapping table; the extraction check reports zero missing items; `go test ./internal/archtest`, `sh scripts/test-ci.sh` and `make test` pass.
 
-### P5 Shell completion that works
-- [x] Generated from `commandTable` and each command's own flag set (a private `probe` on `IO` makes `parse` return the flag set before any work); hidden `acp __complete WORDS...`.
-- [x] Completes flags, roles (`launch`, `roles edit`), ticket names (read-only ledger), subcommands and shells; skips the value after a flag that takes one.
-- [x] zsh works from `fpath` and when sourced before or after `compinit`; bash quotes names with spaces; fish calls the same helper. Tested in real `bash` and `zsh`.
+## Any agent can take
 
-### P7 Keep the computer awake
-- [x] `keep_awake: ask | yes | no` in `config.yml` (default `ask`, validated); `acp setup -g` asks once on a terminal (Enter means yes) and saves the answer (ADR 0069).
-- [x] With `yes`, each worker runs under `caffeinate -i --` (macOS) or `systemd-inhibit` (Linux, only as far as polkit allows), the worker's parent, so it ends with the worker.
-- [x] `acp state --json` reports `power`; `acp doctor` shows "keep awake"; `acp launch` hints on battery; the web console shows a banner while steps run.
-
-### P8 Audit for speed, security and gaps
-- [x] Review the whole repository for Must (a bug, a security hole, a broken rule from AGENTS.md section 7, data loss), Should (slow path, duplicated fact, dead code, missing test for existing behavior, unclear name) and Could (style). Look especially at: argv building and `--` placement in `internal/provider`, every `exec.Command` call, file modes of everything ACP writes, the dashboard server guard in `internal/dashserver`, path handling in `internal/install` (symlinks, `..`), parsing of untrusted JSON in `web/src/lib/api`, and `npm audit --audit-level=high` in `web/`.
-- [x] Record each Must and Should finding here as `- [x] P8.n file:line finding -> fix`.
-- [x] Fix every Must and as many Should findings as fit, test first, highest risk first.
-- Acceptance: no open Must; open Should items listed with a reason; the full check set (see "Rules") green.
-
-## Next up (2026-12-19)
-
-- [ ] **Check the CI savings** on the first pull request after this merges: compare its run against run 50392133871 (5 jobs, about 6 billed minutes) and record the numbers in ADR 0063.
 - [ ] **Same consolidation for the `skills` repository** (6 jobs, a two-version Python matrix for a suite that runs in under a second).
 - [ ] **Habit:** open pull requests as drafts (the `ci` job skips drafts), push once, then mark ready; many pushes were a large share of the minutes.
+- [ ] Parallel e2e tests: with `t.Parallel`, `TestFullFlowWithGenericProvider` failed two of three passes. Find out whether load explains it or reconcile can block a live worker, then parallelize (10 s instead of 31 s).
+- [ ] Registry-driven CLI dispatch (ADR 0025) would let `help --json`, dispatch and completion share one table; owner decision on the e2e tests is pending.
+- [~] Rules rollout ([ADR 0024](ADR.md#0024-go-structure-and-naming), [ADR 0035](ADR.md#0035-convention-tests-scope-and-the-05-review-fixes)): `buildinfo`, `graph`, `update`, `usage` are migrated. Remaining: `task`, `config`, `store`, `scheduler`, `session`, `terminal`, `provider`, `proc`, `monitor`, `install`, `tui`, `cli`, `app`; one package per pull request, in dependency order.
+- [ ] CLI registry and test strategy ([ADR 0025](ADR.md#0025-cli-registry-and-in-process-tests)): the help table exists; the registry that also drives dispatch, role and app mode, and completion does not. Owner decision pending on replacing e2e and PTY tests.
+
+## Needs a tool, an account or a machine
+
 - [ ] **Real Claude install:** run `acp setup -g --plan`, then `acp setup -g` on a machine with `claude`, and confirm `claude plugin list` shows `acp` and `krafterlabs-core` and that `/acp:acp-worker` and `/acp:acp-orchestrator` load. Only fakes have run so far.
-
-## Owner actions
-
-
-Repository settings are the owner's; agents do not apply them.
-
-- [ ] **Codecov upload is off** (ADR 0061). To bring it back, an organization owner allows `codecov/codecov-action@*` in the organization's Actions settings and installs the Codecov GitHub App, then `coverage.yml` is restored from git history (it needs `id-token: write`, no secret).
-- [ ] A second ruleset `protect-master` (id 29615511) sits beside `master-protection` and is not in `.github/rulesets/`; keep one: `gh api -X DELETE repos/krafterlabs/agent-control-plane/rulesets/29615511`.
-- [ ] Secret scanning and push protection are off: `sh scripts/apply-settings.sh --yes` (includes them).
-- [ ] Confirm "Allow GitHub Actions to create and approve pull requests" is on.
-- [ ] Decide: `config set` drops YAML comments (ADR 0033); usage readings do not feed quota severity (ADR 0033); pre-release tags sort as text (`rc10` before `rc9`, use `rc.10`).
-
-## Web console (ADR 0059)
-
-0.14.0 is released (0.14.1 fixes setup, see Next up): `acp setup -g` installs the plugins from the marketplace and the dashboard served the 0.13.0 page. C2 to C5 are now built (ADR 0065); C6 is left.
-
-Design reference (interactive, sample data only): https://claude.ai/artifact/N8kvqwmgXVNongtvGUhRPX. Rebuilds the read-only dashboard of 0.13.0 with the same server and the same four routes; no new backend feature. Each ticket is test first.
-
-- [x] **C2 tokens-shell**: Tailwind theme tokens from the concept (light, dark, system), density switch, app shell (rail, top bar, status pills), command palette. Built on branch dash/ensure (38 web tests); not served until C4 and C5.
-- [x] **C3 data-layer**: typed client for `/api/state`, `/api/graph`, `/api/events` (token from the URL, then removed from the address bar), SSE with backoff and the replay filter, fixtures in `testdata/web`. Built on branch dash/ensure.
-- [x] **C4 inbox, Ledger, Usage** (ADR 0065): sidebar shell, grouped inbox with the row action (shows the `acp` command), strip, filter bar shared by every view, inspector, palette, shortcuts, toasts, states (loading, empty, calm, disconnected, stale, error).
-- [x] **C5 run map** (ADR 0065): one time-axis canvas with curved dependency arrows, hover trace, minimap, zoom, fit-until-moved, legend; layout and viewport are tested pure functions.
-- [ ] **C6 polish**: the owner still runs the real-ACP, screen-reader and macOS pass.
-- [x] **Console fixes** (ADR 0067): layout aligned with `preview.html`, rem units, light stack (no Tailwind), run map fits long runs, 30 s stale, dashboard restarts on a new build and after `acp setup -g`; CI runs web tests before `verify` and Dependabot watches `web/`.
-- [x] **TUI tests frozen** (ADR 0068): left out of `make test` and CI; `ACP_TUI_TESTS=1` runs them.
-- [ ] **Console follow-ups** (need ACP backend work, so the console leaves them out): cost, context use, model, working directory and last message per step (T8); Pause, Resume, Undo and the Paused state, which need new commands and an actions endpoint (T9).
-- [ ] **Console polish left from review**: `acp send` and `acp close` argument parsing for text that starts with `-`; after a rework the event-based start fallback keeps the first "running" time (only for an older `acp`).
-- [ ] **Delegation setup**: independent reviews by Grok, Gemini and Cursor need the folder trusted in Grok (done for one run), `agy` signed in and `cursor-agent` logged in; Claude workers wait while the weekly quota is above its 90% ceiling.
-Order: C0, then C1, then C2 and C3, then C4 and C5 in parallel, then C6.
-
-Done: C0 to C5. `acp dashboard` serves the React console; the 0.13.0 page is deleted.
-
-## Local web dashboard (ADR 0057)
-
-`acp dashboard` is built and released read-only (0.13.0): server, Host/Origin checks, `/api/state`, `/api/graph`, `/api/events`. The page is being rebuilt as the web console below. Not built, by decision (no new features in this wave); each is a separate ticket with tests first:
-
-- [ ] **Queue control** (T1, T5): `held` and queue pause in the store and scheduler, `acp pause|resume|queue`, priorities. Pause holds queued work only, never freezes a running process.
-- [ ] **`acp tail TICKET`** (T6): last lines of a worker's terminal, cleaned by `safe()`, 200 at most.
-- [ ] **`acp config keys --json`** (T3) and the config editor in the page (T10).
-- [ ] **`acp state --json` adds `held`, `queue_paused`, `tokens`, `cost`** (T8), after the session join under "Cost per agent".
-- [ ] **Actions in the page** (T9): `POST /api/do` with a fixed command table, an explicit "act as orchestrator" switch, a confirm step naming the ticket for force stop.
-- [ ] **Retire the TUI** (T11): parity checklist, deprecation line, then removal of `internal/tui` in a release the owner dates.
-
-Out of scope for version 1: freezing a running process (it would keep its scope lease and quota slot), remote or multi-user access, any authentication (ADR 0072).
-
-## Agent activity and CAO review
-
-Decisions are in [ADR 0036](ADR.md#0036-agent-activity-state-and-blocking-launch). Ideas came from AWS CLI Agent Orchestrator (CAO); each was kept only if it fixed a concrete ACP failure.
-
-- [ ] Parallel e2e tests: with `t.Parallel` in the rig, `TestFullFlowWithGenericProvider` failed two of three passes (worker never reported; once "terminal lost: not observed after launch"). Find out whether load alone explains it or whether reconcile can block a live worker, then parallelize (10 s instead of 31 s).
-
-Open, by who unblocks them:
-
+- [ ] **Check the CI savings** on the first pull request after this merges: compare its run against run 50392133871 (5 jobs, about 6 billed minutes) and record the numbers in ADR 0063.
 - [ ] Still unseen on a real worker: `working` then `idle` from `source: hook`, and Gemini (`agy`) or Cursor as workers.
 - [ ] **Needs a logged-in Claude:** capture the idle prompt, a working spinner and the folder-trust dialog as fixtures before any pane hint may say `idle` or `working`.
 - [ ] **Unverified providers show `unknown`:** Gemini, Codex and Cursor turn hooks and screens, and generic commands. Each needs its CLI installed here and real captures.
 - [ ] **Needs a logged-in Claude:** confirm a pasted message is submitted (the Enter after 200 ms is not swallowed) and that `UserPromptSubmit` fires for it.
-- [ ] **herdr backend (blocked on a real herdr):** herdr is not installable in the build environment (its site is not reachable). CAO's backend starts agents by typing a command into a pane shell (`herdr pane run`), which breaks the argv rule (ADR 0016); verify a herdr way to start an argv array with a custom environment first, then make the adapter pass `internal/terminal/terminaltest.Contract`, which the fake and tmux hosts already run (ADR 0040).
-- [ ] **MCP front (rejected for now):** no evidence that agents fail or waste tokens with the CLI and the ACP skills. Revisit with transcripts that show it.
+- [ ] **herdr backend (blocked):** herdr cannot be installed here. Its CAO backend types commands into a pane shell, which breaks the argv rule (ADR 0016). Find a way to start an argv array with a custom environment, then pass `terminaltest.Contract` (ADR 0040).
 - [ ] `waiting_input` stays until the next turn event after a permission is granted, and an interrupted turn stays `working` (`Interrupt` and `StopFailure` hooks are newer than some installed Claude versions).
-
-## AI-native CLI (0.12.0)
-
-Goal: an AI agent can set up, drive and orchestrate ACP with no TTY and no prompts. Done in 0.12.0: `acp help --json`; `--json` on `report`, `close`, `rework` and `setup`; a JSON error line on stderr with `--json`; `acp stop` and `acp watch` (state, activity, stall, quota events); `acp rework` of a failed ticket; the `acp-driver` skill and README agent section; `govulncheck` as a pinned module tool in CI; Actions stay on latest major tags (ADR 0035); `role` and `roles` help text.
-
-- [ ] AWS CAO stays design input only (ADR 0036); the herdr backend stays blocked.
-- [ ] Grok workers: headless `grok` exits at the first command its allow rules do not cover ("headless run cannot ask for approval"), so the terminal vanishes and the ticket goes Blocked with "terminal lost: not observed after launch". `--deny` is ignored once a broad `--allow Bash` is set, and a broad allow is not acceptable here, so the example providers carry a wide list of narrow rules. A chained command (`cd X && go test`) is refused even when both halves are allowed: tell Grok workers in the brief to run one command per call and never `cd`. Open: a vendor way to ask for approval in headless mode.
-- [ ] Grok prints "Hooks loaded with 3 errors": `~/.cursor/hooks.json` (written by `acp setup`) has `subagent_start` and `subagent_stop` entries that Grok skips because `[features] cursor_hook_entries` is off in `~/.grok/config.toml`. Harmless for workers; turning the feature on is the owner's choice.
-- [ ] Run the full review loop (`acp-review-loop`, `/ponytail-review`) on the 0.12.0 changes; only per-part reviews were done.
-- [ ] Registry-driven CLI dispatch (ADR 0025) would let `help --json`, dispatch and completion share one table; owner decision on the e2e tests is pending.
-
-## Cost per agent (ADR 0055, partly built)
-
-Done: `usage.ClaudeSession` and `usage.GrokSession` read one session's tokens by kind and model; `usage.Cost` and the `pricing:` config table (no prices ship by default).
-
-- [ ] Join a ticket to its vendor session ID. Open question: Claude's `sessionId` is in hook payloads, Grok's is in `~/.grok/sessions/<folder>/prompt_history.jsonl`; neither is stored on the ACP session row today. An explorer run on this failed (three times) on shell-policy refusals, so the code still needs reading by hand.
-- [ ] `COST` column on the Agents screen, `acp status` and `acp state --json` (`tokens`, `cost`, `source`); `--` when unknown.
-- [ ] Find a usage source for Cursor (no usage command, no local data found).
-- [ ] Check the Codex rollout `token_count` fields for cost.
-
-## Weekly limits for every agent (ADR 0047, ADR 0056)
-
-Done: `profiles.<name>.weekly_ceiling_pct` (default 70 on the Claude profiles) holds new work for a model near its weekly quota; `quota_source: grok` reads `grok usage --json` and is set on the example Grok providers; `acp watch` emits a `quota` event.
-
-- [ ] Cursor: no usage command in `cursor-agent`, and it is not logged in here (`cursor-agent login` is the owner's step), so there is no reading.
-- [ ] Gemini CLI (not installed here) and Codex: confirm the readings on a real account. Needs the CLIs.
-- [ ] Estimate for providers with no reading (ledger counts over 7 days against an operator `weekly_budget`), labelled as an estimate. Waiting on the owner's answer: may an estimate hold work, or only warn?
-- [ ] Show the source (`tool` or `estimate`) and reset time in `acp quota --json` and `acp state --json`.
-
-## Terminal dashboard (frozen)
-
-- [ ] Verify the Codex quota reader against a real Codex session (fixtures only so far).
-- [ ] Cursor has no known quota source and shows no reading.
-- [ ] A running agent's folder is read from `/proc`, so on macOS its row shows the process id instead of the folder name.
-- [ ] Gemini CLI and Antigravity have no hooks ACP can use, so their sub-agents and busy/idle state are not tracked.
-
-## Remaining
-
-- [~] Rules rollout ([ADR 0024](ADR.md#0024-go-structure-and-naming), [ADR 0035](ADR.md#0035-convention-tests-scope-and-the-05-review-fixes)): foundation packages split by domain; `buildinfo`, `graph`, `update`, `usage` migrated and checked by every archtest. Remaining: `task`, `config`, `store`, `scheduler`, `session`, `terminal`, `provider`, `proc`, `monitor`, `install`, `tui`, `cli`, `app` (40 files without a sibling test are part of that backlog). Unblocked by: any agent, one package per pull request, in dependency order.
-- [ ] CLI registry and test strategy ([ADR 0025](ADR.md#0025-cli-registry-and-in-process-tests)): the help table exists; the registry that also drives dispatch, role and app mode, and completion does not. Owner decision pending on replacing e2e and PTY tests.
-- [ ] Unattended agy through `acp launch` (five attempts failed). Findings: under `acp launch` agy was denied ReadFile even with read_file rules (the worker needed `printenv` to see `ACP_BRIEF_FILE`); a failed launch still shows the ticket as Running; the generic adapter has no per-provider environment; `acp launch -h` was broken (fixed in 0.3.0). Needs a verified agy adapter before it can run unattended.
-
-## Verification gaps
-
-- [ ] **Antigravity (`agy`) host.** Verified read-only with a scratch HOME: `agy agents` lists markdown agents with `name` and `description` front matter from `~/.gemini/agents` (and `~/.gemini/antigravity-cli/agents`), not from `~/.claude/agents`, `~/.cursor/agents` or `~/.config/agy`. So the existing Gemini host already installs agents that agy reads, and gemini stays. Not verified: where agy reads skills (`~/.agents/skills` is unconfirmed), the hooks file schema and subagent hook events (agy loads `hooks.json` files from `~/.gemini/` and `~/.gemini/config/`, but the format is undocumented here), and the CLI flags for launch. Verify with a real agy session before adding an `agy` host or hook entries.
+- [ ] Grok workers: headless `grok` exits at the first command its allow rules do not cover, so the ticket goes Blocked ("terminal lost: not observed after launch"). A broad `--allow Bash` is not acceptable (`--deny` is then ignored), and `cd X && cmd` is refused: tell Grok to run one command per call. Open: a vendor way to ask for approval headless.
+- [ ] Grok prints "Hooks loaded with 3 errors": it skips the subagent entries in `~/.cursor/hooks.json` while `[features] cursor_hook_entries` is off. Harmless; the owner's choice.
+- [ ] Unattended agy through `acp launch` failed five times: ReadFile was denied despite rules (it needed `printenv` for `ACP_BRIEF_FILE`), a failed launch still shows Running, and the generic adapter has no per-provider environment. Needs a verified adapter.
+- [ ] **Antigravity (`agy`) host:** `agy agents` reads `~/.gemini/agents` and `~/.gemini/antigravity-cli/agents`, so the Gemini host already covers agents. Unverified: its skills folder, hooks schema (it loads `hooks.json` under `~/.gemini/`), subagent events and launch flags.
 - [ ] Darwin binaries are cross-compiled and format-checked only; CI never runs them natively. A native macOS test run is the owner's step.
 - [ ] Nobody has used the dashboard in a real macOS terminal. The macOS amd64 binary is cross-compiled and format-checked only.
 - [ ] Install from the published release on a clean machine (needs the repo readable without login).
 - [ ] Gemini, Cursor and Codex: agent, skill and hook file formats follow vendor docs (see docs/HLD.md, hosts and roles) and are tested for validity and rollback only; none of those CLIs is installed here. Gemini launch flags (`--approval-mode`, `--prompt-interactive`) are provisional too.
 - [ ] Gemini has no documented subagent hook, so ACP records no native subagent events for it. Codex agent files cannot enforce read-only; Cursor's hook timeout unit and `cursor-agent` hook parity are unconfirmed.
 - [ ] Cursor already has `cursor-*.md` agent files under `~/.cursor/agents` on this machine (not written by this ACP); check for name clashes before the real-home `make setup`.
-
-## Blocked on tools that are not available here
-
 - [ ] **Codex bridge** (needs a Codex CLI to verify flags and whether its sandbox lets `acp` write the ledger; Codex works today through a configured `command`).
 - [ ] **cmux adapter** (wait for a proven adapter; there is no cmux here).
+
+## Cost and limits
+
+- [ ] Join a ticket to its vendor session ID. Open question: Claude's `sessionId` is in hook payloads, Grok's is in `~/.grok/sessions/<folder>/prompt_history.jsonl`; neither is stored on the ACP session row today. An explorer run on this failed (three times) on shell-policy refusals, so the code still needs reading by hand.
+- [ ] `COST` column on the Agents screen, `acp status` and `acp state --json` (`tokens`, `cost`, `source`); `--` when unknown.
+- [ ] Find a usage source for Cursor (no usage command, no local data found).
+- [ ] Check the Codex rollout `token_count` fields for cost.
+- [ ] Cursor: no usage command in `cursor-agent`, and it is not logged in here (`cursor-agent login` is the owner's step), so there is no reading.
+- [ ] Gemini CLI (not installed here) and Codex: confirm the readings on a real account. Needs the CLIs.
+- [ ] Estimate for providers with no reading (ledger counts over 7 days against an operator `weekly_budget`), labelled as an estimate. Waiting on the owner's answer: may an estimate hold work, or only warn?
+- [ ] Show the source (`tool` or `estimate`) and reset time in `acp quota --json` and `acp state --json`.
+- [ ] Verify the Codex quota reader against a real Codex session (fixtures only so far).
+- [ ] A running agent's folder is read from `/proc`, so on macOS its row shows the process id instead of the folder name.
+- [ ] Gemini CLI and Antigravity have no hooks ACP can use, so their sub-agents and busy/idle state are not tracked.
+
+## Not planned
+
+- [ ] **MCP front (rejected for now):** no evidence that agents fail or waste tokens with the CLI and the ACP skills. Revisit with transcripts that show it.
 
 ## Accepted limits (revisit if they bite)
 
 - `fake.Replace` is exported because scheduler and session tests in other packages need it; `fake` is a test double.
 - `make setup DRY_RUN=1` builds offline; a module missing from the local cache fails it by design.
-
-- External agent identity is heuristic ([ADR 0015](ADR.md#0015-identity-from-process-evidence-roles)).
-- Brief text shows in the vendor CLI's process list while a worker runs ([ADR 0016](ADR.md#0016-provider-adapters-build-argv-safely)).
