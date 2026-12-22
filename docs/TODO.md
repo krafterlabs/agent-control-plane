@@ -86,7 +86,7 @@ Owner decisions (2026-12-21): no MCP server, improve the CLI instead; ask once a
 | Item | What | Status | Who |
 |---|---|---|---|
 | [P2](#p2-release-notes-say-what-and-when) | Release text from the CHANGELOG section | done | - |
-| [P3](#p3-faster-build) | Faster build, measured before and after | open | next session |
+| [P3](#p3-faster-build) | Faster build, measured before and after | done, no change | - |
 | [P4](#p4-five-decisions-instead-of-69-adrs) | 69 ADRs into five decisions, no context lost | open | next session |
 | [P5](#p5-shell-completion-that-works) | Shell completion (zsh fix, flags, roles, tickets) | done | - |
 | [P7](#p7-keep-the-computer-awake) | Keep the computer awake while workers run | done | - |
@@ -115,17 +115,21 @@ Order: P3, P4, P8. P4 rewrites `docs/ADR.md`, so do it after the code items, whi
 - [x] CHANGELOG convention line at the top of `CHANGELOG.md`.
 
 ### P3 Faster build
-Goal: shorter local and CI builds without dropping any check.
-- [ ] Measure first and write the numbers here. Cold means after `go clean -cache` and moving `web/node_modules` and `web/dist` aside (restore them after); warm means a second run.
-  - `time make build` (cold, warm), `time make web` (cold, warm), `time make test` (warm), `time sh scripts/verify.sh fast` (warm).
-  - CI: read the step timings of the latest `ci` run with `gh run view <id> -R krafterlabs/agent-control-plane --json jobs` (read only; never re-run or change anything on GitHub).
-- [ ] Candidates. Apply only what the numbers support, one at a time, and re-measure after each:
-  1. `web/package.json` `build` runs `tsc -b && vite build`, and `make web-test` runs `typecheck` again: drop the second type check when `make web` ran first, or confirm `tsc -b` is incremental (`.tsbuildinfo` survives the `rm -rf dist/...` in `build`).
-  2. The `vet` stage of `scripts/verify.sh` runs `go vet` three times in a row (host, darwin/amd64, darwin/arm64): run the two darwin passes in parallel (`&` plus `wait`, keeping each exit status), or keep one darwin pass if there are no per-arch files.
-  3. `make build` flags: check `-trimpath`; do not change release binaries without a reason.
-  4. `make web` re-runs `npm ci` only when `package-lock.json` is newer than `web/node_modules`; confirm the stamp works on a fresh checkout and locally.
-  5. Vite: confirm no source maps in production and a modern `build.target`.
-- Acceptance: a before and after table in this section; `make verify` green; `scripts/test-ci.sh` green; no stage removed from `verify` or from `ci.yml`.
+Measured 2026-12-22 on the 3 GB arm64 machine. No change made: no candidate saves more than about a second.
+
+| Step | Time |
+|---|---|
+| `make build` cold (empty Go cache) / warm | 29.7s / 1.0s |
+| `make web` cold / warm | 3.6s / 0.03s |
+| `make test` warm | 76s |
+| `verify.sh fast` warm | 30s |
+| `npm ci`; `tsc -b` full / again; `vite build` | 2.3s; 1.0s / 0.2s; 0.6s |
+| `go vet` host, darwin/amd64, darwin/arm64 (warm) | 1.4s, 0.7s, 0.6s |
+| CI `verify` step / `web-build` | 67s / 4s |
+
+- [-] Second type check: `tsc -b` is incremental (0.2s).
+- [-] Parallel darwin vet: saves under 1s warm.
+- [x] `npm ci` stamp: a warm `make web` takes 0.03s.
 
 ### P4 Five decisions instead of 69 ADRs
 `docs/ADR.md` has 69 entries, and 16 files cite them by number: `.claude/rules/*.md`, `.claude/skills/acp-safe-setup/SKILL.md`, `.claude/skills/acp-test/SKILL.md`, `AGENTS.md`, `CHANGELOG.md`, `README.md`, `docs/HLD.md`, `docs/TODO.md`, `cmd/acp/pty_test.go`, `internal/archtest/layout_test.go`, `scripts/test-ci.sh`. The owner wants five decisions anyone can read quickly, with no context lost.
