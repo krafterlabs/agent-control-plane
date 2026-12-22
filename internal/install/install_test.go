@@ -636,3 +636,40 @@ func TestRollbackLeavesFilesBehindASymlinkAlone(t *testing.T) {
 		})
 	}
 }
+
+func TestRollbackRemovesItsHooksFromASymlinkedSettingsFile(t *testing.T) {
+	const rel = ".claude/settings.json"
+	for name, foreign := range map[string]string{"user file": foreignSettings, "file acp created": ""} {
+		t.Run(name, func(t *testing.T) {
+			l := scratch(t)
+			if foreign != "" {
+				os.MkdirAll(filepath.Dir(l.abs(rel)), 0o755)
+				os.WriteFile(l.abs(rel), []byte(foreign), 0o600)
+			}
+			if _, err := l.Apply(items(t, "bin"), Options{}); err != nil {
+				t.Fatal(err)
+			}
+			moved := filepath.Join(t.TempDir(), "settings.json")
+			if err := os.Rename(l.abs(rel), moved); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(moved, l.abs(rel)); err != nil {
+				t.Fatal(err)
+			}
+			zero := 0
+			if did, err := l.Rollback(&zero, false); err != nil {
+				t.Fatal(did, err)
+			}
+			b, err := os.ReadFile(moved)
+			if err != nil || strings.Contains(string(b), "hook claude subagent-stop") {
+				t.Fatalf("acp hook left behind: %q %v", b, err)
+			}
+			if foreign != "" && !strings.Contains(string(b), "rtk hook claude") {
+				t.Fatalf("user hook lost: %s", b)
+			}
+			if fi, err := os.Lstat(l.abs(rel)); err != nil || fi.Mode()&fs.ModeSymlink == 0 {
+				t.Fatalf("symlink was replaced: %v", err)
+			}
+		})
+	}
+}

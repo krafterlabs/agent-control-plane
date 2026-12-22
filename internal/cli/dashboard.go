@@ -46,6 +46,7 @@ func cmdDashboard(ctx context.Context, args []string, io IO) (int, error) {
 	open := fs.Bool("open", false, "open the URL in a browser")
 	asJSON := fs.Bool("json", false, "JSON output")
 	ensure := fs.Bool("ensure", false, "start the dashboard in the background if it is not already running")
+	stopIt := fs.Bool("stop", false, "stop the background dashboard")
 	if err := parse(fs, io, args); err != nil {
 		return ExitUsage, err
 	}
@@ -54,6 +55,9 @@ func cmdDashboard(ctx context.Context, args []string, io IO) (int, error) {
 	}
 	portSet := false
 	fs.Visit(func(f *flag.Flag) { portSet = portSet || f.Name == "port" })
+	if *stopIt {
+		return dashStopRecorded(io)
+	}
 	paths, err := app.ResolvePaths(io.Getenv)
 	if err != nil {
 		return ExitError, err

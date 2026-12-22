@@ -66,7 +66,7 @@ Should:
 - [-] P8.11 (not a bug: Gemini takes the pointer as a flag value; a test now covers every launcher) `provider/provider_test.go:132` argv test covers only claude; Gemini puts the pointer before no `--`.
 - [x] P8.12 `update/update.go:173` the 15 s client timeout covers the whole download.
 - [x] P8.13 `install/apply.go:124` a crash between manifest save and pending removal reports modified files.
-- [ ] P8.14 `uninstall.sh:225` a failed rollback still removes the binary and, with `--purge`, the backups (owner decision).
+- [x] P8.14 a failed rollback still removed the binary and backups -> uninstall now stops and removes nothing (owner: uninstall must be clean, 2026-12-22).
 - [x] P8.15 dead code: `install.go:17,21`, `session/identity.go:11,27`, `config/pricing.go:9`; duplicate list `scheduler/scheduler.go:62`.
 - [x] P8.16 `cli/dashboard_ensure.go:126` reuse does not check the process birth.
 - [x] P8.17 `cli/quota_refresh.go:126` two processes can both run a vendor CLI -> lock file.

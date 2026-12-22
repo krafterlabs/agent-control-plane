@@ -109,7 +109,7 @@ acp config edit                              # open $VISUAL or $EDITOR; invalid 
 curl -fsSL https://raw.githubusercontent.com/krafterlabs/agent-control-plane/master/uninstall.sh | sh -s -- --yes
 ```
 
-Add `--dry-run` to preview or `--purge` to also delete config and state, which are kept by default. It rolls back host setup with `acp setup -g --rollback --generation 0`, then removes the binary.
+Add `--dry-run` to preview or `--purge` to also delete config and state, which are kept by default. It rolls back host setup with `acp setup -g --rollback --generation 0`, then removes the binary. If that rollback fails, nothing is removed; fix the error it prints and run it again.
 
 ## Releases
 

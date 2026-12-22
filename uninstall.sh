@@ -151,6 +151,7 @@ if [ -x "$bin_path" ]; then
 else
 	printf '  rollback: skipped (binary missing or not executable: %s)\n' "$bin_path"
 fi
+printf '  stop:     the background dashboard\n'
 printf '  tmux:     tmux -L acp kill-server (if running)\n'
 printf '  remove:   %s\n' "$bin_path"
 printf '  remove:   %s/.acp.prev and %s/.acp.* (if present)\n' "$bin_dir" "$bin_dir"
@@ -223,17 +224,17 @@ run_rollback() {
 }
 
 if [ -x "$bin_path" ]; then
+	"$bin_path" dashboard --stop >/dev/null 2>&1 || :
 	printf 'uninstall: rolling back host setup (%s setup --rollback -g --generation 0)\n' "$bin_path"
 	if run_rollback; then
 		printf 'uninstall: host setup rolled back\n'
 	else
 		rc=$?
 		printf 'uninstall: host setup rollback failed (exit %d)\n' "$rc" >&2
-		add_failure "setup rollback failed (exit $rc)"
+		die "host setup rollback failed, so nothing was removed. Fix the error above and run this again."
 	fi
 elif [ -e "$bin_path" ] || [ -L "$bin_path" ]; then
-	printf 'uninstall: binary is not executable (%s); skipping setup rollback\n' "$bin_path" >&2
-	add_failure "binary not executable ($bin_path)"
+	die "binary is not executable ($bin_path), so setup cannot be rolled back and nothing was removed. Run chmod +x on it and try again."
 else
 	printf 'uninstall: binary not found (%s); nothing to roll back\n' "$bin_path" >&2
 	add_failure "binary not found ($bin_path); nothing to roll back"

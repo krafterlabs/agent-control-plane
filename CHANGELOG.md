@@ -6,11 +6,18 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+### Added
+- `acp dashboard --stop` stops the background dashboard.
+
+### Changed
+- Uninstall stops before removing anything when the setup rollback fails, so you can fix the cause and run it again.
+
 ### Fixed
 - The web console no longer cuts off a slow quota reading after 10 seconds, and a cancelled dashboard command stops the programs it started.
 - The console refetches only what changed, stays mostly quiet in a hidden tab and no longer re-renders everything every 5 seconds.
 - All dashboard tabs share one `acp watch`, which no longer loads closed or dropped tickets.
 - A response the console cannot read keeps the last good data and shows an error, and an empty ledger's graph is accepted.
+- Uninstall stops the background dashboard.
 - `acp completion` now replaces your shell rc file atomically, keeping its mode and any symlink.
 - `acp config set`, `init` and `edit`, and `acp roles add` and `edit`, no longer replace a symlinked file and keep the file's mode.
 - A slow dashboard keeps its state file, two `acp dashboard --ensure` runs no longer start over each other, and a reused process ID is not taken for the dashboard.
@@ -18,7 +25,7 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 - `acp quota --json` now includes `ceiling_pct`, like `acp state --json`.
 - `acp update` no longer fails when the download takes longer than 15 seconds; the archive now has a 10 minute limit.
 - A setup interrupted just after it finished no longer reports its own files as modified.
-- `acp setup --rollback` leaves files behind a symlink alone and says so, including ACP's hook entries in a linked settings file.
+- `acp setup --rollback` leaves files behind a symlink alone and says so; it still removes ACP's hook entries from a linked settings file.
 - A mouse or keyboard battery no longer counts as running on battery.
 - Codex quota refresh reads recent sessions first, and a very long line no longer hides newer readings.
 - A reworked ticket that depends on another reworked ticket no longer goes stale again.
