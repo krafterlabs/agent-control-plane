@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Step } from "@/lib/domain/steps";
-import { BREAK_PX, CARD_MIN_W, edgePath, layoutRunMap, linkPath, MAX_CARD_W, PAD, PX_PER_MINUTE, TARGET_W } from "./layout";
+import { BREAK_PX, CARD_MIN_W, edgePath, layoutRunMap, linkPath, routeLink, MAX_CARD_W, PAD, PX_PER_MINUTE, TARGET_W } from "./layout";
 
 const MIN = 60_000;
 const NOW = 100 * MIN;
@@ -168,5 +168,42 @@ describe("idle time", () => {
     expect(l.segments).toHaveLength(2);
     expect(l.nowX).toBe(l.segments[1]!.x0);
     expect(q.x).toBeGreaterThan(l.nowX);
+  });
+});
+
+describe("routeLink", () => {
+  const box = (x: number, row: number, w = 224) => ({ x, y: 52 + row * 60, w, h: 52 });
+  const inside = (path: string, b: ReturnType<typeof box>) => {
+    const n = path.match(/-?[\d.]+/g)!.map(Number);
+    for (let i = 0; i + 3 < n.length; i += 2) {
+      for (let t = 0; t <= 1; t += 0.005) {
+        const x = n[i]! + (n[i + 2]! - n[i]!) * t;
+        const y = n[i + 1]! + (n[i + 3]! - n[i + 1]!) * t;
+        if (x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h) return true;
+      }
+    }
+    return false;
+  };
+
+  it("keeps the curve when nothing is in the way", () => {
+    const from = box(24, 0);
+    const to = box(600, 1);
+    expect(routeLink(from, to, [from, to])).toBe(linkPath(from, to));
+  });
+
+  it("goes around a card between the two, through the gaps between rows", () => {
+    const from = box(24, 0);
+    const blocker = box(270, 1, 400);
+    const to = box(900, 2);
+    const path = routeLink(from, to, [from, blocker, to]);
+    expect(path).not.toContain("C");
+    expect(inside(path, blocker)).toBe(false);
+  });
+
+  it("goes under a card in the same row", () => {
+    const from = box(24, 0);
+    const blocker = box(270, 0);
+    const to = box(600, 0);
+    expect(inside(routeLink(from, to, [from, blocker, to]), blocker)).toBe(false);
   });
 });

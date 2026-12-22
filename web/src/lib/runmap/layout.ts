@@ -83,6 +83,39 @@ export function linkPath(from: Box, to: Box): string {
   return `M ${x} ${y1} C ${x} ${mid}, ${x} ${mid}, ${x} ${y2}`;
 }
 
+const LEG = COL_GAP / 2;
+
+function crosses(from: Box, to: Box, others: Box[]): boolean {
+  const x1 = from.x + from.w;
+  const y1 = from.y + from.h / 2;
+  const y2 = to.y + to.h / 2;
+  const dx = Math.max(24, Math.abs(to.x - x1) / 2);
+  return Array.from({ length: 41 }, (_, i) => i / 40).some((t) => {
+    const u = 1 - t;
+    const x = u ** 3 * x1 + 3 * u * u * t * (x1 + dx) + 3 * u * t * t * (to.x - dx) + t ** 3 * to.x;
+    const y = (u ** 3 + 3 * u * u * t) * y1 + (3 * u * t * t + t ** 3) * y2;
+    return others.some((b) => x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h);
+  });
+}
+
+export function routeLink(from: Box, to: Box, boxes: Box[]): string {
+  const x1 = from.x + from.w;
+  const others = boxes.filter((b) => b.x !== from.x || b.y !== from.y).filter((b) => b.x !== to.x || b.y !== to.y);
+  if (to.x < x1 || !crosses(from, to, others)) return linkPath(from, to);
+  const y1 = from.y + from.h / 2;
+  const y2 = to.y + to.h / 2;
+  const channel = to.y > from.y ? to.y - ROW_GAP / 2 : to.y + to.h + ROW_GAP / 2;
+  const top = Math.min(y1, channel);
+  const bottom = Math.max(y1, channel);
+  const inSpan = others.filter((b) => b.y < bottom && b.y + b.h > top);
+  const nextInRow = Math.min(to.x, ...others.filter((b) => b.y === from.y && b.x >= x1).map((b) => b.x));
+  const xa = [x1 + LEG, ...inSpan.map((b) => b.x + b.w + LEG)]
+    .sort((a, b) => a - b)
+    .find((x) => x >= x1 && x < nextInRow && x <= to.x - LEG && inSpan.every((b) => x <= b.x || x >= b.x + b.w));
+  if (xa === undefined) return linkPath(from, to);
+  return `M ${x1} ${y1} L ${xa} ${y1} L ${xa} ${channel} L ${to.x - LEG} ${channel} L ${to.x - LEG} ${y2} L ${to.x} ${y2}`;
+}
+
 type Span = { id: string; start: number; end: number; known: boolean };
 
 function spanOf(step: Step, now: number, ends: Map<string, number>, t0: number): Span {
@@ -171,7 +204,7 @@ export function layoutRunMap(steps: Step[], now: number, targetW = TARGET_W): Ru
       edges.push({
         from: dep,
         to: step.id,
-        path: linkPath(from, to),
+        path: routeLink(from, to, nodes),
         dashed: step.startedAt === null,
       });
     }

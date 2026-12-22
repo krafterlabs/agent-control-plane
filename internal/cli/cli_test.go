@@ -3,8 +3,10 @@ package cli
 import (
 	"bytes"
 	"context"
+	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -238,4 +240,29 @@ func TestVersionCommand(t *testing.T) {
 
 func stubSetupExecRunner(context.Context, []string) (int, string, string, error) {
 	return 0, "", "", nil
+}
+
+func TestParseKeepsDashedTextAsAnArgument(t *testing.T) {
+	cases := []struct {
+		name string
+		args []string
+		want []string
+		json bool
+	}{
+		{"list item", []string{"parser", "- rerun the tests"}, []string{"parser", "- rerun the tests"}, false},
+		{"flag after it", []string{"parser", "--no-verify is wrong", "--json"}, []string{"parser", "--no-verify is wrong"}, true},
+		{"text first", []string{"- a b"}, []string{"- a b"}, false},
+		{"equals in prose", []string{"parser", "-x y=1"}, []string{"parser", "-x y=1"}, false},
+	}
+	for _, c := range cases {
+		fs := newFlags("send", IO{Err: io.Discard})
+		asJSON := fs.Bool("json", false, "")
+		if err := parse(fs, IO{Out: io.Discard}, c.args); err != nil {
+			t.Errorf("%s: %v", c.name, err)
+			continue
+		}
+		if !reflect.DeepEqual(fs.Args(), c.want) || *asJSON != c.json {
+			t.Errorf("%s: args %q json %v", c.name, fs.Args(), *asJSON)
+		}
+	}
 }

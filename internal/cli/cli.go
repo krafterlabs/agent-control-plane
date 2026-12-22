@@ -130,7 +130,7 @@ func parse(fs *flag.FlagSet, io IO, args []string) error {
 			pos = append(pos, args[i:]...)
 			break
 		}
-		if strings.HasPrefix(a, "-") && a != "-" && !(isNegativeNumber(a) && fs.Lookup(strings.TrimLeft(a, "-")) == nil) {
+		if strings.HasPrefix(a, "-") && a != "-" && !isProse(a) && !(isNegativeNumber(a) && fs.Lookup(strings.TrimLeft(a, "-")) == nil) {
 			flags = append(flags, a)
 			if !strings.Contains(a, "=") && needsValue(fs, a) && i+1 < len(args) {
 				i++
@@ -140,10 +140,18 @@ func parse(fs *flag.FlagSet, io IO, args []string) error {
 			pos = append(pos, a)
 		}
 	}
+	if len(pos) > 0 && isProse(pos[0]) {
+		flags = append(flags, "--")
+	}
 	if err := fs.Parse(append(flags, pos...)); err != nil {
 		return usageError{err.Error()}
 	}
 	return nil
+}
+
+func isProse(a string) bool {
+	name, _, _ := strings.Cut(a, "=")
+	return strings.ContainsAny(name, " \t\n")
 }
 
 func needsValue(fs *flag.FlagSet, a string) bool {
