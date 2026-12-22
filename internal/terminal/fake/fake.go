@@ -12,13 +12,13 @@ func New() *Host { return &Host{panes: map[string]*pane{}} }
 func (f *Host) Name() string { return "fake" }
 
 func (f *Host) Launch(_ context.Context, s terminal.LaunchSpec) (terminal.Handle, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
 	if f.LaunchErr != nil {
 		if err := f.LaunchErr(s); err != nil {
 			return terminal.Handle{}, err
 		}
 	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.n++
 	f.Launches++
 	loc := fmt.Sprintf("%%%d", f.n)

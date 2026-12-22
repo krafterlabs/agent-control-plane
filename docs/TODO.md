@@ -50,9 +50,9 @@ Found by reading the code; reproduce each with a failing test before fixing.
 
 Must:
 
-- [ ] P8.1 `scheduler/launch.go:71` a ticket closed or dropped while launching leaves its worker running -> kill the handle and continue.
-- [ ] P8.2 `store/tx.go:105` `Move` ignores the attempt, so a requeued ticket can get two workers -> check state and attempt before and after launch.
-- [ ] P8.3 `scheduler/close.go:34` closing an Uncertain or Reserved ticket frees its scope while the pane may live -> find the pane by attempt and kill it.
+- [x] P8.1 `scheduler/launch.go:71` a ticket closed or dropped while launching leaves its worker running -> kill the handle and continue.
+- [x] P8.2 `store/tx.go:105` `Move` ignores the attempt, so a requeued ticket can get two workers -> check state and attempt before and after launch.
+- [x] P8.3 `scheduler/close.go:34` closing an Uncertain or Reserved ticket frees its scope while the pane may live -> find the pane by attempt and kill it.
 - [ ] P8.4 `scheduler/close.go:79` rework never refreshes dependency generations, so a reworked dependent goes Stale again -> refresh deps on rework.
 - [ ] P8.5 `cli/completion_install.go:55` the shell rc is rewritten non-atomically -> resolve symlinks, then write atomically.
 - [ ] P8.6 `web/src/lib/store/dashboard-store.ts:115` the 10 s web timeout can kill `acp quota` before it stores a reading -> long timeout, kill the process group.

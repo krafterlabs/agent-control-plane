@@ -33,7 +33,10 @@ func (s *Scheduler) dropBrief(id string) {
 	}
 }
 
-func (s *Scheduler) launch(ctx context.Context, t task.Ticket) error {
+func (s *Scheduler) launch(ctx context.Context, t task.Ticket) (bool, error) {
+	if ours, err := s.stillReserved(ctx, t); err != nil || !ours {
+		return false, err
+	}
 	to := s.LaunchTimeout
 	if to == 0 {
 		to = 20 * time.Second
@@ -50,17 +53,13 @@ func (s *Scheduler) launch(ctx context.Context, t task.Ticket) error {
 					reason = why
 				}
 			}
-			return s.Store.Tx(ctx, func(tx *store.Tx) error {
-				return tx.Move(t.ID, task.Reserved, task.Failed, "launch failed: "+reason)
-			})
+			return true, s.settle(ctx, t, task.Failed, "launch failed: "+reason)
 		}
 	}
 	env := []string{constants.ENV_ACP_TICKET + "=" + t.ID, constants.ENV_ACP_ATTEMPT + "=" + t.Attempt, constants.ENV_ACP_ROLE + "=" + t.Brief.Role}
 	briefFile, werr := s.writeBrief(t)
 	if werr != nil {
-		return s.Store.Tx(ctx, func(tx *store.Tx) error {
-			return tx.Move(t.ID, task.Reserved, task.Failed, "could not write the brief file: "+werr.Error())
-		})
+		return true, s.settle(ctx, t, task.Failed, "could not write the brief file: "+werr.Error())
 	}
 	if briefFile != "" {
 		env = append(env, constants.ENV_ACP_BRIEF_FILE+"="+briefFile)
@@ -68,31 +67,85 @@ func (s *Scheduler) launch(ctx context.Context, t task.Ticket) error {
 	h, err := s.Host.Launch(lctx, terminal.LaunchSpec{AttemptID: t.Attempt, Title: t.ID + " " + t.Brief.Name, CWD: t.Brief.CWD, Argv: argv, Env: env})
 	switch {
 	case err == nil:
-		err := s.Store.Tx(ctx, func(tx *store.Tx) error {
-			if err := tx.PutSession(store.Session{ID: task.SessionID(t.ID), Role: t.Brief.Role, Locator: h.Locator, Birth: h.Birth, Attempt: h.AttemptID}); err != nil {
+		return s.adopt(ctx, t, h)
+	case errors.Is(err, terminal.ErrUncertain) || errors.Is(err, context.DeadlineExceeded):
+
+		if serr := s.settle(ctx, t, task.Uncertain, "launch outcome unknown: "+err.Error()); serr != nil {
+			return true, serr
+		}
+		return true, s.killSuperseded(ctx, t)
+	default:
+		s.dropBrief(t.ID)
+		return true, s.settle(ctx, t, task.Failed, "launch failed: "+err.Error())
+	}
+}
+
+func (s *Scheduler) stillReserved(ctx context.Context, t task.Ticket) (ours bool, err error) {
+	err = s.Store.View(ctx, func(tx *store.Tx) error {
+		cur, err := tx.Get(t.ID)
+		ours = err == nil && cur.Attempt == t.Attempt && cur.State == task.Reserved
+		if errors.Is(err, store.ErrNotFound) {
+			return nil
+		}
+		return err
+	})
+	return
+}
+
+func (s *Scheduler) settle(ctx context.Context, t task.Ticket, to task.State, reason string) error {
+	return s.Store.Tx(ctx, func(tx *store.Tx) error {
+		cur, err := tx.Get(t.ID)
+		if errors.Is(err, store.ErrNotFound) {
+			return nil
+		}
+		if err != nil || cur.Attempt != t.Attempt || cur.State != task.Reserved {
+			return err
+		}
+		return tx.Move(t.ID, task.Reserved, to, reason)
+	})
+}
+
+func (s *Scheduler) adopt(ctx context.Context, t task.Ticket, h terminal.Handle) (bool, error) {
+	sess := store.Session{ID: task.SessionID(t.ID), Role: t.Brief.Role, Locator: h.Locator, Birth: h.Birth, Attempt: h.AttemptID}
+	wanted := false
+	err := s.Store.Tx(ctx, func(tx *store.Tx) error {
+		cur, err := tx.Get(t.ID)
+		if errors.Is(err, store.ErrNotFound) {
+			return nil
+		}
+		if err != nil || cur.Attempt != t.Attempt {
+			return err
+		}
+		switch cur.State {
+		case task.Running, task.Reported:
+			wanted = true
+		case task.Reserved:
+			wanted = true
+			if err := tx.PutSession(sess); err != nil {
 				return err
 			}
 			return tx.Move(t.ID, task.Reserved, task.Running, "")
-		})
-		if errors.Is(err, store.ErrConflict) {
-
-			var cur task.Ticket
-			if verr := s.Store.View(ctx, func(tx *store.Tx) (e error) { cur, e = tx.Get(t.ID); return }); verr == nil && cur.State == task.Running {
-				return nil
-			}
 		}
-		return err
-	case errors.Is(err, terminal.ErrUncertain) || errors.Is(err, context.DeadlineExceeded):
-
-		return s.Store.Tx(ctx, func(tx *store.Tx) error {
-			return tx.Move(t.ID, task.Reserved, task.Uncertain, "launch outcome unknown: "+err.Error())
-		})
-	default:
-		s.dropBrief(t.ID)
-		return s.Store.Tx(ctx, func(tx *store.Tx) error {
-			return tx.Move(t.ID, task.Reserved, task.Failed, "launch failed: "+err.Error())
-		})
+		return nil
+	})
+	if err != nil || wanted {
+		return true, err
 	}
+	s.dropBriefIfEnded(ctx, t.ID)
+	return false, s.killAttempt(ctx, sess, t.Attempt)
+}
+
+func (s *Scheduler) killSuperseded(ctx context.Context, t task.Ticket) error {
+	var cur task.Ticket
+	err := s.Store.View(ctx, func(tx *store.Tx) (e error) { cur, e = tx.Get(t.ID); return })
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return err
+	}
+	if err == nil && cur.Attempt == t.Attempt && !cur.State.Terminal() {
+		return nil
+	}
+	s.dropBriefIfEnded(ctx, t.ID)
+	return s.killAttempt(ctx, store.Session{}, t.Attempt)
 }
 
 func (s *Scheduler) sweepBriefs(ctx context.Context) {

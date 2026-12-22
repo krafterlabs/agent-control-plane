@@ -6,6 +6,10 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+### Fixed
+- A ticket closed, dropped or requeued while its worker was starting no longer leaves that worker running.
+- Closing a ticket whose launch outcome was unknown now stops its worker.
+
 ## [0.19.0] - 2026-12-21
 
 ### Added

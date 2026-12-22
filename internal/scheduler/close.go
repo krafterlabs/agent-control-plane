@@ -20,6 +20,7 @@ func (s *Scheduler) Close(ctx context.Context, id, byOwner string, d task.Dispos
 		return errors.New("scheduler: a non-accepted disposition needs a reason")
 	}
 	var sess store.Session
+	var attempt string
 	err = s.Store.Tx(ctx, func(tx *store.Tx) error {
 		t, err := tx.Get(id)
 		if err != nil {
@@ -31,6 +32,7 @@ func (s *Scheduler) Close(ctx context.Context, id, byOwner string, d task.Dispos
 		if err := tx.Move(id, t.State, target, reason); err != nil {
 			return err
 		}
+		attempt = t.Attempt
 		sess, _ = tx.GetSession(task.SessionID(id))
 		return nil
 	})
@@ -38,7 +40,7 @@ func (s *Scheduler) Close(ctx context.Context, id, byOwner string, d task.Dispos
 		return err
 	}
 	s.dropBrief(id)
-	return s.killRecorded(ctx, sess)
+	return s.killAttempt(ctx, sess, attempt)
 }
 
 func (s *Scheduler) Rework(ctx context.Context, id, byOwner string) error {
@@ -144,14 +146,31 @@ func (s *Scheduler) OperatorClose(ctx context.Context, id, attempt string, d tas
 		return err
 	}
 	s.dropBrief(id)
-	return s.killRecorded(ctx, sess)
+	return s.killAttempt(ctx, sess, attempt)
 }
 
-func (s *Scheduler) killRecorded(ctx context.Context, sess store.Session) error {
-	if sess.ID == "" {
+func (s *Scheduler) killAttempt(ctx context.Context, sess store.Session, attempt string) error {
+	if attempt == "" {
 		return nil
 	}
-	h := terminal.Handle{Locator: sess.Locator, Birth: sess.Birth, AttemptID: sess.Attempt}
+	if sess.ID != "" && sess.Attempt == attempt {
+		return s.kill(ctx, terminal.Handle{Locator: sess.Locator, Birth: sess.Birth, AttemptID: sess.Attempt})
+	}
+	obs, err := s.Host.Inventory(ctx)
+	if err != nil {
+		return err
+	}
+	for _, o := range obs {
+		if o.Alive && o.AttemptID == attempt {
+			if err := s.kill(ctx, o.Handle); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (s *Scheduler) kill(ctx context.Context, h terminal.Handle) error {
 	if err := s.Host.Kill(ctx, h); err != nil && !errors.Is(err, terminal.ErrGone) && !errors.Is(err, terminal.ErrIdentity) {
 		return err
 	}
