@@ -75,8 +75,9 @@ func (s *Scheduler) launch(ctx context.Context, t task.Ticket) (bool, error) {
 		}
 		return true, s.killSuperseded(ctx, t)
 	default:
-		s.dropBrief(t.ID)
-		return true, s.settle(ctx, t, task.Failed, "launch failed: "+err.Error())
+		serr := s.settle(ctx, t, task.Failed, "launch failed: "+err.Error())
+		s.dropBriefIfEnded(ctx, t.ID)
+		return true, serr
 	}
 }
 
