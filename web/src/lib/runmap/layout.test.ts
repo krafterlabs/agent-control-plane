@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Step } from "@/lib/domain/steps";
-import { CARD_MIN_W, edgePath, layoutRunMap, linkPath, MAX_CARD_W, PAD, PX_PER_MINUTE, TARGET_W } from "./layout";
+import { BREAK_PX, CARD_MIN_W, edgePath, layoutRunMap, linkPath, MAX_CARD_W, PAD, PX_PER_MINUTE, TARGET_W } from "./layout";
 
 const MIN = 60_000;
 const NOW = 100 * MIN;
@@ -84,7 +84,7 @@ describe("layoutRunMap", () => {
   it("keeps a run that spans two days readable: both ends fit and the foot bar shows the true duration", () => {
     const start = NOW - 55 * 60 * MIN;
     const l = layoutRunMap(
-      [step({ id: "old", startedAt: start, endedAt: start + 5 * MIN }), step({ id: "new", state: "running", startedAt: NOW - 10 * MIN })],
+      [step({ id: "old", startedAt: start, endedAt: start + 5 * MIN }), step({ id: "long", state: "running", startedAt: start })],
       NOW,
     );
     expect(l.pxPerMinute).toBeLessThan(PX_PER_MINUTE);
@@ -96,7 +96,7 @@ describe("layoutRunMap", () => {
 
   it("fits the time axis to the width it is given", () => {
     const start = NOW - 55 * 60 * MIN;
-    const l = layoutRunMap([step({ id: "a", startedAt: start, endedAt: start + MIN }), step({ id: "b", state: "running", startedAt: NOW - MIN })], NOW, 1000);
+    const l = layoutRunMap([step({ id: "a", state: "running", startedAt: start })], NOW, 1000);
     expect(l.nowX).toBeCloseTo(PAD + 1000, 0);
   });
 
@@ -138,5 +138,35 @@ describe("finished history", () => {
     const l = layoutRunMap([...done, step({ id: "c", state: "running", startedAt: 45 * MIN })], NOW);
     expect(l.finished).toBe(false);
     expect(l.runEndMs).toBe(NOW);
+  });
+});
+
+describe("idle time", () => {
+  const DAY = 24 * 60 * MIN;
+  const two = [step({ id: "a", startedAt: 0, endedAt: 30 * MIN }), step({ id: "b", startedAt: 3 * DAY, endedAt: 3 * DAY + 30 * MIN })];
+
+  it("leaves a run without long gaps as one stretch", () => {
+    const l = layoutRunMap([step({ id: "a", startedAt: 0, endedAt: 30 * MIN }), step({ id: "b", startedAt: 90 * MIN, endedAt: 99 * MIN })], NOW);
+    expect(l.segments).toHaveLength(1);
+    expect(l.breaks).toEqual([]);
+  });
+
+  it("cuts days of idle time out and lets both sides share a row", () => {
+    const l = layoutRunMap(two, 3 * DAY + 30 * MIN);
+    const [a, b] = [l.nodes.find((n) => n.id === "a")!, l.nodes.find((n) => n.id === "b")!];
+    expect(l.segments).toHaveLength(2);
+    expect(l.breaks).toHaveLength(1);
+    expect(b.row).toBe(a.row);
+    expect(b.x).toBe(a.x + a.w + BREAK_PX);
+    expect(l.breaks[0]!).toBeGreaterThan(a.x + a.w);
+    expect(l.breaks[0]!).toBeLessThan(b.x);
+  });
+
+  it("puts now after the last stretch when only queued work is left", () => {
+    const l = layoutRunMap([two[0]!, step({ id: "q", state: "queued" })], 3 * DAY);
+    const q = l.nodes.find((n) => n.id === "q")!;
+    expect(l.segments).toHaveLength(2);
+    expect(l.nowX).toBe(l.segments[1]!.x0);
+    expect(q.x).toBeGreaterThan(l.nowX);
   });
 });

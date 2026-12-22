@@ -13,6 +13,7 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 - Uninstall stops before removing anything when the setup rollback fails, so you can fix the cause and run it again.
 
 ### Fixed
+- Web console: the run map leaves out long idle gaps, and a wide run opens at its latest end at a readable size.
 - Web console: dependency lines on the run map end in an arrowhead.
 - Web console: the run map is readable on long runs. The ruler and times show the date, cards are compact and no longer shrink to fit a tall run, and the "now" label stays readable.
 - Web console: steps show their names instead of long ids, and each provider has one mark everywhere.

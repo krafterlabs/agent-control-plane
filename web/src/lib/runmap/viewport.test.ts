@@ -2,10 +2,15 @@ import { describe, expect, it } from "vitest";
 import { centerOn, fitViewport, isIconOnly, MAX_SCALE, MIN_FIT_SCALE, panBy, toContent, visibleRect, zoomAt } from "./viewport";
 
 describe("fitViewport", () => {
-  it("shrinks wide content to fit and never enlarges past 1", () => {
-    const v = fitViewport({ w: 2000, h: 200 }, { w: 1000, h: 400 }, 0);
-    expect(v.scale).toBe(0.5);
+  it("shrinks content to fit and never enlarges past 1", () => {
+    expect(fitViewport({ w: 1100, h: 200 }, { w: 1000, h: 400 }, 0).scale).toBeCloseTo(1000 / 1100);
     expect(fitViewport({ w: 100, h: 100 }, { w: 1000, h: 400 }, 0).scale).toBe(1);
+  });
+
+  it("keeps a wide run readable and opens at its latest end", () => {
+    const v = fitViewport({ w: 3000, h: 200 }, { w: 1000, h: 400 }, 16);
+    expect(v.scale).toBe(MIN_FIT_SCALE);
+    expect(v.tx + 3000 * v.scale).toBe(1000);
   });
 
   it("keeps a tall run readable and starts it at the top instead of shrinking it", () => {

@@ -86,6 +86,7 @@ Every design decision in one place, compressed. Each entry has a number, title, 
 | [0079](#0079-the-sleep-block-is-probed-in-the-workers-pane) | The sleep block is probed in the worker's pane | Accepted |
 | [0080](#0080-an-orchestrator-is-not-demoted-by-acp-role-worker) | An orchestrator is not demoted by `acp role worker` | Accepted |
 | [0081](#0081-the-run-map-stays-readable-rather-than-showing-every-row) | The run map stays readable rather than showing every row | Accepted |
+| [0082](#0082-the-run-map-leaves-idle-time-out) | The run map leaves idle time out | Accepted |
 
 ## 0001 Python core behind a backend adapter
 
@@ -900,3 +901,13 @@ Decision: Fit still shrinks a run to fit sideways, but never below 80% only to f
 Why: 27 steps over a week shrank to text too small to read.
 
 Consequences and limits: a tall run is not all on screen; the minimap shows what is below. A very wide run still shrinks. Cards show the step name, the provider mark without the provider word, and drop to two lines.
+
+## 0082 The run map leaves idle time out
+
+Status: Accepted (2026-12-22). Amends 0065 and 0081.
+
+Decision: a stretch of more than two hours in which no step ran is cut from the time axis and marked with a dotted line. Fit never goes below 80% in either direction; a wider run opens at its latest end.
+
+Why: a week of short bursts was mostly empty space, and fitting it shrank the text away.
+
+Consequences and limits: distance on the map is not elapsed time across a mark; each stretch is labelled with its own date and time. Older stretches are reached by panning or the minimap. A blocked or reported step counts as running until now.

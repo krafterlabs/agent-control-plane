@@ -11,6 +11,8 @@ const QUEUE_GAP_MS = 60_000;
 const MIN_DURATION_MS = 60_000;
 export const MAX_CARD_W = PX_PER_MINUTE * 60 * 4;
 export const TARGET_W = 2400;
+export const BREAK_PX = 48;
+const MAX_IDLE_MS = 2 * 60 * 60_000;
 
 export type MapNode = {
   id: string;
@@ -32,7 +34,11 @@ export type MapEdge = {
   dashed: boolean;
 };
 
+export type Segment = { startMs: number; endMs: number; x0: number; x1: number };
+
 export type RunMapLayout = {
+  segments: Segment[];
+  breaks: number[];
   nodes: MapNode[];
   edges: MapEdge[];
   width: number;
@@ -45,13 +51,19 @@ export type RunMapLayout = {
   pxPerMinute: number;
 };
 
-function xOf(ms: number, t0: number, ppm = PX_PER_MINUTE): number {
-  return PAD + ((ms - t0) / 60_000) * ppm;
+function timeToX(segments: Segment[], ppm: number, ms: number): number {
+  const seg = segments.filter((g) => g.startMs <= ms).at(-1) ?? segments[0]!;
+  return seg.x0 + ((ms - seg.startMs) / 60_000) * ppm;
 }
 
-function timeScale(t0: number, t1: number, targetW: number): number {
-  const minutes = (t1 - t0) / 60_000;
-  return minutes > 0 ? Math.min(PX_PER_MINUTE, targetW / minutes) : PX_PER_MINUTE;
+function stretches(spans: { start: number; end: number }[]): { start: number; end: number }[] {
+  const out: { start: number; end: number }[] = [];
+  for (const span of [...spans].sort((a, b) => a.start - b.start)) {
+    const last = out.at(-1);
+    if (last && span.start - last.end <= MAX_IDLE_MS) last.end = Math.max(last.end, span.end);
+    else out.push({ start: span.start, end: span.end });
+  }
+  return out;
 }
 
 export function edgePath(x1: number, y1: number, x2: number, y2: number): string {
@@ -89,7 +101,7 @@ function spanOf(step: Step, now: number, ends: Map<string, number>, t0: number):
 
 export function layoutRunMap(steps: Step[], now: number, targetW = TARGET_W): RunMapLayout {
   if (steps.length === 0) {
-    return { nodes: [], edges: [], width: 0, height: 0, t0: now, nowX: PAD, finished: false, runEndMs: now, hasData: false, pxPerMinute: PX_PER_MINUTE };
+    return { segments: [], breaks: [], nodes: [], edges: [], width: 0, height: 0, t0: now, nowX: PAD, finished: false, runEndMs: now, hasData: false, pxPerMinute: PX_PER_MINUTE };
   }
   const knownStarts = steps.map((s) => s.startedAt).filter((v): v is number => v !== null);
   const t0 = knownStarts.length > 0 ? Math.min(...knownStarts) : now;
@@ -112,30 +124,42 @@ export function layoutRunMap(steps: Step[], now: number, targetW = TARGET_W): Ru
   const finished = steps.every((s) => s.state === "done");
   const runEndMs = finished ? Math.max(t0, ...steps.map((s) => s.endedAt ?? s.startedAt ?? t0)) : now;
   const axisEnd = Math.max(finished ? t0 : now, ...ordered.map((sp) => sp.end));
-  const ppm = timeScale(t0, axisEnd, targetW);
   const markMs = finished ? axisEnd : now;
+  const busy = stretches(finished ? ordered : [...ordered, { start: now, end: now }]);
+  const activeMin = busy.reduce((sum, g) => sum + (g.end - g.start), 0) / 60_000;
+  const room = Math.max(1, targetW - (busy.length - 1) * BREAK_PX);
+  const ppm = activeMin > 0 ? Math.min(PX_PER_MINUTE, room / activeMin) : PX_PER_MINUTE;
   const rowEnds: number[] = [];
   const nodes: MapNode[] = [];
-  for (const span of ordered) {
-    const durW = ((span.end - span.start) / 60_000) * ppm;
-    const w = Math.min(MAX_CARD_W, Math.max(CARD_MIN_W, durW));
-    const x = xOf(span.start, t0, ppm);
-    let row = rowEnds.findIndex((end) => end + COL_GAP <= x);
-    if (row === -1) row = rowEnds.length;
-    rowEnds[row] = x + w;
-    nodes.push({
-      id: span.id,
-      x,
-      y: RULER_H + PAD + row * (CARD_H + ROW_GAP),
-      w,
-      h: CARD_H,
-      row,
-      timeKnown: span.known,
-      startMs: span.start,
-      endMs: span.end,
-      durW: Math.min(w, durW),
-    });
+  const segments: Segment[] = [];
+  let x0 = PAD;
+  for (const g of busy) {
+    let right = x0 + ((g.end - g.start) / 60_000) * ppm;
+    for (const span of ordered.filter((sp) => sp.start >= g.start && sp.start <= g.end)) {
+      const durW = ((span.end - span.start) / 60_000) * ppm;
+      const w = Math.min(MAX_CARD_W, Math.max(CARD_MIN_W, durW));
+      const x = x0 + ((span.start - g.start) / 60_000) * ppm;
+      let row = rowEnds.findIndex((end) => end + COL_GAP <= x);
+      if (row === -1) row = rowEnds.length;
+      rowEnds[row] = x + w;
+      right = Math.max(right, x + w);
+      nodes.push({
+        id: span.id,
+        x,
+        y: RULER_H + PAD + row * (CARD_H + ROW_GAP),
+        w,
+        h: CARD_H,
+        row,
+        timeKnown: span.known,
+        startMs: span.start,
+        endMs: span.end,
+        durW: Math.min(w, durW),
+      });
+    }
+    segments.push({ startMs: g.start, endMs: g.end, x0, x1: right });
+    x0 = right + BREAK_PX;
   }
+  const breaks = segments.slice(1).map((g) => g.x0 - BREAK_PX / 2);
   const pos = new Map(nodes.map((n) => [n.id, n]));
   const edges: MapEdge[] = [];
   for (const step of steps) {
@@ -152,7 +176,8 @@ export function layoutRunMap(steps: Step[], now: number, targetW = TARGET_W): Ru
       });
     }
   }
-  const width = Math.max(...nodes.map((n) => n.x + n.w), xOf(markMs, t0, ppm)) + PAD;
+  const nowX = timeToX(segments, ppm, markMs);
+  const width = Math.max(segments.at(-1)!.x1, nowX) + PAD;
   const height = RULER_H + PAD * 2 + rowEnds.length * (CARD_H + ROW_GAP) - ROW_GAP;
-  return { nodes, edges, width, height, t0, nowX: xOf(markMs, t0, ppm), finished, runEndMs, hasData: true, pxPerMinute: ppm };
+  return { segments, breaks, nodes, edges, width, height, t0, nowX, finished, runEndMs, hasData: true, pxPerMinute: ppm };
 }
