@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { QUOTA_REFRESH_MS, REFETCH_DEBOUNCE_MS } from "@/lib/api/constants";
+import { STALE_AFTER_MS } from "@/app/constants";
+import { BACKSTOP_REFETCH_MS, QUOTA_REFRESH_MS, REFETCH_DEBOUNCE_MS } from "@/lib/api/constants";
 import { TESTDATA } from "@/lib/api/testdata-path";
 import { createDashboardStore } from "./dashboard-store";
 
@@ -281,5 +282,11 @@ describe("how much is refetched", () => {
     log.length = 0;
     setVisibility("visible");
     expect(log).toEqual([]);
+  });
+});
+
+describe("the backstop", () => {
+  it("leaves room for a slow fetch before the data counts as stale", () => {
+    expect(BACKSTOP_REFETCH_MS + 5_000).toBeLessThanOrEqual(STALE_AFTER_MS);
   });
 });
