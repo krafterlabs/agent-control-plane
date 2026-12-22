@@ -1,3 +1,4 @@
+import { familiesOf } from "@/lib/domain/providers";
 import { useApp } from "@/app/AppContext";
 import { Icon } from "@/components/icons";
 import { RadioMenu } from "@/components/Menu";
@@ -8,7 +9,7 @@ export function FilterBar({ full }: { full: boolean }) {
   const app = useApp();
   if (app.health === "loading" || app.health === "error" || app.steps.length === 0) return null;
   const v = app.view;
-  const families = [...new Set(app.steps.map((s) => s.provider))].sort();
+  const families = familiesOf(app.steps.map((s) => s.provider));
   const tabs = [
     ...STEP_STATES.filter((s) => app.counts[s] > 0 || v.tab === s).map((s) => ({ key: s, label: GROUP_TITLES[s], n: app.counts[s] })),
     { key: "all", label: "All", n: app.steps.length },

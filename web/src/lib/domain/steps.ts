@@ -50,6 +50,15 @@ export type Step = {
   endedAt: number | null;
 };
 
+export function stepLabel(step: Pick<Step, "id" | "name">): string {
+  return step.name || step.id;
+}
+
+export function labelOf(steps: Step[], id: string): string {
+  const step = steps.find((s) => s.id === id);
+  return step ? stepLabel(step) : id;
+}
+
 export function providerFamily(providerKey: string): string {
   const head = providerKey.split("-")[0];
   return head && head.length > 0 ? head : providerKey;

@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "@/app/AppContext";
 import { useNow } from "@/app/useNow";
-import { ProviderMark, StateGlyph } from "@/components/glyphs";
+import { StateGlyph } from "@/components/glyphs";
 import { Gate } from "@/components/views/Gate";
-import { PROVIDER_GLYPHS, providerGlyph } from "@/lib/domain/providers";
-import { elapsedMs, STATE_WORD, STEP_STATES, type Step } from "@/lib/domain/steps";
+import { familiesOf, PROVIDER_GLYPHS, providerGlyph } from "@/lib/domain/providers";
+import { elapsedMs, STATE_WORD, STEP_STATES, stepLabel, type Step } from "@/lib/domain/steps";
 import { matches } from "@/lib/domain/view";
-import { clock, duration } from "@/lib/format";
+import { duration, stamp } from "@/lib/format";
 import { layoutRunMap, PAD } from "@/lib/runmap/layout";
+import { ticks } from "@/lib/runmap/ticks";
 import { neighbour, type Dir } from "@/lib/runmap/navigate";
 import { centerOn, fitViewport, isIconOnly, panBy, toContent, visibleRect, zoomAt, type Viewport } from "@/lib/runmap/viewport";
 
@@ -26,18 +27,6 @@ function trace(steps: Step[], id: string): Set<string> {
   };
   walk(id, (s) => s.deps);
   walk(id, (s) => s.dependents);
-  return out;
-}
-
-function ticks(t0: number, ppm: number, scale: number, width: number, tx: number): { x: number; label: string }[] {
-  const minutes = [1, 5, 10, 15, 30, 60, 120, 240, 360, 720, 1440];
-  const stepMin = minutes.find((m) => m * ppm * scale >= 80) ?? 1440;
-  const stepPx = stepMin * ppm;
-  const first = Math.floor((-tx / scale - PAD) / stepPx);
-  const out = [];
-  for (let i = Math.max(0, first); i < first + width / (stepPx * scale) + 3; i += 1) {
-    out.push({ x: PAD + i * stepPx, label: clock(t0 + i * stepMin * 60_000) });
-  }
   return out;
 }
 
@@ -133,11 +122,11 @@ export function PipelineView() {
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b-[0.0625rem] border-line px-4 py-3 text-(length:--text)">
           <span>Run <b className="font-semibold">{runElapsed !== null ? duration(runElapsed) : "not started"}</b></span>
-          {runElapsed !== null ? <span>Started <b className="mono font-semibold">{clock(start)}</b></span> : null}
+          {runElapsed !== null ? <span>Started <b className="mono font-semibold">{stamp(start, now)}</b></span> : null}
           <span>Cost so far <b className="muted font-semibold">not reported</b></span>
           {STEP_STATES.filter((s) => counts[s] > 0).map((s) => (<span key={s} className="chip" data-s={s}><StateGlyph state={s} pulse={false} />{counts[s]} {STATE_WORD[s]}</span>))}
         </div>
-        <div className="canvas" ref={host} tabIndex={0} role="application" aria-label="Run map. Arrow keys pan; on a step they move to the step it waits on or that waits on it, plus and minus zoom, 0 fits the whole run. The Ledger lists the same steps as a table." data-drag={drag !== null}
+        <div className="canvas" ref={host} tabIndex={0} role="application" aria-label="Run map. Arrow keys pan; on a step they move to the step it waits on or that waits on it, plus and minus zoom, 0 fits the run to the window. The Ledger lists the same steps as a table." data-drag={drag !== null}
           onKeyDown={onKey}
           onPointerDown={(e) => { if ((e.target as HTMLElement).closest(".rcard,.zoomctl,.minimap")) return; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); setDrag({ x: e.clientX, y: e.clientY }); }}
           onPointerMove={(e) => { if (drag) { manual(panBy(vp, e.clientX - drag.x, e.clientY - drag.y)); setDrag({ x: e.clientX, y: e.clientY }); } }}
@@ -148,27 +137,27 @@ export function PipelineView() {
                 <path key={`${e.from}\u0000${e.to}`} className="edge" d={e.path} data-dashed={e.dashed} data-trace={traced ? (traced.has(e.from) && traced.has(e.to) ? "on" : "off") : undefined} />
               ))}
             </svg>
-            {layout.finished ? null : <div className="nowline" style={{ left: layout.nowX, top: 0, height: layout.height }} aria-hidden="true"><span>now</span></div>}
+            {layout.finished ? null : <div className="nowline" style={{ left: layout.nowX, top: 0, height: layout.height }} aria-hidden="true" />}
             {layout.nodes.map((n) => {
               const s = byId.get(n.id)!;
               const dim = !matches(s, app.view);
               return (
                 <button key={n.id} type="button" className="rcard" data-node={n.id} data-s={s.state} data-icon={icon} data-unknown={!n.timeKnown} data-fade={traced ? !traced.has(n.id) : undefined} data-dim={dim} aria-pressed={app.selectedId === n.id}
-                  style={{ left: n.x, top: n.y, width: n.w, height: n.h }} aria-label={`${s.id}, ${STATE_WORD[s.state]}, ${s.provider} ${s.role}${n.timeKnown ? "" : ", time not recorded"}`}
+                  style={{ left: n.x, top: n.y, width: n.w, height: n.h }} aria-label={`${stepLabel(s)}, ${STATE_WORD[s.state]}, ${s.provider} ${s.role}${n.timeKnown ? "" : ", time not recorded"}`}
                   onClick={() => app.select(n.id)} onPointerEnter={() => setHover(n.id)} onPointerLeave={() => setHover(null)} onFocus={() => setHover(n.id)} onBlur={() => setHover(null)}>
-                  <span className="l1"><StateGlyph state={s.state} /><span className="mono">{s.id}</span></span>
-                  <span className="l2"><ProviderMark family={s.provider} /><span>{s.role}</span></span>
-                  <span className="l3"><span>{STATE_WORD[s.state]}</span>{elapsedMs(s, now) !== null ? <span>· {duration(elapsedMs(s, now))}</span> : null}{!n.timeKnown ? <span>· time unknown</span> : null}</span>
+                  <span className="l1"><StateGlyph state={s.state} /><span className="mono">{stepLabel(s)}</span></span>
+                  <span className="l2"><span className="pglyph" aria-hidden="true">{providerGlyph(s.provider)}</span><span>{s.role}</span><span>· {STATE_WORD[s.state]}</span>{elapsedMs(s, now) !== null ? <span>· {duration(elapsedMs(s, now))}</span> : null}{!n.timeKnown ? <span>· no time</span> : null}</span>
                   <span className="dur" style={{ width: n.durW }} />
                 </button>
               );
             })}
           </div>
           <div className="ruler" aria-hidden="true">
-            {layout.hasData ? ticks(start, layout.pxPerMinute, vp.scale, size.w, vp.tx).map((t) => (<span key={t.x} className="tick" style={{ left: vp.tx + t.x * vp.scale }}>{t.label}</span>)) : null}
+            {layout.hasData ? ticks(start, layout.pxPerMinute, vp.scale, size.w, vp.tx, layout.runEndMs - start).map((t) => (<span key={t.x} className="tick" style={{ left: vp.tx + t.x * vp.scale }}>{t.label}</span>)) : null}
           </div>
+          {layout.finished ? null : <span className="nowmark" style={{ left: vp.tx + layout.nowX * vp.scale }} aria-hidden="true">now</span>}
           <div className="minimap" aria-hidden="true" onPointerDown={(e) => { const r = e.currentTarget.getBoundingClientRect(); manual(centerOn(vp, size, (e.clientX - r.left) / k, (e.clientY - r.top) / k)); }}>
-            {layout.nodes.map((n) => (<i key={n.id} style={{ left: n.x * k, top: n.y * k, width: Math.max(2, n.w * k), height: Math.max(2, n.h * k) }} />))}
+            {layout.nodes.map((n) => (<i key={n.id} data-s={byId.get(n.id)!.state} style={{ left: n.x * k, top: n.y * k, width: Math.max(2, n.w * k), height: Math.max(2, n.h * k) }} />))}
             <span className="vp" style={{ left: view.x * k, top: view.y * k, width: view.w * k, height: view.h * k }} />
           </div>
           <div className="zoomctl" role="group" aria-label="Zoom">
@@ -180,8 +169,8 @@ export function PipelineView() {
         </div>
         <div className="flex flex-wrap gap-x-6 gap-y-2 border-t-[0.0625rem] border-line px-4 py-3 text-xs text-muted">
           <span className="flex flex-wrap items-center gap-3" aria-label="States">{STEP_STATES.filter((s) => s !== "paused").map((s) => (<span key={s} className="chip" data-s={s}><StateGlyph state={s} pulse={false} />{STATE_WORD[s]}</span>))}</span>
-          <span className="flex flex-wrap items-center gap-3" aria-label="Providers">{[...new Set([...Object.keys(PROVIDER_GLYPHS), ...app.steps.map((s) => s.provider)])].map((f) => (<span key={f}>{providerGlyph(f, app.steps.map((s) => s.provider))} {f}</span>))}</span>
-          <span className="flex flex-wrap items-center gap-3"><span>Card: state, id, provider, role, time taken. The bar along the foot is its duration.</span></span>
+          <span className="flex flex-wrap items-center gap-3" aria-label="Providers">{familiesOf([...Object.keys(PROVIDER_GLYPHS), ...app.steps.map((s) => s.provider)]).map((f) => (<span key={f}>{providerGlyph(f)} {f}</span>))}</span>
+          <span className="flex flex-wrap items-center gap-3"><span>Card: state, name, provider mark, role, time taken. The bar along the foot is its duration.</span></span>
           <span className="flex flex-wrap items-center gap-3"><span>— waits on</span><span>╌ not started yet</span>{layout.finished ? null : <span>┆ now</span>}{unknown > 0 ? <span>Dashed card: ACP recorded no time for it, so it sits after what it waited on.</span> : null}</span>
         </div>
       </div>

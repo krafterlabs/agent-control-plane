@@ -1,9 +1,9 @@
 import type { Step } from "@/lib/domain/steps";
 
 export const PX_PER_MINUTE = 24;
-export const CARD_MIN_W = 176;
-const CARD_H = 76;
-const ROW_GAP = 16;
+export const CARD_MIN_W = 224;
+const CARD_H = 52;
+const ROW_GAP = 8;
 const COL_GAP = 12;
 export const PAD = 24;
 const RULER_H = 28;

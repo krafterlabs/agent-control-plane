@@ -3,7 +3,7 @@ import { useNow } from "@/app/useNow";
 import { STALE_AFTER_MS } from "@/app/constants";
 import { providerGlyph } from "@/lib/domain/providers";
 import { LEVEL_WORD, quotaByProvider, quotaLevel, type QuotaLevel } from "@/lib/domain/quota";
-import { pendingDeps, providerFamily } from "@/lib/domain/steps";
+import { pendingDeps, providerFamily, labelOf, stepLabel } from "@/lib/domain/steps";
 import { ago } from "@/lib/format";
 
 export function Meter({ label, glyph, percent, ceiling, pool = "weekly" }: { label: string; glyph: string; percent: number; ceiling: number | null; pool?: string }) {
@@ -24,14 +24,13 @@ export function QuotaTile({ wide = true }: { wide?: boolean }) {
   const app = useApp();
   const now = useNow();
   const rows = quotaByProvider(app.snapshot.state?.quota ?? []);
-  const families = rows.map((r) => providerFamily(r.provider));
   const stale = app.lastDataAt !== null && now - app.lastDataAt > STALE_AFTER_MS;
   return (
     <section className={`tile${wide ? " wide" : ""}`} aria-labelledby="t-quota">
       <h2 id="t-quota"><span>Weekly quota</span>{rows.some((r) => r.ceiling !== null) ? <span className="cap">the mark is the ceiling</span> : null}</h2>
       {rows.length === 0 ? <p className="muted" style={{ margin: 0 }}>ACP has not recorded any provider quota yet.</p> : (
         <div className="meters">
-          {rows.map((r) => r.weekly === null ? null : <Meter key={r.provider} label={r.provider} glyph={providerGlyph(providerFamily(r.provider), families)} percent={r.weekly} ceiling={r.ceiling} />)}
+          {rows.map((r) => r.weekly === null ? null : <Meter key={r.provider} label={r.provider} glyph={providerGlyph(providerFamily(r.provider))} percent={r.weekly} ceiling={r.ceiling} />)}
         </div>
       )}
       <div className={`foot-note${stale ? " stale" : ""}`}>{stale && app.lastDataAt ? `▲ Updated ${ago(app.lastDataAt, now)}` : (rows.some((r) => r.ceiling !== null) ? "" : "No ceiling is configured, so the warning starts at 70%.")}</div>
@@ -51,8 +50,8 @@ export function QueueTile() {
             const waits = pendingDeps(s, app.steps);
             return (
               <li key={s.id}>
-                <button type="button" className="btn quiet sm mono qid" onClick={() => app.select(s.id)}>{s.id}</button>
-                <span className="muted">{waits.length > 0 ? `starts when ${waits.join(", ")} ${waits.length === 1 ? "reports" : "report"}` : s.reason || "ready to launch"}</span>
+                <button type="button" className="btn quiet sm mono qid" onClick={() => app.select(s.id)}>{stepLabel(s)}</button>
+                <span className="muted">{waits.length > 0 ? `starts when ${waits.map((w) => labelOf(app.steps, w)).join(", ")} ${waits.length === 1 ? "reports" : "report"}` : s.reason || "ready to launch"}</span>
               </li>
             );
           })}

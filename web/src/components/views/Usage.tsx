@@ -6,14 +6,13 @@ import { Meter, QuotaTile } from "@/components/views/Strip";
 import { ProviderMark, StateGlyph } from "@/components/glyphs";
 import { providerGlyph } from "@/lib/domain/providers";
 import { quotaByProvider } from "@/lib/domain/quota";
-import { pendingDeps, providerFamily } from "@/lib/domain/steps";
+import { pendingDeps, providerFamily, labelOf, stepLabel } from "@/lib/domain/steps";
 import { ago } from "@/lib/format";
 
 export function UsageView() {
   const app = useApp();
   const now = useNow();
   const quota = quotaByProvider(app.snapshot.state?.quota ?? []);
-  const families = quota.map((q) => providerFamily(q.provider));
   const queued = app.steps.filter((s) => s.state === "queued");
   return (
     <Gate>
@@ -23,7 +22,7 @@ export function UsageView() {
           <h2 id="t-5h">Five-hour window</h2>
           {quota.some((q) => q.fiveHour !== null) ? (
             <div className="meters">
-              {quota.map((q) => q.fiveHour === null ? null : <Meter key={q.provider} label={q.provider} glyph={providerGlyph(providerFamily(q.provider), families)} percent={q.fiveHour} ceiling={q.ceiling} pool="five-hour" />)}
+              {quota.map((q) => q.fiveHour === null ? null : <Meter key={q.provider} label={q.provider} glyph={providerGlyph(providerFamily(q.provider))} percent={q.fiveHour} ceiling={q.ceiling} pool="five-hour" />)}
             </div>
           ) : <p className="muted">No five-hour usage recorded.</p>}
           {quota.length > 0 ? <div className="foot-note flex items-center justify-between gap-2"><span>Recorded {ago(Math.max(...quota.map((q) => Date.parse(q.recordedAt))), now)}</span><RefreshQuotaButton /></div> : null}
@@ -32,7 +31,7 @@ export function UsageView() {
           <section className="tile" aria-labelledby="t-sonnet">
             <h2 id="t-sonnet">Sonnet week</h2>
             <div className="meters">
-              {quota.map((q) => q.sonnetWeekly === null ? null : <Meter key={q.provider} label={`${q.provider} · Sonnet`} glyph={providerGlyph(providerFamily(q.provider), families)} percent={q.sonnetWeekly} ceiling={q.ceiling} />)}
+              {quota.map((q) => q.sonnetWeekly === null ? null : <Meter key={q.provider} label={`${q.provider} · Sonnet`} glyph={providerGlyph(providerFamily(q.provider))} percent={q.sonnetWeekly} ceiling={q.ceiling} />)}
             </div>
             <div className="foot-note">Counts only against Sonnet work.</div>
           </section>
@@ -45,8 +44,8 @@ export function UsageView() {
             const waits = pendingDeps(s, app.steps);
             return (
               <li key={s.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-b-[0.0625rem] border-line py-2 text-(length:--text)">
-                <span><span className="muted">{i + 1}.</span> <StateGlyph state="queued" /> <button type="button" className="btn quiet sm mono" onClick={() => app.select(s.id)}>{s.id}</button> <ProviderMark family={s.provider} /></span>
-                <span className="muted">{waits.length > 0 ? `Waits for ${waits.join(", ")}` : s.reason || "Ready to launch"}</span>
+                <span><span className="muted">{i + 1}.</span> <StateGlyph state="queued" /> <button type="button" className="btn quiet sm mono" onClick={() => app.select(s.id)}>{stepLabel(s)}</button> <ProviderMark family={s.provider} /></span>
+                <span className="muted">{waits.length > 0 ? `Waits for ${waits.map((w) => labelOf(app.steps, w)).join(", ")}` : s.reason || "Ready to launch"}</span>
               </li>
             );
           })}

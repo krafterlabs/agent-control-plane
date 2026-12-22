@@ -3,14 +3,13 @@ export const PROVIDER_GLYPHS: Record<string, string> = {
   grok: "▲",
   gemini: "✦",
   codex: "■",
+  agy: "▼",
 };
 
-const SPARE_GLYPHS = ["◇", "▼", "◈", "□"];
+export function providerGlyph(family: string): string {
+  return PROVIDER_GLYPHS[family] ?? "◇";
+}
 
-export function providerGlyph(family: string, known: string[] = []): string {
-  const fixed = PROVIDER_GLYPHS[family];
-  if (fixed) return fixed;
-  const extras = [...new Set(known)].filter((f) => !(f in PROVIDER_GLYPHS)).sort();
-  const index = Math.max(0, extras.indexOf(family));
-  return SPARE_GLYPHS[index % SPARE_GLYPHS.length] ?? "◇";
+export function familiesOf(families: string[]): string[] {
+  return [...new Set(families)].filter((f) => f !== "").sort();
 }
