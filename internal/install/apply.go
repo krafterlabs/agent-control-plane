@@ -193,18 +193,11 @@ func (l Layout) saveManifest(m *Manifest) error {
 }
 
 func (l Layout) lock() (unlock func(), err error) {
-	if err := os.MkdirAll(l.StateDir, 0o700); err != nil {
-		return nil, err
-	}
-	f, err := os.OpenFile(filepath.Join(l.StateDir, "lock"), os.O_CREATE|os.O_RDWR, 0o600)
-	if err != nil {
-		return nil, err
-	}
-	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-		f.Close()
+	unlock, err = utils.LockFile(filepath.Join(l.StateDir, "lock"))
+	if errors.Is(err, syscall.EWOULDBLOCK) {
 		return nil, ErrLocked
 	}
-	return func() { syscall.Flock(int(f.Fd()), syscall.LOCK_UN); f.Close() }, nil
+	return unlock, err
 }
 
 func (l Layout) restoreGeneration(g int, prev, cur *Manifest, exact bool) ([]string, error) {
