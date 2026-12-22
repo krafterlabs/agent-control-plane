@@ -1104,3 +1104,31 @@ func TestReworkedDependentWaitsForTheNewGenerationThenRuns(t *testing.T) {
 		t.Fatalf("reworked dependent is %s: %s", got.State, got.Reason)
 	}
 }
+
+func TestAFailedKillKeepsTheTicketAndItsScope(t *testing.T) {
+	for name, closeIt := range map[string]func(e *env, id, attempt string) error{
+		"owner":    func(e *env, id, _ string) error { return e.s.Close(ctx, id, "o", task.DroppedD, "x") },
+		"operator": func(e *env, id, a string) error { return e.s.OperatorClose(ctx, id, a, task.DroppedD, "x") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t)
+			tk := submit(t, e, brief("implementer", task.PriorityNormal, "a/**"), "o")
+			e.s.Tick(ctx)
+			attempt := get(t, e, tk.ID).Attempt
+			e.host.KillErr = errors.New("tmux broke")
+			if err := closeIt(e, tk.ID, attempt); err == nil {
+				t.Fatal("close succeeded without stopping the worker")
+			}
+			if got := get(t, e, tk.ID); got.State != task.Running {
+				t.Fatalf("scope freed while the worker lives: %s", got.State)
+			}
+			e.host.KillErr = nil
+			if err := closeIt(e, tk.ID, attempt); err != nil {
+				t.Fatal(err)
+			}
+			if got := get(t, e, tk.ID); got.State != task.Dropped || alivePanes(t, e) != 0 {
+				t.Fatal(got.State, alivePanes(t, e))
+			}
+		})
+	}
+}

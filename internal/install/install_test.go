@@ -673,3 +673,20 @@ func TestRollbackRemovesItsHooksFromASymlinkedSettingsFile(t *testing.T) {
 		})
 	}
 }
+
+func TestApplyNeverReplacesASymlinkedSettingsFile(t *testing.T) {
+	const rel = ".claude/settings.json"
+	l := scratch(t)
+	real := filepath.Join(t.TempDir(), "settings.json")
+	os.WriteFile(real, []byte(foreignSettings), 0o600)
+	os.MkdirAll(filepath.Dir(l.abs(rel)), 0o755)
+	if err := os.Symlink(real, l.abs(rel)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.Apply(items(t, "bin"), Options{}); err == nil {
+		t.Fatal("setup wrote over a symlinked settings file")
+	}
+	if fi, err := os.Lstat(l.abs(rel)); err != nil || fi.Mode()&fs.ModeSymlink == 0 {
+		t.Fatalf("symlink was replaced: %v", err)
+	}
+}

@@ -67,6 +67,9 @@ func (f *Host) Send(_ context.Context, h terminal.Handle, text string) error {
 func (f *Host) Kill(_ context.Context, h terminal.Handle) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.KillErr != nil {
+		return f.KillErr
+	}
 	p, err := f.check(h)
 	if err != nil {
 		return err
