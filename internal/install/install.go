@@ -14,14 +14,6 @@ import (
 	"strings"
 )
 
-func Desired(binary []byte, extra ...Role) ([]Item, error) {
-	return DesiredWithVersion(binary, "", extra...)
-}
-
-func DesiredWithVersion(binary []byte, version string, extra ...Role) ([]Item, error) {
-	return DesiredWithVersionOpts(binary, version, DesiredOpts{}, extra...)
-}
-
 func DesiredWithVersionOpts(binary []byte, version string, opt DesiredOpts, extra ...Role) ([]Item, error) {
 	var items []Item
 	if len(binary) > 0 {

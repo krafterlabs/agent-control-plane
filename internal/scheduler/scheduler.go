@@ -59,8 +59,6 @@ func (s *Scheduler) quotaIn(tx *store.Tx) (config.RouteInput, error) {
 	}, err
 }
 
-var holding = []task.State{task.Reserved, task.Running, task.Reported, task.Uncertain, task.Blocked}
-
 func countByProvider(ts []task.Ticket) map[string]int {
 	m := map[string]int{}
 	for _, t := range ts {

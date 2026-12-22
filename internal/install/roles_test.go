@@ -78,7 +78,7 @@ func TestExtraRoleIsAddedAndOverridesBuiltin(t *testing.T) {
 	if err != nil || len(extra) != 2 {
 		t.Fatalf("load: %v %v", extra, err)
 	}
-	its, err := Desired([]byte("bin"), extra...)
+	its, err := DesiredWithVersionOpts([]byte("bin"), "", DesiredOpts{}, extra...)
 	if err != nil {
 		t.Fatal(err)
 	}

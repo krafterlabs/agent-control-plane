@@ -33,7 +33,7 @@ func snapshot(t *testing.T, dir string) map[string]string {
 
 func items(t *testing.T, bin string) []Item {
 	t.Helper()
-	it, err := Desired([]byte(bin))
+	it, err := DesiredWithVersionOpts([]byte(bin), "", DesiredOpts{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -470,7 +470,7 @@ func TestInstallStampAndStatus(t *testing.T) {
 	if err != nil || st.Generation != 0 || st.Stale {
 		t.Fatalf("empty status: %+v %v", st, err)
 	}
-	its, err := DesiredWithVersion([]byte("bin"), "v0.4.0")
+	its, err := DesiredWithVersionOpts([]byte("bin"), "v0.4.0", DesiredOpts{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -516,7 +516,7 @@ func TestUpgradeRemovesTheBandThatOlderSetupInstalled(t *testing.T) {
 }
 
 func TestDesiredOmitsClaudeEmbeddedSkillWhenAsked(t *testing.T) {
-	full, err := DesiredWithVersion([]byte("bin"), "v1")
+	full, err := DesiredWithVersionOpts([]byte("bin"), "v1", DesiredOpts{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -552,7 +552,7 @@ func TestDesiredOmitsClaudeEmbeddedSkillWhenAsked(t *testing.T) {
 }
 
 func TestOmittingTheClaudeSkillKeepsEveryOtherClaudeFile(t *testing.T) {
-	full, err := DesiredWithVersion([]byte("bin"), "v1")
+	full, err := DesiredWithVersionOpts([]byte("bin"), "v1", DesiredOpts{})
 	if err != nil {
 		t.Fatal(err)
 	}
