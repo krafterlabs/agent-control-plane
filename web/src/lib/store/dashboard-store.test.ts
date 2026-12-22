@@ -199,3 +199,87 @@ describe("a slow quota reading", () => {
     expect(posts).toBe(1);
   });
 });
+
+describe("how much is refetched", () => {
+  afterEach(() => {
+    setVisibility("visible");
+    vi.useRealTimers();
+  });
+
+  const setVisibility = (value: "visible" | "hidden") => {
+    Object.defineProperty(document, "visibilityState", { value, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  };
+
+  const boot = async () => {
+    vi.useFakeTimers();
+    const log: string[] = [];
+    let push: (kind: string) => void = () => {};
+    let n = 0;
+    const fetchImpl: typeof fetch = async (url) => {
+      const u = String(url);
+      if (u.includes("events")) {
+        return new Response(
+          new ReadableStream({
+            start(controller) {
+              push = (kind) => {
+                n += 1;
+                const event = { time: `2026-12-18T12:50:0${n}Z`, ticket: "session-join", name: "session-join", kind, from: "a", to: "b" };
+                controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`));
+              };
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      log.push(u);
+      if (u.includes("quota")) return new Response("[]", { status: 200 });
+      return new Response(u.includes("graph") ? graphBody : stateBody, { status: 200 });
+    };
+    const store = createDashboardStore({ fetchImpl });
+    store.start();
+    await vi.advanceTimersByTimeAsync(10);
+    log.length = 0;
+    const emit = async (kind: string) => {
+      push(kind);
+      await vi.advanceTimersByTimeAsync(REFETCH_DEBOUNCE_MS + 10);
+    };
+    return { store, log, emit };
+  };
+
+  it("fetches only the state for activity, and the graph too for a state change", async () => {
+    const { store, log, emit } = await boot();
+    await emit("activity");
+    expect(log).toEqual(["/api/state"]);
+    log.length = 0;
+    await emit("state");
+    expect(log).toEqual(["/api/state", "/api/graph"]);
+    store.stop();
+  });
+
+  it("does not refetch after the periodic quota poll", async () => {
+    const { store, log } = await boot();
+    await vi.advanceTimersByTimeAsync(QUOTA_REFRESH_MS);
+    expect(log.filter((u) => u === "/api/quota")).toHaveLength(1);
+    expect(log.filter((u) => u === "/api/state")).toHaveLength(2);
+    store.stop();
+  });
+
+  it("stays quiet in a hidden tab but still follows state changes, for notifications", async () => {
+    const { store, log, emit } = await boot();
+    setVisibility("hidden");
+    await emit("activity");
+    await vi.advanceTimersByTimeAsync(QUOTA_REFRESH_MS * 3);
+    expect(log).toEqual([]);
+    await emit("state");
+    expect(log).toEqual(["/api/state", "/api/graph"]);
+    log.length = 0;
+    setVisibility("visible");
+    await vi.advanceTimersByTimeAsync(10);
+    expect(log).toEqual(["/api/state", "/api/graph"]);
+    store.stop();
+    log.length = 0;
+    setVisibility("visible");
+    expect(log).toEqual([]);
+  });
+});
