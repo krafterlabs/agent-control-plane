@@ -1,3 +1,4 @@
+import { familiesOf } from "@/lib/domain/providers";
 import { useApp } from "@/app/AppContext";
 import { Icon } from "@/components/icons";
 import { RadioMenu } from "@/components/Menu";
@@ -8,7 +9,7 @@ export function FilterBar({ full }: { full: boolean }) {
   const app = useApp();
   if (app.health === "loading" || app.health === "error" || app.steps.length === 0) return null;
   const v = app.view;
-  const families = [...new Set(app.steps.map((s) => s.provider))].sort();
+  const families = familiesOf(app.steps.map((s) => s.provider));
   const tabs = [
     ...STEP_STATES.filter((s) => app.counts[s] > 0 || v.tab === s).map((s) => ({ key: s, label: GROUP_TITLES[s], n: app.counts[s] })),
     { key: "all", label: "All", n: app.steps.length },
@@ -29,7 +30,7 @@ export function FilterBar({ full }: { full: boolean }) {
             <RadioMenu label="Group" value={v.group} display={GROUP_LABELS[v.group]} options={(Object.keys(GROUP_LABELS) as GroupBy[]).map((k) => ({ value: k, label: GROUP_LABELS[k] }))} onChange={(x) => app.setView({ group: x as GroupBy })} />
           </>
         ) : null}
-        <input className="field search" type="search" aria-label="Search step ids" placeholder="Filter by step id" value={v.query} onChange={(e) => app.setView({ query: e.target.value })} />
+        <input className="field search" type="search" aria-label="Search step names and ids" placeholder="Filter by name or id" value={v.query} onChange={(e) => app.setView({ query: e.target.value })} />
         {!isDefaultView(v) ? <button type="button" className="btn quiet" onClick={app.clearView}>Clear</button> : null}
       </div>
     </div>

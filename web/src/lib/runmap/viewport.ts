@@ -3,6 +3,7 @@ export type Viewport = { scale: number; tx: number; ty: number };
 const MIN_SCALE = 0.2;
 export const MAX_SCALE = 2.5;
 const ICON_ONLY_BELOW = 0.55;
+export const MIN_FIT_SCALE = 0.8;
 
 export type Size = { w: number; h: number };
 
@@ -10,11 +11,14 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 
 export function fitViewport(content: Size, view: Size, margin = 16): Viewport {
   if (content.w <= 0 || content.h <= 0 || view.w <= 0 || view.h <= 0) return { scale: 1, tx: 0, ty: 0 };
-  const scale = clamp(Math.min((view.w - margin * 2) / content.w, (view.h - margin * 2) / content.h), MIN_SCALE, 1);
+  const wide = (view.w - margin * 2) / content.w;
+  const tall = (view.h - margin * 2) / content.h;
+  const scale = clamp(Math.min(wide, Math.max(tall, MIN_FIT_SCALE)), MIN_SCALE, 1);
+  const spare = (view.h - content.h * scale) / 2;
   return {
     scale,
     tx: (view.w - content.w * scale) / 2,
-    ty: Math.max(margin, (view.h - content.h * scale) / 2),
+    ty: spare < margin && scale > tall ? 0 : Math.max(margin, spare),
   };
 }
 

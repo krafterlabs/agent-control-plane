@@ -5,8 +5,8 @@ import { ProviderMark, StateChip } from "@/components/glyphs";
 import { Gate } from "@/components/views/Gate";
 import { FilterTags } from "@/components/FilterBar";
 import { matches, sortSteps } from "@/lib/domain/view";
-import { elapsedMs, type Step } from "@/lib/domain/steps";
-import { clock, duration } from "@/lib/format";
+import { elapsedMs, type Step, labelOf, stepLabel } from "@/lib/domain/steps";
+import {  duration, stamp } from "@/lib/format";
 
 type Col = "id" | "role" | "provider" | "state" | "started" | "ended" | "took";
 
@@ -22,7 +22,7 @@ const COLS: { key: Col; label: string; narrow?: boolean }[] = [
 
 function value(s: Step, c: Col, now: number): string | number {
   switch (c) {
-    case "id": return s.id;
+    case "id": return stepLabel(s);
     case "role": return s.role;
     case "provider": return s.provider;
     case "state": return s.state;
@@ -67,12 +67,12 @@ export function LedgerView() {
           <tbody>
             {rows.map((s) => (
               <tr key={s.id} data-selected={app.selectedId === s.id} onClick={() => app.select(s.id)}>
-                <td><button type="button" className="btn quiet sm mono" style={{ padding: 0 }} onClick={(e) => { e.stopPropagation(); app.select(s.id); }}>{s.id}</button></td>
+                <td><button type="button" className="btn quiet sm mono" style={{ padding: 0 }} onClick={(e) => { e.stopPropagation(); app.select(s.id); }}>{stepLabel(s)}</button></td>
                 <td className="hide-narrow">{s.role}</td>
                 <td className="hide-narrow"><ProviderMark family={s.provider} /></td>
                 <td><StateChip state={s.state} /></td>
-                <td className="mono">{s.startedAt !== null ? clock(s.startedAt) : ""}</td>
-                <td className="mono hide-narrow">{s.endedAt !== null ? clock(s.endedAt) : ""}</td>
+                <td className="mono">{s.startedAt !== null ? stamp(s.startedAt, now) : ""}</td>
+                <td className="mono hide-narrow">{s.endedAt !== null ? stamp(s.endedAt, now) : ""}</td>
                 <td>{duration(elapsedMs(s, now))}</td>
               </tr>
             ))}
@@ -84,9 +84,9 @@ export function LedgerView() {
       {events.length === 0 ? <p className="muted">No events since this page opened. New changes will appear here.</p> : (
         <ol>
           {events.slice(0, 80).map((e, i) => (
-            <li key={`${e.time}-${e.ticket}-${i}`} className="grid grid-cols-[3.25rem_minmax(0,1fr)] gap-3 border-b-[0.0625rem] border-line py-2 text-(length:--text)">
-              <time className="font-mono text-xs text-muted">{clock(Date.parse(e.time))}</time>
-              <span><span className="mono">{e.ticket}</span> {e.kind === "new" ? `was created as ${e.to}` : e.kind === "stalled" ? "stalled" : e.kind === "quota" ? "quota changed" : e.kind === "done" ? "finished" : `${e.from} to ${e.to}`}</span>
+            <li key={`${e.time}-${e.ticket}-${i}`} className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3 border-b-[0.0625rem] border-line py-2 text-(length:--text)">
+              <time className="font-mono text-xs text-muted">{stamp(Date.parse(e.time), now)}</time>
+              <span><span className="mono">{labelOf(app.steps, e.ticket)}</span> {e.kind === "new" ? `was created as ${e.to}` : e.kind === "stalled" ? "stalled" : e.kind === "quota" ? "quota changed" : e.kind === "done" ? "finished" : `${e.from} to ${e.to}`}</span>
             </li>
           ))}
         </ol>

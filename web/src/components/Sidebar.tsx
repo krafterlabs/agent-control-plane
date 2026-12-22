@@ -5,7 +5,7 @@ import { useWidth } from "@/app/useWidth";
 import { Icon, type IconName } from "@/components/icons";
 import { Logo } from "@/components/Logo";
 import { RadioMenu } from "@/components/Menu";
-import { providerGlyph } from "@/lib/domain/providers";
+import { familiesOf, providerGlyph } from "@/lib/domain/providers";
 import { quotaByProvider, quotaLevel } from "@/lib/domain/quota";
 import { providerFamily } from "@/lib/domain/steps";
 import { ago, clock } from "@/lib/format";
@@ -38,7 +38,7 @@ export function Sidebar({ mode }: { mode: SidebarMode }) {
   const { mode: theme, setMode, density, setDensity } = useTheme();
   const attention = app.counts.needs + app.counts.blocked;
   const rows = app.snapshot.state?.quota ?? [];
-  const families = [...new Set([...app.steps.map((s) => s.provider), ...rows.map((r) => providerFamily(r.provider))])].sort();
+  const families = familiesOf([...app.steps.map((s) => s.provider), ...rows.map((r) => providerFamily(r.provider))]);
   const quota = quotaByProvider(rows);
   const live = app.health === "live";
   const conn = live ? "Connected" : app.health === "loading" ? "Connecting" : app.health === "stale" ? "Stale" : "Disconnected";
@@ -79,7 +79,7 @@ export function Sidebar({ mode }: { mode: SidebarMode }) {
             const past = q?.weekly != null && quotaLevel(q.weekly, q.ceiling) !== "under";
             return (
               <button key={f} type="button" className="navitem" aria-pressed={app.view.provider === f} onClick={() => app.setView({ provider: app.view.provider === f ? null : f })} title={rail ? `${f}${q?.weekly != null ? ` ${q.weekly}%` : ""}` : undefined} aria-label={rail ? f : undefined}>
-                <span className="ico pglyph" aria-hidden="true">{providerGlyph(f, families)}</span>
+                <span className="ico pglyph" aria-hidden="true">{providerGlyph(f)}</span>
                 <span className="label">{f}</span>
                 {q?.weekly != null ? <span className="pq" data-past={past}>{past ? "▲ " : ""}{q.weekly}%</span> : null}
               </button>

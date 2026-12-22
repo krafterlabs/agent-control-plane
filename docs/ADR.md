@@ -85,6 +85,7 @@ Every design decision in one place, compressed. Each entry has a number, title, 
 | [0078](#0078-workers-cannot-stop-the-dashboard) | Workers cannot stop the dashboard | Accepted |
 | [0079](#0079-the-sleep-block-is-probed-in-the-workers-pane) | The sleep block is probed in the worker's pane | Accepted |
 | [0080](#0080-an-orchestrator-is-not-demoted-by-acp-role-worker) | An orchestrator is not demoted by `acp role worker` | Accepted |
+| [0081](#0081-the-run-map-stays-readable-rather-than-showing-every-row) | The run map stays readable rather than showing every row | Accepted |
 
 ## 0001 Python core behind a backend adapter
 
@@ -889,3 +890,13 @@ Consequences and limits:
 - An orchestrator can no longer make itself a worker from the CLI.
 - A native subagent still shares its parent's session and can do what the parent's role allows (0015).
 - A subagent that enrolls first as `worker` does not stop the parent from enrolling as orchestrator afterwards.
+
+## 0081 The run map stays readable rather than showing every row
+
+Status: Accepted (2026-12-22). Amends 0065.
+
+Decision: Fit still shrinks a run to fit sideways, but never below 80% only to fit its rows. A taller run starts at the top and is panned.
+
+Why: 27 steps over a week shrank to text too small to read.
+
+Consequences and limits: a tall run is not all on screen; the minimap shows what is below. A very wide run still shrinks. Cards show the step name, the provider mark without the provider word, and drop to two lines.

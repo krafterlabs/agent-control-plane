@@ -13,6 +13,8 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 - Uninstall stops before removing anything when the setup rollback fails, so you can fix the cause and run it again.
 
 ### Fixed
+- Web console: the run map is readable on long runs. The ruler and times show the date, cards are compact and no longer shrink to fit a tall run, and the "now" label stays readable.
+- Web console: steps show their names instead of long ids, and each provider has one mark everywhere.
 - On Linux, a worker no longer fails to start when `acp` may block sleep but the tmux session may not; the check now runs in the worker's own pane.
 - A managed worker can no longer stop the dashboard with `acp dashboard --stop`.
 - A native subagent that runs `acp role worker` no longer turns its orchestrator parent into a worker; the command now refuses.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { State, Ticket, WatchEvent } from "@/lib/api/types";
-import { buildSteps, countByState, elapsedMs, pendingDeps, providerFamily, seenFromEvents, stepStateOf } from "./steps";
+import { buildSteps, countByState, elapsedMs, pendingDeps, providerFamily, seenFromEvents, stepStateOf, stepLabel } from "./steps";
 
 const ticket = (over: Partial<Ticket>): Ticket => ({
   id: "a",
@@ -163,5 +163,12 @@ describe("pendingDeps", () => {
     );
     const c = steps.find((s) => s.id === "c")!;
     expect(pendingDeps(c, steps)).toEqual(["b"]);
+  });
+});
+
+describe("stepLabel", () => {
+  it("shows the name, or the id when a ticket has none", () => {
+    expect(stepLabel({ id: "01a2", name: "adr-plan" })).toBe("adr-plan");
+    expect(stepLabel({ id: "01a2", name: "" })).toBe("01a2");
   });
 });

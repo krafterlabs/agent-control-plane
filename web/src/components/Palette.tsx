@@ -1,9 +1,10 @@
+import { familiesOf } from "@/lib/domain/providers";
 import { Command } from "cmdk";
 import { useRef } from "react";
 import { useApp } from "@/app/AppContext";
 import { StateGlyph } from "@/components/glyphs";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { STATE_WORD } from "@/lib/domain/steps";
+import { STATE_WORD, stepLabel } from "@/lib/domain/steps";
 import type { Route } from "@/lib/prefs";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
@@ -23,7 +24,7 @@ export function Palette() {
     fn();
   };
   const recent = [...app.steps].sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0));
-  const families = [...new Set(app.steps.map((s) => s.provider))].sort();
+  const families = familiesOf(app.steps.map((s) => s.provider));
   const stepActions = app.steps.flatMap((s) => app.actionsFor(s).map((a) => ({ s, a })));
   return (
     <Dialog open={app.paletteOpen} onOpenChange={app.setPaletteOpen}>
@@ -36,15 +37,15 @@ export function Palette() {
             <Command.Empty className="p-3 text-xs text-muted">No match. Try a step id, or “inbox”.</Command.Empty>
             <Command.Group heading="Recent steps">
               {recent.map((s) => (
-                <Command.Item key={`s-${s.id}`} value={`step ${s.id} ${STATE_WORD[s.state]}`} className="pal-item" onSelect={run(() => { app.go("inbox"); app.select(s.id); })}>
-                  <StateGlyph state={s.state} pulse={false} /><span className="t mono">{s.id}</span><span className="d">{STATE_WORD[s.state]}</span><span className="kbd">Enter</span>
+                <Command.Item key={`s-${s.id}`} value={`step ${stepLabel(s)} ${s.id} ${STATE_WORD[s.state]}`} className="pal-item" onSelect={run(() => { app.go("inbox"); app.select(s.id); })}>
+                  <StateGlyph state={s.state} pulse={false} /><span className="t mono">{stepLabel(s)}</span><span className="d">{STATE_WORD[s.state]}</span><span className="kbd">Enter</span>
                 </Command.Item>
               ))}
             </Command.Group>
             <Command.Group heading="Actions">
               {stepActions.map(({ s, a }) => (
-                <Command.Item key={`a-${s.id}-${a.kind}`} value={`${a.label} ${s.id} ${a.kind}`} className="pal-item" onSelect={run(() => app.ask(s, a))}>
-                  <span className="t">{a.label} <span className="mono">{s.id}</span></span><span className="d">shows the acp command</span>
+                <Command.Item key={`a-${s.id}-${a.kind}`} value={`${a.label} ${stepLabel(s)} ${s.id} ${a.kind}`} className="pal-item" onSelect={run(() => app.ask(s, a))}>
+                  <span className="t">{a.label} <span className="mono">{stepLabel(s)}</span></span><span className="d">shows the acp command</span>
                 </Command.Item>
               ))}
               <Command.Item value="toggle theme dark light" className="pal-item" onSelect={run(() => setMode(mode === "dark" ? "light" : "dark"))}><span className="t">Toggle theme</span><span className="kbd">t</span></Command.Item>

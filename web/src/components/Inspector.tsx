@@ -2,8 +2,8 @@ import { useEffect, useRef } from "react";
 import { useApp } from "@/app/AppContext";
 import { useNow } from "@/app/useNow";
 import { ProviderMark, StateChip } from "@/components/glyphs";
-import { elapsedMs, pendingDeps, STATE_WORD, type Step } from "@/lib/domain/steps";
-import { clock, duration } from "@/lib/format";
+import { elapsedMs, pendingDeps, STATE_WORD, type Step, labelOf, stepLabel } from "@/lib/domain/steps";
+import { clock, duration, stamp } from "@/lib/format";
 
 function scopeText(scope: Step["scope"]): string {
   return Array.isArray(scope) ? scope.join(", ") : scope;
@@ -22,28 +22,27 @@ export function Inspector({ mode }: { mode: "docked" | "sheet" }) {
   const actions = app.actionsFor(step);
   const history = app.snapshot.events.filter((e) => e.ticket === step.id && (e.kind === "state" || e.kind === "new" || e.kind === "stalled")).slice(0, 8);
   const disabled = app.health === "disconnected";
-  const known = [...new Set(app.steps.map((s) => s.provider))];
   const link = (id: string) => (
-    <button key={id} type="button" className="btn quiet sm mono" onClick={() => app.select(id)}>{id}</button>
+    <button key={id} type="button" className="btn quiet sm mono" onClick={() => app.select(id)}>{labelOf(app.steps, id)}</button>
   );
 
   return (
-    <aside className="inspector" data-mode={mode} aria-label={`Details of ${step.id}`} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); app.select(null); } }}>
+    <aside className="inspector" data-mode={mode} aria-label={`Details of ${stepLabel(step)}`} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); app.select(null); } }}>
       <div className="mb-3 flex items-center gap-2">
-        <h2 className="min-w-0 flex-1 font-mono text-md wrap-anywhere">{step.id}</h2>
+        <h2 className="min-w-0 flex-1 font-mono text-md wrap-anywhere">{stepLabel(step)}</h2>
         <StateChip state={step.state} />
         <button ref={closeRef} type="button" className="btn quiet icon" aria-label="Close details" onClick={() => app.select(null)}>✕</button>
       </div>
       <h3 className="mt-4 mb-2 text-xs font-semibold tracking-[.04em] text-muted uppercase">Properties</h3>
       <dl className="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1 text-(length:--text) [&>dd]:min-w-0 [&>dd]:wrap-anywhere [&>dt]:text-muted">
-        <dt>Provider</dt><dd><ProviderMark family={step.provider} known={known} /> <span className="muted mono">{step.providerKey}</span></dd>
+        <dt>Provider</dt><dd><ProviderMark family={step.provider} /> <span className="muted mono">{step.providerKey}</span></dd>
         <dt>Role</dt><dd>{step.role}</dd>
         <dt>Ticket</dt><dd className="mono">{step.id}</dd>
         <dt>ACP state</dt><dd>{step.acpState}</dd>
         <dt>Attempt</dt><dd className="mono">{step.attempt}</dd>
         <dt>Owner</dt><dd>{step.owner}</dd>
         <dt>Write scope</dt><dd className="mono">{scopeText(step.scope)}</dd>
-        {step.startedAt !== null ? (<><dt>Launched</dt><dd>{clock(step.startedAt)}</dd></>) : null}
+        {step.startedAt !== null ? (<><dt>Launched</dt><dd>{stamp(step.startedAt, now)}</dd></>) : null}
         {elapsedMs(step, now) !== null ? (<><dt>Took</dt><dd>{duration(elapsedMs(step, now))}{step.state === "running" ? " so far" : ""}</dd></>) : null}
         {waiting.length > 0 ? (<><dt>Waiting on</dt><dd>{waiting.map(link)}</dd></>) : null}
         {step.deps.length > 0 ? (<><dt>Depends on</dt><dd>{step.deps.map(link)}</dd></>) : null}
@@ -54,7 +53,7 @@ export function Inspector({ mode }: { mode: "docked" | "sheet" }) {
           <p>
             <strong>{STATE_WORD[step.state]}.</strong>{" "}
             {step.state === "needs"
-              ? `${step.id} reported${step.reason ? `: ${step.reason}` : ""}. Accept it or close it as failed.`
+              ? `${stepLabel(step)} reported${step.reason ? `: ${step.reason}` : ""}. Accept it or close it as failed.`
               : `${step.reason || "It cannot continue"}. Close it as failed, then run it again.`}
           </p>
           <div className="flex flex-wrap gap-2">

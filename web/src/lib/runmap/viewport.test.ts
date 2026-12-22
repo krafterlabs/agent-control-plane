@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { centerOn, fitViewport, isIconOnly, MAX_SCALE, panBy, toContent, visibleRect, zoomAt } from "./viewport";
+import { centerOn, fitViewport, isIconOnly, MAX_SCALE, MIN_FIT_SCALE, panBy, toContent, visibleRect, zoomAt } from "./viewport";
 
 describe("fitViewport", () => {
   it("shrinks wide content to fit and never enlarges past 1", () => {
     const v = fitViewport({ w: 2000, h: 200 }, { w: 1000, h: 400 }, 0);
     expect(v.scale).toBe(0.5);
     expect(fitViewport({ w: 100, h: 100 }, { w: 1000, h: 400 }, 0).scale).toBe(1);
+  });
+
+  it("keeps a tall run readable and starts it at the top instead of shrinking it", () => {
+    const v = fitViewport({ w: 1000, h: 1600 }, { w: 1000, h: 500 });
+    expect(v.scale).toBe(MIN_FIT_SCALE);
+    expect(v.ty).toBe(0);
+    expect(isIconOnly(v)).toBe(false);
   });
 
   it("handles empty sizes", () => {

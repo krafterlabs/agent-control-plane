@@ -4,7 +4,7 @@ import { useNow } from "@/app/useNow";
 import { CmdLine } from "@/components/ui/CmdLine";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { commandFor } from "@/lib/domain/actions";
-import { elapsedMs } from "@/lib/domain/steps";
+import { elapsedMs, stepLabel } from "@/lib/domain/steps";
 import { duration } from "@/lib/format";
 
 export async function copyText(text: string): Promise<boolean> {
@@ -33,7 +33,7 @@ export function CommandDialog() {
     app.toast(ok ? `Copied: ${command}` : `Copy failed. Select the command and copy it by hand.`, ok ? "info" : "warn");
     if (ok) app.closePending();
   };
-  const title = action.confirm ? `${action.label} ${step.id}?` : `${action.label}: ${step.id}`;
+  const title = action.confirm ? `${action.label} ${stepLabel(step)}?` : `${action.label}: ${stepLabel(step)}`;
   return (
     <Dialog open onOpenChange={(o) => { if (!o) app.closePending(); }}>
       <DialogContent role={action.confirm ? "alertdialog" : "dialog"} aria-describedby="cmd-desc">

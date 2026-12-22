@@ -30,11 +30,11 @@ export function StateChip({ state }: { state: StepState }) {
   );
 }
 
-export function ProviderMark({ family, known }: { family: string; known?: string[] }) {
+export function ProviderMark({ family }: { family: string }) {
   return (
     <span className="prov">
       <span className="pglyph" aria-hidden="true">
-        {providerGlyph(family, known)}
+        {providerGlyph(family)}
       </span>{" "}
       {family}
     </span>
