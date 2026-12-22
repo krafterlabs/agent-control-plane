@@ -7,6 +7,7 @@ import { useDashboardStore, getDashboardStore, type DashboardSnapshot } from "@/
 import { useTheme } from "@/lib/theme/ThemeProvider";
 import { attentionIds, newAttention, notificationText } from "@/lib/notify";
 import { STALE_AFTER_MS } from "./constants";
+import { NowProvider } from "./useNow";
 
 export type Toast = { id: number; message: string; tone: "info" | "warn" };
 export type Pending = { step: Step; action: StepAction } | null;
@@ -16,7 +17,6 @@ export type Health = "loading" | "live" | "stale" | "disconnected" | "error";
 export type AppValue = {
   snapshot: DashboardSnapshot;
   steps: Step[];
-  now: number;
   health: Health;
   lastDataAt: number | null;
   lostAt: number | null;
@@ -61,13 +61,14 @@ export function useApp(): AppValue {
   return v;
 }
 
-function useNow(everyMs: number): number {
-  const [now, setNow] = useState(() => Date.now());
+function useStale(lastDataAt: number | null): boolean {
+  const [staleAt, setStaleAt] = useState<number | null>(null);
   useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), everyMs);
-    return () => window.clearInterval(id);
-  }, [everyMs]);
-  return now;
+    if (lastDataAt === null) return;
+    const id = window.setTimeout(() => setStaleAt(lastDataAt), lastDataAt + STALE_AFTER_MS + 1 - Date.now());
+    return () => window.clearTimeout(id);
+  }, [lastDataAt]);
+  return lastDataAt !== null && staleAt === lastDataAt;
 }
 
 function isTyping(target: EventTarget | null): boolean {
@@ -78,7 +79,6 @@ function isTyping(target: EventTarget | null): boolean {
 export function AppProvider({ children }: { children: ReactNode }) {
   const snapshot = useDashboardStore();
   const { mode, setMode } = useTheme();
-  const now = useNow(5000);
   const [prefs, setPrefs] = useState<Prefs>(() => loadPrefs());
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -114,6 +114,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   if (snapshot.graph !== graphSeen.current.ref) graphSeen.current = { at: Date.now(), ref: snapshot.graph };
 
+  const stale = useStale(lastDataAt);
   const connected = snapshot.connection.kind === "live" && snapshot.error === null;
   if (!connected && snapshot.state && lost.current === null) lost.current = Date.now();
   if (connected) lost.current = null;
@@ -121,11 +122,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   let health: Health = "live";
   if (!snapshot.state) health = snapshot.error ? "error" : "loading";
   else if (!connected) health = "disconnected";
-  else if (lastDataAt !== null && now - lastDataAt > STALE_AFTER_MS) health = "stale";
+  else if (stale) health = "stale";
 
   const steps = useMemo(
-    () => buildSteps(snapshot.state, snapshot.graph, snapshot.events, now, graphSeen.current.at),
-    [snapshot.state, snapshot.graph, snapshot.events, now],
+    () => buildSteps(snapshot.state, snapshot.graph, snapshot.events, graphSeen.current.at),
+    [snapshot.state, snapshot.graph, snapshot.events],
   );
   const counts = useMemo(() => countByState(steps), [steps]);
   const view = prefs.view;
@@ -258,11 +259,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [counts.needs, counts.blocked]);
 
   const value: AppValue = {
-    snapshot, steps, now, health, lastDataAt, lostAt: lost.current, counts, route, go, view, setView, clearView, groups, visibleIds,
+    snapshot, steps, health, lastDataAt, lostAt: lost.current, counts, route, go, view, setView, clearView, groups, visibleIds,
     folded: prefs.foldedGroups, toggleFold, pinList, selectedId, selected, select,
     notify: prefs.notify, setNotify, sidebarCollapsed: prefs.sidebarCollapsed, toggleSidebar, drawerOpen, setDrawerOpen, paletteOpen, setPaletteOpen,
     shortcutsOpen, setShortcutsOpen, toasts, toast, dismissToast, pending,
     ask: (step, action) => setPending({ step, action }), closePending: () => setPending(null), actionsFor,
   };
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return (
+    <Ctx.Provider value={value}>
+      <NowProvider>{children}</NowProvider>
+    </Ctx.Provider>
+  );
 }

@@ -12,7 +12,6 @@ const step = (over: Partial<Step>): Step =>
     dependents: [],
     startedAt: null,
     endedAt: null,
-    elapsedMs: null,
     ...over,
   }) as Step;
 

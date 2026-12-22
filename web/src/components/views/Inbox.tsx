@@ -1,11 +1,12 @@
 import { useApp } from "@/app/AppContext";
+import { useNow } from "@/app/useNow";
 import { ProviderMark, StateGlyph } from "@/components/glyphs";
 import { FilterTags } from "@/components/FilterBar";
 import { Icon } from "@/components/icons";
 import { Gate } from "@/components/views/Gate";
 import { QuotaTile, QueueTile } from "@/components/views/Strip";
 import { quotaByProvider, quotaLevel } from "@/lib/domain/quota";
-import { STATE_WORD, type Step } from "@/lib/domain/steps";
+import { elapsedMs, STATE_WORD, type Step } from "@/lib/domain/steps";
 import { duration } from "@/lib/format";
 
 type High = { provider: string; weekly: number | null; ceiling: number | null };
@@ -30,6 +31,7 @@ function latest(step: Step): string {
 
 function Row({ step }: { step: Step }) {
   const app = useApp();
+  const now = useNow();
   const actions = app.actionsFor(step).filter((a) => a.primary && step.state !== "running");
   const off = app.health === "disconnected";
   return (
@@ -38,7 +40,7 @@ function Row({ step }: { step: Step }) {
       <button type="button" className="id btn quiet sm mono" style={{ justifyContent: "flex-start", padding: 0 }} onClick={(e) => { e.stopPropagation(); app.select(step.id); }} aria-label={`${step.id}, ${STATE_WORD[step.state]}. Open details`}>{step.id}</button>
       <span className="what">{latest(step)}</span>
       <ProviderMark family={step.provider} />
-      <span className="took">{step.elapsedMs !== null ? duration(step.elapsedMs) : ""}</span>
+      <span className="took">{duration(elapsedMs(step, now))}</span>
       <span className="acts">
         {actions.map((a) => (
           <button key={a.kind} type="button" className={`btn sm ${a.kind === "fail" ? "danger" : "primary"}`} disabled={off} title={off ? "Lost connection to ACP" : undefined} onClick={(e) => { e.stopPropagation(); app.ask(step, a); }}>{a.label}</button>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { State, Ticket, WatchEvent } from "@/lib/api/types";
-import { buildSteps, countByState, pendingDeps, providerFamily, seenFromEvents, stepStateOf } from "./steps";
+import { buildSteps, countByState, elapsedMs, pendingDeps, providerFamily, seenFromEvents, stepStateOf } from "./steps";
 
 const ticket = (over: Partial<Ticket>): Ticket => ({
   id: "a",
@@ -61,7 +61,7 @@ describe("buildSteps", () => {
   const now = Date.parse("2026-12-18T13:00:00Z");
 
   it("returns nothing without state", () => {
-    expect(buildSteps(null, null, [], now)).toEqual([]);
+    expect(buildSteps(null, null, [])).toEqual([]);
   });
 
   it("links dependents from deps", () => {
@@ -76,9 +76,9 @@ describe("buildSteps", () => {
       edges: [],
       layers: [],
     };
-    const [step] = buildSteps(state, graph, [], now + 30_000, now);
+    const [step] = buildSteps(state, graph, [], now);
     expect(step?.startedAt).toBe(now - 60_000);
-    expect(step?.elapsedMs).toBe(90_000);
+    expect(elapsedMs(step!, now + 30_000)).toBe(90_000);
   });
 
   it("never reads a finished step's growing time since reservation as how long it took", () => {
@@ -89,7 +89,7 @@ describe("buildSteps", () => {
     };
     const [step] = buildSteps(stateOf([ticket({ id: "a", state: "closed" })]), graph, [], now);
     expect(step?.startedAt).toBe(now - 3_600_000);
-    expect(step?.elapsedMs).toBeNull();
+    expect(elapsedMs(step!, now)).toBeNull();
   });
 
   it("does not use the activity timestamp as a start", () => {
@@ -103,7 +103,7 @@ describe("buildSteps", () => {
     const [step] = buildSteps(stateOf([t]), graph, [], now);
     expect(step?.startedAt).toBe(Date.parse("2026-12-18T12:10:00Z"));
     expect(step?.endedAt).toBe(Date.parse("2026-12-18T12:25:00Z"));
-    expect(step?.elapsedMs).toBe(15 * 60_000);
+    expect(elapsedMs(step!, now)).toBe(15 * 60_000);
   });
 
   it("falls back to the first running event when the graph has no time", () => {
@@ -117,7 +117,7 @@ describe("buildSteps", () => {
   it("leaves a queued step without a start", () => {
     const [step] = buildSteps(stateOf([ticket({ id: "a" })]), null, [], now);
     expect(step?.startedAt).toBeNull();
-    expect(step?.elapsedMs).toBeNull();
+    expect(elapsedMs(step!, now)).toBeNull();
   });
 
   it("records the end of a done step from its closing event", () => {
@@ -127,7 +127,7 @@ describe("buildSteps", () => {
     ];
     const [step] = buildSteps(stateOf([ticket({ id: "a", state: "closed" })]), null, events, now);
     expect(step?.endedAt).toBe(Date.parse("2026-12-18T12:20:00Z"));
-    expect(step?.elapsedMs).toBe(10 * 60_000);
+    expect(elapsedMs(step!, now)).toBe(10 * 60_000);
   });
 });
 

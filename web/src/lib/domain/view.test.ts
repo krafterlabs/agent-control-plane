@@ -20,7 +20,6 @@ const step = (over: Partial<Step>): Step => ({
   profile: "default",
   startedAt: null,
   endedAt: null,
-  elapsedMs: null,
   ...over,
 });
 

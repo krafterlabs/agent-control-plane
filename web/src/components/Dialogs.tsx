@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { useApp } from "@/app/AppContext";
+import { useNow } from "@/app/useNow";
 import { CmdLine } from "@/components/ui/CmdLine";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { commandFor } from "@/lib/domain/actions";
+import { elapsedMs } from "@/lib/domain/steps";
 import { duration } from "@/lib/format";
 
 export async function copyText(text: string): Promise<boolean> {
@@ -16,6 +18,7 @@ export async function copyText(text: string): Promise<boolean> {
 
 export function CommandDialog() {
   const app = useApp();
+  const now = useNow();
   const p = app.pending;
   const [text, setText] = useState("");
   useEffect(() => setText(""), [p?.step.id, p?.action.kind]);
@@ -23,7 +26,8 @@ export function CommandDialog() {
   const { step, action } = p;
   const needsText = action.kind === "send" || action.kind === "fail";
   const command = commandFor(action.kind, step.id, text);
-  const ranFor = step.elapsedMs !== null ? ` It has run for ${duration(step.elapsedMs)}.` : "";
+  const ran = elapsedMs(step, now);
+  const ranFor = ran !== null ? ` It has run for ${duration(ran)}.` : "";
   const copy = async () => {
     const ok = await copyText(command);
     app.toast(ok ? `Copied: ${command}` : `Copy failed. Select the command and copy it by hand.`, ok ? "info" : "warn");

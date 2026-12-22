@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
 import { useApp } from "@/app/AppContext";
+import { useNow } from "@/app/useNow";
 import { ProviderMark, StateChip } from "@/components/glyphs";
 import { Gate } from "@/components/views/Gate";
 import { FilterTags } from "@/components/FilterBar";
 import { matches, sortSteps } from "@/lib/domain/view";
-import type { Step } from "@/lib/domain/steps";
+import { elapsedMs, type Step } from "@/lib/domain/steps";
 import { clock, duration } from "@/lib/format";
 
 type Col = "id" | "role" | "provider" | "state" | "started" | "ended" | "took";
@@ -19,7 +20,7 @@ const COLS: { key: Col; label: string; narrow?: boolean }[] = [
   { key: "took", label: "Took" },
 ];
 
-function value(s: Step, c: Col): string | number {
+function value(s: Step, c: Col, now: number): string | number {
   switch (c) {
     case "id": return s.id;
     case "role": return s.role;
@@ -27,22 +28,23 @@ function value(s: Step, c: Col): string | number {
     case "state": return s.state;
     case "started": return s.startedAt ?? Number.POSITIVE_INFINITY;
     case "ended": return s.endedAt ?? Number.POSITIVE_INFINITY;
-    case "took": return s.elapsedMs ?? -1;
+    case "took": return elapsedMs(s, now) ?? -1;
   }
 }
 
 export function LedgerView() {
   const app = useApp();
+  const now = useNow();
   const [sort, setSort] = useState<{ col: Col; dir: 1 | -1 }>({ col: "id", dir: 1 });
   const rows = useMemo(() => {
     const base = sortSteps(app.steps.filter((s) => matches(s, app.view)), { sort: "id", dir: "asc" });
     return [...base].sort((a, b) => {
-      const x = value(a, sort.col);
-      const y = value(b, sort.col);
+      const x = value(a, sort.col, now);
+      const y = value(b, sort.col, now);
       const r = typeof x === "number" && typeof y === "number" ? (x < y ? -1 : x > y ? 1 : 0) : String(x).localeCompare(String(y));
       return r === 0 ? a.id.localeCompare(b.id) : r * sort.dir;
     });
-  }, [app.steps, app.view, sort]);
+  }, [app.steps, app.view, sort, now]);
   const events = app.snapshot.events.filter((e) => {
     const s = app.steps.find((x) => x.id === e.ticket);
     return s === undefined || matches(s, app.view);
@@ -71,7 +73,7 @@ export function LedgerView() {
                 <td><StateChip state={s.state} /></td>
                 <td className="mono">{s.startedAt !== null ? clock(s.startedAt) : ""}</td>
                 <td className="mono hide-narrow">{s.endedAt !== null ? clock(s.endedAt) : ""}</td>
-                <td>{duration(s.elapsedMs)}</td>
+                <td>{duration(elapsedMs(s, now))}</td>
               </tr>
             ))}
           </tbody>

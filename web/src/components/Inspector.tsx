@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
 import { useApp } from "@/app/AppContext";
+import { useNow } from "@/app/useNow";
 import { ProviderMark, StateChip } from "@/components/glyphs";
-import { pendingDeps, STATE_WORD, type Step } from "@/lib/domain/steps";
+import { elapsedMs, pendingDeps, STATE_WORD, type Step } from "@/lib/domain/steps";
 import { clock, duration } from "@/lib/format";
 
 function scopeText(scope: Step["scope"]): string {
@@ -10,6 +11,7 @@ function scopeText(scope: Step["scope"]): string {
 
 export function Inspector({ mode }: { mode: "docked" | "sheet" }) {
   const app = useApp();
+  const now = useNow();
   const step = app.selected;
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -42,7 +44,7 @@ export function Inspector({ mode }: { mode: "docked" | "sheet" }) {
         <dt>Owner</dt><dd>{step.owner}</dd>
         <dt>Write scope</dt><dd className="mono">{scopeText(step.scope)}</dd>
         {step.startedAt !== null ? (<><dt>Launched</dt><dd>{clock(step.startedAt)}</dd></>) : null}
-        {step.elapsedMs !== null ? (<><dt>Took</dt><dd>{duration(step.elapsedMs)}{step.state === "running" ? " so far" : ""}</dd></>) : null}
+        {elapsedMs(step, now) !== null ? (<><dt>Took</dt><dd>{duration(elapsedMs(step, now))}{step.state === "running" ? " so far" : ""}</dd></>) : null}
         {waiting.length > 0 ? (<><dt>Waiting on</dt><dd>{waiting.map(link)}</dd></>) : null}
         {step.deps.length > 0 ? (<><dt>Depends on</dt><dd>{step.deps.map(link)}</dd></>) : null}
         {step.dependents.length > 0 ? (<><dt>Blocks</dt><dd>{step.dependents.map(link)}</dd></>) : null}
