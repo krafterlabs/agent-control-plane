@@ -28,7 +28,6 @@ const stateOf = (tickets: Ticket[]): State => ({
   quota: [],
   running_agents: 0,
   terminals: [],
-  native: [],
   advisor: { state: "off" },
   summary: { running: 0, waitingOnYou: 0, queued: 0, blocked: 0 },
 });
