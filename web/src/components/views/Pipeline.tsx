@@ -8,7 +8,7 @@ import { elapsedMs, STATE_WORD, STEP_STATES, stepLabel, type Step } from "@/lib/
 import { matches } from "@/lib/domain/view";
 import { duration, stamp } from "@/lib/format";
 import { layoutRunMap, PAD } from "@/lib/runmap/layout";
-import { ticks } from "@/lib/runmap/ticks";
+import { rulerTicks } from "@/lib/runmap/ticks";
 import { neighbour, type Dir } from "@/lib/runmap/navigate";
 import { centerOn, fitViewport, isIconOnly, panBy, toContent, visibleRect, zoomAt, type Viewport } from "@/lib/runmap/viewport";
 
@@ -138,6 +138,7 @@ export function PipelineView() {
                 <path key={`${e.from}\u0000${e.to}`} className="edge" d={e.path} data-dashed={e.dashed} markerEnd="url(#edge-arrow)" data-trace={traced ? (traced.has(e.from) && traced.has(e.to) ? "on" : "off") : undefined} />
               ))}
             </svg>
+            {layout.breaks.map((x) => (<div key={x} className="idlebreak" style={{ left: x, height: layout.height }} title="Idle time left out" aria-hidden="true" />))}
             {layout.finished ? null : <div className="nowline" style={{ left: layout.nowX, top: 0, height: layout.height }} aria-hidden="true" />}
             {layout.nodes.map((n) => {
               const s = byId.get(n.id)!;
@@ -154,7 +155,7 @@ export function PipelineView() {
             })}
           </div>
           <div className="ruler" aria-hidden="true">
-            {layout.hasData ? ticks(start, layout.pxPerMinute, vp.scale, size.w, vp.tx, layout.runEndMs - start).map((t) => (<span key={t.x} className="tick" style={{ left: vp.tx + t.x * vp.scale }}>{t.label}</span>)) : null}
+            {layout.hasData ? rulerTicks(layout.segments, layout.pxPerMinute, vp.scale, size.w, vp.tx, layout.runEndMs - start).map((t) => (<span key={t.x} className="tick" style={{ left: vp.tx + t.x * vp.scale }}>{t.label}</span>)) : null}
           </div>
           {layout.finished ? null : <span className="nowmark" style={{ left: vp.tx + layout.nowX * vp.scale }} aria-hidden="true">now</span>}
           <div className="minimap" aria-hidden="true" onPointerDown={(e) => { const r = e.currentTarget.getBoundingClientRect(); manual(centerOn(vp, size, (e.clientX - r.left) / k, (e.clientY - r.top) / k)); }}>
@@ -172,7 +173,7 @@ export function PipelineView() {
           <span className="flex flex-wrap items-center gap-3" aria-label="States">{STEP_STATES.filter((s) => s !== "paused").map((s) => (<span key={s} className="chip" data-s={s}><StateGlyph state={s} pulse={false} />{STATE_WORD[s]}</span>))}</span>
           <span className="flex flex-wrap items-center gap-3" aria-label="Providers">{familiesOf([...Object.keys(PROVIDER_GLYPHS), ...app.steps.map((s) => s.provider)]).map((f) => (<span key={f}>{providerGlyph(f)} {f}</span>))}</span>
           <span className="flex flex-wrap items-center gap-3"><span>Card: state, name, provider mark, role, time taken. The bar along the foot is its duration.</span></span>
-          <span className="flex flex-wrap items-center gap-3"><span>— waits on</span><span>╌ not started yet</span>{layout.finished ? null : <span>┆ now</span>}{unknown > 0 ? <span>Dashed card: ACP recorded no time for it, so it sits after what it waited on.</span> : null}</span>
+          <span className="flex flex-wrap items-center gap-3"><span>— waits on</span><span>╌ not started yet</span>{layout.breaks.length > 0 ? <span>┊ idle time left out</span> : null}{layout.finished ? null : <span>┆ now</span>}{unknown > 0 ? <span>Dashed card: ACP recorded no time for it, so it sits after what it waited on.</span> : null}</span>
         </div>
       </div>
     </Gate>

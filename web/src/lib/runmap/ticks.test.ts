@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PAD } from "./layout";
-import { ticks } from "./ticks";
+import { rulerTicks, ticks } from "./ticks";
 
 const HOUR = 3_600_000;
 const T0 = new Date(2026, 11, 14, 20, 9).getTime();
@@ -35,5 +35,30 @@ describe("ticks", () => {
   it("adds the date to times when a run crosses a day", () => {
     const out = ticks(T0, 24, 1, 600, 0, 30 * HOUR);
     expect(out[0]!.label).toBe("14 Dec 20:09");
+  });
+});
+
+describe("rulerTicks", () => {
+  it("labels each stretch with its own date and time", () => {
+    const later = T0 + 72 * HOUR;
+    const segments = [
+      { startMs: T0, endMs: T0 + HOUR, x0: PAD, x1: PAD + 300 },
+      { startMs: later, endMs: later + HOUR, x0: PAD + 348, x1: PAD + 648 },
+    ];
+    const out = rulerTicks(segments, 5, 1, 800, 0, 73 * HOUR);
+    expect(out.find((t) => t.x === PAD)!.label).toBe("14 Dec 20:09");
+    expect(out.find((t) => t.x === PAD + 348)!.label).toBe("17 Dec 20:09");
+    expect(out.every((t, i) => i === 0 || t.x - out[i - 1]!.x >= 112)).toBe(true);
+  });
+
+  it("always labels where a stretch starts and never dates the empty space after one ends", () => {
+    const later = T0 + 49 * HOUR;
+    const segments = [
+      { startMs: T0, endMs: T0 + HOUR / 2, x0: PAD, x1: PAD + 500 },
+      { startMs: later, endMs: later + HOUR, x0: PAD + 548, x1: PAD + 848 },
+    ];
+    const out = rulerTicks(segments, 0.5, 1, 1000, 0, 50 * HOUR);
+    expect(out.map((t) => t.x)).toEqual([PAD, PAD + 548]);
+    expect(out[1]!.label).toBe("16 Dec 21:09");
   });
 });
