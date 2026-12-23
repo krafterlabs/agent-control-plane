@@ -6,6 +6,11 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-23
+
+### Removed
+- The `orchestrator` job role, which could not be launched. Orchestrator is still the session role, with its `acp-orchestrator` skill. `acp setup -g` removes the old agent files.
+
 ## [0.25.2] - 2026-12-23
 
 ### Fixed
