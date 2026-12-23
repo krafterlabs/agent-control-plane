@@ -2,6 +2,7 @@
 version: 1
 retention_days: 90
 keep_awake: ask
+default_role: orchestrator
 dashboard: {port: 6900}
 scoring:
   dimensions: {scope: 3, uncertainty: 3, impact: 3, coordination: 2}

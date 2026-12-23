@@ -144,7 +144,7 @@ Still planned: a command registry in `cli` that also drives dispatch (ADR-1; the
 | Agents | `~/.claude/agents/acp-<role>.md` | `~/.gemini/agents/acp-<role>.md` | `~/.cursor/agents/acp-<role>.md` | `~/.codex/agents/acp-<role>.toml` |
 | Skills `acp-orchestrator`, `acp-worker` | `~/.claude/skills/` | `~/.agents/skills/` (shared) | `~/.agents/skills/` (shared) | `~/.agents/skills/` (shared) |
 | Hooks file | `~/.claude/settings.json` | none | `~/.cursor/hooks.json` | `~/.codex/hooks.json` |
-| Hook events | `SubagentStart`, `SubagentStop`, `UserPromptSubmit`, `Stop`, `PermissionRequest` | none (no documented subagent hook) | `subagentStart`, `subagentStop` | `SubagentStart`, `SubagentStop` |
+| Hook events | `SessionStart`, `SubagentStart`, `SubagentStop`, `UserPromptSubmit`, `Stop`, `PermissionRequest` | none (no documented subagent hook) | `subagentStart`, `subagentStop` | `SubagentStart`, `SubagentStop` |
 
 - The Claude Code band (`krafterlabs-core`) is a plugin in the `skills` marketplace, not part of ACP; `acp setup -g` installs it, and the `acp` plugin with the ACP skills, through `claude plugin` (ADR-3). It reads `acp state --json`, `acp quota status --json` and runs `acp tui`.
 - Hook entries are merged, never replaced: foreign hooks are kept and rollback restores them. Hook commands call `$HOME/.local/bin/acp`, not `acp` from `PATH`.
@@ -178,6 +178,7 @@ Built-in roles are orchestrator, implementer, writer, reviewer, explorer, resear
 | `ACP_BACKEND` | `fake` selects the in-memory terminal (tests); default is tmux |
 | `ACP_TMUX_SOCKET` | tmux socket name for isolated runs |
 | `ACP_INSTALL_HOME` | With `acp setup -g`, install into this scratch directory instead of the real home (used by tests and `make setup DRY_RUN=1`) |
+| (config) `default_role` | `orchestrator` (default) or `none`: Claude Code's `SessionStart` hook (`acp hook claude session-start`) enrolls an agent you start yourself in that role. An ACP worker, or an agent already enrolled, is left as it is. A native subagent runs inside its parent's session and is not enrolled separately |
 | (config) `keep_awake` | `ask`, `yes` or `no`: with `yes` each worker runs under `caffeinate -i` (macOS) or `systemd-inhibit` (Linux) so the computer does not idle-sleep while it works. On Linux ACP blocks only what polkit allows the worker's own session, probed in its pane: sleep and idle, idle only, or nothing (ADR-2) |
 | `ACP_TICKET`, `ACP_ROLE`, `ACP_ATTEMPT`, `ACP_BRIEF_FILE` | Set for workers by the scheduler; never read as configuration |
 | `ACP_AGENT_SCAN` | Dashboard: `off` stops it listing agent processes that run without an ACP role |

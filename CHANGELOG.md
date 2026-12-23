@@ -6,6 +6,11 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-23
+
+### Added
+- A Claude Code session you start yourself is enrolled as orchestrator, so you no longer run `acp role orchestrator` by hand. Set `default_role: none` to turn it off. Workers that ACP launches are unaffected.
+
 ## [0.22.1] - 2026-12-22
 
 ### Fixed

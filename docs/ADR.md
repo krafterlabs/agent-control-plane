@@ -230,6 +230,7 @@ Status: Accepted. Cost per agent is partly built.
 - 0078 (2026-12-22): workers cannot stop the dashboard.
 - 0079 (2026-12-22): sleep block probed in the worker's pane.
 - 0080 (2026-12-22): an orchestrator is not demoted.
+- 2026-12-23: an agent you start yourself enrolls as orchestrator at session start (Claude Code `SessionStart` hook; `default_role: none` turns it off). It can then launch and close without `acp role`; so can its native subagents, which share its session.
 
 ## ADR-3 Install, setup and update
 

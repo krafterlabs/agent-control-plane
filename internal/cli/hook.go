@@ -14,9 +14,12 @@ import (
 
 func cmdHook(ctx context.Context, args []string, io_ IO) (int, error) {
 	if len(args) != 2 {
-		return ExitUsage, usageError{"usage: acp hook PROVIDER subagent-start|subagent-stop|advisor|turn-start|turn-end|needs-input"}
+		return ExitUsage, usageError{"usage: acp hook PROVIDER subagent-start|subagent-stop|session-start|advisor|turn-start|turn-end|needs-input"}
 	}
 	provider, event := args[0], args[1]
+	if event == constants.HOOK_EVENT_SESSION_START {
+		return sessionStartHook(ctx, io_)
+	}
 	if _, ok := constants.HOOK_ACTIVITY[event]; ok {
 		return activityHook(ctx, event, io_)
 	}
