@@ -35,13 +35,13 @@ func Defaults() (*Ruleset, error) {
 func Parse(data []byte) (*Ruleset, error) {
 	v := viper.NewWithOptions(viper.KeyDelimiter("::"))
 	v.SetConfigType("yaml")
-	if err := v.ReadConfig(bytes.NewReader(configs.DefaultYAML)); err != nil {
+	if err := v.ReadConfig(bytes.NewReader(expandRouteLists(configs.DefaultYAML))); err != nil {
 		return nil, fmt.Errorf("embedded defaults: %w", err)
 	}
 	if err := rejectMixedCaseKeys(data); err != nil {
 		return nil, fmt.Errorf("ruleset: %w", err)
 	}
-	if err := v.MergeConfig(bytes.NewReader(data)); err != nil {
+	if err := v.MergeConfig(bytes.NewReader(expandRouteLists(data))); err != nil {
 		return nil, fmt.Errorf("ruleset: %w", err)
 	}
 	r := &Ruleset{}

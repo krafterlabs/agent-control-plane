@@ -22,7 +22,7 @@ func (r *Ruleset) Route(in RouteInput) (Explanation, error) {
 	if c := r.Scoring.ComplexAtImpact; c > 0 && in.Scores.Impact >= c && band != "complex" {
 		band = "complex"
 	}
-	bands, ok := r.Routes[in.Role]
+	bands, ok := r.RouteFor(in.Role)
 	if !ok {
 		return Explanation{}, fmt.Errorf("no route configured for role %q", in.Role)
 	}

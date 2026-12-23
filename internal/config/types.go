@@ -53,6 +53,8 @@ type Ruleset struct {
 	Native  Native                      `mapstructure:"native"`
 	Usage   UsageConfig                 `mapstructure:"usage"`
 	Pricing map[string]types.UsagePrice `mapstructure:"pricing"`
+
+	roles map[string]bool
 }
 
 type UsageConfig struct {

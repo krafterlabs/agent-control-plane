@@ -184,3 +184,33 @@ func TestKeepAwakeWrapsOnlyARealWorkerCommand(t *testing.T) {
 		t.Fatalf("a missing command must stay missing so the ticket fails with its reason: %q", got)
 	}
 }
+
+func TestEveryKnownRoleCanBeRouted(t *testing.T) {
+	dir := t.TempDir()
+	p, err := ResolvePaths(func(k string) string {
+		return map[string]string{"HOME": dir, "ACP_HOME": filepath.Join(dir, ".acp")}[k]
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(p.RolesDir(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	custom := "---\nname: dba\ndescription: Database work.\naccess: read\n---\nCheck the schema.\n"
+	if err := os.WriteFile(filepath.Join(p.RolesDir(), "dba.md"), []byte(custom), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rules, err := ProvideRules(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, role := range []string{"implementer", "reviewer", "explorer", "researcher", "designer", "writer", "general", "dba"} {
+		if bands, _ := rules.RouteFor(role); len(bands["normal"]) == 0 {
+			t.Errorf("%s has no route", role)
+		}
+	}
+	dba, _ := rules.RouteFor("dba")
+	if got := rules.Profiles[dba["normal"][0]].Access; got != "read_only" {
+		t.Errorf("a read role got %s access", got)
+	}
+}

@@ -168,7 +168,7 @@ You are the ACP security reviewer. ...
 
 `tools` may hold `Read`, `Grep`, `Glob`, `Edit`, `Write`, `Bash`, `WebFetch` and `WebSearch`; a `read` role cannot list `Edit` or `Write`. Claude gets the names as they are, Gemini gets its own names (and `run_shell_command(acp)` for a read role's shell). Cursor and Codex have no tool list and follow `access`. Omitted, a write role gets `Read, Grep, Glob, Edit, Write, Bash` and a read role `Read, Grep, Glob, Bash`.
 
-Built-in roles are implementer, writer, reviewer, explorer, researcher and designer. `orchestrator` is a session role (who may launch and accept), not a job role. Put your own in `~/.acp/roles/` (or `$ACP_HOME/roles/`); `acp setup` installs them as `acp-<name>` for every host above, and a file with a built-in's name replaces it. `acp doctor` reports a malformed file.
+Built-in roles are implementer, writer, reviewer, explorer, researcher, designer and general (no persona). `orchestrator` is a session role (who may launch and accept), not a job role. Put your own in `~/.acp/roles/` (or `$ACP_HOME/roles/`); `acp setup` installs them as `acp-<name>` for every host above, and a file with a built-in's name replaces it. `acp doctor` reports a malformed file. A route in `config.yml` picks each role's models; a role with none takes `routes.default` or, if it only reads, `routes.default_read`.
 
 ## Environment
 
