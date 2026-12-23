@@ -99,7 +99,7 @@ grep -q 'GITHUB_REF" != refs/heads/master' "$rel" || fail "a manual run on a bra
 grep -q 'persist-credentials: true' "$rel" && fail "release.yml must not persist git credentials"
 tpl="$root/.github/pull_request_template.md"
 [ -f "$tpl" ] || fail ".github/pull_request_template.md is missing"
-for heading in What Why How Impact; do
+for heading in What Why Impact "Release notes"; do
 	grep -qx "## $heading" "$tpl" || fail "the pull request template lacks the '## $heading' heading"
 done
 grep -q 'at most 4 bullets' "$tpl" || fail "the pull request template must say 'at most 4 bullets'"

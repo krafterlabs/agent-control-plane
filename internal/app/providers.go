@@ -12,6 +12,7 @@ import (
 
 	"acp/internal/config"
 	"acp/internal/constants"
+	"acp/internal/install"
 	"acp/internal/power"
 	"acp/internal/provider"
 	"acp/internal/scheduler"
@@ -32,6 +33,7 @@ func ProvideRules(p Paths) (*config.Ruleset, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", p.Config, err)
 	}
+	rules.KnowRoles(roleAccess(p.RolesDir()))
 	return rules, nil
 }
 
@@ -80,6 +82,16 @@ func ProvideScheduler(st *store.Store, host terminal.Host, rules *config.Ruleset
 
 func ProvideSessions(st *store.Store, host terminal.Host) *session.Manager {
 	return &session.Manager{Store: st, Host: host}
+}
+
+func roleAccess(dir string) map[string]bool {
+	custom, _ := install.LoadRoles(dir)
+	all, _ := install.Roles(custom...)
+	readOnly := make(map[string]bool, len(all))
+	for _, r := range all {
+		readOnly[r.Name] = r.ReadOnly
+	}
+	return readOnly
 }
 
 func keepAwake(mode string, argv func(task.Ticket) []string) func(task.Ticket) []string {

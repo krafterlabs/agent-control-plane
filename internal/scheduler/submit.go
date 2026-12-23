@@ -39,7 +39,7 @@ func (s *Scheduler) Submit(ctx context.Context, r SubmitRequest) (task.Ticket, b
 	if err := r.Brief.Validate(); err != nil {
 		return task.Ticket{}, false, err
 	}
-	if _, ok := s.Rules.Routes[r.Brief.Role]; !ok {
+	if _, ok := s.Rules.RouteFor(r.Brief.Role); !ok {
 		return task.Ticket{}, false, fmt.Errorf("no route configured for role %q", r.Brief.Role)
 	}
 	if r.Receipt == "" {
