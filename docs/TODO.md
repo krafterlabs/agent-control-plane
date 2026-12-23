@@ -51,6 +51,8 @@ Out of scope for version 1: freezing a running process (it would keep its scope 
 - [ ] **Ignored errors:** `tx.SetReason` in `scheduler/admit.go`; the `chmod` in `store.Open` (ledger must be 0600).
 - [ ] **Production code for tests only:** the `sh -c true` default in `scheduler/launch.go`; `tmux.Shutdown` and `Verify`; `install.HookSet`.
 - [ ] **Unused until cost tracking:** `usage.Cost`, `Priced`, `ClaudeSession`, `GrokSession`.
+- [ ] **Inbox wording:** it says "Nothing needs you" below a Blocked ticket that shows "Close as failed".
+- [ ] **Queue reason:** "write scope overlaps" shows the other ticket's id, not its name.
 
 ## Needs a tool, an account or a machine
 
