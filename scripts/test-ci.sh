@@ -57,6 +57,7 @@ grep -q 'gh pr review' "$root"/.github/workflows/*.yml && fail "no workflow may 
 grep -q 'pull-requests: write' "$ci" && fail "ci.yml needs no pull-requests: write"
 grep -q 'can_approve_pull_request_reviews=false' "$root/scripts/apply-settings.sh" || fail "Actions must not be allowed to approve pull requests"
 grep -h 'secrets\.' "$root"/.github/workflows/*.yml | grep -v 'secrets\.GITHUB_TOKEN' | grep -q . && fail "workflows use only the automatic GITHUB_TOKEN, no stored secrets"
+# shellcheck disable=SC2016
 grep -q 'if: ${{ !github.event.repository.private }}' "$rel" || fail "attestation needs a public repository on this plan"
 
 step_block conflict-markers | grep -q '^        if:' && fail "the conflict marker check needs no toolchain and must run on every change, docs included"
