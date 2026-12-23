@@ -6,7 +6,7 @@ What is left, by who can unblock it. Finished work is in [CHANGELOG.md](../CHANG
 
 - [ ] Decide: an orchestrator session that is resumed or forked gets a new identity and can no longer close its own tickets, which then hold their write scope. Proposed: the operator hands them to a named live session, only once the old owner has ended.
 - [ ] Add the status line snippet (HLD, under `acp quota`) to `~/.claude/statusline.sh`; until then ACP has no live Claude reading.
-- [ ] Update to 0.21.0 where you use the console (`acp update`), then stop a dashboard from before 0.15 by hand once: it recorded no process birth, so ACP will not signal it.
+- [ ] Update to the latest release where you use the console (`acp update` or `brew upgrade acp`), then stop a dashboard from before 0.15 by hand once: it recorded no process birth, so ACP will not signal it.
 - [ ] Run the real-ACP, screen-reader and macOS pass on the web console.
 - [ ] **Codecov upload is off** (ADR-5). To bring it back, an organization owner allows `codecov/codecov-action@*` in the organization's Actions settings and installs the Codecov GitHub App, then `coverage.yml` is restored from git history (it needs `id-token: write`, no secret).
 - [ ] A second ruleset `protect-master` (id 29615511) sits beside `master-protection` and is not in `.github/rulesets/`; keep one: `gh api -X DELETE repos/krafterlabs/agent-control-plane/rulesets/29615511`.
@@ -48,11 +48,7 @@ Out of scope for version 1: freezing a running process (it would keep its scope 
 - [ ] **Adding a provider** touches `provider.build`, `required`, `ForeignNames`, `HostVersions`, `agentNames` and config `efforts`. Give each adapter one table entry.
 - [ ] **One name per fact:** role, access and adapter literals outside `constants`; `sortedKeys` in both `config` and `install`; `config.contains` next to `slices.Contains`.
 - [ ] **Long functions:** split `cmdSetup` (204 lines) first; `TestSizeReport` lists the rest. `cmdRework` sits in `cli/quota.go`.
-- [ ] **Ignored errors:** `tx.SetReason` in `scheduler/admit.go`; the `chmod` in `store.Open` (ledger must be 0600).
-- [ ] **Production code for tests only:** the `sh -c true` default in `scheduler/launch.go`; `tmux.Shutdown` and `Verify`; `install.HookSet`.
 - [ ] **Unused until cost tracking:** `usage.Cost`, `Priced`, `ClaudeSession`, `GrokSession`.
-- [ ] **Inbox wording:** it says "Nothing needs you" below a Blocked ticket that shows "Close as failed".
-- [ ] **Queue reason:** "write scope overlaps" shows the other ticket's id, not its name.
 
 ## Needs a tool, an account or a machine
 

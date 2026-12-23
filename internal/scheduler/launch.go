@@ -43,18 +43,15 @@ func (s *Scheduler) launch(ctx context.Context, t task.Ticket) (bool, error) {
 	}
 	lctx, cancel := context.WithTimeout(ctx, to)
 	defer cancel()
-	argv := []string{"sh", "-c", "true"}
-	if s.Argv != nil {
-		argv = s.Argv(t)
-		if len(argv) == 0 {
-			reason := "no command for provider " + t.Provider
-			if s.Launchable != nil {
-				if why := s.Launchable(t.Profile); why != "" {
-					reason = why
-				}
+	argv := s.Argv(t)
+	if len(argv) == 0 {
+		reason := "no command for provider " + t.Provider
+		if s.Launchable != nil {
+			if why := s.Launchable(t.Profile); why != "" {
+				reason = why
 			}
-			return true, s.settle(ctx, t, task.Failed, "launch failed: "+reason)
 		}
+		return true, s.settle(ctx, t, task.Failed, "launch failed: "+reason)
 	}
 	env := []string{constants.ENV_ACP_TICKET + "=" + t.ID, constants.ENV_ACP_ATTEMPT + "=" + t.Attempt, constants.ENV_ACP_ROLE + "=" + t.Brief.Role}
 	briefFile, werr := s.writeBrief(t)

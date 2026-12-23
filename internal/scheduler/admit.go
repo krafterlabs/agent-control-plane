@@ -65,6 +65,12 @@ func (s *Scheduler) reserve(ctx context.Context) ([]task.Ticket, error) {
 			return err
 		}
 		for _, t := range queued {
+			note := func(reason string) error {
+				if t.Reason == reason {
+					return nil
+				}
+				return tx.SetReason(t.ID, reason)
+			}
 
 			wait, broken := "", ""
 			for _, d := range t.Deps {
@@ -84,28 +90,28 @@ func (s *Scheduler) reserve(ctx context.Context) ([]task.Ticket, error) {
 				continue
 			}
 			if wait != "" {
-				if t.Reason != wait {
-					tx.SetReason(t.ID, wait)
+				if err := note(wait); err != nil {
+					return err
 				}
 				continue
 			}
 			if blk := leaseConflict(t, held); blk != "" {
-				if reason := "write scope overlaps " + blk; t.Reason != reason {
-					tx.SetReason(t.ID, reason)
+				if err := note("write scope overlaps " + blk); err != nil {
+					return err
 				}
 				continue
 			}
 			in.Role, in.Scores, in.Live, in.Launchable = t.Brief.Role, t.Brief.Scores, live, s.Launchable
 			ex, err := s.Rules.Route(in)
 			if err != nil {
-				if t.Reason != err.Error() {
-					tx.SetReason(t.ID, err.Error())
+				if err := note(err.Error()); err != nil {
+					return err
 				}
 				continue
 			}
 			if ex.Chosen == "" {
-				if reason := skipSummary(ex); t.Reason != reason {
-					tx.SetReason(t.ID, reason)
+				if err := note(skipSummary(ex)); err != nil {
+					return err
 				}
 				continue
 			}
@@ -127,7 +133,10 @@ func (s *Scheduler) reserve(ctx context.Context) ([]task.Ticket, error) {
 func leaseConflict(t task.Ticket, held []task.Ticket) string {
 	for _, h := range held {
 		if task.Overlaps(t.Brief, h.Brief) {
-			return h.ID
+			if h.Brief.Name == "" {
+				return h.ID
+			}
+			return h.ID + " (" + h.Brief.Name + ")"
 		}
 	}
 	return ""
