@@ -378,3 +378,10 @@ func TestQuotaSourceMustBeKnown(t *testing.T) {
 		t.Fatalf("want a providers.x.quota_source error, got %v", err)
 	}
 }
+
+func TestUnknownAdapterIsRejected(t *testing.T) {
+	_, err := Parse([]byte("providers:\n  x: {adapter: nope, max_sessions: 1}\n"))
+	if err == nil || !strings.Contains(err.Error(), "providers.x.adapter") {
+		t.Fatalf("%v", err)
+	}
+}

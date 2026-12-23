@@ -212,18 +212,20 @@ func cmdDoctor(ctx context.Context, args []string, io IO) (int, error) {
 			add("custom roles", true, fmt.Sprintf("%d in %s", len(n), paths.RolesDir()))
 		}
 	}
-	_, e := exec.LookPath("tmux")
-	tmuxHint := "not on PATH (install tmux 3.2+: brew install tmux or sudo apt install tmux)"
-	if e == nil {
-		tmuxHint = "found"
+	if backend := io.Getenv(constants.ENV_ACP_BACKEND); backend == "" || backend == constants.TMUX_BIN {
+		_, e := exec.LookPath(constants.TMUX_BIN)
+		tmuxHint := "not on PATH (install tmux 3.2+: brew install tmux or sudo apt install tmux)"
+		if e == nil {
+			tmuxHint = "found"
+		}
+		add("tmux binary", e == nil, tmuxHint)
+		if e == nil {
+			out, _ := exec.CommandContext(ctx, "tmux", "-V").Output()
+			major, minor, ok := tmuxVersion(string(out))
+			add("tmux version", ok && (major > 3 || major == 3 && minor >= 2), strings.TrimSpace(string(out))+" (3.2 or newer needed for per-session environment)")
+		}
 	}
-	add("tmux binary", e == nil, tmuxHint)
-	if e == nil {
-		out, _ := exec.CommandContext(ctx, "tmux", "-V").Output()
-		major, minor, ok := tmuxVersion(string(out))
-		add("tmux version", ok && (major > 3 || major == 3 && minor >= 2), strings.TrimSpace(string(out))+" (3.2 or newer needed for per-session environment)")
-	}
-	_, e = exec.LookPath("acp")
+	_, e := exec.LookPath("acp")
 	add("acp on PATH", e == nil, map[bool]string{true: "found", false: "not on PATH; agents run `acp ...`, add ~/.local/bin to PATH (installed hooks use ~/.local/bin/acp directly)"}[e == nil])
 	_, e = exec.LookPath("rtk")
 	add("rtk (standard setup)", e == nil, map[bool]string{true: "found", false: "not on PATH; required for standard setup, optional for tests"}[e == nil])

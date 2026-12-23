@@ -139,8 +139,8 @@ func (r *Ruleset) Validate() error {
 	}
 	for _, n := range sortedKeys(r.Providers) {
 		p := r.Providers[n]
-		if p.Adapter == "" {
-			add("providers.%s.adapter is required", n)
+		if !slices.Contains(constants.PROVIDER_ADAPTERS, p.Adapter) {
+			add("providers.%s.adapter %q must be one of %s", n, p.Adapter, strings.Join(constants.PROVIDER_ADAPTERS, ", "))
 		}
 		if p.IsEnabled() && p.MaxSessions <= 0 {
 			add("providers.%s.max_sessions must be positive when enabled", n)

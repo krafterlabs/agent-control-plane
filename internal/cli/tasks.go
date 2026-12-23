@@ -229,6 +229,9 @@ func cmdStatus(ctx context.Context, args []string, io IO) (int, error) {
 	if err := parse(fs, io, args); err != nil {
 		return ExitUsage, err
 	}
+	if fs.NArg() > 1 {
+		return ExitUsage, usageError{"usage: acp status [TICKET] [--json]"}
+	}
 	a, err := app.Open(ctx, io.Getenv, app.Options{NoCreate: true})
 	if err != nil {
 		return ExitError, err
