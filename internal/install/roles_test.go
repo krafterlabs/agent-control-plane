@@ -19,7 +19,7 @@ func TestEmbeddedRolesParse(t *testing.T) {
 	for _, r := range rs {
 		got[r.Name] = r.ReadOnly
 	}
-	for _, want := range []string{"orchestrator", "implementer", "writer", "reviewer", "explorer", "researcher", "designer"} {
+	for _, want := range []string{"implementer", "writer", "reviewer", "explorer", "researcher", "designer"} {
 		if _, ok := got[want]; !ok {
 			t.Errorf("role %s missing", want)
 		}
@@ -153,7 +153,7 @@ func TestEmbeddedRoleTools(t *testing.T) {
 	read := []string{"Read", "Grep", "Glob", "Bash"}
 	write := []string{"Read", "Grep", "Glob", "Edit", "Write", "Bash"}
 	want := map[string][]string{
-		"explorer": read, "reviewer": read, "orchestrator": read,
+		"explorer": read, "reviewer": read,
 		"researcher": {"Read", "Grep", "Glob", "Edit", "Write", "Bash", "WebFetch", "WebSearch"},
 		"designer":   write, "writer": write, "implementer": write,
 	}
@@ -197,5 +197,11 @@ func TestParseRoleValidatesTools(t *testing.T) {
 		if err := role(c.access, c.tools); (err == nil) != c.ok {
 			t.Errorf("%s: err=%v, want ok=%v", c.name, err, c.ok)
 		}
+	}
+}
+
+func TestOrchestratorIsASessionRoleNotAJobRole(t *testing.T) {
+	if _, ok := BuiltinRoleSource(constants.SESSION_ROLE_ORCHESTRATOR); ok {
+		t.Fatal("orchestrator has no route, so it must not ship as a job role")
 	}
 }
