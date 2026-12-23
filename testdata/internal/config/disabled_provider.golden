@@ -2,6 +2,7 @@ role explorer
 scores scope=0 uncertainty=0 impact=0 coordination=0 total=0
 band small
 rule routes.explorer.small
-generation 725c339bb257
+generation 3663a9ef58d9
 1. fast eligible (quota Unknown)
+2. codex_review eligible (quota Unknown)
 result fast

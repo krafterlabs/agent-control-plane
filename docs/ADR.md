@@ -125,7 +125,7 @@ Status: Accepted. Cost per agent is partly built.
 - Argv is an array, never a shell string. The only task text in argv is a fixed pointer after `--`. The brief is written to `<state>/briefs/<ticket>.md` (file 0600, folder 0700) and passed as `ACP_BRIEF_FILE`. Briefs are limited to 32 KB and names to 200 bytes; they travel in a file because tmux rejects commands over about 16 KB.
 - Claude workers get one allow rule for their brief, `Read(//<absolute path>)`, plus `Bash(acp role *)`, `acp report`, `acp status`, `acp help` and `acp doctor`. The brief rule is omitted when the path is not absolute and clean, is not valid UTF-8, or has whitespace, a control character or one of ``,()*?[]{}\``.
 - `read_only` launches in `default` mode with `--disallowedTools Edit Write NotebookEdit` (listed in `RequiredFlags`); `scoped_write` uses acceptEdits.
-- Profiles with an unresolved `model_ref` or no launcher are skipped with a reason. `acp doctor` runs a flag canary against each enabled provider CLI. Codex, Cursor and agy run through a configured `command`.
+- Profiles with an unresolved `model_ref` or no launcher are skipped with a reason. `acp doctor` runs a flag canary against each enabled provider CLI. Codex has a built-in launcher: `codex --no-daemon` with a `read-only` or `workspace-write` sandbox and on-request approval; the model is Codex's own default unless a profile names one. Without `--no-daemon` commands would run under Codex's shared background server, outside the pane ACP identifies the worker by. Every default route ends on Codex, skipped when `codex` is not installed. Setup adds `~/.codex/rules/acp.rules`, which lets `acp role`, `report`, `status`, `help` and `doctor` run outside that sandbox. Cursor and agy run through a configured `command`.
 - The host contract is `internal/terminal/terminaltest.Contract` (a launched terminal is in the inventory with its birth, sent text appears in a read, a forged birth gets `ErrIdentity`, a killed one gets `ErrGone`); the fake and tmux hosts pass it, and any new backend must.
 
 **Agent roles**
@@ -230,6 +230,7 @@ Status: Accepted. Cost per agent is partly built.
 - 0078 (2026-12-22): workers cannot stop the dashboard.
 - 0079 (2026-12-22): sleep block probed in the worker's pane.
 - 0080 (2026-12-22): an orchestrator is not demoted.
+- 2026-12-23: Codex got a built-in launcher and became the last candidate of every default route.
 - 2026-12-23: `routes.default` and `routes.default_read`, the list form of a route and the `general` role were added, so every role can launch.
 - 2026-12-23: the `orchestrator` job role was removed: it had no route, and the session role and `acp-orchestrator` skill already cover it.
 - 2026-12-23: an agent you start yourself enrolls as orchestrator at session start (Claude Code `SessionStart` hook; `default_role: none` turns it off). It can then launch and close without `acp role`; so can its native subagents, which share its session.

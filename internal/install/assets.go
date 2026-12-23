@@ -9,6 +9,9 @@ import (
 //go:embed all:assets
 var assetFS embed.FS
 
+//go:embed assets/codex.rules
+var codexRules []byte
+
 func skillFiles() (map[string][]byte, error) {
 	out := map[string][]byte{}
 	err := fs.WalkDir(assetFS, "assets/skills", func(p string, d fs.DirEntry, err error) error {

@@ -48,3 +48,30 @@ func TestDefaultRoutesServeOnlyKnownRolesByAccess(t *testing.T) {
 		t.Errorf("generation moved from %s to %s", before, got)
 	}
 }
+
+func TestEveryDefaultRouteFallsBackToCodex(t *testing.T) {
+	r, err := Defaults()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for role, bands := range r.Routes {
+		for band, list := range bands {
+			first, last := r.Profiles[list[0]], r.Profiles[list[len(list)-1]]
+			if first.Provider != "claude" || last.Provider != "codex" {
+				t.Errorf("%s %s: %v must start on claude and end on codex", role, band, list)
+			}
+			if role != "explorer" && first.Access != last.Access {
+				t.Errorf("%s %s: fallback changes access from %s to %s", role, band, first.Access, last.Access)
+			}
+		}
+	}
+}
+
+func TestOnlyCodexMayLeaveTheModelOpen(t *testing.T) {
+	if _, err := Parse([]byte("profiles:\n  x: {provider: codex, access: read_only}\n")); err != nil {
+		t.Error(err)
+	}
+	if _, err := Parse([]byte("profiles:\n  x: {provider: claude, access: read_only}\n")); err == nil {
+		t.Error("claude without a model accepted")
+	}
+}

@@ -161,7 +161,7 @@ func (r *Ruleset) Validate() error {
 		if !ok {
 			add("profiles.%s references unknown provider %q (config keys are lowercase)", n, p.Provider)
 		}
-		if (p.Model == "") == (p.ModelRef == "") {
+		if p.Model != "" && p.ModelRef != "" || p.Model == "" && p.ModelRef == "" && prov.Adapter != "codex" {
 			add("profiles.%s needs exactly one of model or model_ref (an override merges into the default profile of that name: clear the other with \"\")", n)
 		}
 		if !accesses[p.Access] {
