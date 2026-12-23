@@ -455,6 +455,7 @@ Status: Accepted.
 - 0071 (2026-12-21): warn about unreleased entries.
 - 2026-12-22: the owner asked for automatic releases and updates: entries must be cut before merge, and a major version is still chosen by hand.
 - 2026-12-23: `homebrew-tap` is the one repository meant to stay public; releases also publish the binaries there.
+- 2026-12-23: agent sessions in this repo get a Graphify code graph through project hooks (`.claude/hooks/graphify.sh`, pinned, installed only in cloud sessions, silent when missing); the graph is not committed. It is a developer tool, not part of `acp`.
 
 ## Old numbers
 

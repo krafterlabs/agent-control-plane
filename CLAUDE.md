@@ -12,3 +12,8 @@
 - Do not write a Bash heredoc that contains `$(...)` into a Makefile; use the Write or Edit tool.
 - The user's email is private. Never put it in a module path, request or commit text.
 - Area rules load by path from `.claude/rules/` (go, tests, web).
+
+## Code graph
+
+- `.claude/hooks/graphify.sh` builds `graphify-out/` (git-ignored) in cloud sessions and refreshes it after each turn. Elsewhere install it yourself: `uv tool install graphifyy==0.9.132`.
+- For codebase questions ask the graph first: `graphify query "<question>"`, `graphify callers NAME`, `graphify callees NAME`, `graphify outline FILE`. Without `graphify`, search as usual.
