@@ -91,9 +91,15 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/attest-build-provenance@v4
+        if: ${{ !github.event.repository.private }}
         with:
           subject-path: |
             dist/*.tar.gz
             dist/checksums.txt
             install.sh
             uninstall.sh
+      - name: publish-tap
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: sh scripts/publish-tap.sh "$TAG" dist

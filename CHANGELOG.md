@@ -6,6 +6,11 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-23
+
+### Changed
+- Releases can publish the binaries to the public Homebrew tap, so `brew install` keeps working if the source repository becomes private.
+
 ## [0.24.0] - 2026-12-23
 
 ### Changed
