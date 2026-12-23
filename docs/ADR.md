@@ -451,6 +451,7 @@ Status: Accepted.
 - 0063: two jobs, no merge run, built-in caching.
 - 0071 (2026-12-21): warn about unreleased entries.
 - 2026-12-22: the owner asked for automatic releases and updates: entries must be cut before merge, and a major version is still chosen by hand.
+- 2026-12-23: `homebrew-tap` is the one repository meant to stay public; releases also publish the binaries there.
 
 ## Old numbers
 
