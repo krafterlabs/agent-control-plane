@@ -1,0 +1,7 @@
+---
+description: All diagrams are Mermaid, never ASCII art or images
+globs: **/*.md
+alwaysApply: false
+---
+
+Follow @.claude/rules/diagrams.md.

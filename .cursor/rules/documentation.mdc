@@ -1,0 +1,7 @@
+---
+description: Where docs and decisions live
+globs: docs/**,README.md
+alwaysApply: false
+---
+
+Follow @.claude/rules/documentation.md.

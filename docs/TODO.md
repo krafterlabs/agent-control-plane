@@ -40,6 +40,20 @@ Out of scope for version 1: freezing a running process (it would keep its scope 
 - [~] Rules rollout ([ADR-1](ADR.md#adr-1-product-and-code)): `buildinfo`, `graph`, `update`, `usage` are migrated. Remaining: `task`, `config`, `store`, `scheduler`, `session`, `terminal`, `provider`, `proc`, `monitor`, `install`, `cli`, `app`; one package per pull request, in dependency order.
 - [ ] CLI registry and test strategy ([ADR-1](ADR.md#adr-1-product-and-code)): the help table exists; the registry that also drives dispatch, role and app mode, and completion does not. Owner decision pending on replacing e2e and PTY tests.
 
+## Code review follow-ups (2026-12-23)
+
+- [ ] **Second terminal backend:** the managed-worker guard fails closed only under `tmux` (`session/guard.go` `underTmux`). A new adapter must answer for this before it ships, or a failed inventory lets a worker through.
+- [ ] **Business logic in `cli`:** dashboard process control, marketplace install and quota refresh belong in backend packages; `cli` should parse and print. Do it at the `cli` migration step.
+- [ ] **Test seams:** `cli` swaps package variables (dashboard, quota, brew, watch, guard). Pass them in as dependencies at the same step.
+- [ ] **Adding a provider** touches `provider.build`, `required`, `ForeignNames`, `HostVersions`, `agentNames` and config `efforts`. Give each adapter one table entry.
+- [ ] **One name per fact:** role, access and adapter literals outside `constants`; `sortedKeys` in both `config` and `install`; `config.contains` next to `slices.Contains`.
+- [ ] **Long functions:** split `cmdSetup` (204 lines) first; `TestSizeReport` lists the rest. `cmdRework` sits in `cli/quota.go`.
+- [ ] **Ignored errors:** `tx.SetReason` in `scheduler/admit.go`; the `chmod` in `store.Open` (ledger must be 0600).
+- [ ] **Production code for tests only:** the `sh -c true` default in `scheduler/launch.go`; `tmux.Shutdown` and `Verify`; `install.HookSet`.
+- [ ] **Unused until cost tracking:** `usage.Cost`, `Priced`, `ClaudeSession`, `GrokSession`.
+- [ ] **Inbox wording:** it says "Nothing needs you" below a Blocked ticket that shows "Close as failed".
+- [ ] **Queue reason:** "write scope overlaps" shows the other ticket's id, not its name.
+
 ## Needs a tool, an account or a machine
 
 - [ ] **Real Claude install:** run `acp setup -g --plan`, then `acp setup -g` on a machine with `claude`, and confirm `claude plugin list` shows `acp` and `krafterlabs-core` and that `/acp:acp-worker` and `/acp:acp-orchestrator` load. Only fakes have run so far.
