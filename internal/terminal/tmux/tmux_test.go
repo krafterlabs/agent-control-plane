@@ -31,7 +31,7 @@ func newHost(t *testing.T) *Host {
 	t.Cleanup(func() {
 		stop := New(h.Socket)
 		stop.Bin = bin
-		stop.Shutdown(context.Background())
+		stop.run(context.Background(), "kill-server")
 	})
 	return h
 }
@@ -106,7 +106,7 @@ func TestSelfExitIsGone(t *testing.T) {
 		t.Fatal(err)
 	}
 	time.Sleep(500 * time.Millisecond)
-	if err := h.Verify(ctx, hd); !errors.Is(err, terminal.ErrGone) {
+	if err := h.verify(ctx, hd); !errors.Is(err, terminal.ErrGone) {
 		t.Fatalf("got %v", err)
 	}
 }

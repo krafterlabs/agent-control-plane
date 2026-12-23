@@ -110,13 +110,6 @@ func (h *Host) Kill(ctx context.Context, t terminal.Handle) error {
 	return err
 }
 
-func (h *Host) Shutdown(ctx context.Context) error {
-	_, err := h.run(ctx, "kill-server")
-	return err
-}
-
-func (h *Host) Verify(ctx context.Context, t terminal.Handle) error { return h.verify(ctx, t) }
-
 func (h *Host) run(ctx context.Context, args ...string) (string, error) {
 	return h.runInput(ctx, nil, args...)
 }

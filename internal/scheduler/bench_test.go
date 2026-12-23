@@ -28,7 +28,7 @@ func benchScheduler(b *testing.B, queued int) *Scheduler {
 	}
 	now := time.Unix(1_700_000_000, 0)
 	var n atomic.Int64
-	s := &Scheduler{Store: st, Host: fake.New(), Rules: rules,
+	s := &Scheduler{Store: st, Host: fake.New(), Rules: rules, Argv: noopArgv,
 		Now: func() time.Time { return now }, NewID: func() string { return fmt.Sprintf("%05d", n.Add(1)) }}
 	for i := 0; i < queued; i++ {
 		br := task.Brief{Role: "implementer", Text: "do it", Name: "n", Scope: task.Scope{Paths: []string{fmt.Sprintf("pkg%d/**", i)}}}

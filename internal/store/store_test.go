@@ -370,3 +370,11 @@ func TestCorruptTicketColumnsAreReported(t *testing.T) {
 		}
 	}
 }
+
+func TestOpenFailsWhenTheLedgerModeCannotBeSet(t *testing.T) {
+	_, err := Open(context.Background(), filepath.Join(t.TempDir(), "missing", "acp.db"))
+	var pe *os.PathError
+	if !errors.As(err, &pe) || pe.Op != "chmod" {
+		t.Fatalf("got %v", err)
+	}
+}

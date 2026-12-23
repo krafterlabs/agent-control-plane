@@ -90,7 +90,7 @@ export function InboxView() {
             </section>
           );
         })}
-        {app.counts.needs === 0 && app.view.tab === "all" && app.view.group === "state" && app.steps.length > 0 ? (
+        {app.counts.needs + app.counts.blocked === 0 && app.view.tab === "all" && app.view.group === "state" && app.steps.length > 0 ? (
           <p className="p-3 text-(length:--text) text-muted">Nothing needs you. Agents will ask here.</p>
         ) : null}
       </div>
