@@ -29,7 +29,7 @@ What is open: [docs/TODO.md](docs/TODO.md).
 
 ## Install
 
-With Homebrew (macOS and Linux). The [tap](https://github.com/krafterlabs/homebrew-tap) is private today, so this needs access to it:
+With Homebrew (macOS and Linux), from the public [tap](https://github.com/krafterlabs/homebrew-tap). No sign-in is needed:
 
 ```sh
 brew tap krafterlabs/tap
