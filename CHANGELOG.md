@@ -6,6 +6,8 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-23
+
 ### Added
 - A `general` role with no persona, for work that fits no specialist.
 - `routes.default` and `routes.default_read` serve any role with no route of its own, so a role you add can launch at once.
