@@ -1,25 +1,23 @@
-<!-- Plain words, at most 4 bullets per section. Delete the comments before opening. -->
+<!-- Plain words, at most 4 bullets per section. -->
+
+Related issue: krafterlabs/community#N
 
 ## What
 
-<!-- What changes for the user or operator. -->
-
--
+<!-- The change, in a sentence or two. -->
 
 ## Why
 
-<!-- The problem or request, and the decision or issue (for example ADR-3, #42). -->
-
--
-
-## How
-
-<!-- Approach, and what you ran: tests added (test first for a fix), make test, make verify, manual checks. -->
-
--
+<!-- The problem or goal behind it. -->
 
 ## Impact
 
-<!-- Who is affected, risk, migration and how to undo. Write "None" if none. -->
+<!-- Who or what is affected: behaviour, breaking changes, migration. -->
 
--
+## Release notes
+
+<!-- One user-facing line, or "None". -->
+
+---
+
+- [ ] Verified: checks pass, and docs, diagrams, folder tree and ADRs are updated where needed
