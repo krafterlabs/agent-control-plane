@@ -1,4 +1,5 @@
 #!/bin/sh
+# shellcheck disable=SC2016
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
