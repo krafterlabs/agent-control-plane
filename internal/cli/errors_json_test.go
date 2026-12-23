@@ -73,12 +73,12 @@ func TestRunFailureJSONUsage(t *testing.T) {
 
 func TestRunFailureJSONError(t *testing.T) {
 	h := newHarness(t)
-	code, out, errs := h.run("role", "orchestrator")
+	code, _, errs := h.run("role", "orchestrator")
 	if code != ExitOK {
 		t.Fatalf("orchestrator: %d %q", code, errs)
 	}
 	codeNoJSON, _, errsNoJSON := h.run("status", "nosuchticket")
-	code, out, errs = h.run("status", "nosuchticket", "--json")
+	code, out, errs := h.run("status", "nosuchticket", "--json")
 	if code != ExitError || codeNoJSON != ExitError {
 		t.Fatalf("exit codes: with json %d without %d", code, codeNoJSON)
 	}

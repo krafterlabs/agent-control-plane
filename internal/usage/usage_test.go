@@ -92,3 +92,21 @@ func TestOversizedGeminiFilesAreSkipped(t *testing.T) {
 		t.Fatalf("gemini tokens = %d, want 3", got[1].Tokens)
 	}
 }
+
+func TestGeminiMessagesOlderThanTheWindowAreNotCounted(t *testing.T) {
+	now := time.Now()
+	old, recent := now.Add(-48*time.Hour).Format(time.RFC3339), now.Add(-time.Hour).Format(time.RFC3339)
+	for name, body := range map[string]string{
+		"chat.json": `{"messages":[{"timestamp":"` + old + `","tokens":900},{"timestamp":"` + recent + `","tokens":5},{"tokens":2}]}`,
+		"chat.jsonl": `{"timestamp":"` + old + `","usageMetadata":{"totalTokenCount":900}}` + "\n" +
+			`{"timestamp":"` + recent + `","usageMetadata":{"totalTokenCount":7}}` + "\n",
+	} {
+		home := t.TempDir()
+		dir := filepath.Join(home, ".gemini", "tmp", "chats")
+		os.MkdirAll(dir, 0o755)
+		os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600)
+		if got := Collect(home, config.UsageConfig{Enabled: true}, now)[1].Tokens; got != 7 {
+			t.Errorf("%s: gemini tokens = %d, want 7", name, got)
+		}
+	}
+}

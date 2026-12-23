@@ -6,6 +6,16 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.28.1] - 2026-12-23
+
+### Fixed
+
+- Setup no longer replaces a symlinked Claude `settings.json` with a regular file.
+- A worker started through a symlinked directory now waits for the write scope held through the real path.
+- Gemini token usage counts only the last 24 hours, not whole chat files.
+- `acp launch` rejects `--brief` together with `--text` instead of dropping the text.
+
+
 ## [0.28.0] - 2026-12-23
 
 ### Added

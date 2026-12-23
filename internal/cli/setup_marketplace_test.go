@@ -440,3 +440,24 @@ func TestSetupApplyGlobalTurnsPluginAutoUpdateOn(t *testing.T) {
 		t.Fatalf("%v %s", err, b)
 	}
 }
+
+func TestMarketplaceAutoUpdateKeepsASymlinkedSettingsFile(t *testing.T) {
+	dir, dotfiles := t.TempDir(), t.TempDir()
+	real := filepath.Join(dotfiles, "settings.json")
+	link := filepath.Join(dir, constants.CLAUDE_SETTINGS_FILE)
+	if err := os.WriteFile(real, []byte(`{}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatal(err)
+	}
+	if err := marketplaceAutoUpdate(func(k string) string { return map[string]string{constants.ENV_CLAUDE_CONFIG_DIR: dir}[k] }); err != nil {
+		t.Fatal(err)
+	}
+	if fi, err := os.Lstat(link); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("the link was replaced by a file: %v %v", fi, err)
+	}
+	if b, _ := os.ReadFile(real); !strings.Contains(string(b), constants.CLAUDE_SETTINGS_AUTO_UPDATE) {
+		t.Fatalf("the linked file was not updated: %s", b)
+	}
+}

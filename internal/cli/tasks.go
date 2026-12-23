@@ -88,6 +88,9 @@ func cmdLaunch(ctx context.Context, args []string, io IO) (int, error) {
 	}
 	body := *text
 	if *brief != "" {
+		if *text != "" {
+			return ExitUsage, usageError{"--brief and --text are exclusive"}
+		}
 		b, err := os.ReadFile(*brief)
 		if err != nil {
 			return ExitError, err
@@ -101,6 +104,9 @@ func cmdLaunch(ctx context.Context, args []string, io IO) (int, error) {
 	dir, err := filepath.Abs(*cwd)
 	if err != nil {
 		return ExitError, err
+	}
+	if real, err := filepath.EvalSymlinks(dir); err == nil {
+		dir = real
 	}
 	br := task.Brief{Role: role, Kind: kind, Name: *name, Priority: pri, CWD: dir, Text: body, Scores: sc}
 	switch {

@@ -14,7 +14,6 @@ import (
 
 	"acp/internal/constants"
 	"acp/internal/types"
-	"acp/internal/utils"
 )
 
 var (
@@ -193,11 +192,6 @@ func marketplaceAutoUpdate(getenv func(string) string) error {
 		dir = filepath.Join(home, constants.CLAUDE_DIR)
 	}
 	path := filepath.Join(dir, constants.CLAUDE_SETTINGS_FILE)
-	mode := fs.FileMode(0o644)
-	fi, err := os.Stat(path)
-	if err == nil {
-		mode = fi.Mode().Perm()
-	}
 	b, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
@@ -206,7 +200,7 @@ func marketplaceAutoUpdate(getenv func(string) string) error {
 	if err != nil || !changed {
 		return err
 	}
-	return utils.WriteFileAtomic(path, out, mode, 0o755)
+	return writeThrough(path, out, 0o644)
 }
 
 func withMarketplaceAutoUpdate(settings []byte) ([]byte, bool, error) {
