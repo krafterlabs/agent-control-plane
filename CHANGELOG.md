@@ -6,6 +6,11 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-23
+
+### Changed
+- When Homebrew manages `acp`, `acp update` upgrades it with `brew` and refreshes what `acp setup -g` installed, so it no longer writes over the Homebrew copy.
+
 ## [0.23.0] - 2026-12-23
 
 ### Added

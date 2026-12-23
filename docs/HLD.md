@@ -131,7 +131,7 @@ Everything ACP owns lives in one directory, `~/.acp/` (or `$ACP_HOME`): `config.
 | config commands | `acp config path/show/validate/edit/init/set` and `acp roles`, strict validation and atomic 0600 writes |
 | `usage` | Read-only, opt-in usage collector for Claude (and Gemini, unverified); cached for a minute, reported as `usage` in `acp state --json`, not fed to quota severity (ADR-2) |
 | `graph` | One pure model and renderers (text, Mermaid, DOT, JSON) for `acp graph` and the dashboard Graph view (ADR-1) |
-| `update` | `acp update`: release check, SHA-256 verified download, atomic replace (ADR-3); then the new binary runs `acp setup -g` when the home was installed by it |
+| `update` | `acp update`: release check, SHA-256 verified download, atomic replace (ADR-3); then the new binary runs `acp setup -g` when the home was installed by it. When Homebrew manages `acp`, it runs `brew update` and `brew upgrade` instead |
 
 Still planned: a command registry in `cli` that also drives dispatch (ADR-1; the help table already exists) and the stepwise migration of the remaining packages into the foundation layout (ADR-1). The order and open items are in [TODO.md](TODO.md).
 
@@ -640,7 +640,7 @@ Print a human-readable control-plane summary, or a machine-readable JSON snapsho
 - `acp roles [list|path|add NAME|edit NAME]`: manage built-in and custom Markdown roles (`~/.acp/roles/`).
 - `acp graph [--mermaid | --dot | --json | --layers]`: render ticket dependency layers and edges; ticket text is stripped of control characters (ADR-1).
 - `acp completion [--print] bash|zsh|fish`: on a terminal, install the completion script (ADR-3); piped or with `--print`, print it. The scripts are thin: each Tab runs the hidden `acp __complete WORDS...`, which offers commands, the flags each command really declares (read from its flag set, so a new flag completes without editing a script), roles, ticket names from the ledger (read-only), subcommands and shells. The zsh script works from `fpath` and when sourced before or after `compinit`.
-- `acp update [--check] [--force] [--json]`: verify SHA-256 and atomically replace `acp` from GitHub Releases (backing up to `.acp.prev`). `ACP_UPDATE_LATEST_URL` and `ACP_UPDATE_BASE_URL` must be https or loopback http.
+- `acp update [--check] [--force] [--json]`: verify SHA-256 and atomically replace `acp` from GitHub Releases (backing up to `.acp.prev`). When a Homebrew `Cellar/acp` exists, it upgrades through `brew` and replaces nothing itself. `ACP_UPDATE_LATEST_URL` and `ACP_UPDATE_BASE_URL` must be https or loopback http.
 
 ### `acp hook`
 
