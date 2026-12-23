@@ -29,7 +29,17 @@ What is open: [docs/TODO.md](docs/TODO.md).
 
 ## Install
 
-Needs Linux or macOS (amd64 or arm64), tmux 3.2 or newer and curl.
+With Homebrew (macOS and Linux). The [tap](https://github.com/krafterlabs/homebrew-tap) is private today, so this needs access to it:
+
+```sh
+brew tap krafterlabs/tap
+brew trust krafterlabs/tap
+brew install acp
+```
+
+`acp update` then upgrades through Homebrew.
+
+Without Homebrew:
 
 ```
 curl -fsSL https://raw.githubusercontent.com/krafterlabs/agent-control-plane/master/install.sh | sh

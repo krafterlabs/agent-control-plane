@@ -256,6 +256,7 @@ Status: Accepted.
 **Releases, install and update**
 - `install.sh` is POSIX sh: https download, sha256 check before extracting, atomic install to `~/.local/bin`, never runs `acp setup`.
 - There is no background replacement of the binary. `acp update --check` reports current and latest and writes only a cache in the state folder for `acp doctor`. `acp update` downloads `acp_<version>_<os>_<arch>.tar.gz` and `checksums.txt` from GitHub Releases, verifies SHA-256, keeps `.acp.prev` and replaces atomically. It skips when offline or on a `"dev"` build, refuses while workers run unless `--force`, refuses any redirect from https to another scheme, and sends only a generic client name and version.
+- When Homebrew manages `acp` (`Cellar/acp` under a standard prefix), `acp update` runs `brew update` and `brew upgrade krafterlabs/tap/acp`, then that binary's `acp setup -g`, so the copy in `~/.local/bin` follows. A custom Homebrew prefix is not detected.
 - After replacing the binary, `acp update` runs the new binary's `acp setup -g` when the home was installed by `setup -g`; if that fails it warns and the update stands.
 - `ACP_UPDATE_LATEST_URL`, `ACP_UPDATE_BASE_URL` and `ACP_UPDATE_BIN` redirect download and target for tests and mirrors: operator environment only, https (http only to localhost). Pre-release tags order before their release (`v0.4.0-rc1` < `v0.4.0`).
 
@@ -298,6 +299,7 @@ Status: Accepted.
 - 0060: setup installs the plugins; 0062 moved Claude's skill there.
 - 0067 (2026-12-21): idempotent setup and update.
 - 0075 (2026-12-21): `acp-driver` split into two skills.
+- 2026-12-23: Homebrew is the main install; `acp update` upgrades through it.
 
 ## ADR-4 Dashboards
 

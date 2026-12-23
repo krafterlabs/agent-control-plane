@@ -85,6 +85,9 @@ func cmdUpdate(ctx context.Context, args []string, io IO) (int, error) {
 			}
 		}
 	}
+	if prefix := brewPrefix(); prefix != "" {
+		return updateWithBrew(prefix, *asJSON, io)
+	}
 	exe, err := os.Executable()
 	if err != nil {
 		return ExitError, err
