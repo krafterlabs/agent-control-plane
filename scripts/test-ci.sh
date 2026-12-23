@@ -40,6 +40,8 @@ on_block "$ci" | grep -q '^  workflow_dispatch:' || fail "ci must be runnable by
 on_block "$ci" | grep -q '^  push:' && fail "ci must not run on pushes to master: the ruleset requires an up-to-date branch, so the merge run repeats the pull request run (ADR-5)"
 grep -q '"strict_required_status_checks_policy": true' "$ruleset" || fail "dropping the push run is safe only while the ruleset requires up-to-date branches"
 grep -q '"context": "ci-ok"' "$ruleset" || fail "the ruleset must require ci-ok"
+grep -q '"required_approving_review_count": 0' "$ruleset" || fail "one owner cannot approve their own pull request: the ruleset requires no approval (ADR-5)"
+grep -q '"require_last_push_approval": false' "$ruleset" || fail "requiring approval of the last push locks out a one-owner repository (ADR-5)"
 
 jobs=$(awk '/^jobs:/{j=1; next} j && /^  [a-z-]+:$/ {gsub(/[ :]/, ""); print}' "$ci" | tr '\n' ' ')
 [ "$jobs" = "ci ci-ok " ] || fail "ci.yml must have exactly the jobs ci and ci-ok (every job bills a rounded-up minute); found: $jobs"
@@ -53,7 +55,7 @@ grep -q 'id-token' "$ci" && fail "ci.yml needs no id-token permission"
 grep -q 'codecov' "$ci" && fail "ci.yml must not use the Codecov action: the organization does not allow it, and an action that cannot start leaves ci-ok unreported"
 [ -f "$root/.github/workflows/coverage.yml" ] && fail "coverage.yml needs codecov/codecov-action, which the organization does not allow; the floor is enforced in ci.yml"
 
-grep -q 'gh pr review' "$root"/.github/workflows/*.yml && fail "no workflow may approve a pull request; the approval comes from a person"
+grep -q 'gh pr review' "$root"/.github/workflows/*.yml && fail "no workflow may approve a pull request"
 grep -q 'pull-requests: write' "$ci" && fail "ci.yml needs no pull-requests: write"
 grep -q 'can_approve_pull_request_reviews=false' "$root/scripts/apply-settings.sh" || fail "Actions must not be allowed to approve pull requests"
 grep -h 'secrets\.' "$root"/.github/workflows/*.yml | grep -v 'secrets\.GITHUB_TOKEN' | grep -q . && fail "workflows use only the automatic GITHUB_TOKEN, no stored secrets"

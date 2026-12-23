@@ -387,7 +387,7 @@ Status: Accepted.
 ### Decision
 
 **Repository**
-- `master` is protected by `.github/rulesets/master.json`: pull request required, squash only, up-to-date branch, `ci-ok` required, one approval from a person, stale approvals dismissed, last push approved, linear history, no force push, deletion or bypass. `scripts/apply-settings.sh` sets squash-only merging, branch deletion, Actions permissions and Dependabot security updates; `scripts/apply-ruleset.sh --yes` applies the ruleset.
+- `master` is protected by `.github/rulesets/master.json`: pull request required, squash only, up-to-date branch, `ci-ok` required, no approval required, linear history, no force push, deletion or bypass. `scripts/apply-settings.sh` sets squash-only merging, branch deletion, Actions permissions and Dependabot security updates; `scripts/apply-ruleset.sh --yes` applies the ruleset.
 - The repository was recreated with one clean first commit; that commit is the only direct push.
 
 **Local checks**
@@ -415,7 +415,7 @@ Status: Accepted.
 
 ### Why
 
-- A person approves every merge; a passing CI run is not a review.
+- One owner cannot approve their own pull request, so no approval is required: the pull request and `ci-ok` are the gate, and no bot poses as a reviewer.
 - A release holds no stored credential: `homebrew-tap` reads the public release itself and updates its formula with its own `GITHUB_TOKEN`.
 - Each job bills a rounded-up minute: five jobs cost about 6 minutes for 130 seconds of work (December 2026: 375 Linux and 362 slim minutes). The merge run repeated the pull request on the same tree. Both repositories are public, so the real cost is waiting and free-tier headroom.
 - `ubuntu-slim` took 6m10s for vet (5s on 2 cores) and never finished race within 15 minutes, so tests stay on 2 cores.
@@ -425,7 +425,7 @@ Status: Accepted.
 
 ### Limits and accepted risks
 
-- The required approval needs a second person for the owner's own pull requests; the owner must apply the settings and ruleset.
+- Nothing forces a review before a merge. Require an approval again once a second reviewer exists. The owner must apply the settings and ruleset.
 - Old commit hashes, pull requests and issues are gone.
 - Hooks are opt-in per clone; race and cmd-race stay out of the fast set.
 - A flaky timing test can first fail on `master` or the nightly run. Push once, as a draft, then mark ready.
@@ -453,7 +453,7 @@ Status: Accepted.
 - 0071 (2026-12-21): warn about unreleased entries.
 - 2026-12-22: the owner asked for automatic releases and updates: entries must be cut before merge, and a major version is still chosen by hand.
 - 2026-12-23: `homebrew-tap` is the one repository meant to stay public; releases also publish the binaries there.
-- 2026-12-23: security hardening: bot approval removed, third-party actions pinned to SHAs, and `homebrew-tap` pulls releases instead of this repository pushing them.
+- 2026-12-23: security hardening: bot approval removed, no approval required, third-party actions pinned to SHAs, and `homebrew-tap` pulls releases instead of this repository pushing them.
 
 ## Old numbers
 
