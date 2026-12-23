@@ -144,7 +144,7 @@ Project skills live in `.claude/skills/` (index: `.claude/skills/README.md`): `a
 
 Shared across the organisation. Where one disagrees with a rule specific to this repository, the repository rule wins. In particular: no comments, `.claude/rules/docs.md`, the pull request template, and "Do not commit unless asked".
 
-- `.claude/rules/diagrams.md`: Mermaid only
+- `.claude/rules/diagrams.md`: draw.io, in `docs/diagrams/`
 - `.claude/rules/documentation.md`: where docs and decisions live
 - `.claude/rules/engineering.md`: design, dependencies, tests
 - `.claude/rules/git.md`: branches, commits, merging
