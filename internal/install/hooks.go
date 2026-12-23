@@ -9,13 +9,6 @@ import (
 	"acp/internal/constants"
 )
 
-func HookSet(provider, start, stop string) map[string]string {
-	return map[string]string{
-		start: installedHookPrefix + provider + " subagent-start",
-		stop:  installedHookPrefix + provider + " subagent-stop",
-	}
-}
-
 func AssetHookSet(provider string) map[string]string {
 	b, err := assetFS.ReadFile("assets/hooks.json")
 	if err != nil {

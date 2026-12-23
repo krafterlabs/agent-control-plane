@@ -2,6 +2,7 @@ package scheduler
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"os"
@@ -696,6 +697,8 @@ type env struct {
 	clk  *time.Time
 }
 
+func noopArgv(task.Ticket) []string { return []string{"sh", "-c", "true"} }
+
 func newEnv(t *testing.T) *env {
 	t.Helper()
 	p := filepath.Join(t.TempDir(), "acp.db")
@@ -711,7 +714,7 @@ func newEnv(t *testing.T) *env {
 	host := fake.New()
 	now := time.Unix(1_700_000_000, 0)
 	var n atomic.Int64
-	return &env{host: host, path: p, clk: &now, s: &Scheduler{Store: st, Host: host, Rules: rules,
+	return &env{host: host, path: p, clk: &now, s: &Scheduler{Store: st, Host: host, Rules: rules, Argv: noopArgv,
 		Now: func() time.Time { return now }, NewID: func() string { return fmt.Sprintf("%04d", n.Add(1)) }}}
 }
 
@@ -1130,5 +1133,37 @@ func TestAFailedKillKeepsTheTicketAndItsScope(t *testing.T) {
 				t.Fatal(got.State, alivePanes(t, e))
 			}
 		})
+	}
+}
+
+func TestWriteScopeReasonNamesTheHoldingTicket(t *testing.T) {
+	e := newEnv(t)
+	first := brief("implementer", task.Priority(0), "a/**")
+	first.Name = "cost-column"
+	a := submit(t, e, first, "o")
+	b := submit(t, e, brief("implementer", task.Priority(0), "a/**"), "o")
+	if _, err := e.s.Tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	want := "write scope overlaps " + a.ID + " (cost-column)"
+	if got := get(t, e, b.ID).Reason; got != want {
+		t.Fatalf("reason %q, want %q", got, want)
+	}
+}
+
+func TestTickReportsAReasonThatCannotBeSaved(t *testing.T) {
+	e := newEnv(t)
+	submit(t, e, brief("implementer", task.Priority(0), "a/**"), "o")
+	submit(t, e, brief("implementer", task.Priority(0), "a/**"), "o")
+	db, err := sql.Open("sqlite", e.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(`CREATE TRIGGER no_reason BEFORE UPDATE OF reason ON tickets WHEN NEW.reason LIKE 'write scope%' BEGIN SELECT RAISE(ABORT, 'reason refused'); END`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.s.Tick(ctx); err == nil || !strings.Contains(err.Error(), "reason refused") {
+		t.Fatalf("got %v", err)
 	}
 }

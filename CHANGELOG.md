@@ -6,6 +6,13 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.25.2] - 2026-12-23
+
+### Fixed
+- The web Inbox no longer says "Nothing needs you" while a ticket is blocked.
+- A ticket waiting on another's write scope now shows that ticket's name as well as its id.
+- A ledger whose file mode cannot be set to 0600, or a queue reason that cannot be saved, is now reported instead of ignored.
+
 ## [0.25.1] - 2026-12-23
 
 ### Fixed

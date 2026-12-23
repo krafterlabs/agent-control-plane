@@ -43,6 +43,13 @@ describe("Inbox", () => {
     expect(screen.getByText("1 step needs you, 1 blocked. 2 running.")).toBeInTheDocument();
   });
 
+  it("does not say nothing needs you while a step is blocked", () => {
+    snapshot = { ...base, state: { ...base.state!, tickets: base.state!.tickets.filter((t) => t.state !== "reported") } };
+    render(<App />);
+    expect(screen.getByText("Blocked", { selector: "span" })).toBeInTheDocument();
+    expect(screen.queryByText("Nothing needs you. Agents will ask here.")).not.toBeInTheDocument();
+  });
+
   it("shows the sidebar badge with the attention count", () => {
     render(<App />);
     expect(screen.getByLabelText("2 need attention")).toBeInTheDocument();
