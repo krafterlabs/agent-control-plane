@@ -8,8 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -35,7 +37,7 @@ func DesiredWithVersionOpts(binary []byte, version string, opt DesiredOpts, extr
 			if opt.OmitClaudeEmbeddedSkill && h.SkillsDir == ".claude/skills" {
 				hostSkills = nil
 			}
-			for _, p := range sortedKeys(hostSkills) {
+			for _, p := range slices.Sorted(maps.Keys(hostSkills)) {
 				content := hostSkills[p]
 				if version != "" && strings.HasSuffix(p, ".md") {
 					content = stampFrontmatter(content, version)

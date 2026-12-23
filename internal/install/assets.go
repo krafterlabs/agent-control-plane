@@ -3,7 +3,6 @@ package install
 import (
 	"embed"
 	"io/fs"
-	"sort"
 )
 
 //go:embed all:assets
@@ -23,13 +22,4 @@ func skillFiles() (map[string][]byte, error) {
 		return err
 	})
 	return out, err
-}
-
-func sortedKeys[V any](m map[string]V) []string {
-	k := make([]string, 0, len(m))
-	for x := range m {
-		k = append(k, x)
-	}
-	sort.Strings(k)
-	return k
 }

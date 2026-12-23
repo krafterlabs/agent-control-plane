@@ -266,3 +266,30 @@ func TestParseKeepsDashedTextAsAnArgument(t *testing.T) {
 		}
 	}
 }
+
+func TestASymlinkedDirectorySharesItsWriteScope(t *testing.T) {
+	h := newHarness(t)
+	if code, _, errs := h.run("role", "orchestrator"); code != ExitOK {
+		t.Fatalf("orchestrator: %d %q", code, errs)
+	}
+	real := t.TempDir()
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatal(err)
+	}
+	if code, out, errs := h.run("launch", "implementer", "--cwd", real, "--paths", "a", "--text", "x"); code != ExitOK {
+		t.Fatalf("first: %d %s %s", code, out, errs)
+	}
+	code, out, errs := h.run("launch", "implementer", "--cwd", link, "--paths", "a", "--text", "y")
+	if code != ExitQueued || !strings.Contains(out, "write scope overlaps") {
+		t.Fatalf("second writer must wait: %d %s %s", code, out, errs)
+	}
+}
+
+func TestBriefAndTextAreExclusive(t *testing.T) {
+	h := newHarness(t)
+	code, _, errs := h.run("launch", "--preview", "implementer", "--brief", "b.md", "--text", "x")
+	if code != ExitUsage || !strings.Contains(errs, "exclusive") {
+		t.Fatalf("%d %q", code, errs)
+	}
+}

@@ -102,7 +102,7 @@ func parseClaudeLine(line []byte, cutoff time.Time, seen map[string]bool) int64 
 	if json.Unmarshal(line, &rec) != nil {
 		return 0
 	}
-	if ts, err := time.Parse(time.RFC3339, rec.Timestamp); err == nil && ts.Before(cutoff) {
+	if olderThan(rec.Timestamp, cutoff) {
 		return 0
 	}
 	u := rec.Usage
@@ -120,6 +120,11 @@ func parseClaudeLine(line []byte, cutoff time.Time, seen map[string]bool) int64 
 		seen[key] = true
 	}
 	return claudeSum(*u)
+}
+
+func olderThan(stamp string, cutoff time.Time) bool {
+	ts, err := time.Parse(time.RFC3339, stamp)
+	return err == nil && ts.Before(cutoff)
 }
 
 func claudeSum(c types.UsageClaudeTokens) int64 {
@@ -151,25 +156,27 @@ func collectGemini(dir string, cutoff time.Time) (int64, bool) {
 		found = true
 		if ext == ".jsonl" {
 			for _, l := range strings.Split(string(b), "\n") {
-				total += parseGeminiBlob([]byte(l))
+				total += parseGeminiBlob([]byte(l), cutoff)
 			}
 			return nil
 		}
-		total += parseGeminiBlob(b)
+		total += parseGeminiBlob(b, cutoff)
 		return nil
 	})
 	return total, found
 }
 
-func parseGeminiBlob(b []byte) int64 {
+func parseGeminiBlob(b []byte, cutoff time.Time) int64 {
 	var doc struct {
+		Timestamp     string                 `json:"timestamp"`
 		UsageMetadata *types.UsageGeminiMeta `json:"usageMetadata"`
 		Messages      []struct {
 			UsageMetadata *types.UsageGeminiMeta `json:"usageMetadata"`
 			Tokens        int64                  `json:"tokens"`
+			Timestamp     string                 `json:"timestamp"`
 		} `json:"messages"`
 	}
-	if json.Unmarshal(b, &doc) != nil {
+	if json.Unmarshal(b, &doc) != nil || olderThan(doc.Timestamp, cutoff) {
 		return 0
 	}
 	var sum int64
@@ -177,6 +184,9 @@ func parseGeminiBlob(b []byte) int64 {
 		sum += geminiSum(*doc.UsageMetadata)
 	}
 	for _, m := range doc.Messages {
+		if olderThan(m.Timestamp, cutoff) {
+			continue
+		}
 		if m.UsageMetadata != nil {
 			sum += geminiSum(*m.UsageMetadata)
 		} else {

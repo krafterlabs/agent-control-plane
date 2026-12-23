@@ -3,7 +3,9 @@ package install
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"path"
+	"slices"
 	"strings"
 
 	"acp/internal/constants"
@@ -64,7 +66,7 @@ func mergeHooks(rel string, existing []byte, want map[string]string) ([]byte, er
 			hooks[ev] = kept
 		}
 	}
-	for _, ev := range sortedKeys(want) {
+	for _, ev := range slices.Sorted(maps.Keys(want)) {
 		entry := map[string]any{"hooks": []any{map[string]any{"type": "command", "command": want[ev]}}}
 		if flat {
 			entry = map[string]any{"command": want[ev]}

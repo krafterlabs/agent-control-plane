@@ -51,7 +51,7 @@ func dashAssetFilePath(urlPath string) (string, bool) {
 		return "", false
 	}
 	rel := strings.TrimPrefix(urlPath, "/")
-	if rel == "" || strings.Contains(rel, "..") {
+	if rel == "" {
 		return "", false
 	}
 	if path.Clean("/" + rel)[1:] != rel {

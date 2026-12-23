@@ -8,9 +8,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"slices"
-	"sort"
 	"strings"
 
 	"acp/configs"
@@ -103,7 +103,7 @@ func (r *Ruleset) Validate() error {
 		prev = rg[1]
 	}
 	for b := range r.Scoring.Bands {
-		if !contains(bandOrder, b) {
+		if !slices.Contains(bandOrder, b) {
 			add("scoring.bands.%s unknown band", b)
 		}
 	}
@@ -113,12 +113,12 @@ func (r *Ruleset) Validate() error {
 	if r.Scoring.ComplexAtImpact < 0 || r.Scoring.ComplexAtImpact > r.Scoring.Dimensions["impact"] {
 		add("scoring.complex_at_impact %d outside impact range", r.Scoring.ComplexAtImpact)
 	}
-	for _, n := range sortedKeys(r.Usage.Providers) {
+	for _, n := range slices.Sorted(maps.Keys(r.Usage.Providers)) {
 		if r.Usage.Providers[n].WindowTokens < 0 {
 			add("usage.providers.%s.window_tokens must be non-negative", n)
 		}
 	}
-	for _, n := range sortedKeys(r.Pricing) {
+	for _, n := range slices.Sorted(maps.Keys(r.Pricing)) {
 		if n == "" {
 			add("pricing key must not be empty")
 			continue
@@ -137,7 +137,7 @@ func (r *Ruleset) Validate() error {
 			add("pricing.%s.cache_read must not be negative", n)
 		}
 	}
-	for _, n := range sortedKeys(r.Providers) {
+	for _, n := range slices.Sorted(maps.Keys(r.Providers)) {
 		p := r.Providers[n]
 		if !slices.Contains(constants.PROVIDER_ADAPTERS, p.Adapter) {
 			add("providers.%s.adapter %q must be one of %s", n, p.Adapter, strings.Join(constants.PROVIDER_ADAPTERS, ", "))
@@ -155,7 +155,7 @@ func (r *Ruleset) Validate() error {
 			add("providers.%s.quota_ceiling_pct %d outside 0..100", n, p.QuotaCeilingPct)
 		}
 	}
-	for _, n := range sortedKeys(r.Profiles) {
+	for _, n := range slices.Sorted(maps.Keys(r.Profiles)) {
 		p := r.Profiles[n]
 		prov, ok := r.Providers[p.Provider]
 		if !ok {
@@ -176,9 +176,9 @@ func (r *Ruleset) Validate() error {
 			}
 		}
 	}
-	for _, role := range sortedKeys(r.Routes) {
+	for _, role := range slices.Sorted(maps.Keys(r.Routes)) {
 		for band, list := range r.Routes[role] {
-			if !contains(bandOrder, band) {
+			if !slices.Contains(bandOrder, band) {
 				add("routes.%s.%s unknown band", role, band)
 			}
 			if len(list) == 0 {
@@ -214,24 +214,6 @@ func strict(c *mapstructure.DecoderConfig) {
 	c.DecodeHook = nil
 }
 
-func contains(l []string, s string) bool {
-	for _, x := range l {
-		if x == s {
-			return true
-		}
-	}
-	return false
-}
-
-func sortedKeys[V any](m map[string]V) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
-}
-
 func rejectMixedCaseKeys(data []byte) error {
 	var root any
 	if err := yaml.Unmarshal(data, &root); err != nil {
@@ -245,7 +227,7 @@ func checkKeys(n any, path string) error {
 	if !ok {
 		return nil
 	}
-	for _, k := range sortedKeys(m) {
+	for _, k := range slices.Sorted(maps.Keys(m)) {
 		if k != strings.ToLower(k) {
 			return fmt.Errorf("key %q at %q must be lowercase (config keys are case-insensitive)", k, strings.TrimPrefix(path, "."))
 		}

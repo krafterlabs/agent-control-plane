@@ -299,8 +299,6 @@ func TestNativeHooksDedupeAndAdvisorIsInert(t *testing.T) {
 	}
 }
 
-func (r *rig) sock() string { return r.sck }
-
 func TestDocumentedClaudeHookPayloads(t *testing.T) {
 	r := newRig(t)
 	r.agent(`"$ACP_BIN" role orchestrator`, `"$ACP_BIN" launch implementer --text x --json`)
