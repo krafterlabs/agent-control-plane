@@ -38,7 +38,7 @@ jobs:
             echo "Run make release-cut and commit CHANGELOG.md: $pending" >&2
             exit 1
           fi
-      - uses: dorny/paths-filter@v4
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         if: github.event_name == 'pull_request'
         id: filter
         with:
@@ -113,7 +113,7 @@ jobs:
           # shellcheck disable=SC2086
           sh scripts/verify.sh $stages
       - if: steps.plan.outputs.release == 'true'
-        uses: goreleaser/goreleaser-action@v7
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           version: "v2.20.6"
           install-only: true
@@ -124,30 +124,15 @@ jobs:
         if: steps.plan.outputs.release == 'true'
         run: sh scripts/verify.sh goreleaser-snapshot
       - if: steps.plan.outputs.release == 'true'
-        uses: raven-actions/actionlint@v2
+        uses: raven-actions/actionlint@b2c081142d48083ced1b35912160cab58b91b816 # v2.3.0
 
   ci-ok:
     if: always()
     needs: [ci]
     runs-on: ubuntu-slim
     timeout-minutes: 2
-    permissions:
-      pull-requests: write
-      contents: read
+    permissions: {}
     steps:
       - name: verdict
         if: needs.ci.result != 'success' && needs.ci.result != 'skipped'
         run: exit 1
-      - name: approve
-        if: >-
-          github.event_name == 'pull_request' &&
-          github.event.pull_request.head.repo.full_name == github.repository &&
-          !github.event.pull_request.draft &&
-          github.actor != 'dependabot[bot]' &&
-          needs.ci.result == 'success'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          GH_REPO: ${{ github.repository }}
-        run: gh pr review "$PR_NUMBER" --approve --body "ci-ok passed"

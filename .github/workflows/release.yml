@@ -84,7 +84,7 @@ jobs:
         env:
           TAG: ${{ needs.version.outputs.tag }}
         run: sh scripts/release-notes.sh "$TAG" CHANGELOG.md >"$RUNNER_TEMP/notes.md"
-      - uses: goreleaser/goreleaser-action@v7
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           version: "v2.20.6"
           args: release --clean --release-notes ${{ runner.temp }}/notes.md
@@ -98,8 +98,3 @@ jobs:
             dist/checksums.txt
             install.sh
             uninstall.sh
-      - name: publish-tap
-        env:
-          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
-          TAG: ${{ needs.version.outputs.tag }}
-        run: sh scripts/publish-tap.sh "$TAG" dist

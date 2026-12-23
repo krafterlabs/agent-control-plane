@@ -80,7 +80,6 @@ test-scripts:
 	sh scripts/test-release-version.sh
 	sh scripts/test-release-notes.sh
 	sh scripts/test-truncation.sh
-	sh scripts/test-publish-tap.sh
 	@if command -v shellcheck >/dev/null 2>&1; then shellcheck -s sh install.sh uninstall.sh scripts/*.sh; else echo "shellcheck not installed; skipped"; fi
 
 verify:
