@@ -1,6 +1,6 @@
 ---
-description: All diagrams are Mermaid, never ASCII art or images
-globs: **/*.md
+description: Architecture diagrams are draw.io, kept in docs/diagrams
+globs: **/*.md,**/*.drawio
 alwaysApply: false
 ---
 
