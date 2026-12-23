@@ -6,6 +6,13 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.25.1] - 2026-12-23
+
+### Fixed
+- `acp doctor` no longer fails on a missing tmux when another terminal backend is selected.
+- A provider with an unknown `adapter` in `config.yml` is now rejected, instead of failing later at launch.
+- `acp status` with more than one ticket name prints the usage, instead of listing every ticket.
+
 ## [0.25.0] - 2026-12-23
 
 ### Changed

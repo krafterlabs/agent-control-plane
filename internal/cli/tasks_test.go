@@ -174,3 +174,11 @@ func TestOperatorCloseFreesATicketWithoutTheOwner(t *testing.T) {
 		t.Fatalf("%d %q %q", code, out, errs)
 	}
 }
+
+func TestStatusRefusesMoreThanOneTicket(t *testing.T) {
+	h := newHarness(t)
+	code, out, errs := h.run("status", "a", "b")
+	if code != ExitUsage || !strings.Contains(errs, "usage: acp status") {
+		t.Fatalf("%d %q %q", code, out, errs)
+	}
+}

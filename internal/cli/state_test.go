@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -97,5 +98,14 @@ func TestStateJSONTicketCarriesStartAndEndTimes(t *testing.T) {
 	}
 	if closed["started_at"] != started {
 		t.Fatalf("started_at changed on close: %v then %v", started, closed["started_at"])
+	}
+}
+
+func TestDoctorChecksTmuxOnlyForTheTmuxBackend(t *testing.T) {
+	h := newHarness(t)
+	t.Setenv("PATH", t.TempDir())
+	_, out, _ := h.run("doctor")
+	if strings.Contains(out, "tmux binary") {
+		t.Fatalf("the fake backend needs no tmux: %q", out)
 	}
 }
