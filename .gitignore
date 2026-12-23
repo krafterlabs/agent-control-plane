@@ -43,3 +43,6 @@ web/node_modules
 
 /web/dist/*
 !/web/dist/.gitkeep
+
+# code graph, rebuilt by .claude/hooks/graphify.sh
+/graphify-out/

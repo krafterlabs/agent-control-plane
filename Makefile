@@ -81,7 +81,8 @@ test-scripts:
 	sh scripts/test-release-notes.sh
 	sh scripts/test-truncation.sh
 	sh scripts/test-publish-tap.sh
-	@if command -v shellcheck >/dev/null 2>&1; then shellcheck -s sh install.sh uninstall.sh scripts/*.sh; else echo "shellcheck not installed; skipped"; fi
+	sh scripts/test-graphify-hook.sh
+	@if command -v shellcheck >/dev/null 2>&1; then shellcheck -s sh install.sh uninstall.sh scripts/*.sh .claude/hooks/*.sh; else echo "shellcheck not installed; skipped"; fi
 
 verify:
 	sh scripts/verify.sh
