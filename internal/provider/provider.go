@@ -9,7 +9,9 @@ import (
 	"time"
 
 	"acp/internal/config"
+	"acp/internal/constants"
 	"acp/internal/provider/claude"
+	"acp/internal/provider/codex"
 	"acp/internal/provider/gemini"
 	"acp/internal/provider/generic"
 	"acp/internal/task"
@@ -74,7 +76,7 @@ func Canary(ctx context.Context, adapter string, run Runner) (CanaryResult, bool
 	return res, true
 }
 
-func Launchable(rules *config.Ruleset) func(profile string) string {
+func Launchable(rules *config.Ruleset, lookPath func(string) (string, error)) func(profile string) string {
 	return func(name string) string {
 		r, why := resolve(rules, name)
 		if why != "" {
@@ -85,6 +87,11 @@ func Launchable(rules *config.Ruleset) func(profile string) string {
 		}
 		if _, err := build(r, "", "x", "x"); err != nil {
 			return err.Error()
+		}
+		if r.prov.Adapter == "codex" {
+			if _, err := lookPath("codex"); err != nil {
+				return constants.SKIP_CODEX_NOT_INSTALLED
+			}
 		}
 		return ""
 	}
@@ -129,6 +136,8 @@ func build(r resolved, briefFile, prompt, primer string) ([]string, error) {
 		return claude.Argv(sp, briefFile)
 	case "gemini":
 		return gemini.Argv(sp)
+	case "codex":
+		return codex.Argv(sp)
 	}
 	return nil, fmt.Errorf("adapter %q has no launcher yet (set providers.%s.command)", r.prov.Adapter, r.prof.Provider)
 }
@@ -139,4 +148,5 @@ var required = map[string]struct {
 }{
 	"claude": {"claude", claude.RequiredFlags},
 	"gemini": {"gemini", gemini.RequiredFlags},
+	"codex":  {"codex", codex.RequiredFlags},
 }

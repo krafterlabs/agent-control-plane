@@ -43,6 +43,9 @@ func DesiredWithVersionOpts(binary []byte, version string, opt DesiredOpts, extr
 				items = append(items, Item{Rel: h.SkillsDir + "/" + p, Content: content, Mode: 0o644})
 			}
 		}
+		if h.RulesFile != "" {
+			items = append(items, Item{Rel: h.RulesFile, Content: codexRules, Mode: 0o644})
+		}
 		for _, r := range rs {
 			content := h.Render(r)
 			if version != "" {

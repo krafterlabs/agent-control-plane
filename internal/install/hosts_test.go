@@ -220,3 +220,20 @@ func TestSkillsTellAgentsHowToDiscoverCommands(t *testing.T) {
 		}
 	}
 }
+
+func TestCodexRulesAllowOnlyTheWorkerCommands(t *testing.T) {
+	items, err := DesiredWithVersionOpts(nil, "1.0.0", DesiredOpts{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range items {
+		if it.Rel == ".codex/rules/acp.rules" {
+			want := "prefix_rule(pattern = [\"acp\", [\"role\", \"report\", \"status\", \"help\", \"doctor\"]], decision = \"allow\")\n"
+			if string(it.Content) != want {
+				t.Errorf("got %q", it.Content)
+			}
+			return
+		}
+	}
+	t.Fatal("setup installs no codex rules")
+}

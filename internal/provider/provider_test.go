@@ -4,6 +4,7 @@ import (
 	"context"
 	"os/exec"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -73,8 +74,8 @@ func TestConfiguredCommandWinsAndUnknownAdapterNil(t *testing.T) {
 	if got := Argv(r, bp)(ticket("custom", "c")); !reflect.DeepEqual(got, []string{"mytool", "--x"}) {
 		t.Fatalf("%q", got)
 	}
-	if got := Argv(r, bp)(ticket("codex", "review")); got != nil {
-		t.Fatalf("codex has no builder yet: %q", got)
+	if got := Argv(r, bp)(ticket("codex", "review")); len(got) == 0 || got[0] != "codex" || got[len(got)-2] != "--" {
+		t.Fatalf("codex argv: %q", got)
 	}
 }
 
@@ -90,8 +91,8 @@ func TestCanaryDetectsMissingFlags(t *testing.T) {
 	if !ok || !res.Installed || res.Version != "9.9.9 (Fake)" || !reflect.DeepEqual(res.Missing, []string{"--effort"}) || res.OK() {
 		t.Fatalf("%+v", res)
 	}
-	if _, ok := Canary(context.Background(), "codex", run); ok {
-		t.Error("no canary for codex")
+	if res, ok := Canary(context.Background(), "codex", run); !ok || !slices.Contains(res.Missing, "--no-daemon") {
+		t.Errorf("codex canary: %+v", res)
 	}
 	none := func(context.Context, string, ...string) (string, error) { return "", exec.ErrNotFound }
 	if r, _ := Canary(context.Background(), "claude", none); r.Installed || !r.OK() {
@@ -111,7 +112,7 @@ func TestRealClaudeCanary(t *testing.T) {
 
 func TestLaunchableMatchesDefaultRuleset(t *testing.T) {
 	r := rules(t, "profiles:\n  review: {provider: codex, model: \"\", model_ref: operator_review_model, effort: medium, access: read_only}\n")
-	l := Launchable(r)
+	l := Launchable(r, found)
 	if got := l("balanced"); got != "" {
 		t.Errorf("claude profile should launch: %q", got)
 	}
@@ -120,14 +121,23 @@ func TestLaunchableMatchesDefaultRuleset(t *testing.T) {
 		t.Errorf("unresolved model_ref must be reported: %q", got)
 	}
 	r2 := rules(t, "profiles:\n  review: {provider: codex, model: \"\", model_ref: operator_review_model, effort: medium, access: read_only}\nmodels: {operator_review_model: some-model}\n")
-	if got := Launchable(r2)("review"); !strings.Contains(got, `adapter "codex" has no launcher`) {
-		t.Errorf("codex has no launcher yet: %q", got)
+	if got := Launchable(r2, found)("review"); got != "" {
+		t.Errorf("codex should launch: %q", got)
+	}
+	missing := func(string) (string, error) { return "", exec.ErrNotFound }
+	if got := Launchable(r2, missing)("review"); got != "codex is not installed" {
+		t.Errorf("absent codex must be skipped: %q", got)
+	}
+	if got := Launchable(r2, missing)("balanced"); got != "" {
+		t.Errorf("claude is not probed: %q", got)
 	}
 	r3 := rules(t, "providers:\n  codex: {adapter: codex, max_sessions: 2, command: [codex]}\nprofiles:\n  review: {provider: codex, model: \"\", model_ref: operator_review_model, effort: medium, access: read_only}\n")
-	if got := Launchable(r3)("review"); got != "" {
+	if got := Launchable(r3, missing)("review"); got != "" {
 		t.Errorf("configured command makes it launchable: %q", got)
 	}
 }
+
+func found(name string) (string, error) { return "/bin/" + name, nil }
 
 func TestBriefTextNeverReachesArgv(t *testing.T) {
 	y := `providers:

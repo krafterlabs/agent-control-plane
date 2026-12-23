@@ -14,7 +14,7 @@ var Hosts = []Host{
 	{Name: "cursor", Dir: ".cursor", Ext: ".md", SkillsDir: ".agents/skills", HooksFile: ".cursor/hooks.json",
 		Hooks: AssetHookSet("cursor"), Render: renderCursor},
 	{Name: "codex", Dir: ".codex", Ext: ".toml", SkillsDir: ".agents/skills", HooksFile: ".codex/hooks.json",
-		Hooks: AssetHookSet("codex"), Render: renderCodex},
+		Hooks: AssetHookSet("codex"), Render: renderCodex, RulesFile: ".codex/rules/acp.rules"},
 }
 
 func (h Host) AgentRel(role string) string { return h.Dir + "/agents/acp-" + role + h.Ext }

@@ -51,7 +51,7 @@ flowchart TD
 - **scheduler** is the single place tickets change state: submit, preview, admission, reconcile, close and rework. Admission reserves in a transaction, spawns outside it and records afterward.
 - **session** resolves who is calling from process evidence and enrolls external agents; it never trusts a claimed name.
 - **terminal** defines the `Host` contract with a tmux backend and an in-memory fake used by scheduler, CLI and the existing end-to-end tests.
-- **provider** turns a ticket into a vendor command line (Claude, Gemini, generic) and runs flag canaries, so brief text never reaches argv and vendor flag drift is detected. It also holds the per-adapter pane hint (`PaneHint`), which cleans and caps pane text and today only recognises Claude input dialogs.
+- **provider** turns a ticket into a vendor command line (Claude, Codex, Gemini, generic) and runs flag canaries, so brief text never reaches argv and vendor flag drift is detected. It also holds the per-adapter pane hint (`PaneHint`), which cleans and caps pane text and today only recognises Claude input dialogs.
 - **monitor** summarizes native subagents and the advisor from hook events, and decides each live ticket's activity (hook reading for the current attempt, else a labelled pane hint, else `unknown`); observation is never counted as managed work and never moves a ticket.
 - **install** writes agents, the two ACP skills and subagent hooks for each host with a manifest, generations and rollback. The Claude Code band is not installed by ACP any more (ADR-3).
 
@@ -143,6 +143,7 @@ Still planned: a command registry in `cli` that also drives dispatch (ADR-1; the
 |---|---|---|---|---|
 | Agents | `~/.claude/agents/acp-<role>.md` | `~/.gemini/agents/acp-<role>.md` | `~/.cursor/agents/acp-<role>.md` | `~/.codex/agents/acp-<role>.toml` |
 | Skills `acp-orchestrator`, `acp-worker` | `~/.claude/skills/` | `~/.agents/skills/` (shared) | `~/.agents/skills/` (shared) | `~/.agents/skills/` (shared) |
+| Command rules | none | none | none | `~/.codex/rules/acp.rules` |
 | Hooks file | `~/.claude/settings.json` | none | `~/.cursor/hooks.json` | `~/.codex/hooks.json` |
 | Hook events | `SessionStart`, `SubagentStart`, `SubagentStop`, `UserPromptSubmit`, `Stop`, `PermissionRequest` | none (no documented subagent hook) | `subagentStart`, `subagentStop` | `SubagentStart`, `SubagentStop` |
 
@@ -197,7 +198,7 @@ The operator file is `config.yml`:
 - No file means the embedded defaults.
 - Read with Viper. Named maps (providers, profiles, models, scoring) merge field by field at any depth; lists replace whole. Keys are case-insensitive and stored lowercase. Unknown keys, wrong types and duplicate keys are errors. Environment variables never become configuration.
 
-The default `review` profile (used by the reviewer role, and by explorer in the normal and complex bands) is Claude Opus, medium effort, read-only, so it launches on a default machine. To review with Codex instead, override it in `config.yml`: `profiles: {review: {provider: codex, model: "", model_ref: operator_review_model}}`, and map `operator_review_model` to an approved Codex model; until that reference resolves, preview reports `cannot launch`.
+The default `review` profile (used by the reviewer role, and by explorer in the normal and complex bands) is Claude Opus, medium effort, read-only, so it launches on a default machine. `codex_review` follows it in each of those routes. To review with Codex first, override it in `config.yml`: `profiles: {review: {provider: codex, model: "", model_ref: operator_review_model}}`, and map `operator_review_model` to an approved Codex model; until that reference resolves, preview reports `cannot launch`.
 
 Example: [configs/example.yml](../configs/example.yml). Changing the schema changes the config generation, so regenerate the route goldens only after checking the diff is just that line.
 

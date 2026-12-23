@@ -76,7 +76,7 @@ func ProvideScheduler(st *store.Store, host terminal.Host, rules *config.Ruleset
 	return &scheduler.Scheduler{
 		Store: st, Host: host, Rules: rules, BriefDir: briefs,
 		Argv:       keepAwake(rules.KeepAwake, provider.Argv(rules, briefs)),
-		Launchable: provider.Launchable(rules),
+		Launchable: provider.Launchable(rules, exec.LookPath),
 	}
 }
 

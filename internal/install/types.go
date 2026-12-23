@@ -18,6 +18,7 @@ type Host struct {
 	Ext       string
 	SkillsDir string
 	HooksFile string
+	RulesFile string
 	Hooks     map[string]string
 	Render    func(Role) []byte
 }

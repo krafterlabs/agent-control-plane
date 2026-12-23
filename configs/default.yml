@@ -21,14 +21,16 @@ profiles:
     {provider: claude, model: sonnet, effort: medium, access: scoped_write, weekly_ceiling_pct: 70}
   deep: {provider: claude, model: opus, effort: medium, access: scoped_write, weekly_ceiling_pct: 70}
   review: {provider: claude, model: opus, effort: medium, access: read_only, weekly_ceiling_pct: 70}
+  codex: {provider: codex, access: scoped_write, weekly_ceiling_pct: 70}
+  codex_review: {provider: codex, access: read_only, weekly_ceiling_pct: 70}
 routes:
-  explorer: {small: [fast], normal: [review], complex: [review]}
-  implementer: {small: [balanced], normal: [balanced], complex: [deep]}
-  reviewer: {small: [review], normal: [review], complex: [review]}
-  researcher: [deep]
-  general: {small: [balanced], normal: [balanced], complex: [deep]}
-  default: {small: [balanced], normal: [balanced], complex: [deep]}
-  default_read: [review]
+  explorer: {small: [fast, codex_review], normal: [review, codex_review], complex: [review, codex_review]}
+  implementer: {small: [balanced, codex], normal: [balanced, codex], complex: [deep, codex]}
+  reviewer: {small: [review, codex_review], normal: [review, codex_review], complex: [review, codex_review]}
+  researcher: [deep, codex]
+  general: {small: [balanced, codex], normal: [balanced, codex], complex: [deep, codex]}
+  default: {small: [balanced, codex], normal: [balanced, codex], complex: [deep, codex]}
+  default_read: [review, codex_review]
 native:
   subagents: {mode: read_only}
   advisor: {enabled: false, max_calls_per_task: 0}
