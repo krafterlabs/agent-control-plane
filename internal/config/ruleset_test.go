@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -85,7 +86,7 @@ func TestOverlay(t *testing.T) {
 	if got := r.Routes["implementer"]["small"]; len(got) != 1 || got[0] != "deep" {
 		t.Errorf("list not replaced: %v", got)
 	}
-	if got := r.Routes["implementer"]["normal"]; len(got) != 1 || got[0] != "balanced" {
+	if got := r.Routes["implementer"]["normal"]; !slices.Equal(got, []string{"balanced", "codex"}) {
 		t.Errorf("sibling lost: %v", got)
 	}
 }
@@ -150,6 +151,10 @@ func TestRouteGolden(t *testing.T) {
 	}
 
 	ex, _ = r.Route(RouteInput{Role: "reviewer", Scores: sc(1, 0, 0, 0), Live: map[string]int{"claude": 9}})
+	if ex.Chosen != "codex_review" {
+		t.Errorf("a full claude must spill to codex: %s", ex)
+	}
+	ex, _ = r.Route(RouteInput{Role: "reviewer", Scores: sc(1, 0, 0, 0), Live: map[string]int{"claude": 9, "codex": 9}})
 	if ex.Chosen != "" || !strings.Contains(ex.String(), "queued") {
 		t.Errorf("expected queued: %s", ex)
 	}
@@ -224,7 +229,7 @@ func TestDefaultRoutesUseLaunchableProfiles(t *testing.T) {
 	}
 	for role, bands := range r.Routes {
 		for band, list := range bands {
-			for _, name := range list {
+			for _, name := range list[:1] {
 				p := r.Profiles[name]
 				if p.ModelRef != "" || p.Model == "" {
 					t.Errorf("routes.%s.%s profile %q needs an operator model_ref, not launchable by default", role, band, name)

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"acp/internal/config"
+	"acp/internal/constants"
 	"acp/internal/store"
 	"acp/internal/task"
 )
@@ -83,6 +84,12 @@ func (s *Scheduler) Submit(ctx context.Context, r SubmitRequest) (task.Ticket, b
 }
 
 func skipSummary(e config.Explanation) string {
+	installed := slices.DeleteFunc(slices.Clone(e.Candidates), func(c config.Candidate) bool {
+		return strings.HasSuffix(c.Skip, constants.SKIP_CODEX_NOT_INSTALLED)
+	})
+	if len(installed) > 0 {
+		e.Candidates = installed
+	}
 	if len(e.Candidates) > 0 && !slices.ContainsFunc(e.Candidates, func(c config.Candidate) bool { return c.Skip != e.Candidates[0].Skip }) {
 		return e.Candidates[0].Skip
 	}

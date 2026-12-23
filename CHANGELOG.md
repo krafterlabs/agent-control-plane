@@ -6,6 +6,15 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-23
+
+### Added
+- A built-in Codex launcher and the `codex` and `codex_review` profiles.
+- `acp setup` installs `~/.codex/rules/acp.rules`, so a Codex worker can report without asking.
+
+### Changed
+- Every default route now ends on Codex: when Claude is full or over quota, work goes to Codex if it is installed. Set `providers: {codex: {enabled: false}}` to keep work on Claude.
+
 ## [0.27.0] - 2026-12-23
 
 ### Added

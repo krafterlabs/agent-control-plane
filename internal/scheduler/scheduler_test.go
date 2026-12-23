@@ -440,7 +440,8 @@ func TestOperatorCloseGuards(t *testing.T) {
 func TestRulesetNeverReservesAnUnlaunchableProfile(t *testing.T) {
 	e := newEnv(t)
 	e.s.Rules.Profiles["review"] = config.Profile{Provider: "codex", ModelRef: "operator_review_model", Effort: "medium", Access: "read_only"}
-	e.s.Launchable = provider.Launchable(e.s.Rules)
+	e.s.Rules.Providers["codex"] = config.Provider{Adapter: "codex", MaxSessions: 1}
+	e.s.Launchable = provider.Launchable(e.s.Rules, func(string) (string, error) { return "", errors.New("absent") })
 	e.s.Argv = provider.Argv(e.s.Rules, "/b")
 	b := brief("reviewer", task.PriorityNormal)
 	ex, err := e.s.Preview(ctx, b, nil)
@@ -711,6 +712,10 @@ func newEnv(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
+	codexOff := false
+	claudeOnly := rules.Providers["codex"]
+	claudeOnly.Enabled = &codexOff
+	rules.Providers["codex"] = claudeOnly
 	host := fake.New()
 	now := time.Unix(1_700_000_000, 0)
 	var n atomic.Int64
