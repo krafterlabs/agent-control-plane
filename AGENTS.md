@@ -139,3 +139,16 @@ Project skills live in `.claude/skills/` (index: `.claude/skills/README.md`): `a
 - Pull requests use `.github/pull_request_template.md` (What, Why, How, Impact; at most 4 bullets per section). **Checked by:** `scripts/test-ci.sh`.
 - Stop only processes you started.
 - ACP is Go only (ADR-1 in `docs/ADR.md`); do not add Python, Textual or compatibility shims for them.
+
+## Shared rules
+
+Shared across the organisation. Where one disagrees with a rule specific to this repository, the repository rule wins. In particular: no comments, `.claude/rules/docs.md`, the pull request template, and "Do not commit unless asked".
+
+- `.claude/rules/diagrams.md`: Mermaid only
+- `.claude/rules/documentation.md`: where docs and decisions live
+- `.claude/rules/engineering.md`: design, dependencies, tests
+- `.claude/rules/git.md`: branches, commits, merging
+- `.claude/rules/pull-requests.md`: what a PR description says
+- `.claude/rules/security.md`: no secrets, least privilege
+- `.claude/rules/work-tracking.md`: every change has a ticket
+- `.claude/rules/writing.md`: crisp writing
