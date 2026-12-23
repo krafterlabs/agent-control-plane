@@ -32,7 +32,7 @@ func AssetHookSet(provider string) map[string]string {
 	out := make(map[string]string, len(events))
 	for ev, kind := range events {
 		out[ev] = installedHookPrefix + provider + " " + kind
-		if _, turn := constants.HOOK_ACTIVITY[kind]; turn {
+		if _, turn := constants.HOOK_ACTIVITY[kind]; turn || kind == constants.HOOK_EVENT_SESSION_START {
 			out[ev] += hookNeverBlocks
 		}
 	}

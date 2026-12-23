@@ -77,6 +77,9 @@ func (r *Ruleset) Validate() error {
 	if !slices.Contains(constants.KEEP_AWAKE_MODES, r.KeepAwake) {
 		add("keep_awake %q must be one of %s", r.KeepAwake, strings.Join(constants.KEEP_AWAKE_MODES, ", "))
 	}
+	if !slices.Contains(constants.DEFAULT_ROLES, r.DefaultRole) {
+		add("default_role %q must be one of %s", r.DefaultRole, strings.Join(constants.DEFAULT_ROLES, ", "))
+	}
 	if r.Dashboard.Port < 1 || r.Dashboard.Port > 65535 {
 		add("dashboard.port %d outside 1..65535", r.Dashboard.Port)
 	}

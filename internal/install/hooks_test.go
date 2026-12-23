@@ -14,6 +14,7 @@ import (
 func TestClaudeTurnHooksAreInstalledFromDocumentedEvents(t *testing.T) {
 	got := AssetHookSet("claude")
 	want := map[string]string{
+		"SessionStart":      constants.HOOK_EVENT_SESSION_START,
 		"UserPromptSubmit":  constants.HOOK_TURN_START,
 		"Stop":              constants.HOOK_TURN_END,
 		"PermissionRequest": constants.HOOK_NEEDS_INPUT,
@@ -25,7 +26,7 @@ func TestClaudeTurnHooksAreInstalledFromDocumentedEvents(t *testing.T) {
 	}
 	for ev, kind := range want {
 		cmd := installedHookPrefix + "claude " + kind
-		if _, turn := constants.HOOK_ACTIVITY[kind]; turn {
+		if _, turn := constants.HOOK_ACTIVITY[kind]; turn || kind == constants.HOOK_EVENT_SESSION_START {
 			cmd += hookNeverBlocks
 		}
 		if got[ev] != cmd {

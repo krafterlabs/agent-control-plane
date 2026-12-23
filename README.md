@@ -79,6 +79,8 @@ acp role worker                  # inside a worker
 acp report TICKET --evidence "what changed, which checks ran, what remains"
 ```
 
+A Claude Code session you start yourself is already enrolled as orchestrator once `acp setup -g` has run, so you only need this elsewhere. Turn that off with `acp config set default_role none`.
+
 Exit code 3 means queued, not failed. Only an orchestrator launches, closes or sends; only the ticket's owner accepts it.
 
 ## Configuration
