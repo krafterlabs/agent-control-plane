@@ -24,7 +24,7 @@ id=$(gh api "repos/$repo/rulesets" --jq ".[] | select(.name == \"$name\") | .id"
 
 echo "repository: $repo"
 echo "ruleset:    $name ($( [ -n "$id" ] && echo "update $id" || echo "create" ))"
-echo "protects:   refs/heads/master (pull request required, squash only, no approval required, threads resolved, status check ci-ok on an up-to-date branch, no force push, no deletion, linear history, no bypass)"
+echo "protects:   refs/heads/master (pull request required, squash only, 1 approval from the CI bot, stale approvals dismissed on push, last push must be approved, threads resolved, status check ci-ok on an up-to-date branch, no force push, no deletion, linear history, no bypass)"
 
 if [ "$apply" -ne 1 ]; then
 	echo "dry run: pass --yes to apply"

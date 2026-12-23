@@ -11,7 +11,7 @@ What is left, by who can unblock it. Finished work is in [CHANGELOG.md](../CHANG
 - [ ] **Codecov upload is off** (ADR-5). To bring it back, an organization owner allows `codecov/codecov-action@*` in the organization's Actions settings and installs the Codecov GitHub App, then `coverage.yml` is restored from git history (it needs `id-token: write`, no secret).
 - [ ] A second ruleset `protect-master` (id 29615511) sits beside `master-protection` and is not in `.github/rulesets/`; keep one: `gh api -X DELETE repos/krafterlabs/agent-control-plane/rulesets/29615511`.
 - [ ] Secret scanning and push protection are off: `sh scripts/apply-settings.sh --yes` (includes them).
-- [ ] Confirm "Allow GitHub Actions to create and approve pull requests" is off.
+- [ ] Confirm "Allow GitHub Actions to create and approve pull requests" is on.
 - [ ] Decide: `config set` drops YAML comments (ADR-1); usage readings do not feed quota severity (ADR-2); pre-release tags sort as text (`rc10` before `rc9`, use `rc.10`).
 
 ## Web console (ADR-4)

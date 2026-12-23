@@ -390,7 +390,7 @@ Status: Accepted.
 ### Decision
 
 **Repository**
-- `master` is protected by `.github/rulesets/master.json`: pull request required, squash only, up-to-date branch, `ci-ok` required, no approval required, linear history, no force push, deletion or bypass. `scripts/apply-settings.sh` sets squash-only merging, branch deletion, Actions permissions and Dependabot security updates; `scripts/apply-ruleset.sh --yes` applies the ruleset.
+- `master` is protected by `.github/rulesets/master.json`: pull request required, squash only, up-to-date branch, `ci-ok` required, one approval from the CI bot, stale approvals dismissed, last push approved, linear history, no force push, deletion or bypass. `scripts/apply-settings.sh` sets squash-only merging, branch deletion, Actions permissions and Dependabot security updates; `scripts/apply-ruleset.sh --yes` applies the ruleset.
 - The repository was recreated with one clean first commit; that commit is the only direct push.
 
 **Local checks**
@@ -398,11 +398,11 @@ Status: Accepted.
 - `make verify` (`make ci`) runs the named stages from one table in `scripts/verify.sh`, stops at the first failure and prints PASS or FAIL with seconds. `make ship` verifies and pushes the current branch, never master, dirty or forced.
 
 **CI**
-- Two jobs. `ci` (2-core, `ubuntu-latest`, 15 minute timeout) runs the conflict marker check, path filter, Go, release and web steps. `ci-ok` (1-core, `ubuntu-slim`) only gives the verdict and holds no permissions. No workflow approves a pull request.
+- Two jobs. `ci` (2-core, `ubuntu-latest`, 15 minute timeout) runs the conflict marker check, path filter, Go, release and web steps. `ci-ok` (1-core, `ubuntu-slim`) gives the verdict, then approves as the Actions bot when it passed and the pull request is from this repository, not a draft, not Dependabot; a failed approval never fails the check.
 - Runs on non-draft pull requests only; no run on push to `master`; a nightly run and manual runs add `cmd-race` (`go test -race -count=3 ./cmd/...`). Superseded runs are cancelled. No macOS or Windows runner.
 - The Go gate is a deny-list: it skips only `README.md`, `CHANGELOG.md`, `AGENTS.md`, `CLAUDE.md`, `docs/**`, `.claude/**`, `.cursor/**`, `LICENSE`, `CODEOWNERS` and `dependabot.yml`. `vuln`, `scripts` and `setup-dry-run` are not gated.
 - Caching is the built-in caching of `setup-go` and `setup-node`. `actions/checkout` uses `persist-credentials: false`.
-- Third-party actions are pinned to full commit SHAs and must be on the organization's allowed list (`dorny/paths-filter`, `goreleaser/goreleaser-action`, `raven-actions/actionlint`). `scripts/test-ci.sh` fails when these rules are undone.
+- Third-party actions use major tags and must be on the organization's allowed list (`dorny/paths-filter`, `goreleaser/goreleaser-action`, `raven-actions/actionlint`). `scripts/test-ci.sh` fails when these rules are undone.
 
 **Coverage**
 - The `race` stage writes `bin/cover.out` (`-covermode=atomic`); `scripts/cover-check.sh` sums it without `*mock/` and `wire_gen.go` and fails below the `target` in `codecov.yml` (77%; 85.7% when set). There is no coverage upload.
@@ -418,8 +418,7 @@ Status: Accepted.
 
 ### Why
 
-- One owner cannot approve their own pull request, so no approval is required: the pull request and `ci-ok` are the gate, and no bot poses as a reviewer.
-- A release holds no stored credential: `homebrew-tap` reads the public release itself and updates its formula with its own `GITHUB_TOKEN`.
+- A green CI run is the review gate on a one-owner repository.
 - Each job bills a rounded-up minute: five jobs cost about 6 minutes for 130 seconds of work (December 2026: 375 Linux and 362 slim minutes). The merge run repeated the pull request on the same tree. Both repositories are public, so the real cost is waiting and free-tier headroom.
 - `ubuntu-slim` took 6m10s for vet (5s on 2 cores) and never finished race within 15 minutes, so tests stay on 2 cores.
 - A token-created tag starts no workflow, so tagging and building are jobs in one workflow. The version is cut in the pull request because no bot may push to `master`, and a bot-opened pull request starts no checks.
@@ -428,12 +427,12 @@ Status: Accepted.
 
 ### Limits and accepted risks
 
-- Nothing forces a review before a merge. Require an approval again once a second reviewer exists. The owner must apply the settings and ruleset.
+- The bot approval is not a human review. The owner must enable "Allow GitHub Actions to create and approve pull requests" and apply the ruleset.
 - Old commit hashes, pull requests and issues are gone.
 - Hooks are opt-in per clone; race and cmd-race stay out of the fast set.
 - A flaky timing test can first fail on `master` or the nightly run. Push once, as a draft, then mark ready.
 - The Go build cache is keyed on `go.sum` alone, so it refreshes only when dependencies change.
-- `actions/*` steps use major tags, which can move.
+- Major tags can move; the owner chose not to pin SHAs (2026-12-18).
 - A workflow with a disallowed action fails with `startup_failure` and no jobs. Coverage history and comments need an organization owner to allow `codecov/codecov-action`.
 - Running end-to-end tests with `t.Parallel` cut them to 10 s but `TestFullFlowWithGenericProvider` failed two of three passes; they stay sequential until that is understood.
 - Darwin binaries are not run natively in CI. Releasing needs a public repository for one-line install, attestations and rulesets on this plan. A rollback means deleting the release and tag and tagging a higher version.
@@ -456,7 +455,6 @@ Status: Accepted.
 - 0071 (2026-12-21): warn about unreleased entries.
 - 2026-12-22: the owner asked for automatic releases and updates: entries must be cut before merge, and a major version is still chosen by hand.
 - 2026-12-23: `homebrew-tap` is the one repository meant to stay public; releases also publish the binaries there.
-- 2026-12-23: security hardening: bot approval removed, no approval required, third-party actions pinned to SHAs, and `homebrew-tap` pulls releases instead of this repository pushing them.
 
 ## Old numbers
 
