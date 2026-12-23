@@ -25,6 +25,10 @@ routes:
   explorer: {small: [fast], normal: [review], complex: [review]}
   implementer: {small: [balanced], normal: [balanced], complex: [deep]}
   reviewer: {small: [review], normal: [review], complex: [review]}
+  researcher: [deep]
+  general: {small: [balanced], normal: [balanced], complex: [deep]}
+  default: {small: [balanced], normal: [balanced], complex: [deep]}
+  default_read: [review]
 native:
   subagents: {mode: read_only}
   advisor: {enabled: false, max_calls_per_task: 0}

@@ -130,7 +130,7 @@ Status: Accepted. Cost per agent is partly built.
 
 **Agent roles**
 - A role file may list `tools` from a fixed allowlist; a `read` role cannot list `Edit` or `Write`. Omitted, the tools are as before, except Claude's read-only shell is plain `Bash` (`Bash(acp *)` is not a documented form in a tool list). Gemini keeps `run_shell_command(acp)` for read roles.
-- The six built-in roles have the sections Use when, Steps, Must not, Report and Done when, in at most 40 lines. Tests check this.
+- The seven built-in roles have the sections Use when, Steps, Must not, Report and Done when, in at most 40 lines. Tests check this.
 
 **Names**
 - A ticket ID is a UUIDv7 and is internal. The handle is the name: `--name` becomes a lower-case slug (`Fix Bug!` is `fix-bug`), repeats get `-2`, `-3`, and no name uses the role. `status`, `report`, `close`, `rework`, `send` and `launch --after` resolve an exact ID first, then a name, preferring the only live one. `--json` and `ACP_TICKET` keep the ID.
@@ -156,7 +156,7 @@ Status: Accepted. Cost per agent is partly built.
 - `max_sessions` counts only the tickets ACP holds (reserved, running, reported, uncertain, blocked), not agents opened by hand.
 
 **Routing**
-- A role has a route per size band (`small`, `normal`, `complex`); a route is an ordered list of profiles (provider, model, effort, access). The first eligible profile wins, so a route is a fallback chain. Orchestrators delegate build, fix, docs and research work with `acp launch`.
+- A role has a route per size band (`small`, `normal`, `complex`); a route is an ordered list of profiles (provider, model, effort, access). The first eligible profile wins, so a route is a fallback chain. A plain list covers all three bands. A role with no route of its own takes `default_read` when it only reads and `default` otherwise, so a role you add can launch at once without a read role getting write access. Orchestrators delegate build, fix, docs and research work with `acp launch`.
 
 **Cost and usage**
 - The usage collector (`usage.enabled`, default off) reads local Claude and Gemini transcripts only: lines in the last 24 hours (by line timestamp, else file time), a Claude message id counted once, tokens only unless `window_tokens` is set, then a percent. Recomputed at most once a minute (`USAGE_REFRESH`), shown in the Config view, not fed to quota severity.
@@ -230,6 +230,7 @@ Status: Accepted. Cost per agent is partly built.
 - 0078 (2026-12-22): workers cannot stop the dashboard.
 - 0079 (2026-12-22): sleep block probed in the worker's pane.
 - 0080 (2026-12-22): an orchestrator is not demoted.
+- 2026-12-23: `routes.default` and `routes.default_read`, the list form of a route and the `general` role were added, so every role can launch.
 - 2026-12-23: the `orchestrator` job role was removed: it had no route, and the session role and `acp-orchestrator` skill already cover it.
 - 2026-12-23: an agent you start yourself enrolls as orchestrator at session start (Claude Code `SessionStart` hook; `default_role: none` turns it off). It can then launch and close without `acp role`; so can its native subagents, which share its session.
 

@@ -19,7 +19,7 @@ func TestEmbeddedRolesParse(t *testing.T) {
 	for _, r := range rs {
 		got[r.Name] = r.ReadOnly
 	}
-	for _, want := range []string{"implementer", "writer", "reviewer", "explorer", "researcher", "designer"} {
+	for _, want := range []string{"general", "implementer", "writer", "reviewer", "explorer", "researcher", "designer"} {
 		if _, ok := got[want]; !ok {
 			t.Errorf("role %s missing", want)
 		}
@@ -155,7 +155,7 @@ func TestEmbeddedRoleTools(t *testing.T) {
 	want := map[string][]string{
 		"explorer": read, "reviewer": read,
 		"researcher": {"Read", "Grep", "Glob", "Edit", "Write", "Bash", "WebFetch", "WebSearch"},
-		"designer":   write, "writer": write, "implementer": write,
+		"designer":   write, "writer": write, "implementer": write, "general": write,
 	}
 	rs, err := Roles()
 	if err != nil {

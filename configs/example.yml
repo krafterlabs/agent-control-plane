@@ -53,6 +53,10 @@ routes:
   explorer: {small: [fast], normal: [review], complex: [review]}
   implementer: {small: [balanced], normal: [balanced], complex: [deep]}
   reviewer: {small: [review], normal: [review], complex: [review]}
+  researcher: [deep]   # a list covers every task size
+  general: {small: [balanced], normal: [balanced], complex: [deep]}
+  default: {small: [balanced], normal: [balanced], complex: [deep]}   # a write role with no route of its own
+  default_read: [review]   # a read-only role with no route of its own
 native:
   subagents: {mode: read_only}
   advisor: {enabled: false, max_calls_per_task: 0}

@@ -6,6 +6,14 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+### Added
+- A `general` role with no persona, for work that fits no specialist.
+- `routes.default` and `routes.default_read` serve any role with no route of its own, so a role you add can launch at once.
+- A route can be a plain list, which covers every task size.
+
+### Fixed
+- `researcher`, `designer` and `writer` failed to launch with "no route configured".
+
 ## [0.26.0] - 2026-12-23
 
 ### Removed
