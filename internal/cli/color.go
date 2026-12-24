@@ -8,6 +8,7 @@ import (
 
 	"acp/internal/constants"
 	"acp/internal/types"
+	"acp/internal/utils"
 )
 
 func (i IO) theme() types.Theme {
@@ -48,7 +49,7 @@ func severity(percent, ceiling int) string {
 		if percent >= ceiling {
 			return constants.COLOR_FAIL
 		}
-		warn = ceiling * 7 / 10
+		warn = utils.WarnAt(ceiling)
 	}
 	if percent >= warn {
 		return constants.COLOR_WAIT

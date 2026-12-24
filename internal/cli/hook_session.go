@@ -40,7 +40,7 @@ func defaultRole(ctx context.Context, io IO) (string, error) {
 	}
 	s, err := a.Sess.Caller(ctx, io.Proc, io.Pid)
 	if errors.Is(err, session.ErrUnknownCaller) {
-		s, err = a.Sess.EnrollCaller(ctx, io.Proc, io.Pid, a.Rules.DefaultRole)
+		s, err = a.Sess.EnrollCaller(ctx, io.Proc, io.Pid, constants.SESSION_ROLE_ORCHESTRATOR)
 	}
 	return utils.SessionRole(s.Role), err
 }

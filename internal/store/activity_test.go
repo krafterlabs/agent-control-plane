@@ -56,6 +56,7 @@ func TestMigrationFromV5AddsActivityAndStaysPrivate(t *testing.T) {
 	}
 	s.db.Exec(`DROP TABLE activity`)
 	s.db.Exec(`DROP TABLE messages`)
+	s.db.Exec(`ALTER TABLE tickets DROP COLUMN wanted_provider`)
 	s.db.Exec(`PRAGMA user_version = 5`)
 	s.Close()
 	s, err = Open(ctx, p)

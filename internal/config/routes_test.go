@@ -75,3 +75,33 @@ func TestOnlyCodexMayLeaveTheModelOpen(t *testing.T) {
 		t.Error("claude without a model accepted")
 	}
 }
+
+func TestRouteKeepsToTheNamedProvider(t *testing.T) {
+	r, err := Defaults()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := r.Providers["codex"]
+	p.OptIn = true
+	r.Providers["codex"] = p
+	ex, err := r.Route(RouteInput{Role: "implementer", Provider: "codex", Weekly: map[string]int{"codex": 49}, Quota: map[string]int{"codex": 49}})
+	if err != nil || ex.Chosen != "codex" || len(ex.Candidates) != 1 {
+		t.Fatalf("naming a provider consents to it and drops the others: %v\n%s", err, ex.String())
+	}
+	if !strings.Contains(ex.Candidates[0].Warning, "weekly quota 49%") || !strings.Contains(ex.String(), "weekly quota 49%") {
+		t.Errorf("no warning near the limit:\n%s", ex.String())
+	}
+	ex, _ = r.Route(RouteInput{Role: "implementer", Provider: "codex", Weekly: map[string]int{"codex": 48}, Quota: map[string]int{"codex": 48}})
+	if ex.Candidates[0].Warning != "" {
+		t.Errorf("warned below the line: %q", ex.Candidates[0].Warning)
+	}
+	for _, c := range []struct{ name, want string }{{"nope", `unknown provider "nope"`}, {"gemini", `provider "gemini" is disabled`}} {
+		if _, err := r.Route(RouteInput{Role: "implementer", Provider: c.name}); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v", c.name, err)
+		}
+	}
+	r.Routes["implementer"] = map[string][]string{"small": {"balanced"}}
+	if _, err := r.Route(RouteInput{Role: "implementer", Provider: "codex"}); err == nil || !strings.Contains(err.Error(), "acp config set routes.implementer") {
+		t.Errorf("a route without that provider: %v", err)
+	}
+}

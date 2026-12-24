@@ -17,4 +17,8 @@ const HOOK_SESSION_NOTE = "ACP: this session is enrolled as orchestrator. Delega
 
 const DEFAULT_ROLE_NONE = "none"
 
-var DEFAULT_ROLES = []string{SESSION_ROLE_ORCHESTRATOR, DEFAULT_ROLE_NONE}
+const DEFAULT_ROLE_ASK = "ask"
+
+const DEFAULT_ROLE_QUESTION = "Start the agents you open yourself as ACP orchestrator, so they can delegate work? [Y/n] "
+
+var DEFAULT_ROLES = []string{DEFAULT_ROLE_ASK, SESSION_ROLE_ORCHESTRATOR, DEFAULT_ROLE_NONE}

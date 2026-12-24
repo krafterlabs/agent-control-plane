@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"acp/internal/constants"
+	"acp/internal/utils"
 )
 
 func (r *Ruleset) Route(in RouteInput) (Explanation, error) {
@@ -36,6 +37,12 @@ func (r *Ruleset) Route(in RouteInput) (Explanation, error) {
 	if !ok {
 		return Explanation{}, fmt.Errorf("no route for role %q band %q", in.Role, band)
 	}
+	if in.Provider != "" {
+		var err error
+		if list, err = r.ofProvider(in.Role, in.Provider, list); err != nil {
+			return Explanation{}, err
+		}
+	}
 	ex := Explanation{Role: in.Role, Inputs: in.Scores, Total: total, Band: band,
 		Matched: fmt.Sprintf("routes.%s.%s", in.Role, band), Generation: r.Generation()}
 	for _, name := range list {
@@ -49,7 +56,7 @@ func (r *Ruleset) Route(in RouteInput) (Explanation, error) {
 		switch {
 		case !prov.IsEnabled():
 			c.Skip = "provider " + prof.Provider + " disabled"
-		case prov.OptIn && !in.OptedIn[prof.Provider]:
+		case prov.OptIn && !in.OptedIn[prof.Provider] && in.Provider != prof.Provider:
 			c.Skip = "provider " + prof.Provider + " requires explicit opt-in"
 		case unlaunchable != "":
 			c.Skip = "cannot launch: " + unlaunchable
@@ -76,6 +83,9 @@ func (r *Ruleset) Route(in RouteInput) (Explanation, error) {
 				c.Skip = fmt.Sprintf("%s %d%% at or above ceiling %d%%", usedName, used, prov.QuotaCeilingPct)
 			}
 		}
+		if in.Provider != "" {
+			c.Warning = nearLimit(prof, prov, in)
+		}
 		if c.Skip == "" && ex.Chosen == "" {
 			ex.Chosen = name
 		}
@@ -94,6 +104,8 @@ func (e Explanation) String() string {
 		switch {
 		case c.Skip != "":
 			fmt.Fprintf(&b, "%d. %s skip: %s\n", i+1, c.Profile, c.Skip)
+		case c.Warning != "":
+			fmt.Fprintf(&b, "%d. %s eligible (%s)\n", i+1, c.Profile, c.Warning)
 		case c.Note != "":
 			fmt.Fprintf(&b, "%d. %s eligible (%s)\n", i+1, c.Profile, c.Note)
 		default:
@@ -106,6 +118,36 @@ func (e Explanation) String() string {
 		fmt.Fprintf(&b, "result %s\n", e.Chosen)
 	}
 	return b.String()
+}
+
+func (r *Ruleset) ofProvider(role, provider string, list []string) ([]string, error) {
+	prov, ok := r.Providers[provider]
+	if !ok {
+		return nil, fmt.Errorf("unknown provider %q", provider)
+	}
+	if !prov.IsEnabled() {
+		return nil, fmt.Errorf("provider %q is disabled", provider)
+	}
+	var out []string
+	for _, name := range list {
+		if r.Profiles[name].Provider == provider {
+			out = append(out, name)
+		}
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("role %q has no %s profile for this work; add one with acp config set routes.%s '[PROFILE, ...]'", role, provider, role)
+	}
+	return out, nil
+}
+
+func nearLimit(prof Profile, prov Provider, in RouteInput) string {
+	if week, ok := in.Weekly[prof.Provider]; ok && prof.WeeklyCeilingPct > 0 && week >= utils.WarnAt(prof.WeeklyCeilingPct) {
+		return fmt.Sprintf("%s weekly quota %d%%, ceiling %d%%", prof.Provider, week, prof.WeeklyCeilingPct)
+	}
+	if used, ok := in.Quota[prof.Provider]; ok && prov.QuotaCeilingPct > 0 && used >= utils.WarnAt(prov.QuotaCeilingPct) {
+		return fmt.Sprintf("%s quota %d%%, ceiling %d%%", prof.Provider, used, prov.QuotaCeilingPct)
+	}
+	return ""
 }
 
 func (r *Ruleset) runsSonnet(p Profile) bool {

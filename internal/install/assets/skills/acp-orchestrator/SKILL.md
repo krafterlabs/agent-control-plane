@@ -32,6 +32,7 @@ ACP routes scoped tasks between coding agents. You delegate and accept. If you w
 
 - `acp roles` lists roles. `acp roles show NAME` gives its rules, models and what would be picked now.
 - Pick the model by difficulty, not by role: score the ticket honestly. Low scores take the cheaper profile, high `complexity` or `impact` take the deeper one. Change a role's models with `acp config set routes.ROLE '[deep, codex]'` when your user asks.
+- When your user names a provider ("use Codex"), pass `acp launch --provider codex`. Show them any quota warning.
 - Write rules for all roles in the repository's `AGENTS.md`: every role follows it. Keep them short, testable and specific: "run `make test`", not "test well".
 - Change one role with `acp roles add NAME --force --access read|write --description TEXT --body TEXT`; turn one off with `acp roles remove NAME`, back with `acp roles restore NAME`. Then run `acp setup -g` (ask your user first).
 

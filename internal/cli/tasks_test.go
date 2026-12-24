@@ -9,8 +9,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"acp/internal/app"
+	"acp/internal/constants"
+	"acp/internal/store"
 	"acp/internal/task"
 )
 
@@ -180,5 +183,44 @@ func TestStatusRefusesMoreThanOneTicket(t *testing.T) {
 	code, out, errs := h.run("status", "a", "b")
 	if code != ExitUsage || !strings.Contains(errs, "usage: acp status") {
 		t.Fatalf("%d %q %q", code, out, errs)
+	}
+}
+
+func TestLaunchOnANamedProvider(t *testing.T) {
+	h := newHarness(t)
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "codex"), []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+	if err := os.WriteFile(filepath.Join(h.home, "config.yml"), []byte("version: 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	h.run("role", "orchestrator")
+	paths, err := app.ResolvePaths(func(k string) string { return h.env[k] })
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := store.Open(context.Background(), paths.DBPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	if err := st.Tx(context.Background(), func(tx *store.Tx) error {
+		return tx.PutQuota("codex", constants.QUOTA_POOL_SEVEN_DAY, 55, now, now.Add(time.Hour))
+	}); err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+	_, out, errs := h.run("launch", "--preview", "implementer", "--text", "a", "--provider", "codex")
+	if strings.Contains(out, "balanced") || !strings.Contains(out, "codex weekly quota 55%") {
+		t.Fatalf("preview: %q %q", out, errs)
+	}
+	_, _, errs = h.run("launch", "implementer", "--text", "a", "--provider", "codex")
+	if !strings.Contains(errs, "warning: codex weekly quota 55%") {
+		t.Fatalf("launch: %q", errs)
+	}
+	if code, _, errs := h.run("launch", "implementer", "--text", "a", "--provider", "nope"); code == ExitOK || !strings.Contains(errs, "unknown provider") {
+		t.Fatalf("unknown provider: %d %q", code, errs)
 	}
 }

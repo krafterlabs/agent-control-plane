@@ -64,6 +64,7 @@ func TestMigrationFromV6AddsMessages(t *testing.T) {
 	ctx := context.Background()
 	s, p := open(t)
 	s.db.Exec(`DROP TABLE messages`)
+	s.db.Exec(`ALTER TABLE tickets DROP COLUMN wanted_provider`)
 	s.db.Exec(`PRAGMA user_version = 6`)
 	s.Close()
 	s2, err := Open(ctx, p)
@@ -71,7 +72,7 @@ func TestMigrationFromV6AddsMessages(t *testing.T) {
 		t.Fatalf("v6 -> v7: %v", err)
 	}
 	defer s2.Close()
-	if SchemaVersion() != 7 {
+	if SchemaVersion() != 8 {
 		t.Fatalf("schema %d", SchemaVersion())
 	}
 	if err := s2.Tx(ctx, func(tx *Tx) error {

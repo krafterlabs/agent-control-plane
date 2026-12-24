@@ -179,7 +179,7 @@ Built-in roles are implementer, researcher, code-reviewer, arc-reviewer, ui-desi
 | `ACP_BACKEND` | `fake` selects the in-memory terminal (tests); default is tmux |
 | `ACP_TMUX_SOCKET` | tmux socket name for isolated runs |
 | `ACP_INSTALL_HOME` | With `acp setup -g`, install into this scratch directory instead of the real home (used by tests and `make setup DRY_RUN=1`) |
-| (config) `default_role` | `orchestrator` (default) or `none`: Claude Code's `SessionStart` hook (`acp hook claude session-start`) enrolls an agent you start yourself in that role. An ACP worker, or an agent already enrolled, is left as it is. A native subagent runs inside its parent's session and is not enrolled separately |
+| (config) `default_role` | `ask` (default; behaves as `orchestrator`, and `acp setup -g` on a terminal asks once), `orchestrator` or `none`: Claude Code's `SessionStart` hook (`acp hook claude session-start`) enrolls an agent you start yourself in that role. An ACP worker, or an agent already enrolled, is left as it is. A native subagent runs inside its parent's session and is not enrolled separately |
 | (config) `keep_awake` | `ask`, `yes` or `no`: with `yes` each worker runs under `caffeinate -i` (macOS) or `systemd-inhibit` (Linux) so the computer does not idle-sleep while it works. On Linux ACP blocks only what polkit allows the worker's own session, probed in its pane: sleep and idle, idle only, or nothing (ADR-2) |
 | `ACP_TICKET`, `ACP_ROLE`, `ACP_ATTEMPT`, `ACP_BRIEF_FILE` | Set for workers by the scheduler; never read as configuration |
 | `ACP_AGENT_SCAN` | Dashboard: `off` stops it listing agent processes that run without an ACP role |
@@ -357,6 +357,7 @@ Submit a scoped ticket and run one scheduler pass, preview routing without creat
   - `--cwd` (`string`, default `""`): working directory for the worker; empty means the caller's. It is recorded as an absolute path, and relative `--paths` are resolved against it.
   - `--receipt` (`string`, default `""`): caller-supplied idempotency key to reuse on retry without creating a duplicate ticket.
   - `--allow` (`string`, default `""`): comma-separated providers the caller consents to (applied in `--preview` routing; not passed on submit).
+  - `--provider` (`string`, default `""`): run this ticket only on the named provider. It counts as consent for that provider, is stored with the ticket (a queued or reworked ticket keeps it), prints a warning from 7/10 of a quota ceiling, and fails when the role's route has no profile of that provider. Ceilings still apply.
   - `--score` (`[]string`, repeatable, default empty): routing score in `name=N:reason` form (`scope` 0..3, `uncertainty` 0..3, `impact` 0..3, `coordination` 0..2; reason required when `N > 0`).
   - `--json` (`bool`, default `false`): output JSON (`Explanation` for `--preview`, or ticket/state/receipt summary on submit).
 - **Required arguments**: `ROLE[/KIND]` (`ROLE` required, `/KIND` optional). Optional `PRIORITY` (`low`, `normal`, or `high`; default `normal`). Non-whitespace brief text (max 32768 bytes) via `--brief` or `--text` is required at validation time.

@@ -6,6 +6,14 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-24
+
+### Added
+
+- `acp launch --provider NAME` runs a ticket on the provider you choose and warns when its quota is near the limit.
+- `acp setup -g` on a terminal asks once whether agents you start yourself enroll as orchestrator (`default_role`, default `ask`, which still enrolls until you answer).
+- The ledger is upgraded on first use; an older `acp` cannot open it afterwards.
+
 ## [0.31.0] - 2026-12-24
 
 ### Removed

@@ -20,7 +20,7 @@ func (s *Scheduler) Preview(ctx context.Context, b task.Brief, optedIn map[strin
 	if err != nil {
 		return config.Explanation{}, err
 	}
-	in.Role, in.Scores = b.Role, b.Scores
+	in.Role, in.Scores, in.Provider = b.Role, b.Scores, b.Provider
 	return s.Rules.Route(in)
 }
 
@@ -49,6 +49,11 @@ func (s *Scheduler) Submit(ctx context.Context, r SubmitRequest) (task.Ticket, b
 	}
 	if _, ok := s.Rules.RouteFor(r.Brief.Role); !ok {
 		return task.Ticket{}, false, fmt.Errorf("no route configured for role %q", r.Brief.Role)
+	}
+	if r.Brief.Provider != "" {
+		if _, err := s.Rules.Route(config.RouteInput{Role: r.Brief.Role, Scores: r.Brief.Scores, Provider: r.Brief.Provider}); err != nil {
+			return task.Ticket{}, false, err
+		}
 	}
 	if r.Receipt == "" {
 		r.Receipt = s.id("rcpt-")
