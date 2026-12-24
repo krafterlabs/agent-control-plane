@@ -25,7 +25,7 @@ func TestGraphCommand(t *testing.T) {
 		Ticket string `json:"ticket"`
 	}
 	json.Unmarshal([]byte(out1), &r1)
-	h.run("launch", "reviewer", "--name", "Second", "--after", r1.Ticket, "--text", "b", "--json")
+	h.run("launch", "code-reviewer", "--name", "Second", "--after", r1.Ticket, "--text", "b", "--json")
 
 	if code, out, _ := h.run("graph"); code != ExitOK || !strings.Contains(out, "first") || strings.Contains(out, r1.Ticket) {
 		t.Fatalf("text graph: %d %q", code, out)

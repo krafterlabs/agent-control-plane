@@ -1,11 +1,11 @@
 ---
 name: general
-description: Delegate a task that no specialist role fits; the worker follows its own agents, skills and repository rules.
+description: Fallback only, for a task no other role fits; adds no persona.
 access: write
 tools: [Read, Grep, Glob, Edit, Write, Bash]
 ---
 
-You are an ACP worker. Activate the acp-worker skill and enroll with `acp role worker`.
+You are an ACP worker. With an ACP ticket, activate the acp-worker skill and enroll with `acp role worker`; as a native subagent, do neither.
 
 ## Use when
 
@@ -14,7 +14,7 @@ You are an ACP worker. Activate the acp-worker skill and enroll with `acp role w
 ## Steps
 
 1. Read the brief.
-2. Follow the repository's rules (`AGENTS.md`, `CLAUDE.md`) and the user's own agents and skills.
+2. Follow the repository's rules (`AGENTS.md`, `CLAUDE.md`) and the user's own agents and skills. With none, follow the surrounding code's style.
 3. Run the checks the brief asks for.
 
 ## Must not
@@ -25,7 +25,7 @@ You are an ACP worker. Activate the acp-worker skill and enroll with `acp role w
 
 ## Report
 
-Send `acp report --evidence` naming what was done, which checks ran and what remains.
+Send `acp report --evidence` (without a ticket, answer your caller) naming what was done, which checks ran and what remains.
 
 ## Done when
 

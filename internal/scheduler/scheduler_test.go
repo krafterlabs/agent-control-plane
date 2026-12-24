@@ -443,7 +443,7 @@ func TestRulesetNeverReservesAnUnlaunchableProfile(t *testing.T) {
 	e.s.Rules.Providers["codex"] = config.Provider{Adapter: "codex", MaxSessions: 1}
 	e.s.Launchable = provider.Launchable(e.s.Rules, func(string) (string, error) { return "", errors.New("absent") })
 	e.s.Argv = provider.Argv(e.s.Rules, "/b")
-	b := brief("reviewer", task.PriorityNormal)
+	b := brief("code-reviewer", task.PriorityNormal)
 	ex, err := e.s.Preview(ctx, b, nil)
 	if err != nil || ex.Chosen != "" || !strings.Contains(ex.String(), "operator_review_model") {
 		t.Fatalf("preview must not call the unlaunchable profile eligible:\n%s %v", ex.String(), err)
@@ -484,7 +484,7 @@ func TestRecordedSonnetWeekSkipsOnlySonnetProfiles(t *testing.T) {
 		return tx.PutQuota("claude", "seven_day_sonnet", 99, e.clk.Add(-time.Minute), e.clk.Add(time.Hour))
 	})
 	sonnet := 0
-	for _, role := range []string{"implementer", "reviewer", "explorer", "researcher", "writer"} {
+	for _, role := range []string{"implementer", "code-reviewer", "arc-reviewer", "researcher", "ui-designer"} {
 		ex, err := e.s.Preview(ctx, brief(role, task.PriorityNormal, "a/**"), nil)
 		if err != nil {
 			continue

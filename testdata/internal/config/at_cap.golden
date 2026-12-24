@@ -1,8 +1,8 @@
-role reviewer
+role code-reviewer
 scores scope=1 uncertainty=0 impact=0 coordination=0 total=1
 band small
-rule routes.reviewer.small
-generation 3663a9ef58d9
+rule routes.code-reviewer.small
+generation b78aefec97f8
 1. review eligible (quota Unknown)
 2. codex_review skip: waiting for a free slot (2/2 codex workers running)
 result review

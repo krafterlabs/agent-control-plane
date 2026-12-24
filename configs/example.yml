@@ -52,10 +52,10 @@ profiles:
   grok-write: {provider: grok-write, model: grok-4.6, access: scoped_write}
   grok-fast: {provider: grok-fast, model: grok-4.5, access: read_only}
 routes:
-  explorer: {small: [fast, codex_review], normal: [review, codex_review], complex: [review, codex_review]}
   implementer: {small: [balanced, codex], normal: [balanced, codex], complex: [deep, codex]}
-  reviewer: {small: [review, codex_review], normal: [review, codex_review], complex: [review, codex_review]}
+  code-reviewer: {small: [review, codex_review], normal: [review, codex_review], complex: [review, codex_review]}
   researcher: [deep, codex]   # a list covers every task size
+  ui-designer: [balanced, codex]
   general: {small: [balanced, codex], normal: [balanced, codex], complex: [deep, codex]}
   default: {small: [balanced, codex], normal: [balanced, codex], complex: [deep, codex]}   # a write role with no route of its own
   default_read: [review, codex_review]   # a read-only role with no route of its own

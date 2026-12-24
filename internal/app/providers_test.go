@@ -204,7 +204,7 @@ func TestEveryKnownRoleCanBeRouted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, role := range []string{"implementer", "reviewer", "explorer", "researcher", "designer", "writer", "general", "dba"} {
+	for _, role := range []string{"implementer", "researcher", "code-reviewer", "arc-reviewer", "ui-designer", "general", "dba"} {
 		if bands, _ := rules.RouteFor(role); len(bands["normal"]) == 0 {
 			t.Errorf("%s has no route", role)
 		}

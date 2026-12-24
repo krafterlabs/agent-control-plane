@@ -370,7 +370,7 @@ describe("usability", () => {
   it("offers a command that works from a fresh terminal on an empty run", () => {
     snapshot = { ...base, state: { ...base.state!, tickets: [] }, graph: { ...base.graph!, nodes: [] } };
     render(<App />);
-    expect(screen.getAllByText('acp role orchestrator && acp launch explorer --text "Describe the task"').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('acp role orchestrator && acp launch code-reviewer --text "Review the latest change"').length).toBeGreaterThan(0);
   });
 
   it("says no quota is recorded when no provider has a weekly reading", () => {
