@@ -64,6 +64,7 @@ func cmdLaunch(ctx context.Context, args []string, io IO) (int, error) {
 	wait := fs.Bool("wait", false, "block until the ticket is reported or ends, then print the report")
 	timeout := fs.Duration("timeout", constants.LAUNCH_WAIT_DEFAULT, "with --wait: give up after this long")
 	only := fs.String("provider", "", "run on this provider, such as codex")
+	operator := fs.Bool("operator", false, constants.OPERATOR_FLAG_HELP)
 	var scores scoreFlags
 	fs.Var(&scores, "score", "name=N:reason (repeatable)")
 	if err := parse(fs, io, args); err != nil {
@@ -150,7 +151,12 @@ func cmdLaunch(ctx context.Context, args []string, io IO) (int, error) {
 		return ExitOK, nil
 	}
 
-	owner, err := orchestrator(ctx, a, io)
+	owner := constants.OPERATOR_OWNER
+	if *operator {
+		err = dashboardOnly(ctx, io)
+	} else {
+		owner, err = orchestrator(ctx, a, io)
+	}
 	if err != nil {
 		return ExitError, err
 	}
@@ -395,7 +401,7 @@ func cmdClose(ctx context.Context, args []string, io IO) (int, error) {
 	dropped := fs.Bool("dropped", false, "close as dropped")
 	reason := fs.String("reason", "", "required for failed/dropped")
 	asJSON := fs.Bool("json", false, "JSON output")
-	operator := fs.Bool("operator", false, "fail or drop a ticket you do not own, from your own terminal")
+	operator := fs.Bool("operator", false, "fail or drop a ticket you do not own, from your terminal or acp dashboard --actions")
 	if err := parse(fs, io, args); err != nil {
 		return ExitUsage, err
 	}
@@ -412,9 +418,15 @@ func cmdClose(ctx context.Context, args []string, io IO) (int, error) {
 	case *dropped:
 		d = task.DroppedD
 	}
-	if *operator {
+	page := *operator && fromActionDashboard(io)
+	switch {
+	case page:
+		if err := refuseManagedWorker(ctx, io); err != nil {
+			return ExitError, err
+		}
+	case *operator:
 		if d == task.Accepted {
-			return ExitUsage, usageError{"--operator needs --failed or --dropped: only the owner accepts work"}
+			return ExitUsage, usageError{"--operator needs --failed or --dropped: only the owner or acp dashboard --actions accepts work"}
 		}
 		if err := refuseNonOperator(ctx, io); err != nil {
 			return ExitError, err
@@ -437,7 +449,15 @@ func cmdClose(ctx context.Context, args []string, io IO) (int, error) {
 	}
 	id = tk.ID
 	closeTicket := func() error { return a.Sched.Close(ctx, id, who, d, *reason) }
-	if *operator {
+	switch {
+	case page && d == task.Accepted:
+		closeTicket = func() error {
+			if err := a.Sched.Close(ctx, id, tk.Owner, d, *reason); err != nil {
+				return err
+			}
+			return operatorEvent(ctx, a, id, "accept")
+		}
+	case *operator:
 		closeTicket = func() error { return a.Sched.OperatorClose(ctx, id, tk.Attempt, d, *reason) }
 	}
 	if err := closeTicket(); err != nil {

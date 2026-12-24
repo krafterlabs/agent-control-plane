@@ -1,0 +1,55 @@
+import { QUOTA_TIMEOUT_MS } from "./constants";
+import { apiGet } from "./client";
+import { isRecord } from "./guards";
+
+const CODE_KEY = "acp.actionCode";
+
+export type ActionRequest = {
+  action: "accept" | "fail" | "stop" | "rework" | "send" | "launch";
+  ticket?: string;
+  text?: string;
+  role?: string;
+  name?: string;
+  cwd?: string;
+  paths?: string;
+  read_only?: boolean;
+};
+
+export function takeActionCode(): void {
+  const match = /^#code=([0-9a-f]+)$/.exec(window.location.hash);
+  if (!match?.[1]) return;
+  window.sessionStorage.setItem(CODE_KEY, match[1]);
+  history.replaceState(null, "", window.location.pathname + window.location.search);
+}
+
+export const actionCode = (): string => window.sessionStorage.getItem(CODE_KEY) ?? "";
+
+export async function actionsEnabled(): Promise<boolean> {
+  try {
+    const body = await apiGet("/api/actions");
+    return isRecord(body) && body.enabled === true;
+  } catch {
+    return false;
+  }
+}
+
+export async function runAction(request: ActionRequest): Promise<{ queued: boolean }> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), QUOTA_TIMEOUT_MS);
+  try {
+    const response = await fetch("/api/do", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Acp-Code": actionCode() },
+      body: JSON.stringify(request),
+      signal: controller.signal,
+    });
+    const body: unknown = await response.json().catch(() => null);
+    if (!response.ok) {
+      const reason = isRecord(body) && typeof body.error === "string" ? body.error : `HTTP ${response.status}`;
+      throw new Error(reason);
+    }
+    return { queued: isRecord(body) && body.queued === true };
+  } finally {
+    clearTimeout(timeout);
+  }
+}

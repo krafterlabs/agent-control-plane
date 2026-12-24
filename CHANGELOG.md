@@ -6,6 +6,12 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-24
+
+### Added
+
+- `acp dashboard --actions` lets you accept, fail, stop, rework, message and start tickets from the web page. It prints a link with a one-time code.
+
 ## [0.32.2] - 2026-12-24
 
 ### Fixed

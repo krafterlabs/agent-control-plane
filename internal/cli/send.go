@@ -14,6 +14,7 @@ import (
 func cmdSend(ctx context.Context, args []string, io IO) (int, error) {
 	fs := newFlags("send", io)
 	asJSON := fs.Bool("json", false, "JSON output")
+	operator := fs.Bool("operator", false, constants.OPERATOR_FLAG_HELP)
 	if err := parse(fs, io, args); err != nil {
 		return ExitUsage, err
 	}
@@ -26,7 +27,12 @@ func cmdSend(ctx context.Context, args []string, io IO) (int, error) {
 		return ExitError, err
 	}
 	defer a.Close()
-	who, err := orchestrator(ctx, a, io)
+	var who string
+	if *operator {
+		err = dashboardOnly(ctx, io)
+	} else {
+		who, err = orchestrator(ctx, a, io)
+	}
 	if err != nil {
 		return ExitError, err
 	}
@@ -35,6 +41,12 @@ func cmdSend(ctx context.Context, args []string, io IO) (int, error) {
 		return ExitError, err
 	}
 	id = tk.ID
+	if *operator {
+		who = tk.Owner
+		if err := operatorEvent(ctx, a, id, "send"); err != nil {
+			return ExitError, err
+		}
+	}
 	mid, err := a.Sched.Message(ctx, id, who, text)
 	if err != nil {
 		return ExitError, err

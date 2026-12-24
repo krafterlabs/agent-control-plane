@@ -12,12 +12,25 @@ type Runner interface {
 
 type DashConfig struct {
 	Port int
+	Code string
+}
+
+type DashAction struct {
+	Action   string `json:"action"`
+	Ticket   string `json:"ticket"`
+	Text     string `json:"text"`
+	Role     string `json:"role"`
+	Name     string `json:"name"`
+	CWD      string `json:"cwd"`
+	Paths    string `json:"paths"`
+	ReadOnly bool   `json:"read_only"`
 }
 
 type DashboardState struct {
-	PID   int    `json:"pid"`
-	Port  int    `json:"port"`
-	URL   string `json:"url"`
-	Build string `json:"build,omitempty"`
-	Birth string `json:"birth,omitempty"`
+	PID     int    `json:"pid"`
+	Port    int    `json:"port"`
+	URL     string `json:"url"`
+	Build   string `json:"build,omitempty"`
+	Birth   string `json:"birth,omitempty"`
+	Actions bool   `json:"actions,omitempty"`
 }

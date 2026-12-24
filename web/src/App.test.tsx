@@ -21,7 +21,7 @@ let snapshot: DashboardSnapshot = base;
 
 vi.mock("@/lib/store/dashboard-store", () => ({
   useDashboardStore: () => snapshot,
-  getDashboardStore: () => ({ start: () => undefined, stop: () => undefined, subscribe: () => () => undefined, getSnapshot: () => snapshot }),
+  getDashboardStore: () => ({ retry: async () => undefined, start: () => undefined, stop: () => undefined, subscribe: () => () => undefined, getSnapshot: () => snapshot }),
 }));
 
 import App from "./App";
@@ -62,6 +62,21 @@ describe("Inbox", () => {
     const dialog = await screen.findByRole("alertdialog");
     expect(within(dialog).getByText("acp close pricing-config")).toBeInTheDocument();
     expect(within(dialog).getByText(/read-only/)).toBeInTheDocument();
+  });
+
+  it("acts from the page when the dashboard allows it", async () => {
+    const user = userEvent.setup();
+    window.sessionStorage.setItem("acp.actionCode", "c0de");
+    const fetchMock = vi.fn(async (url: string) => new Response(JSON.stringify(url === "/api/actions" ? { enabled: true } : { ok: true })));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    await screen.findByRole("button", { name: "New ticket" });
+    await user.click(screen.getByRole("button", { name: "Accept" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: "Accept" }));
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/do", expect.objectContaining({ body: JSON.stringify({ action: "accept", ticket: "pricing-config", text: "" }) }));
+    window.sessionStorage.clear();
+    vi.unstubAllGlobals();
   });
 
   it("filters by the state tabs and shows a removable tag", async () => {

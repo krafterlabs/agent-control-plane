@@ -45,7 +45,7 @@ ACP routes scoped tasks between coding agents. You delegate and accept. If you w
 - `acp stop --reason TEXT TICKET... | --all` stops work.
 - `acp watch --follow` keeps watching after every ticket has settled.
 - If the orchestrator that owns a ticket is gone, ask your user to free it from their own terminal: `acp close TICKET --failed --reason "..." --operator`. It needs a person at the keyboard; never run it yourself.
-- `acp dashboard --open` serves a read-only local page (default `http://127.0.0.1:6900/`). Tell the operator to open it; do not read it yourself, use `acp state --json`. `acp dashboard --stop` stops it. There is no terminal dashboard (`acp tui` was removed in 0.21).
+- `acp dashboard --open` serves a read-only local page (default `http://127.0.0.1:6900/`). `acp dashboard --actions` lets your user act from it; it is theirs to run, never yours. Tell the operator to open it; do not read it yourself, use `acp state --json`. `acp dashboard --stop` stops it. There is no terminal dashboard (`acp tui` was removed in 0.21).
 
 ## Exit codes and what to do
 

@@ -56,6 +56,7 @@ func quotaStatus(ctx context.Context, io IO, asJSON, force bool) (int, error) {
 func cmdRework(ctx context.Context, args []string, io IO) (int, error) {
 	fs := newFlags("rework", io)
 	asJSON := fs.Bool("json", false, "JSON output")
+	operator := fs.Bool("operator", false, constants.OPERATOR_FLAG_HELP)
 	if err := parse(fs, io, args); err != nil {
 		return ExitUsage, err
 	}
@@ -68,7 +69,12 @@ func cmdRework(ctx context.Context, args []string, io IO) (int, error) {
 		return ExitError, err
 	}
 	defer a.Close()
-	who, err := orchestrator(ctx, a, io)
+	var who string
+	if *operator {
+		err = dashboardOnly(ctx, io)
+	} else {
+		who, err = orchestrator(ctx, a, io)
+	}
 	if err != nil {
 		return ExitError, err
 	}
@@ -77,8 +83,16 @@ func cmdRework(ctx context.Context, args []string, io IO) (int, error) {
 		return ExitError, err
 	}
 	id = tk.ID
+	if *operator {
+		who = tk.Owner
+	}
 	if err := a.Sched.Rework(ctx, id, who); err != nil {
 		return ExitError, err
+	}
+	if *operator {
+		if err := operatorEvent(ctx, a, id, "rework"); err != nil {
+			return ExitError, err
+		}
 	}
 	if _, err := a.Sched.Tick(ctx); err != nil {
 		return ExitError, err

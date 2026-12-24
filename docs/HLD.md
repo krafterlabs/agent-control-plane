@@ -115,7 +115,7 @@ Everything ACP owns lives in one directory, `~/.acp/` (or `$ACP_HOME`): `config.
 - Activity is observation only: a reading never moves a ticket or kills a pane, and a turn hook is attributed by process evidence and attempt, never by `ACP_TICKET`.
 - Messages (`acp send`) reach only a ticket's owning orchestrator's worker, are one line of printable text (no control or bidi characters, at most 4 KB), travel to tmux on stdin and never in argv, and are delivered only after a hook reports the current attempt idle; a send that fails or times out is never retried, so a message is never typed twice.
 - Identity comes from process evidence (pid plus start time, pane birth, attempt ID), never from a claimed name; a reused terminal address is refused.
-- Roles are enforced: only an orchestrator launches, closes, reworks or sends messages, a managed worker cannot enroll as orchestrator, `acp role worker` does not demote an external (unmanaged) orchestrator (a native subagent shares its parent's session, ADR-2), and acceptance is owner-only.
+- Roles are enforced: only an orchestrator launches, closes, reworks or sends messages, a managed worker cannot enroll as orchestrator, `acp role worker` does not demote an external (unmanaged) orchestrator (a native subagent shares its parent's session, ADR-2), and acceptance is for the owner, or the user through `acp dashboard --actions`.
 - A managed worker cannot change ACP config, roles or the installation: `config set|init|edit`, `roles add|edit`, `setup` (except `--plan` and `--rollback --dry-run`), `update` (except `--check`), `dashboard --stop` and installing completion refuse it. It is recognised by the process evidence behind roles, and also by `ACP_TICKET`; if the terminal inventory cannot be read, the command is refused. Reading stays allowed. Claude workers get `acp role`, `report`, `status`, `help` and `doctor` pre-approved, nothing else of `acp` (ADR-2).
 - Write scopes are compared as paths anchored at each ticket's working directory, so different repositories and worktrees do not block each other. An omitted `--paths` still blocks every writer. A relative scope of a ticket without an absolute working directory blocks every anchored scope (ADR-2).
 - The ledger and its `-wal` and `-shm` files are mode 0600.
@@ -204,7 +204,7 @@ Example: [configs/example.yml](../configs/example.yml). Changing the schema chan
 
 ## Web dashboard (ADR-4)
 
-Status: the read-only version is built (`acp dashboard`: Agents, Queue, Events, Graph, Progress and a Config summary); actions, queue control, `tail` and the settings editor are planned.
+Status: the console is built. `acp dashboard` reads; `acp dashboard --actions` adds accept, fail, stop, rework, message and launch (ADR-4). Queue control, `tail` and the settings editor are planned.
 
 **Principle.** The dashboard has no logic and no data of its own. Everything it shows is the stdout of an `acp ... --json` command, and everything it does is an `acp` command. If a screen needs a fact the CLI cannot print, the CLI gets it first (with tests), so scripts, the band and the dashboard share one implementation.
 
@@ -272,7 +272,7 @@ To work on the page with hot reload, keep a dashboard running and run `ACP_DASHB
 
 **Design tokens (from the approved mock).** Paper `#E7ECE9`, panel `#F3F6F4`, ink `#17262B`, line `#C5D0CB`; states: running `#0E8A8C` (circle), needs review `#C58A12` (diamond), blocked `#B23B2A` (triangle), paused `#5A5FC4` (double bar), done `#6E808A` (square); dark theme swaps the same tokens. One grotesk family (Schibsted Grotesk) with tabular figures; monospace only inside terminal panes. Visible focus rings, `prefers-reduced-motion` respected, keyboard operation of every row and button.
 
-**Permissions.** The dashboard process acts as the operator. Commands that need the orchestrator role (stop, close, rework, send, hold, release, priority, queue pause) run through an explicit "act as orchestrator" switch in the header that enrolls the dashboard's process as an orchestrator for the run (AGENTS.md section 7, ADR-2); it is off by default and the page says plainly which actions are unavailable while it is off.
+**Permissions.** Reading needs nothing. With `--actions`, the page sends `POST /api/do` with the one-time code, and the server runs the matching `acp ... --operator` command, which the CLI accepts only from that dashboard (AGENTS.md section 7, ADR-4).
 
 ## Verify pipeline and merging
 
@@ -410,7 +410,7 @@ Accept, fail, or drop a ticket as its owning orchestrator and run one scheduler 
   - `--dropped` (`bool`, default `false`): close the ticket as `dropped` (mutually exclusive with `--failed`).
   - `--reason` (`string`, default `""`): reason text (required non-whitespace when `--failed` or `--dropped` is set).
   - `--json` (`bool`, default `false`): print `{"ticket":ID,"action":"close","state":STATE}` (next release).
-  - `--operator` (`bool`, default `false`): fail or drop a ticket you do not own, for one whose orchestrator is gone. Needs `--failed` or `--dropped` and an interactive terminal; a managed worker is refused; it never accepts work.
+  - `--operator` (`bool`, default `false`): fail or drop a ticket you do not own, for one whose orchestrator is gone. From a terminal it needs `--failed` or `--dropped` and never accepts work; the actions dashboard may also accept. A managed worker is refused. `rework`, `send` and `launch` also take `--operator`, only from that dashboard.
 - **Required arguments**: `TICKET` is required as a positional argument unless `$ACP_TICKET` is set and no positional argument is passed.
 - **Exit codes**: `0` closed and ticked; `1` caller not `orchestrator`, caller does not own the ticket, missing reason for `--failed`/`--dropped`, invalid state transition, or store/kill/tick error; `2` missing `TICKET`, >1 positional arg, `--failed` and `--dropped` both set, or invalid flag.
 - **Who may run it**: enrolled `orchestrator` that owns the ticket; with `--operator`, the operator.
@@ -539,15 +539,16 @@ The Sonnet week is shown beside the overall week and only holds profiles whose m
 
 Serve the local web dashboard (ADR-4) until Ctrl-C. The URL is printed once the port is bound.
 
-- **Usage**: `acp dashboard [--port N] [--open] [--json] [--ensure]`
+- **Usage**: `acp dashboard [--port N] [--open] [--json] [--actions] [--ensure]`
 - **Flags**:
   - `--port` (`int`, default from `dashboard.port`, which defaults to 6900): TCP port, 1 to 65535.
   - `--open` (`bool`, default `false`): open the URL with `xdg-open` (Linux) or `open` (macOS).
   - `--json` (`bool`, default `false`): print `{"url", "port"}` (with `--ensure`: `{"url", "port", "started"}`).
   - `--ensure` (`bool`, default `false`): print the running dashboard's URL, or start one in the background first (ADR-4). Combines with `--port`, `--open` and `--json`.
+  - `--actions` (`bool`, default `false`): let the page act. Needs your own terminal; prints a link with a one-time code. Not with `--open` or `--ensure`.
 - **Required arguments**: none.
 - **Exit codes**: `0` stopped by Ctrl-C or SIGTERM; `1` port in use, config or store error; `2` invalid flag or port outside 1 to 65535.
-- **Who may run it**: anyone; this version only reads. `--stop` refuses a managed worker (ADR-2).
+- **Who may run it**: anyone; `--actions` needs a person at a terminal. `--stop` refuses a managed worker (ADR-2).
 - **Example**:
   ```
   acp dashboard --open
