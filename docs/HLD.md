@@ -315,7 +315,7 @@ Flags may appear before or after positional arguments on commands that use the f
 | `acp tick` | | Run one scheduler pass (reconcile terminals, admit queued tickets, deliver pending messages; `--json`) | Anyone (operator, orchestrator, worker) |
 | `acp version` | `--version` | Print the `acp` version (`--json` for build metadata) | Anyone |
 | `acp config` | | Show, validate, initialize, set, or edit `config.yml` | Operator |
-| `acp roles` | | List, add, or edit agent roles | Operator |
+| `acp roles` | | List, show, add, edit, remove or restore agent roles | Operator |
 | `acp graph` | | Print ticket dependency graph (`text`, `--layers`, `--mermaid`, `--dot`, `--json`) | Anyone |
 | `acp completion` | | Install or print shell completions (`bash`, `zsh`, `fish`) | Anyone |
 | `acp update` | | Check for or install a newer `acp` release | Operator |
@@ -638,7 +638,7 @@ Print a human-readable control-plane summary, or a machine-readable JSON snapsho
 
 - `acp config [show|path|validate|init|set KEY VALUE|edit]`: manage `config.yml` with strict validation before atomic `0600` writes. `show --effective` prints the merged ruleset with real key names. `set` splits KEY on `.`, or on `::` when present (`models::gpt-5.1`), and rewrites the file without comments. `edit` keeps a rejected edit and prints its path.
 - `config edit` and `roles edit NAME` need stdin to be a terminal; otherwise they exit `2` without starting an editor, even with `EDITOR` set.
-- `acp roles [list|path|add NAME|edit NAME]`: manage built-in and custom Markdown roles (`~/.acp/roles/`).
+- `acp roles [list|path|show NAME|add NAME|edit NAME|remove NAME|restore NAME]`: manage built-in and custom Markdown roles (`~/.acp/roles/`). `remove` writes `NAME.off` there: the role cannot be launched and `acp setup` deletes its unedited agent files; `restore` undoes it.
 - `acp graph [--mermaid | --dot | --json | --layers]`: render ticket dependency layers and edges; ticket text is stripped of control characters (ADR-1).
 - `acp completion [--print] bash|zsh|fish`: on a terminal, install the completion script (ADR-3); piped or with `--print`, print it. The scripts are thin: each Tab runs the hidden `acp __complete WORDS...`, which offers commands, the flags each command really declares (read from its flag set, so a new flag completes without editing a script), roles, ticket names from the ledger (read-only), subcommands and shells. The zsh script works from `fpath` and when sourced before or after `compinit`.
 - `acp update [--check] [--force] [--json]`: verify SHA-256 and atomically replace `acp` from GitHub Releases (backing up to `.acp.prev`). When a Homebrew `Cellar/acp` exists, it upgrades through `brew` and replaces nothing itself. `ACP_UPDATE_LATEST_URL` and `ACP_UPDATE_BASE_URL` must be https or loopback http.

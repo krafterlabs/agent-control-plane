@@ -236,6 +236,7 @@ Status: Accepted. Cost per agent is partly built.
 - 2026-12-23: an agent you start yourself enrolls as orchestrator at session start (Claude Code `SessionStart` hook; `default_role: none` turns it off). It can then launch and close without `acp role`; so can its native subagents, which share its session.
 - 2026-12-24: a profile is skipped when its built-in CLI is not installed; before, only Codex was checked.
 - 2026-12-24: built-in roles are implementer, researcher, code-reviewer, arc-reviewer, ui-designer and general; `reviewer`, `designer`, `writer` and `explorer` removed.
+- 2026-12-24: a role can be removed and restored (a `NAME.off` marker in the roles folder); nothing is deleted from the binary or the user's own files.
 
 ## ADR-3 Install, setup and update
 

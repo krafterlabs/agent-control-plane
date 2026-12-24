@@ -124,14 +124,18 @@ func cmdSetup(ctx context.Context, args []string, io IO) (int, error) {
 		return ExitError, err
 	}
 	var extra []install.Role
+	var removed map[string]bool
 	if paths, perr := app.ResolvePaths(io.Getenv); perr == nil {
 		if extra, err = install.LoadRoles(paths.RolesDir()); err != nil {
+			return ExitError, err
+		}
+		if removed, err = install.RemovedRoles(paths.RolesDir()); err != nil {
 			return ExitError, err
 		}
 	}
 	scratchHome := *home != ""
 	marketplaceActive := setupMarketplaceActive(*global, scratchHome, *noMarketplace)
-	items, err := install.DesiredWithVersionOpts(exe, Version, install.DesiredOpts{OmitClaudeEmbeddedSkill: marketplaceActive}, extra...)
+	items, err := install.DesiredWithVersionOpts(exe, Version, install.DesiredOpts{OmitClaudeEmbeddedSkill: marketplaceActive, Removed: removed}, extra...)
 	if err != nil {
 		return ExitError, err
 	}
@@ -175,7 +179,7 @@ func cmdSetup(ctx context.Context, args []string, io IO) (int, error) {
 			w := fmt.Sprintf(constants.MARKETPLACE_WARN_ACP_FALLBACK_FMT, marketplaceArgvLine(marketplaceInstallArgv(acpPlugin)))
 			fmt.Fprintln(io.Err, w)
 			marketplace.Warnings = append(marketplace.Warnings, w)
-			fullItems, ferr := install.DesiredWithVersionOpts(exe, Version, install.DesiredOpts{}, extra...)
+			fullItems, ferr := install.DesiredWithVersionOpts(exe, Version, install.DesiredOpts{Removed: removed}, extra...)
 			if ferr != nil {
 				err = ferr
 			} else {

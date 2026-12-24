@@ -241,7 +241,7 @@ func migrates(cmd string, rest []string) bool {
 	case "config":
 		return sub == "init" || sub == "set" || sub == "edit"
 	case "roles":
-		return sub == "add" || sub == "edit"
+		return sub == "add" || sub == "edit" || sub == "remove" || sub == "restore"
 	case "setup":
 		return !hasFlag(rest, "home", "plan", "dry-run")
 	}

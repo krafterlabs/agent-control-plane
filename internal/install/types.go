@@ -30,6 +30,7 @@ type Options struct {
 
 type DesiredOpts struct {
 	OmitClaudeEmbeddedSkill bool
+	Removed                 map[string]bool
 }
 
 type Layout struct {

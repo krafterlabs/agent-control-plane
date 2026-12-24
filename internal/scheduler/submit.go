@@ -16,28 +16,35 @@ func (s *Scheduler) Preview(ctx context.Context, b task.Brief, optedIn map[strin
 	if err := b.Validate(); err != nil {
 		return config.Explanation{}, err
 	}
-	live := map[string]int{}
-	var in config.RouteInput
-	if s.Store != nil {
-		err := s.Store.View(ctx, func(tx *store.Tx) error {
-			held, err := tx.List(task.HOLDING_STATES...)
-			live = countByProvider(held)
-			if err != nil {
-				return err
-			}
-			in, err = s.quotaIn(tx)
-			return err
-		})
-		if err != nil {
-			return config.Explanation{}, err
+	in, err := s.routeInput(ctx, optedIn)
+	if err != nil {
+		return config.Explanation{}, err
+	}
+	in.Role, in.Scores = b.Role, b.Scores
+	return s.Rules.Route(in)
+}
+
+func (s *Scheduler) Picks(ctx context.Context, role string) (map[string]config.Explanation, error) {
+	in, err := s.routeInput(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	in.Role = role
+	out := map[string]config.Explanation{}
+	for band := range s.Rules.Scoring.Bands {
+		in.Band = band
+		if out[band], err = s.Rules.Route(in); err != nil {
+			return nil, err
 		}
 	}
-	in.Role, in.Scores, in.Live, in.OptedIn, in.Launchable = b.Role, b.Scores, live, optedIn, s.Launchable
-	return s.Rules.Route(in)
+	return out, nil
 }
 
 func (s *Scheduler) Submit(ctx context.Context, r SubmitRequest) (task.Ticket, bool, error) {
 	if err := r.Brief.Validate(); err != nil {
+		return task.Ticket{}, false, err
+	}
+	if err := s.Rules.Removed(r.Brief.Role); err != nil {
 		return task.Ticket{}, false, err
 	}
 	if _, ok := s.Rules.RouteFor(r.Brief.Role); !ok {
@@ -135,4 +142,25 @@ func slug(s string) string {
 		}
 	}
 	return b.String()
+}
+
+func (s *Scheduler) routeInput(ctx context.Context, optedIn map[string]bool) (config.RouteInput, error) {
+	live := map[string]int{}
+	var in config.RouteInput
+	if s.Store != nil {
+		err := s.Store.View(ctx, func(tx *store.Tx) error {
+			held, err := tx.List(task.HOLDING_STATES...)
+			live = countByProvider(held)
+			if err != nil {
+				return err
+			}
+			in, err = s.quotaIn(tx)
+			return err
+		})
+		if err != nil {
+			return in, err
+		}
+	}
+	in.Live, in.OptedIn, in.Launchable = live, optedIn, s.Launchable
+	return in, nil
 }

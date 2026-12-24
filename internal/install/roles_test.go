@@ -205,3 +205,21 @@ func TestOrchestratorIsASessionRoleNotAJobRole(t *testing.T) {
 		t.Fatal("orchestrator has no route, so it must not ship as a job role")
 	}
 }
+
+func TestRemovedRoleIsNotInstalled(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "general.off"), nil, 0o600)
+	removed, err := RemovedRoles(dir)
+	if err != nil || !removed["general"] {
+		t.Fatalf("removed: %v %v", removed, err)
+	}
+	its, err := DesiredWithVersionOpts(nil, "1", DesiredOpts{Removed: removed})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range its {
+		if strings.Contains(it.Rel, "acp-general") {
+			t.Errorf("%s is still installed", it.Rel)
+		}
+	}
+}

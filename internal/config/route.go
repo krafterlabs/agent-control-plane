@@ -8,6 +8,9 @@ import (
 )
 
 func (r *Ruleset) Route(in RouteInput) (Explanation, error) {
+	if err := r.Removed(in.Role); err != nil {
+		return Explanation{}, err
+	}
 	total := in.Scores.Total()
 	band := ""
 	for _, b := range bandOrder {
@@ -21,6 +24,9 @@ func (r *Ruleset) Route(in RouteInput) (Explanation, error) {
 	}
 	if c := r.Scoring.ComplexAtImpact; c > 0 && in.Scores.Impact >= c && band != "complex" {
 		band = "complex"
+	}
+	if in.Band != "" {
+		band = in.Band
 	}
 	bands, ok := r.RouteFor(in.Role)
 	if !ok {

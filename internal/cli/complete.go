@@ -57,7 +57,7 @@ func completeWords(words []string, src completeSource) []string {
 		cands = src.tickets()
 	case cmd == "launch" && len(pos) == 0:
 		cands = src.roles()
-	case cmd == "roles" && len(pos) == 1 && pos[0] == "edit":
+	case cmd == "roles" && len(pos) == 1 && (pos[0] == "edit" || pos[0] == "show" || pos[0] == "remove"):
 		cands = src.roles()
 	case len(pos) == 0:
 		cands = constants.COMPLETION_WORDS[cmd]
@@ -168,8 +168,12 @@ func completionRoles(io IO) []string {
 	if err != nil {
 		return nil
 	}
+	removed, _ := install.RemovedRoles(paths.RolesDir())
 	var names []string
 	for _, r := range all {
+		if removed[r.Name] {
+			continue
+		}
 		names = append(names, r.Name)
 	}
 	return names

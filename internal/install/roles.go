@@ -85,6 +85,23 @@ func LoadRoles(dir string) ([]Role, error) {
 	return out, errors.Join(errs...)
 }
 
+func RemovedRoles(dir string) (map[string]bool, error) {
+	ents, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]bool{}
+	for _, e := range ents {
+		if name, ok := strings.CutSuffix(e.Name(), constants.ROLE_REMOVED_EXT); ok && !e.IsDir() {
+			out[name] = true
+		}
+	}
+	return out, nil
+}
+
 func ParseRole(file string, src []byte) (Role, error) {
 	base := strings.TrimSuffix(file, ".md")
 	fm, body, ok := splitFrontmatter(src)

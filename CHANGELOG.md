@@ -6,6 +6,14 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-24
+
+### Added
+
+- `acp roles remove NAME` turns a role off and `acp roles restore NAME` brings it back; run `acp setup -g` to update the installed agents.
+- `acp roles show NAME` prints a role's rules, models and what would be picked now.
+- The orchestrator skill has a short guide on choosing models and writing rules.
+
 ## [0.29.0] - 2026-12-24
 
 ### Changed
