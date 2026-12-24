@@ -227,11 +227,9 @@ func cmdDoctor(ctx context.Context, args []string, io IO) (int, error) {
 	}
 	_, e := exec.LookPath("acp")
 	add("acp on PATH", e == nil, map[bool]string{true: "found", false: "not on PATH; agents run `acp ...`, add ~/.local/bin to PATH (installed hooks use ~/.local/bin/acp directly)"}[e == nil])
-	_, e = exec.LookPath("rtk")
-	add("rtk (standard setup)", e == nil, map[bool]string{true: "found", false: "not on PATH; required for standard setup, optional for tests"}[e == nil])
 	bad := 0
 	for _, c := range checks {
-		if !c.OK && c.Name != "rtk (standard setup)" && c.Name != "acp on PATH" {
+		if !c.OK && c.Name != "acp on PATH" {
 			bad++
 		}
 	}

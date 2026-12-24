@@ -108,4 +108,7 @@ func TestDoctorChecksTmuxOnlyForTheTmuxBackend(t *testing.T) {
 	if strings.Contains(out, "tmux binary") {
 		t.Fatalf("the fake backend needs no tmux: %q", out)
 	}
+	if strings.Contains(out, "rtk") {
+		t.Fatalf("doctor still asks for rtk: %q", out)
+	}
 }

@@ -554,13 +554,13 @@ Serve the local web dashboard (ADR-4) until Ctrl-C. The URL is printed once the 
 
 ### `acp doctor`
 
-Check ruleset validity, SQLite ledger status, terminal host reachability, enabled provider CLI flag canaries, custom role files, `tmux` (>= 3.2), `acp` on `PATH`, and `rtk`.
+Check ruleset validity, SQLite ledger status, terminal host reachability, enabled provider CLI flag canaries, custom role files, `tmux` (>= 3.2) and `acp` on `PATH`.
 
 - **Usage**: `acp doctor [--json]`
 - **Flags**:
   - `--json` (`bool`, default `false`): output JSON `{"ok": bool, "checks": [{"name", "ok", "detail"}, ...]}`.
 - **Required arguments**: none.
-- **Exit codes**: `0` all required checks passed (`acp on PATH` and `rtk (standard setup)` are advisory and do not fail exit status); `1` one or more required checks failed or path resolution error; `2` invalid flag.
+- **Exit codes**: `0` all required checks passed (`acp on PATH` is advisory and does not fail exit status); `1` one or more required checks failed or path resolution error; `2` invalid flag.
 - **Who may run it**: anyone (operator, orchestrator, worker).
 - **Example**:
   ```

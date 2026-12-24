@@ -6,6 +6,12 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-24
+
+### Removed
+
+- `acp doctor` no longer checks for `rtk` or calls it required for setup.
+
 ## [0.30.0] - 2026-12-24
 
 ### Added
