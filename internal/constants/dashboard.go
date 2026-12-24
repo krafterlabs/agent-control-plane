@@ -29,6 +29,8 @@ const (
 	DASHBOARD_EXIT_QUEUED       = 3
 	DASHBOARD_BRIEF_PATTERN     = "acp-brief-*.md"
 	DASHBOARD_DEFAULT_REASON    = "from the dashboard"
+	DASHBOARD_ACTION_REVIEW     = "review"
+	DASHBOARD_REVIEW_ROLE       = "code-reviewer"
 	DASHBOARD_ACTION_ACCEPT     = "accept"
 	DASHBOARD_ACTION_FAIL       = "fail"
 	DASHBOARD_ACTION_STOP       = "stop"

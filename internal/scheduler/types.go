@@ -31,6 +31,7 @@ type SubmitRequest struct {
 	Brief   task.Brief
 	Owner   string
 	Receipt string
+	Reviews string
 }
 
 type claim struct {

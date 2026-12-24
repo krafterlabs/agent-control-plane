@@ -3,6 +3,7 @@ package scheduler
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"acp/internal/store"
@@ -67,7 +68,7 @@ func (s *Scheduler) Reconcile(ctx context.Context) error {
 	})
 }
 
-func (s *Scheduler) Report(ctx context.Context, id, bySession, evidence string) error {
+func (s *Scheduler) Report(ctx context.Context, id, bySession, evidence string, verdict ...string) error {
 	return s.Store.Tx(ctx, func(tx *store.Tx) error {
 		t, err := tx.Get(id)
 		if err != nil {
@@ -77,6 +78,9 @@ func (s *Scheduler) Report(ctx context.Context, id, bySession, evidence string) 
 			return fmt.Errorf("%w: %s", ErrNotOwner, bySession)
 		}
 		if err := tx.Move(id, t.State, task.Reported, ""); err != nil {
+			return err
+		}
+		if err := recordVerdict(tx, id, strings.Join(verdict, "")); err != nil {
 			return err
 		}
 		return tx.Event(id, "report", evidence)

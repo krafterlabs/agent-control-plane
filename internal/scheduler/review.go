@@ -1,0 +1,56 @@
+package scheduler
+
+import (
+	"fmt"
+	"strings"
+
+	"acp/internal/constants"
+	"acp/internal/store"
+	"acp/internal/task"
+)
+
+var ErrNeedsReview = constants.ERR_NEEDS_REVIEW
+
+func recordVerdict(tx *store.Tx, id, verdict string) error {
+	of, err := lastEvent(tx, id, constants.EVENT_REVIEW_OF)
+	if err != nil {
+		return err
+	}
+	if of == "" {
+		if verdict != "" {
+			return constants.ERR_VERDICT
+		}
+		return nil
+	}
+	if verdict != constants.VERDICT_PASS && verdict != constants.VERDICT_FAIL {
+		return constants.ERR_VERDICT
+	}
+	target, attempt, _ := strings.Cut(of, " ")
+	return tx.Event(target, constants.EVENT_REVIEW, verdict+" "+attempt+" "+id)
+}
+
+func reviewPassed(tx *store.Tx, t task.Ticket) error {
+	of, err := lastEvent(tx, t.ID, constants.EVENT_REVIEW_OF)
+	if err != nil || of != "" {
+		return err
+	}
+	last, err := lastEvent(tx, t.ID, constants.EVENT_REVIEW)
+	if err != nil {
+		return err
+	}
+	if !strings.HasPrefix(last, constants.VERDICT_PASS+" "+t.Attempt+" ") {
+		return fmt.Errorf("%w: run acp launch code-reviewer --review %s", ErrNeedsReview, t.Brief.Name)
+	}
+	return nil
+}
+
+func lastEvent(tx *store.Tx, ticket, kind string) (string, error) {
+	events, err := tx.Events(ticket)
+	out := ""
+	for _, e := range events {
+		if e.Kind == kind {
+			out = e.Detail
+		}
+	}
+	return out, err
+}

@@ -2,7 +2,7 @@ role implementer
 scores scope=2 uncertainty=1 impact=1 coordination=1 total=5
 band normal
 rule routes.implementer.normal
-generation 3ab98507a8d6
+generation e080867cfc0b
 1. balanced eligible (quota Unknown)
 2. codex eligible (quota Unknown)
 result balanced

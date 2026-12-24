@@ -358,6 +358,7 @@ Submit a scoped ticket and run one scheduler pass, preview routing without creat
   - `--receipt` (`string`, default `""`): caller-supplied idempotency key to reuse on retry without creating a duplicate ticket.
   - `--allow` (`string`, default `""`): comma-separated providers the caller consents to (applied in `--preview` routing; not passed on submit).
   - `--provider` (`string`, default `""`): run this ticket only on the named provider. It counts as consent for that provider, is stored with the ticket (a queued or reworked ticket keeps it), prints a warning from 7/10 of a quota ceiling, and fails when the role's route has no profile of that provider. Ceilings still apply.
+  - `--review` (`string`, default `""`): review a `reported` ticket. The new ticket is read-only, runs in that ticket's folder, is owned by the same orchestrator, and its brief carries the task and the report. `--text` adds instructions. Not with `--paths`, `--worktree`, `--receipt` or `--preview`.
   - `--worktree` (`bool`, default `false`): give the ticket its own git worktree and branch (`acp/<name>-<id>`) under `~/.acp/worktrees/`, from the current `HEAD`, so two tickets can write the same files at once. The worker is told to commit there. Needs a git repository and relative `--paths`; not with `--receipt`. ACP never merges or deletes a worktree: merge the branch yourself and remove it with `git worktree remove` (git keeps one with uncommitted work). Uncommitted and ignored files are not copied, a dependent ticket does not see unmerged work, and Gemini CLI asks to trust each new folder.
   - `--score` (`[]string`, repeatable, default empty): routing score in `name=N:reason` form (`scope` 0..3, `uncertainty` 0..3, `impact` 0..3, `coordination` 0..2; reason required when `N > 0`).
   - `--json` (`bool`, default `false`): output JSON (`Explanation` for `--preview`, or ticket/state/receipt summary on submit).
@@ -389,10 +390,13 @@ Show one ticket or list all tickets in the ledger.
 
 Record work completion and verification evidence for a ticket owned by the calling worker session.
 
-- **Usage**: `acp report --evidence TEXT [TICKET]`
+- **Usage**: `acp report --evidence TEXT [--verdict pass|fail] [TICKET]`
 - **Flags**:
   - `--evidence` (`string`, default `""`, required): non-whitespace summary of what was done and how it was verified.
   - `--json` (`bool`, default `false`): print `{"ticket":ID,"action":"report","state":STATE}` (next release).
+  - `--verdict` (`string`): `pass` or `fail`. Required on a review ticket, refused on any other.
+
+With `review_required: [ROLE, ...]` in `config.yml` (default empty), `close` accepts a ticket of those roles only when the latest review of its current attempt says `pass`. A rework starts a new attempt, so it needs a new review. Review tickets need no review.
 - **Required arguments**: `--evidence` is required; `TICKET` is required as a positional argument unless `$ACP_TICKET` is set and no positional argument is passed.
 - **Exit codes**: `0` reported; `1` unknown caller, caller is not the ticket's worker session (`run-<TICKET>`), invalid state transition, or store/config error; `2` missing `TICKET` (and `$ACP_TICKET` unset), >1 positional arg, missing/blank `--evidence`, or invalid flag.
 - **Who may run it**: the worker owning the active session for `TICKET`.

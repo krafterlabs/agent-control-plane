@@ -66,6 +66,7 @@ func cmdLaunch(ctx context.Context, args []string, io IO) (int, error) {
 	only := fs.String("provider", "", "run on this provider, such as codex")
 	operator := fs.Bool("operator", false, constants.OPERATOR_FLAG_HELP)
 	worktree := fs.Bool("worktree", false, constants.WORKTREE_FLAG_HELP)
+	review := fs.String("review", "", constants.REVIEW_FLAG_HELP)
 	var scores scoreFlags
 	fs.Var(&scores, "score", "name=N:reason (repeatable)")
 	if err := parse(fs, io, args); err != nil {
@@ -79,6 +80,8 @@ func cmdLaunch(ctx context.Context, args []string, io IO) (int, error) {
 	switch {
 	case *wait && *preview:
 		return ExitUsage, usageError{"--wait and --preview are exclusive"}
+	case *review != "" && (*worktree || *preview || *paths != "" || *receipt != ""):
+		return ExitUsage, usageError{constants.REVIEW_ERR_FLAGS}
 	case *worktree && *receipt != "":
 		return ExitUsage, usageError{constants.WORKTREE_ERR_RECEIPT}
 	case timeoutSet && !*wait:
@@ -164,6 +167,23 @@ func cmdLaunch(ctx context.Context, args []string, io IO) (int, error) {
 		return ExitError, err
 	}
 
+	reviews := ""
+	if *review != "" {
+		target, err := resolveTicket(ctx, a, *review)
+		if err != nil {
+			return ExitError, err
+		}
+		if *operator {
+			owner = target.Owner
+		} else if owner != target.Owner {
+			return ExitError, scheduler.ErrNotOwner
+		}
+		if err := reviewBrief(ctx, a, &br, target); err != nil {
+			return ExitError, err
+		}
+		reviews = target.ID
+	}
+
 	refreshQuota(ctx, a, io.Getenv, false)
 	if err := a.Sched.Reconcile(ctx); err != nil {
 		return ExitError, err
@@ -177,7 +197,7 @@ func cmdLaunch(ctx context.Context, args []string, io IO) (int, error) {
 			return ExitError, err
 		}
 	}
-	tk, created, err := a.Sched.Submit(ctx, scheduler.SubmitRequest{Brief: br, Owner: owner, Receipt: *receipt})
+	tk, created, err := a.Sched.Submit(ctx, scheduler.SubmitRequest{Brief: br, Owner: owner, Receipt: *receipt, Reviews: reviews})
 	if err != nil {
 		drop()
 		return ExitError, err
@@ -366,6 +386,7 @@ func cmdReport(ctx context.Context, args []string, io IO) (int, error) {
 	fs := newFlags("report", io)
 	ev := fs.String("evidence", "", "what was done and how it was verified")
 	asJSON := fs.Bool("json", false, "JSON output")
+	verdict := fs.String("verdict", "", constants.VERDICT_FLAG_HELP)
 	if err := parse(fs, io, args); err != nil {
 		return ExitUsage, err
 	}
@@ -390,7 +411,7 @@ func cmdReport(ctx context.Context, args []string, io IO) (int, error) {
 		return ExitError, err
 	}
 	id = tk.ID
-	if err := a.Sched.Report(ctx, id, who, *ev); err != nil {
+	if err := a.Sched.Report(ctx, id, who, *ev, *verdict); err != nil {
 		return ExitError, err
 	}
 	if *asJSON {

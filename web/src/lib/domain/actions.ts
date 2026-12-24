@@ -1,6 +1,6 @@
 import type { Step } from "./steps";
 
-export type ActionKind = "accept" | "fail" | "rework" | "send" | "stop";
+export type ActionKind = "accept" | "fail" | "rework" | "send" | "stop" | "review";
 
 export type StepAction = {
   kind: ActionKind;
@@ -25,6 +25,8 @@ export function commandFor(kind: ActionKind, rawId: string, text = ""): string {
       return `acp close ${id} --failed --reason ${shellQuote(text || "closed from the dashboard")}`;
     case "stop":
       return `acp stop --reason ${shellQuote(text || "stopped from the dashboard")} ${id}`;
+    case "review":
+      return `acp launch code-reviewer --review ${id}`;
     case "rework":
       return `acp rework ${id}`;
     case "send":
@@ -40,7 +42,7 @@ export function actionsFor(step: Step, canAct = false): StepAction[] {
     confirm,
     primary,
   });
-  if (step.acpState === "reported") return [make("accept", "Accept", true, true), make("fail", "Close as failed", true, false)];
+  if (step.acpState === "reported") return [make("accept", "Accept", true, true), ...(canAct ? [make("review", "Request review", false, false)] : []), make("fail", "Close as failed", true, false)];
   if (step.acpState === "failed" || step.acpState === "stale") return [make("rework", "Run again", false, true)];
   if (step.state === "blocked") return [make("fail", "Close as failed", true, true)];
   if (step.state === "running") return [make("send", "Send message", false, true), ...(canAct ? [make("stop", "Stop", true, false)] : [])];

@@ -34,12 +34,24 @@ func ProvideRules(p Paths) (*config.Ruleset, error) {
 		return nil, fmt.Errorf("%s: %w", p.Config, err)
 	}
 	rules.KnowRoles(roleAccess(p.RolesDir()))
+	if err := rules.CheckReviewRoles(); err != nil {
+		return nil, fmt.Errorf("%s: %w", p.Config, err)
+	}
 	removed, err := install.RemovedRoles(p.RolesDir())
 	if err != nil {
 		return nil, err
 	}
 	rules.Remove(removed)
 	return rules, nil
+}
+
+func CheckRoles(p Paths, data []byte) error {
+	rules, err := config.Parse(data)
+	if err != nil {
+		return err
+	}
+	rules.KnowRoles(roleAccess(p.RolesDir()))
+	return rules.CheckReviewRoles()
 }
 
 func ProvideHost(env Env) (terminal.Host, error) {

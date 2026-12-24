@@ -8,6 +8,7 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ### Added
 
+- `acp launch code-reviewer --review TICKET` (and "Request review" on the dashboard) has a second agent check reported work. With `review_required` in `config.yml`, those roles cannot be accepted without a passing review.
 - `acp launch --worktree` (and a checkbox on the dashboard) gives a ticket its own git worktree and branch, so two agents can change the same files at once.
 
 ## [0.33.0] - 2026-12-24

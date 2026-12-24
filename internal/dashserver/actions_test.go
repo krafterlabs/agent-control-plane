@@ -22,6 +22,7 @@ func TestActionArgs(t *testing.T) {
 		{types.DashAction{Action: "fail", Ticket: "fix", Text: "bad"}, "close --operator --failed --reason=bad --json fix"},
 		{types.DashAction{Action: "stop", Ticket: "fix"}, "close --operator --dropped --reason=from the dashboard --json fix"},
 		{types.DashAction{Action: "rework", Ticket: "fix"}, "rework --operator --json fix"},
+		{types.DashAction{Action: "review", Ticket: "fix"}, "launch --operator --json --review=fix code-reviewer"},
 		{types.DashAction{Action: "send", Ticket: "fix", Text: "--all"}, "send --operator --json -- fix --all"},
 		{types.DashAction{Action: "launch", Role: "implementer", Name: "n", CWD: "/w", Paths: "a/**", Text: "secret"}, "launch --operator --json --cwd=/w --brief=/b --name=n --paths=a/** implementer"},
 		{types.DashAction{Action: "launch", Role: "researcher", CWD: "/w", ReadOnly: true, Text: "q"}, "launch --operator --json --cwd=/w --brief=/b --read-only researcher"},

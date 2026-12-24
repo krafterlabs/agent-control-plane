@@ -106,6 +106,8 @@ func actionArgs(in types.DashAction, brief string) ([]string, error) {
 		return []string{"close", "--operator", "--failed", "--reason=" + reason, "--json", in.Ticket}, nil
 	case constants.DASHBOARD_ACTION_STOP:
 		return []string{"close", "--operator", "--dropped", "--reason=" + reason, "--json", in.Ticket}, nil
+	case constants.DASHBOARD_ACTION_REVIEW:
+		return []string{"launch", "--operator", "--json", "--review=" + in.Ticket, constants.DASHBOARD_REVIEW_ROLE}, nil
 	case constants.DASHBOARD_ACTION_REWORK:
 		return []string{"rework", "--operator", "--json", in.Ticket}, nil
 	case constants.DASHBOARD_ACTION_SEND:

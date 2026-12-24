@@ -9,6 +9,16 @@ import (
 
 func (r *Ruleset) KnowRoles(readOnly map[string]bool) { r.roles = readOnly }
 
+func (r *Ruleset) CheckReviewRoles() error {
+	for _, role := range r.ReviewRequired {
+		_, known := r.roles[role]
+		if _, routed := r.Routes[role]; !known && !routed {
+			return fmt.Errorf("review_required: unknown role %q", role)
+		}
+	}
+	return nil
+}
+
 func (r *Ruleset) Remove(roles map[string]bool) { r.removed = roles }
 
 func (r *Ruleset) Removed(role string) error {

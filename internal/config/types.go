@@ -42,15 +42,16 @@ type Dashboard struct {
 }
 
 type Ruleset struct {
-	Version       int                            `mapstructure:"version"`
-	RetentionDays int                            `mapstructure:"retention_days"`
-	KeepAwake     string                         `mapstructure:"keep_awake"`
-	DefaultRole   string                         `mapstructure:"default_role"`
-	Dashboard     Dashboard                      `mapstructure:"dashboard"`
-	Scoring       Scoring                        `mapstructure:"scoring"`
-	Providers     map[string]Provider            `mapstructure:"providers"`
-	Profiles      map[string]Profile             `mapstructure:"profiles"`
-	Routes        map[string]map[string][]string `mapstructure:"routes"`
+	Version        int                            `mapstructure:"version"`
+	RetentionDays  int                            `mapstructure:"retention_days"`
+	KeepAwake      string                         `mapstructure:"keep_awake"`
+	DefaultRole    string                         `mapstructure:"default_role"`
+	ReviewRequired []string                       `mapstructure:"review_required"`
+	Dashboard      Dashboard                      `mapstructure:"dashboard"`
+	Scoring        Scoring                        `mapstructure:"scoring"`
+	Providers      map[string]Provider            `mapstructure:"providers"`
+	Profiles       map[string]Profile             `mapstructure:"profiles"`
+	Routes         map[string]map[string][]string `mapstructure:"routes"`
 
 	Models  map[string]string           `mapstructure:"models"`
 	Native  Native                      `mapstructure:"native"`
