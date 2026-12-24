@@ -28,6 +28,13 @@ ACP routes scoped tasks between coding agents. You delegate and accept. If you w
 8. Update the table as reports arrive. Verify the evidence yourself, then `acp close TICKET` to accept, or `acp close TICKET --failed|--dropped --reason "..."`. Only the ticket's owner closes it, and never accept your own work.
 9. Redo a closed or failed ticket with `acp rework TICKET`. Its running dependents are held, not released.
 
+## Roles, models and rules
+
+- `acp roles` lists roles. `acp roles show NAME` gives its rules, models and what would be picked now.
+- Pick the model by difficulty, not by role: score the ticket honestly. Low scores take the cheaper profile, high `complexity` or `impact` take the deeper one. Change a role's models with `acp config set routes.ROLE '[deep, codex]'` when your user asks.
+- Write rules for all roles in the repository's `AGENTS.md`: every role follows it. Keep them short, testable and specific: "run `make test`", not "test well".
+- Change one role with `acp roles add NAME --force --access read|write --description TEXT --body TEXT`; turn one off with `acp roles remove NAME`, back with `acp roles restore NAME`. Then run `acp setup -g` (ask your user first).
+
 ## Watching and steering
 
 - `acp status [TICKET]`: exit code 3 means the ticket is queued, not failed.

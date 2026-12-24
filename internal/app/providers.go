@@ -34,6 +34,11 @@ func ProvideRules(p Paths) (*config.Ruleset, error) {
 		return nil, fmt.Errorf("%s: %w", p.Config, err)
 	}
 	rules.KnowRoles(roleAccess(p.RolesDir()))
+	removed, err := install.RemovedRoles(p.RolesDir())
+	if err != nil {
+		return nil, err
+	}
+	rules.Remove(removed)
 	return rules, nil
 }
 

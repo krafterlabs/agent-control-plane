@@ -92,3 +92,15 @@ type completeSource struct {
 	tickets func() []string
 	roles   func() []string
 }
+
+type roleDetail struct {
+	Name        string              `json:"name"`
+	Access      string              `json:"access"`
+	Source      string              `json:"source"`
+	Removed     bool                `json:"removed"`
+	Description string              `json:"description"`
+	Routes      map[string][]string `json:"routes,omitempty"`
+	Models      map[string]string   `json:"models,omitempty"`
+	Now         map[string]string   `json:"now,omitempty"`
+	Body        string              `json:"body"`
+}

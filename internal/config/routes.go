@@ -2,11 +2,21 @@ package config
 
 import (
 	"acp/internal/constants"
+	"fmt"
 
 	"gopkg.in/yaml.v3"
 )
 
 func (r *Ruleset) KnowRoles(readOnly map[string]bool) { r.roles = readOnly }
+
+func (r *Ruleset) Remove(roles map[string]bool) { r.removed = roles }
+
+func (r *Ruleset) Removed(role string) error {
+	if r.removed[role] {
+		return fmt.Errorf("role %q is removed; run acp roles restore %s", role, role)
+	}
+	return nil
+}
 
 func (r *Ruleset) RouteFor(role string) (map[string][]string, bool) {
 	if role == constants.ROUTE_DEFAULT || role == constants.ROUTE_DEFAULT_READ {

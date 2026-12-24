@@ -49,6 +49,9 @@ func DesiredWithVersionOpts(binary []byte, version string, opt DesiredOpts, extr
 			items = append(items, Item{Rel: h.RulesFile, Content: codexRules, Mode: 0o644})
 		}
 		for _, r := range rs {
+			if opt.Removed[r.Name] {
+				continue
+			}
 			content := h.Render(r)
 			if version != "" {
 				if h.Ext == ".toml" {

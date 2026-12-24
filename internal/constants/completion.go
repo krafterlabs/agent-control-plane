@@ -17,7 +17,7 @@ var COMPLETION_TICKET_COMMANDS = map[string]bool{"status": true, "watch": true, 
 var COMPLETION_WORDS = map[string][]string{
 	"role":       {"worker", "orchestrator"},
 	"config":     {"show", "path", "validate", "init", "set", "edit"},
-	"roles":      {"list", "path", "add", "edit"},
+	"roles":      {"list", "path", "show", "add", "edit", "remove", "restore"},
 	"quota":      {"status"},
 	"completion": {"bash", "zsh", "fish"},
 }

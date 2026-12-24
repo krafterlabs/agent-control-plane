@@ -7,6 +7,7 @@ import (
 
 type RouteInput struct {
 	Role    string
+	Band    string
 	Scores  task.Scores
 	Quota   map[string]int
 	Weekly  map[string]int
@@ -54,7 +55,8 @@ type Ruleset struct {
 	Usage   UsageConfig                 `mapstructure:"usage"`
 	Pricing map[string]types.UsagePrice `mapstructure:"pricing"`
 
-	roles map[string]bool
+	roles   map[string]bool
+	removed map[string]bool
 }
 
 type UsageConfig struct {
