@@ -6,6 +6,10 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+### Added
+
+- `acp launch --worktree` (and a checkbox on the dashboard) gives a ticket its own git worktree and branch, so two agents can change the same files at once.
+
 ## [0.33.0] - 2026-12-24
 
 ### Added

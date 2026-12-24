@@ -67,7 +67,7 @@ acp dashboard --open    # http://127.0.0.1:6900
 | `acp doctor` | Check ledger, tmux, providers and PATH |
 | `acp setup -g [--plan\|--rollback]` | Install, preview or undo host setup |
 | `acp role worker\|orchestrator` | Enroll this process |
-| `acp launch ROLE --text TEXT` | Submit a ticket (`--preview` explains, `--wait` blocks) |
+| `acp launch ROLE --text TEXT` | Submit a ticket (`--preview` explains, `--wait` blocks, `--worktree` isolates it) |
 | `acp status [TICKET]` / `acp state [--json]` | Show the queue or a full snapshot |
 | `acp report TICKET --evidence TEXT` | Report finished work |
 | `acp close TICKET` / `acp rework TICKET` | Accept, fail, drop or requeue |

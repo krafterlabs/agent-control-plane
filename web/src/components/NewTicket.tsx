@@ -13,13 +13,14 @@ export function NewTicketDialog() {
   const [text, setText] = useState("");
   const [paths, setPaths] = useState("");
   const [readOnly, setReadOnly] = useState(false);
+  const [worktree, setWorktree] = useState(false);
   if (!app.newTicketOpen) return null;
   const ready = role.trim() !== "" && cwd.startsWith("/") && text.trim() !== "" && !app.busy;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!ready) return;
     window.localStorage.setItem(CWD_KEY, cwd);
-    const ok = await app.act({ action: "launch", role: role.trim(), name: name.trim(), cwd, text, paths: paths.trim(), read_only: readOnly }, "Ticket created");
+    const ok = await app.act({ action: "launch", role: role.trim(), name: name.trim(), cwd, text, paths: paths.trim(), read_only: readOnly, worktree: worktree && !readOnly }, "Ticket created");
     if (ok) {
       setText("");
       setName("");
@@ -60,6 +61,10 @@ export function NewTicketDialog() {
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={readOnly} onChange={(e) => setReadOnly(e.target.checked)} />
             <span>Read only</span>
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={worktree && !readOnly} onChange={(e) => setWorktree(e.target.checked)} disabled={readOnly} />
+            <span>Own git worktree and branch</span>
           </label>
           <div className="flex justify-end gap-2">
             <button type="button" className="btn" onClick={() => app.setNewTicketOpen(false)}>Cancel</button>

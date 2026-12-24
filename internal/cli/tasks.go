@@ -65,6 +65,7 @@ func cmdLaunch(ctx context.Context, args []string, io IO) (int, error) {
 	timeout := fs.Duration("timeout", constants.LAUNCH_WAIT_DEFAULT, "with --wait: give up after this long")
 	only := fs.String("provider", "", "run on this provider, such as codex")
 	operator := fs.Bool("operator", false, constants.OPERATOR_FLAG_HELP)
+	worktree := fs.Bool("worktree", false, constants.WORKTREE_FLAG_HELP)
 	var scores scoreFlags
 	fs.Var(&scores, "score", "name=N:reason (repeatable)")
 	if err := parse(fs, io, args); err != nil {
@@ -78,6 +79,8 @@ func cmdLaunch(ctx context.Context, args []string, io IO) (int, error) {
 	switch {
 	case *wait && *preview:
 		return ExitUsage, usageError{"--wait and --preview are exclusive"}
+	case *worktree && *receipt != "":
+		return ExitUsage, usageError{constants.WORKTREE_ERR_RECEIPT}
 	case timeoutSet && !*wait:
 		return ExitUsage, usageError{"--timeout needs --wait"}
 	case *wait && *timeout <= 0:
@@ -168,8 +171,15 @@ func cmdLaunch(ctx context.Context, args []string, io IO) (int, error) {
 	if err := warnNearLimit(ctx, a, io, br); err != nil {
 		return ExitError, err
 	}
+	drop := func() {}
+	if *worktree {
+		if drop, err = addWorktree(ctx, a.Paths.State, &br, io); err != nil {
+			return ExitError, err
+		}
+	}
 	tk, created, err := a.Sched.Submit(ctx, scheduler.SubmitRequest{Brief: br, Owner: owner, Receipt: *receipt})
 	if err != nil {
+		drop()
 		return ExitError, err
 	}
 	if _, err := a.Sched.Tick(ctx); err != nil {

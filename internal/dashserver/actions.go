@@ -91,6 +91,9 @@ func actionArgs(in types.DashAction, brief string) ([]string, error) {
 		case in.Paths != "":
 			argv = append(argv, "--paths="+in.Paths)
 		}
+		if in.Worktree {
+			argv = append(argv, "--worktree")
+		}
 		return append(argv, in.Role), nil
 	}
 	if !dashWord.MatchString(in.Ticket) {

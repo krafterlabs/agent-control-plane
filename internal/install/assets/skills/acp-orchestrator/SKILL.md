@@ -23,6 +23,7 @@ ACP routes scoped tasks between coding agents. You delegate and accept. If you w
 3. Preview each launch: `acp launch --preview ROLE --text "..." --paths "a/**"` is read-only and shows the chosen provider, the score and why other candidates were skipped. `acp roles` lists the roles. Write the brief and scores as in [references/brief.md](references/brief.md); a score you leave out counts as 0.
 4. Before launching, show the user a table (agent, task, why, write paths, order) and wait for their OK.
 5. Launch: `acp launch ROLE --text "..." --paths "a/**" --score scope=1:reason`. Use `--receipt ID` so a retry cannot create a second ticket.
+   When two tasks need the same files at once, add `--worktree` (relative `--paths`): each gets its own branch. Merge the branch after you accept, then `git worktree remove` it.
 6. Never block on a wait. Run `acp launch --wait --timeout 20m --receipt ID ...` or `acp watch --json` in the background and keep doing work that does not collide with any worker's paths.
 7. On a small machine run one heavy build or test at a time.
 8. Update the table as reports arrive. Verify the evidence yourself, then `acp close TICKET` to accept, or `acp close TICKET --failed|--dropped --reason "..."`. Only the ticket's owner closes it, and never accept your own work.

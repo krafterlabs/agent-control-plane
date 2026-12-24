@@ -13,6 +13,7 @@ export type ActionRequest = {
   cwd?: string;
   paths?: string;
   read_only?: boolean;
+  worktree?: boolean;
 };
 
 export function takeActionCode(): void {
