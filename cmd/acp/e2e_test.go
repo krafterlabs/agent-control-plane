@@ -363,6 +363,9 @@ func TestTickFindsLostTerminalsAndDoctorChecks(t *testing.T) {
 
 func TestQuotaReadFromClaudeAppliesTheCeiling(t *testing.T) {
 	r := newRig(t)
+	stub := t.TempDir()
+	os.WriteFile(filepath.Join(stub, "claude"), []byte("#!/bin/sh\nexit 0\n"), 0o755)
+	r.env = append(r.env, r.env[len(r.env)-1]+string(os.PathListSeparator)+stub)
 	rs := strings.Replace(ruleset, "max_sessions: 2", "max_sessions: 2\n    quota_ceiling_pct: 50", 1)
 	rs = strings.Replace(rs, "adapter: generic", "adapter: claude", 1)
 	rs = regexp.MustCompile(`(?m)^    command:.*\n`).ReplaceAllString(rs, "")

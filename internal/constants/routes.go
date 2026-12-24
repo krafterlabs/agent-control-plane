@@ -5,4 +5,4 @@ const (
 	ROUTE_DEFAULT_READ = "default_read"
 )
 
-const SKIP_CODEX_NOT_INSTALLED = "codex is not installed"
+const SKIP_NOT_INSTALLED_SUFFIX = " is not installed"

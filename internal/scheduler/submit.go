@@ -85,7 +85,7 @@ func (s *Scheduler) Submit(ctx context.Context, r SubmitRequest) (task.Ticket, b
 
 func skipSummary(e config.Explanation) string {
 	installed := slices.DeleteFunc(slices.Clone(e.Candidates), func(c config.Candidate) bool {
-		return strings.HasSuffix(c.Skip, constants.SKIP_CODEX_NOT_INSTALLED)
+		return strings.HasSuffix(c.Skip, constants.SKIP_NOT_INSTALLED_SUFFIX)
 	})
 	if len(installed) > 0 {
 		e.Candidates = installed

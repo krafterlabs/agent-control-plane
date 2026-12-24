@@ -128,8 +128,12 @@ func TestLaunchableMatchesDefaultRuleset(t *testing.T) {
 	if got := Launchable(r2, missing)("review"); got != "codex is not installed" {
 		t.Errorf("absent codex must be skipped: %q", got)
 	}
-	if got := Launchable(r2, missing)("balanced"); got != "" {
-		t.Errorf("claude is not probed: %q", got)
+	if got := Launchable(r2, missing)("balanced"); got != "claude is not installed" {
+		t.Errorf("absent claude must be skipped: %q", got)
+	}
+	g := rules(t, "providers:\n  gemini: {adapter: gemini, enabled: true, max_sessions: 1}\nprofiles:\n  g: {provider: gemini, model: some-model, access: scoped_write}\n")
+	if got := Launchable(g, missing)("g"); got != "gemini is not installed" {
+		t.Errorf("absent gemini must be skipped: %q", got)
 	}
 	r3 := rules(t, "providers:\n  codex: {adapter: codex, max_sessions: 2, command: [codex]}\nprofiles:\n  review: {provider: codex, model: \"\", model_ref: operator_review_model, effort: medium, access: read_only}\n")
 	if got := Launchable(r3, missing)("review"); got != "" {
