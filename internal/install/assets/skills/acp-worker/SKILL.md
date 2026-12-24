@@ -3,7 +3,7 @@ name: acp-worker
 description: Do an ACP (agent control plane) ticket. Use when you were handed a ticket or a brief file, when a task mentions ACP_TICKET or an ACP ticket to carry out, or before `acp report`.
 license: MIT
 metadata:
-  version: "0.2.0"
+  version: "0.2.1"
   author: krafterlabs
 ---
 
