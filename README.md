@@ -22,8 +22,9 @@ One Go binary that runs several coding agents on your machine without them stepp
 |---|---|
 | CLI, scheduler, ledger, tmux workers | Released |
 | Claude workers | Supported; hooks and messages not yet confirmed on a live login |
-| Codex workers | Partial: built-in launcher, not yet run with a signed-in account |
-| Gemini, Cursor workers | Partial: not verified against a real CLI |
+| Codex workers | Partial: launch flags checked on Codex 0.180.0, not yet run with a signed-in account |
+| Gemini workers | Partial: launch flags checked on Gemini CLI 0.74.1, not yet run with a signed-in account |
+| Cursor workers | Partial: not verified against a real CLI |
 | Web dashboard | Read-only; actions are planned |
 
 What is open: [docs/TODO.md](docs/TODO.md).

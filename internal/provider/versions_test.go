@@ -37,3 +37,17 @@ func TestHostVersions(t *testing.T) {
 		t.Fatalf("nil rules got %d entries, want 3", len(all))
 	}
 }
+
+func TestVersionSkipsWarningLines(t *testing.T) {
+	run := func(_ context.Context, _ string, args ...string) (string, error) {
+		return "WARNING: could not create PATH aliases\ncodex-cli 0.180.0\n", nil
+	}
+	for _, cv := range HostVersions(context.Background(), nil, run) {
+		if cv.Version != "codex-cli 0.180.0" {
+			t.Fatalf("%s version = %q", cv.Name, cv.Version)
+		}
+	}
+	if res, _ := Canary(context.Background(), "codex", run); res.Version != "codex-cli 0.180.0" {
+		t.Fatalf("canary version = %q", res.Version)
+	}
+}

@@ -6,6 +6,12 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.32.2] - 2026-12-24
+
+### Fixed
+
+- `acp doctor` shows the version of a provider CLI that prints a warning first, instead of the warning.
+
 ## [0.32.1] - 2026-12-24
 
 ### Fixed
