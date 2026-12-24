@@ -114,7 +114,7 @@ func TestApplyTwiceIsIdempotent(t *testing.T) {
 	if m.Generation != 1 {
 		t.Fatalf("second identical apply bumped generation to %d", m.Generation)
 	}
-	for _, p := range []string{".claude/skills/acp-worker/SKILL.md", ".agents/skills/acp-worker/SKILL.md", ".claude/agents/acp-reviewer.md", ".gemini/agents/acp-designer.md", ".cursor/agents/acp-reviewer.md", ".codex/agents/acp-implementer.toml", ".cursor/hooks.json", ".codex/hooks.json", ".local/bin/acp"} {
+	for _, p := range []string{".claude/skills/acp-worker/SKILL.md", ".agents/skills/acp-worker/SKILL.md", ".claude/agents/acp-code-reviewer.md", ".gemini/agents/acp-ui-designer.md", ".cursor/agents/acp-code-reviewer.md", ".codex/agents/acp-implementer.toml", ".cursor/hooks.json", ".codex/hooks.json", ".local/bin/acp"} {
 		if _, err := os.Stat(l.abs(p)); err != nil {
 			t.Errorf("missing %s", p)
 		}
@@ -122,8 +122,8 @@ func TestApplyTwiceIsIdempotent(t *testing.T) {
 	if fi, _ := os.Stat(l.abs(".local/bin/acp")); fi.Mode().Perm() != 0o755 {
 		t.Errorf("binary mode %v", fi.Mode())
 	}
-	b, _ := os.ReadFile(l.abs(".claude/agents/acp-reviewer.md"))
-	if !strings.Contains(string(b), "tools: Read, Grep, Glob") || strings.Contains(string(b), "Edit") {
+	b, _ := os.ReadFile(l.abs(".claude/agents/acp-code-reviewer.md"))
+	if !strings.Contains(string(b), "\ntools: Read, Grep, Glob, Bash\n") {
 		t.Errorf("reviewer must be read-only:\n%s", b)
 	}
 }
@@ -203,14 +203,14 @@ func TestSymlinkedRootIsConflict(t *testing.T) {
 func TestDriftBlocksUpdateAndRollback(t *testing.T) {
 	l := scratch(t)
 	l.Apply(items(t, "v1"), Options{})
-	os.WriteFile(l.abs(".claude/agents/acp-writer.md"), []byte("edited"), 0o644)
+	os.WriteFile(l.abs(".claude/agents/acp-researcher.md"), []byte("edited"), 0o644)
 	if _, err := l.Apply(items(t, "v2"), Options{}); !errors.Is(err, ErrConflict) {
 		t.Fatalf("modified owned file overwritten: %v", err)
 	}
 	if _, err := l.Rollback(nil, false); err == nil || !strings.Contains(err.Error(), "drifted") {
 		t.Fatalf("rollback over drift: %v", err)
 	}
-	if b, _ := os.ReadFile(l.abs(".claude/agents/acp-writer.md")); string(b) != "edited" {
+	if b, _ := os.ReadFile(l.abs(".claude/agents/acp-researcher.md")); string(b) != "edited" {
 		t.Fatal("user edit lost")
 	}
 }
@@ -477,7 +477,7 @@ func TestInstallStampAndStatus(t *testing.T) {
 	if _, err := l.Apply(its, Options{Version: "v0.4.0"}); err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range []string{".claude/agents/acp-reviewer.md", ".claude/skills/acp-worker/SKILL.md", ".codex/agents/acp-reviewer.toml"} {
+	for _, p := range []string{".claude/agents/acp-code-reviewer.md", ".claude/skills/acp-worker/SKILL.md", ".codex/agents/acp-code-reviewer.toml"} {
 		b, err := os.ReadFile(l.abs(p))
 		if err != nil || !strings.Contains(string(b), "acp_version: v0.4.0") {
 			t.Fatalf("%s missing stamp: %v\n%s", p, err, b)

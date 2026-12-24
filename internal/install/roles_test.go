@@ -19,13 +19,13 @@ func TestEmbeddedRolesParse(t *testing.T) {
 	for _, r := range rs {
 		got[r.Name] = r.ReadOnly
 	}
-	for _, want := range []string{"general", "implementer", "writer", "reviewer", "explorer", "researcher", "designer"} {
+	for _, want := range []string{"arc-reviewer", "code-reviewer", "general", "implementer", "researcher", "ui-designer"} {
 		if _, ok := got[want]; !ok {
 			t.Errorf("role %s missing", want)
 		}
 	}
-	if !got["reviewer"] || !got["explorer"] || got["implementer"] {
-		t.Errorf("access wrong: %v", got)
+	if len(got) != 6 || !got["code-reviewer"] || !got["arc-reviewer"] || got["implementer"] {
+		t.Errorf("roles or access wrong: %v", got)
 	}
 }
 
@@ -153,9 +153,9 @@ func TestEmbeddedRoleTools(t *testing.T) {
 	read := []string{"Read", "Grep", "Glob", "Bash"}
 	write := []string{"Read", "Grep", "Glob", "Edit", "Write", "Bash"}
 	want := map[string][]string{
-		"explorer": read, "reviewer": read,
-		"researcher": {"Read", "Grep", "Glob", "Edit", "Write", "Bash", "WebFetch", "WebSearch"},
-		"designer":   write, "writer": write, "implementer": write, "general": write,
+		"code-reviewer": read, "arc-reviewer": read,
+		"researcher":  {"Read", "Grep", "Glob", "Edit", "Write", "Bash", "WebFetch", "WebSearch"},
+		"ui-designer": write, "implementer": write, "general": write,
 	}
 	rs, err := Roles()
 	if err != nil {

@@ -65,14 +65,14 @@ func TestRolesEditOfABuiltinKeepsItsTools(t *testing.T) {
 	h := newHarness(t)
 	atTerminal(t)
 	h.env["EDITOR"] = "true"
-	if code, _, errs := h.run("roles", "edit", "reviewer"); code != ExitOK {
+	if code, _, errs := h.run("roles", "edit", "code-reviewer"); code != ExitOK {
 		t.Fatalf("edit: %d %q", code, errs)
 	}
 	paths, err := app.ResolvePaths(func(k string) string { return h.env[k] })
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := os.ReadFile(filepath.Join(paths.RolesDir(), "reviewer.md"))
+	b, err := os.ReadFile(filepath.Join(paths.RolesDir(), "code-reviewer.md"))
 	if err != nil || !strings.Contains(string(b), "tools: [Read, Grep, Glob, Bash]") {
 		t.Fatalf("seeded role lost its tools: %v\n%s", err, b)
 	}

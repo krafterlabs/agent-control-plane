@@ -6,6 +6,13 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-24
+
+### Changed
+
+- **Breaking:** the built-in roles are now `implementer`, `researcher`, `code-reviewer`, `arc-reviewer`, `ui-designer` and `general`. `reviewer`, `designer`, `writer` and `explorer` are gone: use `code-reviewer`, `ui-designer` and `researcher`. Finish or drop queued tickets with the old names before upgrading, then run `acp setup -g`.
+- Every role follows the repository's own rules and works as a ticket worker or a native subagent.
+
 ## [0.28.4] - 2026-12-24
 
 ### Fixed

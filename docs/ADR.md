@@ -130,7 +130,7 @@ Status: Accepted. Cost per agent is partly built.
 
 **Agent roles**
 - A role file may list `tools` from a fixed allowlist; a `read` role cannot list `Edit` or `Write`. Omitted, the tools are as before, except Claude's read-only shell is plain `Bash` (`Bash(acp *)` is not a documented form in a tool list). Gemini keeps `run_shell_command(acp)` for read roles.
-- The seven built-in roles have the sections Use when, Steps, Must not, Report and Done when, in at most 40 lines. Tests check this.
+- The six built-in roles have the sections Use when, Steps, Must not, Report and Done when, in at most 40 lines. Tests check this.
 
 **Names**
 - A ticket ID is a UUIDv7 and is internal. The handle is the name: `--name` becomes a lower-case slug (`Fix Bug!` is `fix-bug`), repeats get `-2`, `-3`, and no name uses the role. `status`, `report`, `close`, `rework`, `send` and `launch --after` resolve an exact ID first, then a name, preferring the only live one. `--json` and `ACP_TICKET` keep the ID.
@@ -235,6 +235,7 @@ Status: Accepted. Cost per agent is partly built.
 - 2026-12-23: the `orchestrator` job role was removed: it had no route, and the session role and `acp-orchestrator` skill already cover it.
 - 2026-12-23: an agent you start yourself enrolls as orchestrator at session start (Claude Code `SessionStart` hook; `default_role: none` turns it off). It can then launch and close without `acp role`; so can its native subagents, which share its session.
 - 2026-12-24: a profile is skipped when its built-in CLI is not installed; before, only Codex was checked.
+- 2026-12-24: built-in roles are implementer, researcher, code-reviewer, arc-reviewer, ui-designer and general; `reviewer`, `designer`, `writer` and `explorer` removed.
 
 ## ADR-3 Install, setup and update
 

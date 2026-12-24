@@ -15,7 +15,7 @@ func TestAgentFormatsPerHost(t *testing.T) {
 	var reviewer, implementer Role
 	for _, r := range rs {
 		switch r.Name {
-		case "reviewer":
+		case "code-reviewer":
 			reviewer = r
 		case "implementer":
 			implementer = r

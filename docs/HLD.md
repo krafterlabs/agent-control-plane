@@ -149,7 +149,7 @@ Still planned: a command registry in `cli` that also drives dispatch (ADR-1; the
 
 - The Claude Code band (`krafterlabs-core`) is a plugin in the `skills` marketplace, not part of ACP; `acp setup -g` installs it, and the `acp` plugin with the ACP skills, through `claude plugin` (ADR-3). It reads `acp state --json`, `acp quota status --json` and runs `acp tui`.
 - Hook entries are merged, never replaced: foreign hooks are kept and rollback restores them. Hook commands call `$HOME/.local/bin/acp`, not `acp` from `PATH`.
-- Codex agent files cannot enforce read-only, so reviewer and explorer carry a read-only instruction there. Cursor enforces `readonly: true`.
+- Codex agent files cannot enforce read-only, so code-reviewer and arc-reviewer carry a read-only instruction there. Cursor enforces `readonly: true`.
 - `acp hook` never stores the `user_email` Cursor sends on stdin.
 - Setup state (manifest, generation backups, journal, lock) lives in `~/.acp/install/go/`. A second apply with the same bytes changes nothing; a symlink, an unowned file or an edited owned file is a conflict and nothing is written. `acp setup --rollback --generation N` restores a recorded generation, and `0` removes everything ACP manages.
 
@@ -169,7 +169,7 @@ You are the ACP security reviewer. ...
 
 `tools` may hold `Read`, `Grep`, `Glob`, `Edit`, `Write`, `Bash`, `WebFetch` and `WebSearch`; a `read` role cannot list `Edit` or `Write`. Claude gets the names as they are, Gemini gets its own names (and `run_shell_command(acp)` for a read role's shell). Cursor and Codex have no tool list and follow `access`. Omitted, a write role gets `Read, Grep, Glob, Edit, Write, Bash` and a read role `Read, Grep, Glob, Bash`.
 
-Built-in roles are implementer, writer, reviewer, explorer, researcher, designer and general (no persona). `orchestrator` is a session role (who may launch and accept), not a job role. Put your own in `~/.acp/roles/` (or `$ACP_HOME/roles/`); `acp setup` installs them as `acp-<name>` for every host above, and a file with a built-in's name replaces it. `acp doctor` reports a malformed file. A route in `config.yml` picks each role's models; a role with none takes `routes.default` or, if it only reads, `routes.default_read`.
+Built-in roles are implementer, researcher, code-reviewer, arc-reviewer, ui-designer and general (no persona). `orchestrator` is a session role (who may launch and accept), not a job role. Put your own in `~/.acp/roles/` (or `$ACP_HOME/roles/`); `acp setup` installs them as `acp-<name>` for every host above, and a file with a built-in's name replaces it. `acp doctor` reports a malformed file. A route in `config.yml` picks each role's models; a role with none takes `routes.default` or, if it only reads, `routes.default_read`.
 
 ## Environment
 
@@ -198,7 +198,7 @@ The operator file is `config.yml`:
 - No file means the embedded defaults.
 - Read with Viper. Named maps (providers, profiles, models, scoring) merge field by field at any depth; lists replace whole. Keys are case-insensitive and stored lowercase. Unknown keys, wrong types and duplicate keys are errors. Environment variables never become configuration.
 
-The default `review` profile (used by the reviewer role, and by explorer in the normal and complex bands) is Claude Opus, medium effort, read-only, so it launches on a default machine. `codex_review` follows it in each of those routes. To review with Codex first, override it in `config.yml`: `profiles: {review: {provider: codex, model: "", model_ref: operator_review_model}}`, and map `operator_review_model` to an approved Codex model; until that reference resolves, preview reports `cannot launch`.
+The default `review` profile (used by the code-reviewer and arc-reviewer roles) is Claude Opus, medium effort, read-only, so it launches on a default machine. `codex_review` follows it in each of those routes. To review with Codex first, override it in `config.yml`: `profiles: {review: {provider: codex, model: "", model_ref: operator_review_model}}`, and map `operator_review_model` to an approved Codex model; until that reference resolves, preview reports `cannot launch`.
 
 Example: [configs/example.yml](../configs/example.yml). Changing the schema changes the config generation, so regenerate the route goldens only after checking the diff is just that line.
 

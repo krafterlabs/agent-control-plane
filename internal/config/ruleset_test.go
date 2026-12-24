@@ -123,9 +123,9 @@ func TestRouteGolden(t *testing.T) {
 		{"complex", r, RouteInput{Role: "implementer", Scores: sc(3, 3, 1, 0)}},
 		{"impact override", r, RouteInput{Role: "implementer", Scores: sc(0, 0, 3, 0)}},
 		{"low quota", r, RouteInput{Role: "implementer", Scores: sc(2, 1, 1, 0), Quota: map[string]int{"claude": 95}}},
-		{"at cap", r, RouteInput{Role: "reviewer", Scores: sc(1, 0, 0, 0), Live: map[string]int{"codex": 2}}},
-		{"known quota", r, RouteInput{Role: "reviewer", Scores: sc(1, 0, 0, 0), Quota: map[string]int{"codex": 48}}},
-		{"disabled provider", r2, RouteInput{Role: "explorer", Scores: sc(0, 0, 0, 0)}},
+		{"at cap", r, RouteInput{Role: "code-reviewer", Scores: sc(1, 0, 0, 0), Live: map[string]int{"codex": 2}}},
+		{"known quota", r, RouteInput{Role: "code-reviewer", Scores: sc(1, 0, 0, 0), Quota: map[string]int{"codex": 48}}},
+		{"disabled provider", r2, RouteInput{Role: "code-reviewer", Scores: sc(0, 0, 0, 0)}},
 	}
 	for _, c := range cases {
 		ex, err := c.rs.Route(c.in)
@@ -150,11 +150,11 @@ func TestRouteGolden(t *testing.T) {
 		t.Errorf("impact override: %+v", ex)
 	}
 
-	ex, _ = r.Route(RouteInput{Role: "reviewer", Scores: sc(1, 0, 0, 0), Live: map[string]int{"claude": 9}})
+	ex, _ = r.Route(RouteInput{Role: "code-reviewer", Scores: sc(1, 0, 0, 0), Live: map[string]int{"claude": 9}})
 	if ex.Chosen != "codex_review" {
 		t.Errorf("a full claude must spill to codex: %s", ex)
 	}
-	ex, _ = r.Route(RouteInput{Role: "reviewer", Scores: sc(1, 0, 0, 0), Live: map[string]int{"claude": 9, "codex": 9}})
+	ex, _ = r.Route(RouteInput{Role: "code-reviewer", Scores: sc(1, 0, 0, 0), Live: map[string]int{"claude": 9, "codex": 9}})
 	if ex.Chosen != "" || !strings.Contains(ex.String(), "queued") {
 		t.Errorf("expected queued: %s", ex)
 	}
