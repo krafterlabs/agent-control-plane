@@ -442,7 +442,7 @@ func TestRulesetNeverReservesAnUnlaunchableProfile(t *testing.T) {
 	e.s.Rules.Profiles["review"] = config.Profile{Provider: "codex", ModelRef: "operator_review_model", Effort: "medium", Access: "read_only"}
 	e.s.Rules.Providers["codex"] = config.Provider{Adapter: "codex", MaxSessions: 1}
 	e.s.Launchable = provider.Launchable(e.s.Rules, func(string) (string, error) { return "", errors.New("absent") })
-	e.s.Argv = provider.Argv(e.s.Rules, "/b")
+	e.s.Argv = provider.Argv(e.s.Rules, "/b", "")
 	b := brief("code-reviewer", task.PriorityNormal)
 	ex, err := e.s.Preview(ctx, b, nil)
 	if err != nil || ex.Chosen != "" || !strings.Contains(ex.String(), "operator_review_model") {

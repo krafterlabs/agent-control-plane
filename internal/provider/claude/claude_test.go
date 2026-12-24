@@ -1,6 +1,8 @@
 package claude
 
 import (
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -81,11 +83,36 @@ func TestPromptAlwaysFollowsSeparator(t *testing.T) {
 }
 
 func TestRequiredFlagsAreUsed(t *testing.T) {
-	got, _ := Argv(Spec{Model: "m", Effort: "low", Access: "read_only"}, "")
-	joined := " " + strings.Join(got, " ") + " "
+	sp := Spec{Model: "m", Effort: "low", Access: "read_only", Session: "abc"}
+	got, _ := Argv(sp, "")
+	sp.Resume = true
+	resumed, _ := Argv(sp, "")
+	joined := " " + strings.Join(append(got, resumed...), " ") + " "
 	for _, f := range RequiredFlags {
 		if !strings.Contains(joined, " "+f+" ") {
 			t.Errorf("argv lacks required flag %s: %q", f, got)
 		}
+	}
+}
+
+func TestArgvNamesAndResumesTheSession(t *testing.T) {
+	for resume, want := range map[bool]string{false: "claude --model m --session-id abc", true: "claude --model m --resume abc"} {
+		a, err := Argv(Spec{Model: "m", Access: "read_only", Prompt: "p", Session: "abc", Resume: resume}, "")
+		if err != nil || !strings.HasPrefix(strings.Join(a, " "), want) {
+			t.Fatalf("resume %v: %v %v", resume, a, err)
+		}
+	}
+}
+
+func TestHasSession(t *testing.T) {
+	dir := t.TempDir()
+	if HasSession(dir, "abc") {
+		t.Fatal("found a session in an empty folder")
+	}
+	p := filepath.Join(dir, "projects", "-repo")
+	os.MkdirAll(p, 0o700)
+	os.WriteFile(filepath.Join(p, "abc.jsonl"), nil, 0o600)
+	if !HasSession(dir, "abc") {
+		t.Fatal("missed the transcript")
 	}
 }

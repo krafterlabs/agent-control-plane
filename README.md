@@ -25,7 +25,7 @@ One Go binary that runs several coding agents on your machine without them stepp
 | Codex workers | Partial: launch flags checked on Codex 0.180.0, not yet run with a signed-in account |
 | Gemini workers | Partial: launch flags checked on Gemini CLI 0.74.1, not yet run with a signed-in account |
 | Cursor workers | Partial: not verified against a real CLI |
-| Web dashboard | Read-only; actions are planned |
+| Web dashboard | Released |
 
 What is open: [docs/TODO.md](docs/TODO.md).
 
@@ -67,7 +67,7 @@ acp dashboard --open    # http://127.0.0.1:6900
 | `acp doctor` | Check ledger, tmux, providers and PATH |
 | `acp setup -g [--plan\|--rollback]` | Install, preview or undo host setup |
 | `acp role worker\|orchestrator` | Enroll this process |
-| `acp launch ROLE --text TEXT` | Submit a ticket (`--preview` explains, `--wait` blocks) |
+| `acp launch ROLE --text TEXT` | Submit a ticket (`--preview` explains, `--wait` blocks, `--worktree` isolates it, `--review` checks another) |
 | `acp status [TICKET]` / `acp state [--json]` | Show the queue or a full snapshot |
 | `acp report TICKET --evidence TEXT` | Report finished work |
 | `acp close TICKET` / `acp rework TICKET` | Accept, fail, drop or requeue |
@@ -75,7 +75,7 @@ acp dashboard --open    # http://127.0.0.1:6900
 | `acp tick` | Run one scheduler pass |
 | `acp quota` / `acp graph` | Provider quota, ticket dependencies |
 | `acp config` / `acp roles` | Edit `config.yml` and agent roles |
-| `acp dashboard` | Web dashboard |
+| `acp dashboard [--actions]` | Web dashboard; `--actions` lets you act from it |
 | `acp update` / `acp version` / `acp completion SHELL` | Upkeep |
 
 `acp help COMMAND` explains one. Exit codes: 0 ok, 1 error, 2 usage, 3 queued. Flags are in the [CLI reference](docs/HLD.md#cli-reference).

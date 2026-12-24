@@ -19,6 +19,26 @@ const (
 	DASHBOARD_ROUTE_API_QUOTA     = "/api/quota"
 	DASHBOARD_ROUTE_API_REFRESH   = "/api/quota/refresh"
 
+	DASHBOARD_ROUTE_API_ACTIONS = "/api/actions"
+	DASHBOARD_ROUTE_API_DO      = "/api/do"
+	DASHBOARD_HEADER_CODE       = "X-Acp-Code"
+	DASHBOARD_GUARD_REASON_CODE = "actions need the link printed by acp dashboard --actions"
+	DASHBOARD_ERR_ACTION        = "that action is missing or has a bad field"
+	DASHBOARD_ACTION_MAX_BYTES  = 64 << 10
+	DASHBOARD_CODE_BYTES        = 16
+	DASHBOARD_EXIT_QUEUED       = 3
+	DASHBOARD_BRIEF_PATTERN     = "acp-brief-*.md"
+	DASHBOARD_DEFAULT_REASON    = "from the dashboard"
+	DASHBOARD_ACTION_REVIEW     = "review"
+	DASHBOARD_REVIEW_ROLE       = "code-reviewer"
+	DASHBOARD_ACTION_ACCEPT     = "accept"
+	DASHBOARD_ACTION_FAIL       = "fail"
+	DASHBOARD_ACTION_STOP       = "stop"
+	DASHBOARD_ACTION_REWORK     = "rework"
+	DASHBOARD_ACTION_SEND       = "send"
+	DASHBOARD_ACTION_LAUNCH     = "launch"
+	DASHBOARD_ERR_ACTIONS_MODE  = "--actions cannot be used with --open or --ensure: open the printed link yourself"
+
 	DASHBOARD_CONTENT_TYPE_HTML  = "text/html; charset=utf-8"
 	DASHBOARD_CONTENT_TYPE_JSON  = "application/json"
 	DASHBOARD_CONTENT_TYPE_SSE   = "text/event-stream"
@@ -75,7 +95,7 @@ const (
 	DASHBOARD_ERR_PORT_IN_USE_FMT   = "port %d is in use; pass --port or set dashboard.port"
 	DASHBOARD_ERR_PORT_RANGE_FMT    = "port %d outside 1..65535"
 	DASHBOARD_ERR_OPEN_BROWSER      = "could not open a browser; open the URL yourself"
-	DASHBOARD_USAGE                 = "usage: acp dashboard [--port N] [--open] [--json] [--ensure] [--stop]"
+	DASHBOARD_USAGE                 = "usage: acp dashboard [--port N] [--open] [--json] [--actions] [--ensure] [--stop]"
 	DASHBOARD_STATE_FILE            = "dashboard.json"
 	DASHBOARD_ENSURE_POLL_INTERVAL  = 100 * time.Millisecond
 	DASHBOARD_ENSURE_POLL_TIMEOUT   = 5 * time.Second

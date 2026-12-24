@@ -6,7 +6,8 @@ import (
 )
 
 type Spec struct {
-	Model, Effort, Access, Prompt, Primer string
+	Model, Effort, Access, Prompt, Primer, Session string
+	Resume                                         bool
 }
 
 type CanaryResult struct {

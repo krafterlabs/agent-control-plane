@@ -32,6 +32,7 @@ export type Ticket = {
   deps: string[];
   generation: number;
   attempt: string;
+  review?: string;
   activity?: TicketActivity;
   started_at?: string;
   ended_at?: string;

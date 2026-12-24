@@ -20,19 +20,19 @@ Design reference (interactive, sample data only): https://claude.ai/artifact/N8k
 
 - [ ] Move the remaining `web/src/styles/app.css` styles to Tailwind utilities (ADR-4), one view per change: shell, header, strip tiles and meters, inbox rows, table, run map, menu, dialog and palette frames.
 - [ ] In a real browser, check comfortable density on every view and that Refresh on Usage updates the percentage and its "recorded" time.
-- [ ] **Console follow-ups** (need ACP backend work, so the console leaves them out): cost, context use, model, working directory and last message per step (T8); Pause, Resume, Undo and the Paused state, which need new commands and an actions endpoint (T9).
+- [ ] **Console follow-ups** (need ACP backend work, so the console leaves them out): cost, context use, model, working directory and last message per step (T8); Pause, Resume, Undo and the Paused state, which need new commands (T9).
 - [ ] **Console polish left from review**: after a rework the event-based start fallback keeps the first "running" time (only for an older `acp`).
 - [ ] **Delegation setup**: independent reviews by Grok, Gemini and Cursor need the folder trusted in Grok (done for one run), `agy` signed in and `cursor-agent` logged in; Claude workers wait while the weekly quota is above its 90% ceiling.
 - [ ] **Queue control** (T1, T5): `held` and queue pause in the store and scheduler, `acp pause|resume|queue`, priorities. Pause holds queued work only, never freezes a running process.
 - [ ] **`acp tail TICKET`** (T6): last lines of a worker's terminal, cleaned by `safe()`, 200 at most.
 - [ ] **`acp config keys --json`** (T3) and the config editor in the page (T10).
 - [ ] **`acp state --json` adds `held`, `queue_paused`, `tokens`, `cost`** (T8), after the session join under "Cost per agent".
-- [ ] **Actions in the page** (T9): `POST /api/do` with a fixed command table, an explicit "act as orchestrator" switch, a confirm step naming the ticket for force stop.
 
-Out of scope for version 1: freezing a running process (it would keep its scope lease and quota slot), remote or multi-user access, any authentication (ADR-4).
+Out of scope for version 1: freezing a running process (it would keep its scope lease and quota slot), remote or multi-user access, user accounts (ADR-4).
 
 ## Any agent can take
 
+- [ ] **Resume on rework for Codex:** `codex resume` needs the id Codex chose; capture it from the hook payload. Gemini is unchecked.
 - [ ] **Same consolidation for the `skills` repository** (6 jobs, a two-version Python matrix for a suite that runs in under a second).
 - [ ] **Habit:** open pull requests as drafts (the `ci` job skips drafts), push once, then mark ready; many pushes were a large share of the minutes.
 - [ ] Parallel e2e tests: with `t.Parallel`, `TestFullFlowWithGenericProvider` failed two of three passes. Find out whether load explains it or reconcile can block a live worker, then parallelize (10 s instead of 31 s).

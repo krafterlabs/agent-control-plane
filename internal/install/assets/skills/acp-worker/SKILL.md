@@ -48,4 +48,6 @@ One `acp report --evidence` call that says what changed, which checks ran and wh
 
 ## Rules
 
+For a review ticket, add `--verdict pass` or `--verdict fail`.
+
 Never edit outside your scope. Never accept your own work. Say plainly when a capability is unavailable instead of guessing. Do not put secrets in evidence.

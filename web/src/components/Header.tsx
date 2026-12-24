@@ -30,6 +30,9 @@ export function Header({ showMenu }: { showMenu: boolean }) {
           <h1>{TITLES[app.route]}</h1>
           <p className="status-sentence" role="status" aria-live="polite">{app.snapshot.state ? sentence : ""}</p>
         </div>
+        {app.canAct ? (
+          <button type="button" className="btn primary" onClick={() => app.setNewTicketOpen(true)}>New ticket</button>
+        ) : null}
         <button type="button" className="pal-btn" onClick={() => app.setPaletteOpen(true)} aria-label="Open command palette" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K">
           <span>Search or run a command…</span><kbd className="kbd">{mac ? "⌘K" : "Ctrl K"}</kbd>
         </button>

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"regexp"
 	"strings"
 	"time"
 
@@ -25,7 +26,7 @@ func BriefPrompt(path string) string {
 	return "Your task brief is in the file " + path + ". Read it first, then follow the acp-worker skill."
 }
 
-func Argv(rules *config.Ruleset, briefDir string) func(task.Ticket) []string {
+func Argv(rules *config.Ruleset, briefDir, claudeDir string) func(task.Ticket) []string {
 	gen := generic.Argv(rules)
 	return func(t task.Ticket) []string {
 		r, why := resolve(rules, t.Profile)
@@ -36,7 +37,15 @@ func Argv(rules *config.Ruleset, briefDir string) func(task.Ticket) []string {
 			return gen(t)
 		}
 		brief := task.BriefFile(briefDir, t.ID)
-		args, err := build(r, brief, BriefPrompt(brief), Primer(t))
+		sp := Spec{Prompt: BriefPrompt(brief), Primer: Primer(t)}
+		if ticketUUID.MatchString(t.ID) {
+			sp.Session = t.ID
+			sp.Resume = claude.HasSession(claudeDir, t.ID)
+		}
+		if sp.Resume {
+			sp.Prompt = constants.RESUME_PROMPT_PREFIX + sp.Prompt
+		}
+		args, err := build(r, brief, sp)
 		if err != nil {
 			return nil
 		}
@@ -85,7 +94,7 @@ func Launchable(rules *config.Ruleset, lookPath func(string) (string, error)) fu
 		if len(r.prov.Command) > 0 {
 			return ""
 		}
-		if _, err := build(r, "", "x", "x"); err != nil {
+		if _, err := build(r, "", Spec{Prompt: "x", Primer: "x"}); err != nil {
 			return err.Error()
 		}
 		bin := required[r.prov.Adapter].Bin
@@ -125,11 +134,11 @@ func resolve(rules *config.Ruleset, profile string) (resolved, string) {
 	return r, ""
 }
 
-func build(r resolved, briefFile, prompt, primer string) ([]string, error) {
+func build(r resolved, briefFile string, sp Spec) ([]string, error) {
 	if r.modelErr != "" {
 		return nil, errors.New(r.modelErr)
 	}
-	sp := Spec{Model: r.model, Effort: r.prof.Effort, Access: r.prof.Access, Prompt: prompt, Primer: primer}
+	sp.Model, sp.Effort, sp.Access = r.model, r.prof.Effort, r.prof.Access
 	switch r.prov.Adapter {
 	case "claude":
 		return claude.Argv(sp, briefFile)
@@ -158,3 +167,5 @@ func versionLine(out string) string {
 	}
 	return ""
 }
+
+var ticketUUID = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)

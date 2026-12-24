@@ -39,6 +39,12 @@ func Handler(cfg types.DashConfig, run types.Runner, page []byte, assets fs.FS) 
 		case constants.DASHBOARD_ROUTE_API_REFRESH:
 			dashAPI(w, r, run, wantHost, constants.DASHBOARD_METHOD_POST, []string{constants.DASHBOARD_CMD_QUOTA, constants.DASHBOARD_FLAG_JSON, constants.DASHBOARD_FLAG_REFRESH})
 			return
+		case constants.DASHBOARD_ROUTE_API_ACTIONS:
+			dashActions(w, r, cfg, wantHost)
+			return
+		case constants.DASHBOARD_ROUTE_API_DO:
+			dashDo(w, r, cfg, run, wantHost)
+			return
 		case constants.DASHBOARD_ROUTE_API_EVENTS:
 			if r.Method != constants.DASHBOARD_METHOD_GET {
 				dashMethodNotAllowed(w, constants.DASHBOARD_METHOD_GET)

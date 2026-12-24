@@ -89,8 +89,16 @@ func (s *Scheduler) Submit(ctx context.Context, r SubmitRequest) (task.Ticket, b
 		if err := g.WouldCycle(tk.ID, r.Brief.After); err != nil {
 			return err
 		}
+		if r.Reviews != "" {
+			if byID[r.Reviews].State != task.Reported {
+				return fmt.Errorf("only reported work can be reviewed: %s is %s", r.Reviews, byID[r.Reviews].State)
+			}
+		}
 		out, created, err = tx.Submit(tk)
-		return err
+		if err != nil || !created || r.Reviews == "" {
+			return err
+		}
+		return tx.Event(out.ID, constants.EVENT_REVIEW_OF, r.Reviews+" "+byID[r.Reviews].Attempt)
 	})
 	return out, created, err
 }

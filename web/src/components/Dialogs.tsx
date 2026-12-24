@@ -24,7 +24,11 @@ export function CommandDialog() {
   useEffect(() => setText(""), [p?.step.id, p?.action.kind]);
   if (!p) return null;
   const { step, action } = p;
-  const needsText = action.kind === "send" || action.kind === "fail";
+  const needsText = action.kind === "send" || action.kind === "fail" || action.kind === "stop";
+  const run = async () => {
+    const ok = await app.act({ action: action.kind, ticket: step.id, text }, `${action.label}: ${stepLabel(step)}`);
+    if (ok) app.closePending();
+  };
   const command = commandFor(action.kind, step.id, text);
   const ran = elapsedMs(step, now);
   const ranFor = ran !== null ? ` It has run for ${duration(ran)}.` : "";
@@ -40,20 +44,22 @@ export function CommandDialog() {
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription id="cmd-desc">
-            This console is read-only, so it cannot run the command for you.{action.confirm ? ranFor : ""} Run this in a terminal where you are enrolled as orchestrator:
+            {app.canAct
+              ? `This runs as you, the operator.${action.confirm ? ranFor : ""}`
+              : `This console is read-only, so it cannot run the command for you.${action.confirm ? ranFor : ""} Run this in a terminal where you are enrolled as orchestrator, or restart it with acp dashboard --actions:`}
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3 text-(length:--text)">
           {needsText ? (
             <label>
               <span className="muted">{action.kind === "send" ? "Message" : "Reason"}</span>
-              <input className="field" value={text} onChange={(e) => setText(e.target.value)} autoFocus={!action.confirm} placeholder={action.kind === "send" ? "One line for the worker" : "Why it failed"} />
+              <input className="field" value={text} onChange={(e) => setText(e.target.value)} autoFocus={!action.confirm} placeholder={action.kind === "send" ? "One line for the worker" : action.kind === "stop" ? "Why it should stop" : "Why it failed"} />
             </label>
           ) : null}
-          <CmdLine command={command} />
+          {app.canAct ? null : <CmdLine command={command} />}
           <div className="flex justify-end gap-2">
             <button type="button" className="btn" onClick={app.closePending}>Cancel</button>
-            <button type="button" className={`btn ${action.kind === "fail" ? "danger" : "primary"}`} onClick={copy} disabled={action.kind === "send" && text.trim() === ""} autoFocus={action.confirm && !needsText}>Copy command</button>
+            <button type="button" className={`btn ${action.kind === "fail" || action.kind === "stop" ? "danger" : "primary"}`} onClick={app.canAct ? () => void run() : copy} disabled={app.busy || (action.kind === "send" && text.trim() === "")} autoFocus={action.confirm && !needsText}>{app.canAct ? action.label : "Copy command"}</button>
           </div>
         </div>
       </DialogContent>

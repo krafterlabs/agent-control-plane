@@ -119,7 +119,9 @@ Status: Accepted. Cost per agent is partly built.
 
 **What a worker may not do**
 - `config set|init|edit`, `roles add|edit`, `setup` (except `--plan` and `--rollback --dry-run`), `update` (except `--check`), installing shell completion and `dashboard --stop` refuse a managed worker: a process at or under a pane of the terminal inventory, or one with `ACP_TICKET` set. An unreadable inventory or ancestor refuses. A missing `tmux` means there are no workers. If the pane list cannot be read, refusal applies only when the caller descends from a `tmux` process, so a broken `tmux` never blocks rollback or uninstall.
-- Write scopes are compared as paths anchored at the ticket's working directory, which `launch` records as absolute. When only one side can be anchored they overlap. An unbounded scope overlaps every writer. Leases release only when the owner accepts the result.
+- Write scopes are compared as paths anchored at the ticket's working directory, which `launch` records as absolute. When only one side can be anchored they overlap. An unbounded scope overlaps every writer. Leases release only when the owner accepts the result. `review_required` (roles, default none) makes accept wait for a passing review of the current attempt by a second, read-only ticket.
+- `launch --worktree` gives a ticket a git worktree and branch under `~/.acp/worktrees/`, so writers of the same files run side by side. ACP never merges or deletes one.
+- A Claude worker's session id is its ticket id, so a rework resumes it when the transcript exists. Codex and Gemini start fresh. Every provider gets the reason it was sent back in the brief.
 
 **Providers, briefs and argv**
 - Argv is an array, never a shell string. The only task text in argv is a fixed pointer after `--`. The brief is written to `<state>/briefs/<ticket>.md` (file 0600, folder 0700) and passed as `ACP_BRIEF_FILE`. Briefs are limited to 32 KB and names to 200 bytes; they travel in a file because tmux rejects commands over about 16 KB.
@@ -310,7 +312,7 @@ Status: Accepted.
 
 ## ADR-4 Dashboards
 
-Status: Accepted. The web console is read-only.
+Status: Accepted. The web console reads; `--actions` lets its owner act from it.
 
 ### Decision
 
@@ -319,6 +321,11 @@ Status: Accepted. The web console is read-only.
 - The server never opens the ledger and holds no rules. It runs only `acp ... --json` (`state`, `status`, `graph`, `quota`, `config`, and `watch` as server-sent events). When the page needs something the CLI cannot say, the CLI gains it first. Code: `internal/dashserver`, `web/`, `internal/cli/cmd_dashboard.go`.
 - No token; the URL is plain. Host is checked on every request (DNS rebinding); `/api` rejects a foreign or `null` Origin and any `Sec-Fetch-Site` other than `same-origin` or `none` (a missing header passes, for curl and `--ensure`); every POST needs a matching Origin. No CORS header. `script-src 'self'`, `style-src 'self' 'unsafe-inline'`, no external requests. `/` and `/assets/` need the Host check only. An old `?t=` link loads and drops the query.
 - The page renders server text as text, after the server strips it as `safe()` does.
+
+**Actions**
+- `acp dashboard --actions` needs an interactive terminal, refuses a managed worker, and does not combine with `--open` or `--ensure`. It prints a link ending in `#code=` followed by 128 random bits. The code is never written to disk or put on a command line; the page moves it from the address bar into the tab's `sessionStorage`.
+- `POST /api/do` needs a matching Origin and the code in `X-Acp-Code`. It runs one of six fixed commands (accept, fail, stop, rework, send, launch) with validated ids; a brief travels in a 0600 file that is removed afterwards.
+- The page acts through `--operator`, which `close`, `rework`, `send` and `launch` accept only when the caller's parent is the running actions dashboard (`dashboard.json` pid and birth). It acts as the ticket's owner and records an `operator-<command>` event. Tickets launched from the page belong to `operator`.
 
 **Background start**
 - The running dashboard writes `<state>/dashboard.json` (`pid`, `port`, `url`, `build`, `birth`; 0600 in a 0700 folder) and removes it on exit. `--ensure [--open] [--json]` reuses a live dashboard only from the same build (version plus page hash); otherwise it stops it (SIGTERM, 3 s) and starts a detached one (own session, worker environment removed, waits up to 5 s), never through a shell. If the port is held by a process with no state file, it fails and says how to stop it. `setup -g` restarts a running dashboard after replacing the binary or on a build mismatch. `--stop` stops it.
@@ -335,14 +342,14 @@ Status: Accepted. The web console is read-only.
 - `web/dist` is git-ignored; only `web/dist/.gitkeep` and `web/fallback.html` are tracked (`//go:embed all:dist` needs the folder). `make web` (`npm ci` when the lock file changed, then build) precedes `make build`, `test`, `cover`, `setup`, the CI `verify` step and GoReleaser. `npm audit` runs in CI. Budget: under 400 KB gzip and 1.2 MB of binary growth, checked by a test (about 140 KB: JS 134, CSS 6).
 
 **Data rules for the page**
-- It shows only what `acp ... --json` provides. Row actions open a dialog with the exact command (`acp close ID`, `acp close ID --failed --reason TEXT`, `acp rework ID`, `acp send ID TEXT`); there is no Undo, Pause or Resume.
+- It shows only what `acp ... --json` provides. Row actions open a dialog with the exact command (`acp close ID`, `acp close ID --failed --reason TEXT`, `acp rework ID`, `acp send ID TEXT`); there is no Undo, Pause or Resume. With `--actions` the dialog runs the action instead, and the page adds Stop and a New ticket form.
 - Design states: reported is Needs you; blocked, uncertain and failed are Blocked; running; queued and reserved are Waiting; closed, dropped and stale are Done.
 - Tickets carry `started_at` (reserved) and `ended_at` (closed, failed or dropped; the ledger's `closed_at`). For an older `acp` the map falls back to the graph's `elapsed_ns` and a closing event seen since the page opened; `activity.since` is never a start. A step with no time is dashed and labelled "time unknown", after what it waited on. Queued steps sit after the now line. A blocked or reported step counts as running until now.
 - Cost, context use, model, brief file, working directory, last message and changed files have no source and are left out. Quota rows carry `ceiling_pct` when set; without it the page warns from 70% and claims no ceiling.
 
 **No terminal dashboard**
 - `acp tui` was removed (2026-12-22). The web console is the only dashboard. CLI color comes from one table (`STATE_LABELS`).
-- `acp close TICKET --failed|--dropped --reason TEXT --operator` keeps the one thing only it could do: the operator frees a ticket whose orchestrator is gone. It needs an interactive terminal, refuses a managed worker and can never accept work.
+- `acp close TICKET --failed|--dropped --reason TEXT --operator` keeps the one thing only it could do: the operator frees a ticket whose orchestrator is gone. It needs an interactive terminal, refuses a managed worker and can never accept work (only the actions dashboard can, for the owner).
 
 ### Why
 
@@ -357,9 +364,10 @@ Status: Accepted. The web console is read-only.
 
 ### Limits and accepted risks
 
-- **No authentication.** Any local user or process that reaches the port can read the API and, forging Host and Origin, call the quota refresh. A browser without `Sec-Fetch-Site` can be made to send a GET it cannot read. **Revisit before any action endpoint such as `POST /api/do`**: the Origin rule does not stop a local process.
+- **No authentication.** Any local user or process that reaches the port can read the API and, forging Host and Origin, call the quota refresh. A browser without `Sec-Fetch-Site` can be made to send a GET it cannot read. Actions need the code, so reaching the port is not enough.
+- **Actions are not a sandbox.** A process running as the same user can read the terminal that printed the link, or forge `dashboard.json` to pass as the dashboard. A worker under `acp` is still refused by the managed-worker guard.
 - **Planned, not built** (see TODO): agent detail with terminal tail, events, queue and config screens, and `pause`, `resume`, `queue`, `tail` and `config get --json` in the CLI first.
-- **Actions are not built.** The design is one `POST /api/do` with a fixed command table and an explicit "act as orchestrator" switch. Pause would hold queued work only; freezing a process could strand a lease and quota slot.
+- **Pause is not built.** It would hold queued work only; freezing a process could strand a lease and quota slot.
 - Re-running the binary per request is slower than reading the store; events are pushed, not polled.
 - `dashboard --ensure` replaces a dashboard of another build and a worker may run it. A dashboard from before 0.15 recorded no process birth; stop it once by hand.
 - The quota line `claude -p /usage` is human text; a format change falls back to the file.
@@ -386,6 +394,7 @@ Status: Accepted. The web console is read-only.
 - 0081 (2026-12-22): run map stays readable.
 - 0082 (2026-12-22): idle time cut from the run map.
 - 2026-12-22: terminal dashboard removed; `close --operator` added.
+- 2026-12-24: actions in the page behind a one-time code (`--actions`).
 
 ## ADR-5 Delivery
 

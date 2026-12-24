@@ -6,6 +6,16 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-24
+
+### Added
+
+- `acp dashboard --actions` lets you accept, fail, stop, rework, message and start tickets from the web page. It prints a link with a one-time code.
+- `acp launch code-reviewer --review TICKET` (and "Request review" on the dashboard) has a second agent check reported work. With `review_required` in `config.yml`, those roles cannot be accepted without a passing review.
+- The dashboard shows whether a review passed, and running steps show their role instead of "unknown".
+- A reworked ticket tells the worker why it was sent back, and a Claude worker reopens its earlier session.
+- `acp launch --worktree` (and a checkbox on the dashboard) gives a ticket its own git worktree and branch, so two agents can change the same files at once.
+
 ## [0.32.2] - 2026-12-24
 
 ### Fixed

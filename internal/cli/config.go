@@ -175,6 +175,14 @@ func configValidate(io IO, path string) (int, error) {
 	return ExitOK, nil
 }
 
+func checkRoles(io IO, data []byte) error {
+	paths, err := app.ResolvePaths(io.Getenv)
+	if err != nil {
+		return err
+	}
+	return app.CheckRoles(paths, data)
+}
+
 func configInit(io IO, path string, force bool) (int, error) {
 	if _, ok, err := config.ReadOrEmpty(path); err != nil {
 		return ExitError, err
@@ -197,6 +205,9 @@ func configSet(io IO, path, key, rawVal string) (int, error) {
 	if err != nil {
 		return ExitError, err
 	}
+	if err := checkRoles(io, next); err != nil {
+		return ExitError, err
+	}
 	if err := writeThrough(path, next, 0o600); err != nil {
 		return ExitError, err
 	}
@@ -212,10 +223,7 @@ func configEdit(ctx context.Context, io IO, path string) (int, error) {
 	if !ok {
 		b = config.DefaultYAML()
 	}
-	edited, err := editInEditor(ctx, io, ".yml", b, func(cand []byte) error {
-		_, err := config.Parse(cand)
-		return err
-	})
+	edited, err := editInEditor(ctx, io, ".yml", b, func(cand []byte) error { return checkRoles(io, cand) })
 	if err != nil {
 		return ExitError, err
 	}

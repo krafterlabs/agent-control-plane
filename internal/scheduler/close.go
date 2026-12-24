@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
+	"acp/internal/constants"
 	"acp/internal/store"
 	"acp/internal/task"
 	"acp/internal/terminal"
@@ -19,11 +21,14 @@ func (s *Scheduler) Close(ctx context.Context, id, byOwner string, d task.Dispos
 	if d != task.Accepted && strings.TrimSpace(reason) == "" {
 		return errors.New("scheduler: a non-accepted disposition needs a reason")
 	}
-	return s.end(ctx, id, target, reason, func(t task.Ticket) error {
+	return s.end(ctx, id, target, reason, func(tx *store.Tx, t task.Ticket) error {
 		if t.Owner == "" || t.Owner != byOwner {
 			return fmt.Errorf("%w: %q", ErrNotOwner, byOwner)
 		}
-		return nil
+		if d != task.Accepted || !slices.Contains(s.Rules.ReviewRequired, t.Brief.Role) {
+			return nil
+		}
+		return reviewPassed(tx, t)
 	}, "")
 }
 
@@ -69,6 +74,13 @@ func (s *Scheduler) Rework(ctx context.Context, id, byOwner string) error {
 			return err
 		}
 		from := t.State
+		why := t.Reason
+		if from == task.Closed {
+			why = ""
+		}
+		if err := tx.Event(id, constants.EVENT_REWORK_NOTE, why); err != nil {
+			return err
+		}
 		if from == task.Closed {
 			if err := tx.Move(id, from, task.Stale, "rework requested"); err != nil {
 				return err
@@ -78,7 +90,7 @@ func (s *Scheduler) Rework(ctx context.Context, id, byOwner string) error {
 		if err := tx.Move(id, from, task.Queued, "rework requeued"); err != nil {
 			return err
 		}
-		why := "upstream " + id + " reworked"
+		why = "upstream " + id + " reworked"
 		for _, dep := range g.Dependents(id) {
 			d := byID[dep]
 			switch d.State {
@@ -111,7 +123,7 @@ func (s *Scheduler) OperatorClose(ctx context.Context, id, attempt string, d tas
 	if strings.TrimSpace(reason) == "" {
 		return errors.New("scheduler: a reason is required")
 	}
-	return s.end(ctx, id, target, reason, func(t task.Ticket) error {
+	return s.end(ctx, id, target, reason, func(_ *store.Tx, t task.Ticket) error {
 		if t.Attempt != attempt {
 			return ErrChanged
 		}
@@ -119,7 +131,7 @@ func (s *Scheduler) OperatorClose(ctx context.Context, id, attempt string, d tas
 	}, string(d)+": "+reason)
 }
 
-func (s *Scheduler) end(ctx context.Context, id string, target task.State, reason string, allowed func(task.Ticket) error, operatorNote string) error {
+func (s *Scheduler) end(ctx context.Context, id string, target task.State, reason string, allowed func(*store.Tx, task.Ticket) error, operatorNote string) error {
 	var before task.Ticket
 	var sess store.Session
 	read := func(tx *store.Tx) error {
@@ -127,7 +139,7 @@ func (s *Scheduler) end(ctx context.Context, id string, target task.State, reaso
 		if err != nil {
 			return err
 		}
-		if err := allowed(t); err != nil {
+		if err := allowed(tx, t); err != nil {
 			return err
 		}
 		before = t

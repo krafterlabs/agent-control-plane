@@ -5,6 +5,7 @@ import { CommandDialog, ShortcutsDialog, Toasts } from "@/components/Dialogs";
 import { FilterBar } from "@/components/FilterBar";
 import { Header } from "@/components/Header";
 import { Inspector } from "@/components/Inspector";
+import { NewTicketDialog } from "@/components/NewTicket";
 import { Palette } from "@/components/Palette";
 import { Sidebar, useSidebarMode } from "@/components/Sidebar";
 import { InboxView } from "@/components/views/Inbox";
@@ -36,6 +37,7 @@ export function AppShell() {
       <Palette />
       <ShortcutsDialog />
       <CommandDialog />
+      <NewTicketDialog />
       <Toasts />
     </div>
   );

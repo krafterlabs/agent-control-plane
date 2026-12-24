@@ -2,6 +2,8 @@ package cli
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"flag"
 	"fmt"
@@ -47,6 +49,7 @@ func cmdDashboard(ctx context.Context, args []string, io IO) (int, error) {
 	asJSON := fs.Bool("json", false, "JSON output")
 	ensure := fs.Bool("ensure", false, "start the dashboard in the background if it is not already running")
 	stopIt := fs.Bool("stop", false, "stop the background dashboard")
+	actions := fs.Bool("actions", false, "let the page accept, stop, rework, message and launch; run it from your own terminal")
 	if err := parse(fs, io, args); err != nil {
 		return ExitUsage, err
 	}
@@ -76,6 +79,14 @@ func cmdDashboard(ctx context.Context, args []string, io IO) (int, error) {
 	if port < 1 || port > 65535 {
 		return ExitUsage, usageError{fmt.Sprintf(constants.DASHBOARD_ERR_PORT_RANGE_FMT, port)}
 	}
+	if *actions {
+		if *ensure || *open {
+			return ExitUsage, usageError{constants.DASHBOARD_ERR_ACTIONS_MODE}
+		}
+		if err := refuseNonOperator(ctx, io); err != nil {
+			return ExitError, err
+		}
+	}
 	if *ensure {
 		return dashEnsure(port, portSet, *open, *asJSON, io)
 	}
@@ -91,6 +102,15 @@ func cmdDashboard(ctx context.Context, args []string, io IO) (int, error) {
 	}
 	bind := constants.DASHBOARD_WANT_HOST_PREFIX
 	cfg := types.DashConfig{Port: port}
+	fragment := ""
+	if *actions {
+		secret := make([]byte, constants.DASHBOARD_CODE_BYTES)
+		if _, err := rand.Read(secret); err != nil {
+			return ExitError, err
+		}
+		cfg.Code = hex.EncodeToString(secret)
+		fragment = "#code=" + cfg.Code
+	}
 	runner := dashboardNewRunner(bin)
 	handler := dashserver.Handler(cfg, runner, dashboardPage(), dashboardAssets())
 	addr := net.JoinHostPort(bind, strconv.Itoa(port))
@@ -103,7 +123,8 @@ func cmdDashboard(ctx context.Context, args []string, io IO) (int, error) {
 		}
 		url := fmt.Sprintf("http://%s:%d/", constants.DASHBOARD_WANT_HOST_PREFIX, boundPort)
 		birth, _ := dashboardBirth(myPid)
-		_ = dashSaveState(statePath, types.DashboardState{PID: myPid, Port: boundPort, URL: url, Build: dashCurrentBuild(), Birth: birth})
+		_ = dashSaveState(statePath, types.DashboardState{PID: myPid, Port: boundPort, URL: url, Build: dashCurrentBuild(), Birth: birth, Actions: *actions})
+		url += fragment
 		if *asJSON {
 			printJSON(io, map[string]any{"url": url, "port": boundPort})
 		} else {

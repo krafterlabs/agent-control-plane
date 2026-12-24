@@ -16,6 +16,7 @@ import (
 	"acp/internal/monitor"
 	"acp/internal/power"
 	"acp/internal/provider"
+	"acp/internal/scheduler"
 	"acp/internal/store"
 	"acp/internal/task"
 	upd "acp/internal/update"
@@ -41,6 +42,7 @@ func cmdState(ctx context.Context, args []string, io IO) (int, error) {
 	var ts []task.Ticket
 	var ss []store.Session
 	degraded := ""
+	verdicts := map[string]string{}
 	if a.Store != nil {
 		err = a.Store.View(ctx, func(tx *store.Tx) (err error) {
 			if ts, err = tx.List(); err != nil {
@@ -48,6 +50,14 @@ func cmdState(ctx context.Context, args []string, io IO) (int, error) {
 			}
 			if ss, err = tx.Sessions(); err != nil {
 				return err
+			}
+			for _, t := range ts {
+				if t.State != task.Reported {
+					continue
+				}
+				if verdicts[t.ID], err = scheduler.Verdict(tx, t); err != nil {
+					return err
+				}
 			}
 			native, err = tx.NativeEvents()
 			return err
@@ -62,6 +72,9 @@ func cmdState(ctx context.Context, args []string, io IO) (int, error) {
 	}
 	for _, t := range ts {
 		row := ticketRow(t)
+		if v := verdicts[t.ID]; v != "" {
+			row["review"] = v
+		}
 		if v, ok := act[t.ID]; ok {
 			row["activity"] = v
 		}

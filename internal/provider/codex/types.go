@@ -1,3 +1,6 @@
 package codex
 
-type Spec = struct{ Model, Effort, Access, Prompt, Primer string }
+type Spec = struct {
+	Model, Effort, Access, Prompt, Primer, Session string
+	Resume                                         bool
+}

@@ -45,6 +45,7 @@ export type Step = {
   scope: Ticket["scope"];
   owner: string;
   attempt: string;
+  review?: string;
   profile: string;
   startedAt: number | null;
   endedAt: number | null;
@@ -121,6 +122,7 @@ export function buildSteps(state: State | null, graph: Graph | null, events: Wat
       scope: t.scope,
       owner: t.owner,
       attempt: t.attempt,
+      review: t.review,
       profile: t.profile,
       startedAt,
       endedAt,

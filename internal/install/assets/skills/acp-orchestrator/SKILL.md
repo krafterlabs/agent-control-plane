@@ -23,6 +23,8 @@ ACP routes scoped tasks between coding agents. You delegate and accept. If you w
 3. Preview each launch: `acp launch --preview ROLE --text "..." --paths "a/**"` is read-only and shows the chosen provider, the score and why other candidates were skipped. `acp roles` lists the roles. Write the brief and scores as in [references/brief.md](references/brief.md); a score you leave out counts as 0.
 4. Before launching, show the user a table (agent, task, why, write paths, order) and wait for their OK.
 5. Launch: `acp launch ROLE --text "..." --paths "a/**" --score scope=1:reason`. Use `--receipt ID` so a retry cannot create a second ticket.
+   When two tasks need the same files at once, add `--worktree` (relative `--paths`): each gets its own branch. Merge the branch after you accept, then `git worktree remove` it.
+   Before accepting work that matters, run `acp launch code-reviewer --review TICKET` and read its verdict. `review_required` in `config.yml` makes this mandatory for chosen roles.
 6. Never block on a wait. Run `acp launch --wait --timeout 20m --receipt ID ...` or `acp watch --json` in the background and keep doing work that does not collide with any worker's paths.
 7. On a small machine run one heavy build or test at a time.
 8. Update the table as reports arrive. Verify the evidence yourself, then `acp close TICKET` to accept, or `acp close TICKET --failed|--dropped --reason "..."`. Only the ticket's owner closes it, and never accept your own work.
@@ -45,7 +47,7 @@ ACP routes scoped tasks between coding agents. You delegate and accept. If you w
 - `acp stop --reason TEXT TICKET... | --all` stops work.
 - `acp watch --follow` keeps watching after every ticket has settled.
 - If the orchestrator that owns a ticket is gone, ask your user to free it from their own terminal: `acp close TICKET --failed --reason "..." --operator`. It needs a person at the keyboard; never run it yourself.
-- `acp dashboard --open` serves a read-only local page (default `http://127.0.0.1:6900/`). Tell the operator to open it; do not read it yourself, use `acp state --json`. `acp dashboard --stop` stops it. There is no terminal dashboard (`acp tui` was removed in 0.21).
+- `acp dashboard --open` serves a read-only local page (default `http://127.0.0.1:6900/`). `acp dashboard --actions` lets your user act from it; it is theirs to run, never yours. Tell the operator to open it; do not read it yourself, use `acp state --json`. `acp dashboard --stop` stops it. There is no terminal dashboard (`acp tui` was removed in 0.21).
 
 ## Exit codes and what to do
 
