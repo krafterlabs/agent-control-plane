@@ -3,7 +3,7 @@ name: acp-orchestrator
 description: Delegate work between coding agents with ACP (agent control plane). Use when asked to delegate, launch, watch, accept, close, stop or rework ACP tickets, or when `acp` commands refuse an orchestrator action.
 license: MIT
 metadata:
-  version: "0.2.0"
+  version: "0.2.3"
   author: krafterlabs
 ---
 
@@ -43,7 +43,9 @@ ACP routes scoped tasks between coding agents. You delegate and accept. If you w
 - `acp state --json` shows each live worker's `activity` (`working`, `idle`, `waiting_input`, `unknown`); `heuristic: true` means a guess from screen text, so check before acting on it.
 - `acp send TICKET one line of text` redirects a running worker without killing it: it is delivered at the worker's next idle turn (from its hooks, never a guess); `--json` shows `pending`, `delivered` or `failed`. A failed message is never retried.
 - `acp stop --reason TEXT TICKET... | --all` stops work.
-- `acp dashboard --open` serves a read-only local page (default `http://127.0.0.1:6900/`). Tell the operator to open it; do not read it yourself, use `acp state --json`.
+- `acp watch --follow` keeps watching after every ticket has settled.
+- If the orchestrator that owns a ticket is gone, ask your user to free it from their own terminal: `acp close TICKET --failed --reason "..." --operator`. It needs a person at the keyboard; never run it yourself.
+- `acp dashboard --open` serves a read-only local page (default `http://127.0.0.1:6900/`). Tell the operator to open it; do not read it yourself, use `acp state --json`. `acp dashboard --stop` stops it. There is no terminal dashboard (`acp tui` was removed in 0.21).
 
 ## Exit codes and what to do
 

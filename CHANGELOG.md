@@ -6,6 +6,12 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.32.1] - 2026-12-24
+
+### Fixed
+
+- The `acp-orchestrator` skill installed by `acp setup` covers `watch --follow`, `close --operator` and `dashboard --stop`, matching the Claude Code plugin.
+
 ## [0.32.0] - 2026-12-24
 
 ### Added
