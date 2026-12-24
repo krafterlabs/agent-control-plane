@@ -27,7 +27,7 @@ func TestCollectOptInAndParsers(t *testing.T) {
 
 	gdir := filepath.Join(home, ".gemini", "tmp", "chats")
 	os.MkdirAll(gdir, 0o755)
-	os.WriteFile(filepath.Join(gdir, "chat.json"), []byte(`{"messages":[{"usageMetadata":{"promptTokenCount":300,"candidatesTokenCount":200}},{"tokens":100}]}`), 0o600)
+	os.WriteFile(filepath.Join(gdir, "chat.json"), []byte(`{"messages":[{"usageMetadata":{"promptTokenCount":300,"candidatesTokenCount":200}},{"tokens":{"total":100}}]}`), 0o600)
 
 	cfg := config.UsageConfig{
 		Enabled: true,
@@ -84,9 +84,9 @@ func TestOversizedGeminiFilesAreSkipped(t *testing.T) {
 	dir := filepath.Join(home, ".gemini", "tmp", "chats")
 	os.MkdirAll(dir, 0o755)
 	big := make([]byte, constants.USAGE_GEMINI_MAX_FILE+1)
-	copy(big, `{"messages":[{"tokens":5}]}`)
+	copy(big, `{"messages":[{"tokens":{"total":5}}]}`)
 	os.WriteFile(filepath.Join(dir, "big.json"), big, 0o600)
-	os.WriteFile(filepath.Join(dir, "ok.json"), []byte(`{"messages":[{"tokens":3}]}`), 0o600)
+	os.WriteFile(filepath.Join(dir, "ok.json"), []byte(`{"messages":[{"tokens":{"total":3}}]}`), 0o600)
 	got := Collect(home, config.UsageConfig{Enabled: true}, time.Now())
 	if got[1].Tokens != 3 {
 		t.Fatalf("gemini tokens = %d, want 3", got[1].Tokens)
@@ -97,7 +97,7 @@ func TestGeminiMessagesOlderThanTheWindowAreNotCounted(t *testing.T) {
 	now := time.Now()
 	old, recent := now.Add(-48*time.Hour).Format(time.RFC3339), now.Add(-time.Hour).Format(time.RFC3339)
 	for name, body := range map[string]string{
-		"chat.json": `{"messages":[{"timestamp":"` + old + `","tokens":900},{"timestamp":"` + recent + `","tokens":5},{"tokens":2}]}`,
+		"chat.json": `{"messages":[{"timestamp":"` + old + `","tokens":{"total":900}},{"timestamp":"` + recent + `","tokens":{"total":5}},{"tokens":{"total":2}}]}`,
 		"chat.jsonl": `{"timestamp":"` + old + `","usageMetadata":{"totalTokenCount":900}}` + "\n" +
 			`{"timestamp":"` + recent + `","usageMetadata":{"totalTokenCount":7}}` + "\n",
 	} {
@@ -108,5 +108,21 @@ func TestGeminiMessagesOlderThanTheWindowAreNotCounted(t *testing.T) {
 		if got := Collect(home, config.UsageConfig{Enabled: true}, now)[1].Tokens; got != 7 {
 			t.Errorf("%s: gemini tokens = %d, want 7", name, got)
 		}
+	}
+}
+
+func TestGeminiChatFilesCountEachMessageOnce(t *testing.T) {
+	now := time.Now()
+	stamp := now.Add(-time.Hour).Format(time.RFC3339Nano)
+	reply := `{"id":"m1","timestamp":"` + stamp + `","type":"gemini","content":"x","tokens":{"input":10,"output":5,"cached":0,"total":15},"model":"m"}`
+	body := `{"sessionId":"s","startTime":"` + stamp + `"}` + "\n" +
+		`{"id":"u1","timestamp":"` + stamp + `","type":"user","content":"hi"}` + "\n" +
+		reply + "\n" + reply + "\n" + `{"$set":{"lastUpdated":"` + stamp + `"}}` + "\n"
+	home := t.TempDir()
+	dir := filepath.Join(home, ".gemini", "tmp", "p", "chats")
+	os.MkdirAll(dir, 0o755)
+	os.WriteFile(filepath.Join(dir, "session-1.jsonl"), []byte(body), 0o600)
+	if got := Collect(home, config.UsageConfig{Enabled: true}, now)[1].Tokens; got != 15 {
+		t.Fatalf("gemini tokens = %d, want 15", got)
 	}
 }

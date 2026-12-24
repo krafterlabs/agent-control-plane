@@ -134,6 +134,7 @@ func claudeSum(c types.UsageClaudeTokens) int64 {
 func collectGemini(dir string, cutoff time.Time) (int64, bool) {
 	var total int64
 	found := false
+	seen := map[string]bool{}
 	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return nil
@@ -156,42 +157,37 @@ func collectGemini(dir string, cutoff time.Time) (int64, bool) {
 		found = true
 		if ext == ".jsonl" {
 			for _, l := range strings.Split(string(b), "\n") {
-				total += parseGeminiBlob([]byte(l), cutoff)
+				total += parseGeminiBlob([]byte(l), cutoff, seen)
 			}
 			return nil
 		}
-		total += parseGeminiBlob(b, cutoff)
+		total += parseGeminiBlob(b, cutoff, seen)
 		return nil
 	})
 	return total, found
 }
 
-func parseGeminiBlob(b []byte, cutoff time.Time) int64 {
+func parseGeminiBlob(b []byte, cutoff time.Time, seen map[string]bool) int64 {
 	var doc struct {
-		Timestamp     string                 `json:"timestamp"`
-		UsageMetadata *types.UsageGeminiMeta `json:"usageMetadata"`
-		Messages      []struct {
-			UsageMetadata *types.UsageGeminiMeta `json:"usageMetadata"`
-			Tokens        int64                  `json:"tokens"`
-			Timestamp     string                 `json:"timestamp"`
-		} `json:"messages"`
+		types.UsageGeminiMessage
+		Messages []types.UsageGeminiMessage `json:"messages"`
 	}
-	if json.Unmarshal(b, &doc) != nil || olderThan(doc.Timestamp, cutoff) {
+	if json.Unmarshal(b, &doc) != nil {
 		return 0
 	}
 	var sum int64
-	if doc.UsageMetadata != nil {
-		sum += geminiSum(*doc.UsageMetadata)
-	}
-	for _, m := range doc.Messages {
-		if olderThan(m.Timestamp, cutoff) {
+	for _, m := range append(doc.Messages, doc.UsageGeminiMessage) {
+		if olderThan(m.Timestamp, cutoff) || seen[m.ID] {
 			continue
 		}
+		n := m.Tokens.Total
 		if m.UsageMetadata != nil {
-			sum += geminiSum(*m.UsageMetadata)
-		} else {
-			sum += m.Tokens
+			n = geminiSum(*m.UsageMetadata)
 		}
+		if m.ID != "" && n > 0 {
+			seen[m.ID] = true
+		}
+		sum += n
 	}
 	return sum
 }

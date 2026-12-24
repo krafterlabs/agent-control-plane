@@ -88,10 +88,9 @@ func Launchable(rules *config.Ruleset, lookPath func(string) (string, error)) fu
 		if _, err := build(r, "", "x", "x"); err != nil {
 			return err.Error()
 		}
-		if r.prov.Adapter == "codex" {
-			if _, err := lookPath("codex"); err != nil {
-				return constants.SKIP_CODEX_NOT_INSTALLED
-			}
+		bin := required[r.prov.Adapter].Bin
+		if _, err := lookPath(bin); err != nil {
+			return bin + constants.SKIP_NOT_INSTALLED_SUFFIX
 		}
 		return ""
 	}

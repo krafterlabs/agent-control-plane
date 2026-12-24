@@ -18,6 +18,15 @@ type UsageClaudeTokens struct {
 	CacheRead     int64 `json:"cache_read_input_tokens"`
 }
 
+type UsageGeminiMessage struct {
+	ID        string `json:"id"`
+	Timestamp string `json:"timestamp"`
+	Tokens    struct {
+		Total int64 `json:"total"`
+	} `json:"tokens"`
+	UsageMetadata *UsageGeminiMeta `json:"usageMetadata"`
+}
+
 type UsageGeminiMeta struct {
 	Prompt     int64 `json:"promptTokenCount"`
 	Candidates int64 `json:"candidatesTokenCount"`

@@ -6,6 +6,13 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.28.3] - 2026-12-24
+
+### Fixed
+
+- Gemini token usage reads the saved chat format, instead of showing 0.
+- A Claude or Gemini profile is skipped when its program is not installed, so the next one on the route runs.
+
 ## [0.28.2] - 2026-12-24
 
 ### Fixed
