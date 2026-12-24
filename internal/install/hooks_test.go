@@ -90,7 +90,7 @@ func TestMergeHooksReplacesEveryFormOfAnACPHookInPlace(t *testing.T) {
 }
 
 func TestIsACPCommandLeavesOtherToolsAlone(t *testing.T) {
-	for _, c := range []string{"rtk hook claude", "echo acp hook", "/usr/bin/acpx hook claude", "node acp.js hook"} {
+	for _, c := range []string{"other-tool hook claude", "echo acp hook", "/usr/bin/acpx hook claude", "node acp.js hook"} {
 		if isACPCommand(c) {
 			t.Errorf("%q was taken for an acp hook", c)
 		}

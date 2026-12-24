@@ -30,7 +30,7 @@ Expected: the plan lists `create` lines for skills, agents and `.claude/settings
 - A live apply changes other tools' settings. Rollback restores backups, but only while the files have not drifted; it refuses on drift.
 - Hooks call `acp hook ...`; if `acp` is not on PATH, agents log errors on each tool call.
 - The ledger (`acp.db`, mode 0600) holds task text. Never delete it casually; never commit it.
-- Foreign hooks (RTK and others) are preserved by marker; do not hand-edit entries starting with `acp hook`.
+- Foreign hooks are preserved by marker; do not hand-edit entries starting with `acp hook`.
 
 ## If something looks wrong
 

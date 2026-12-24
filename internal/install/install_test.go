@@ -43,7 +43,7 @@ func items(t *testing.T, bin string) []Item {
 const foreignSettings = `{
   "model": "sonnet",
   "hooks": {
-    "PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "rtk hook claude"}]}],
+    "PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "other-tool hook claude"}]}],
     "SubagentStart": [{"hooks": [{"type": "command", "command": "echo user-owned"}]}]
   }
 }`
@@ -147,7 +147,7 @@ func TestHooksMergePreserveForeignAndRollback(t *testing.T) {
 	if err := json.Unmarshal(b, &got); err != nil {
 		t.Fatalf("invalid JSON: %v\n%s", err, b)
 	}
-	if got.Model != "sonnet" || len(got.Hooks["PreToolUse"]) != 1 || got.Hooks["PreToolUse"][0].Hooks[0].Command != "rtk hook claude" {
+	if got.Model != "sonnet" || len(got.Hooks["PreToolUse"]) != 1 || got.Hooks["PreToolUse"][0].Hooks[0].Command != "other-tool hook claude" {
 		t.Fatalf("foreign settings lost:\n%s", b)
 	}
 	if n := len(got.Hooks["SubagentStart"]); n != 2 {
@@ -664,7 +664,7 @@ func TestRollbackRemovesItsHooksFromASymlinkedSettingsFile(t *testing.T) {
 			if err != nil || strings.Contains(string(b), "hook claude subagent-stop") {
 				t.Fatalf("acp hook left behind: %q %v", b, err)
 			}
-			if foreign != "" && !strings.Contains(string(b), "rtk hook claude") {
+			if foreign != "" && !strings.Contains(string(b), "other-tool hook claude") {
 				t.Fatalf("user hook lost: %s", b)
 			}
 			if fi, err := os.Lstat(l.abs(rel)); err != nil || fi.Mode()&fs.ModeSymlink == 0 {
