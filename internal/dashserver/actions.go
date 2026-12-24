@@ -63,7 +63,7 @@ func dashDo(w http.ResponseWriter, r *http.Request, cfg types.DashConfig, run ty
 	case err != nil:
 		dashWriteJSONError(w, http.StatusBadGateway, err.Error(), 0)
 	case code != 0 && code != constants.DASHBOARD_EXIT_QUEUED:
-		dashWriteJSONError(w, http.StatusConflict, dashFirstLine(stderr), code)
+		dashWriteJSONError(w, http.StatusConflict, strings.Join(strings.Fields(stderr), " "), code)
 	default:
 		dashWriteJSON(w, map[string]any{"ok": true, "queued": code == constants.DASHBOARD_EXIT_QUEUED})
 	}

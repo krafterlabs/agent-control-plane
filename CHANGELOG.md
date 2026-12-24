@@ -6,6 +6,17 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-24
+
+### Added
+
+- Search on the dashboard's Settings page, and a retry button when settings cannot be read.
+
+### Fixed
+
+- A word or decimal typed into a number list on the Settings page is refused instead of being saved as 0.
+- A refused action on the dashboard shows the whole reason, not only its first line.
+
 ## [0.34.0] - 2026-12-24
 
 ### Added

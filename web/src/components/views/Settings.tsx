@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { useApp } from "@/app/AppContext";
 import { apiGet } from "@/lib/api/client";
-import { encodeSetting, settingSections, type SettingRow, type SettingSection } from "@/lib/domain/settings";
+import { encodeSetting, filterSections, settingSections, type SettingRow, type SettingSection } from "@/lib/domain/settings";
 
 export function SettingsView() {
   const [sections, setSections] = useState<SettingSection[] | null>(null);
   const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
   const load = useCallback(async () => {
     try {
       setSections(settingSections(await apiGet("/api/config")));
@@ -16,13 +17,16 @@ export function SettingsView() {
   }, []);
   useEffect(() => void load(), [load]);
   const app = useApp();
-  if (error) return <p role="alert">{error}</p>;
+  if (error) return <p role="alert">{error} <button type="button" className="btn sm" onClick={() => void load()}>Try again</button></p>;
   if (!sections) return <p className="muted">Loading settings…</p>;
+  const shown = filterSections(sections, query);
   return (
     <div className="flex max-w-3xl flex-col gap-4 text-(length:--text)">
       <p className="muted">{app.canAct ? "Saved to config.yml and used by the next ticket. Provider commands are edited with acp config edit." : "Read only. Run acp dashboard --actions to change settings."}</p>
-      {sections.map((s) => (
-        <details key={s.title} open={s.title === "General" || s.title === "Providers"}>
+      <input type="search" className="field" placeholder="Find a setting" aria-label="Find a setting" value={query} onChange={(e) => setQuery(e.target.value)} />
+      {shown.length === 0 ? <p className="muted">No setting matches.</p> : null}
+      {shown.map((s) => (
+        <details key={`${s.title}:${query !== ""}`} open={query !== "" || s.title === "General" || s.title === "Providers"}>
           <summary className="ghead">{s.title}<span className="n">{s.rows.length}</span></summary>
           {s.rows.map((r) => <Setting key={`${r.key}=${r.value}`} row={r} saved={load} />)}
         </details>

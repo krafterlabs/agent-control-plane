@@ -25,7 +25,6 @@ Design reference (interactive, sample data only): https://claude.ai/artifact/N8k
 - [ ] **Delegation setup**: independent reviews by Grok, Gemini and Cursor need the folder trusted in Grok (done for one run), `agy` signed in and `cursor-agent` logged in; Claude workers wait while the weekly quota is above its 90% ceiling.
 - [ ] **Queue control** (T1, T5): `held` and queue pause in the store and scheduler, `acp pause|resume|queue`, priorities. Pause holds queued work only, never freezes a running process.
 - [ ] **`acp tail TICKET`** (T6): last lines of a worker's terminal, cleaned by `safe()`, 200 at most.
-- [ ] **`acp config keys --json`** (T3) and the config editor in the page (T10).
 - [ ] **`acp state --json` adds `held`, `queue_paused`, `tokens`, `cost`** (T8), after the session join under "Cost per agent".
 
 Out of scope for version 1: freezing a running process (it would keep its scope lease and quota slot), remote or multi-user access, user accounts (ADR-4).

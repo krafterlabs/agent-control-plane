@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { encodeSetting, settingSections } from "./settings";
+import { encodeSetting, filterSections, settingSections } from "./settings";
 
 const CONFIG = {
   version: 1,
@@ -38,5 +38,23 @@ describe("settings rows", () => {
     expect(encodeSetting(row("review_required")!, "")).toBe("[]");
     expect(encodeSetting(row("scoring::bands::small")!, "1, 3")).toBe("[1,3]");
     expect(encodeSetting(row("providers::claude::enabled")!, "false")).toBe("false");
+  });
+});
+
+describe("bad input and search", () => {
+  const sections = settingSections(CONFIG);
+  const band = sections.flatMap((s) => s.rows).find((r) => r.key === "scoring::bands::small")!;
+
+  it("sends a word in a number list as a word, so it is refused", () => {
+    expect(encodeSetting(band, "a, 2")).toBe('["a",2]');
+    expect(encodeSetting(band, "0.5, 2")).toBe('["0.5",2]');
+  });
+
+  it("finds settings by any word of the label or section", () => {
+    const keys = (q: string) => filterSections(sections, q).flatMap((s) => s.rows.map((r) => r.key));
+    expect(keys("claude max")).toEqual(["providers::claude::max_sessions"]);
+    expect(keys("routes small")).toEqual(["routes::implementer::small"]);
+    expect(keys("nothing like this")).toEqual([]);
+    expect(filterSections(sections, "  ")).toEqual(sections);
   });
 });
