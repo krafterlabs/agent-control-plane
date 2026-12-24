@@ -6,6 +6,8 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-24
+
 ### Added
 
 - `acp launch code-reviewer --review TICKET` (and "Request review" on the dashboard) has a second agent check reported work. With `review_required` in `config.yml`, those roles cannot be accepted without a passing review.

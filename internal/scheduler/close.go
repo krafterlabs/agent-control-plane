@@ -74,10 +74,12 @@ func (s *Scheduler) Rework(ctx context.Context, id, byOwner string) error {
 			return err
 		}
 		from := t.State
-		if from != task.Closed && t.Reason != "" {
-			if err := tx.Event(id, constants.EVENT_REWORK_NOTE, t.Reason); err != nil {
-				return err
-			}
+		why := t.Reason
+		if from == task.Closed {
+			why = ""
+		}
+		if err := tx.Event(id, constants.EVENT_REWORK_NOTE, why); err != nil {
+			return err
 		}
 		if from == task.Closed {
 			if err := tx.Move(id, from, task.Stale, "rework requested"); err != nil {
@@ -88,7 +90,7 @@ func (s *Scheduler) Rework(ctx context.Context, id, byOwner string) error {
 		if err := tx.Move(id, from, task.Queued, "rework requeued"); err != nil {
 			return err
 		}
-		why := "upstream " + id + " reworked"
+		why = "upstream " + id + " reworked"
 		for _, dep := range g.Dependents(id) {
 			d := byID[dep]
 			switch d.State {

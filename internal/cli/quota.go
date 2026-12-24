@@ -83,13 +83,11 @@ func cmdRework(ctx context.Context, args []string, io IO) (int, error) {
 		return ExitError, err
 	}
 	id = tk.ID
-	if *operator {
-		who = tk.Owner
-	}
 	if err := a.Sched.Rework(ctx, id, who); err != nil {
 		return ExitError, err
 	}
 	if *operator {
+		who = tk.Owner
 		if err := operatorEvent(ctx, a, id, "rework"); err != nil {
 			return ExitError, err
 		}

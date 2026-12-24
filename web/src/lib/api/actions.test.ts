@@ -37,3 +37,11 @@ describe("runAction", () => {
     await expect(actionsEnabled()).resolves.toBe(false);
   });
 });
+
+describe("a new link in an open tab", () => {
+  it("says a code was taken so the page can reload", () => {
+    window.location.hash = "#code=def456";
+    expect(takeActionCode()).toBe(true);
+    expect(takeActionCode()).toBe(false);
+  });
+});

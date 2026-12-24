@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"acp/internal/store"
 	"acp/internal/task"
 )
 
@@ -97,5 +98,50 @@ func TestReworkTellsTheWorkerWhy(t *testing.T) {
 	got, err := os.ReadFile(task.BriefFile(e.s.BriefDir, work.ID))
 	if err != nil || !strings.Contains(string(got), "sent back: the flag is not tested") {
 		t.Fatalf("%q %v", got, err)
+	}
+}
+
+func TestReworkAfterAcceptDropsTheOldReason(t *testing.T) {
+	e := newEnv(t)
+	e.s.BriefDir = t.TempDir()
+	work := reported(t, e, brief("implementer", task.PriorityNormal, "a/**"), "o", "")
+	run := func(d task.Disposition, reason string) {
+		t.Helper()
+		if d == task.Accepted {
+			if err := e.s.Report(ctx, work.ID, task.SessionID(work.ID), "done"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := e.s.Close(ctx, work.ID, "o", d, reason); err != nil {
+			t.Fatal(err)
+		}
+		if err := e.s.Rework(ctx, work.ID, "o"); err != nil {
+			t.Fatal(err)
+		}
+		e.s.Tick(ctx)
+	}
+	run(task.FailedD, "no test")
+	run(task.Accepted, "")
+	got, err := os.ReadFile(task.BriefFile(e.s.BriefDir, work.ID))
+	if err != nil || strings.Contains(string(got), "sent back") {
+		t.Fatalf("%q %v", got, err)
+	}
+}
+
+func TestALateReviewOfAnOldAttemptDoesNotHideThePass(t *testing.T) {
+	e := newEnv(t)
+	work := reported(t, e, brief("implementer", task.PriorityNormal, "a/**"), "o", "")
+	if err := e.s.Store.Tx(ctx, func(tx *store.Tx) error {
+		if err := tx.Event(work.ID, "review", "pass "+work.Attempt+" r1"); err != nil {
+			return err
+		}
+		return tx.Event(work.ID, "review", "fail att-old r0")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var got string
+	e.s.Store.View(ctx, func(tx *store.Tx) (err error) { got, err = Verdict(tx, work); return })
+	if got != "pass" {
+		t.Fatalf("verdict %q", got)
 	}
 }

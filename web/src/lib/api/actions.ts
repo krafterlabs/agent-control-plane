@@ -16,11 +16,12 @@ export type ActionRequest = {
   worktree?: boolean;
 };
 
-export function takeActionCode(): void {
+export function takeActionCode(): boolean {
   const match = /^#code=([0-9a-f]+)$/.exec(window.location.hash);
-  if (!match?.[1]) return;
+  if (!match?.[1]) return false;
   window.sessionStorage.setItem(CODE_KEY, match[1]);
   history.replaceState(null, "", window.location.pathname + window.location.search);
+  return true;
 }
 
 export const actionCode = (): string => window.sessionStorage.getItem(CODE_KEY) ?? "";

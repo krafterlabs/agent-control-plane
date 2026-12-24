@@ -8,6 +8,9 @@ import "./index.css";
 
 stripLegacyToken();
 takeActionCode();
+window.addEventListener("hashchange", () => {
+  if (takeActionCode()) window.location.reload();
+});
 applyStoredThemeBeforePaint();
 
 const rootEl = document.getElementById("root");

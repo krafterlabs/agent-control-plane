@@ -14,7 +14,7 @@ import (
 	"acp/internal/terminal"
 )
 
-func (s *Scheduler) writeBrief(t task.Ticket) (string, error) {
+func (s *Scheduler) writeBrief(ctx context.Context, t task.Ticket) (string, error) {
 	if s.BriefDir == "" {
 		return "", nil
 	}
@@ -25,7 +25,7 @@ func (s *Scheduler) writeBrief(t task.Ticket) (string, error) {
 		return "", err
 	}
 	text := t.Brief.Text
-	if err := s.Store.View(context.Background(), func(tx *store.Tx) error {
+	if err := s.Store.View(ctx, func(tx *store.Tx) error {
 		why, err := lastEvent(tx, t.ID, constants.EVENT_REWORK_NOTE)
 		if why != "" {
 			text += fmt.Sprintf(constants.REWORK_BRIEF_FMT, why)
@@ -65,7 +65,7 @@ func (s *Scheduler) launch(ctx context.Context, t task.Ticket) (bool, error) {
 		return true, s.settle(ctx, t, task.Failed, "launch failed: "+reason)
 	}
 	env := []string{constants.ENV_ACP_TICKET + "=" + t.ID, constants.ENV_ACP_ATTEMPT + "=" + t.Attempt, constants.ENV_ACP_ROLE + "=" + t.Brief.Role}
-	briefFile, werr := s.writeBrief(t)
+	briefFile, werr := s.writeBrief(ctx, t)
 	if werr != nil {
 		return true, s.settle(ctx, t, task.Failed, "could not write the brief file: "+werr.Error())
 	}

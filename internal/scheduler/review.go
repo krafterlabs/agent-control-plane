@@ -12,12 +12,15 @@ import (
 var ErrNeedsReview = constants.ERR_NEEDS_REVIEW
 
 func Verdict(tx *store.Tx, t task.Ticket) (string, error) {
-	last, err := lastEvent(tx, t.ID, constants.EVENT_REVIEW)
-	verdict, rest, _ := strings.Cut(last, " ")
-	if attempt, _, _ := strings.Cut(rest, " "); attempt != t.Attempt {
-		return "", err
+	events, err := tx.Events(t.ID)
+	out := ""
+	for _, e := range events {
+		verdict, rest, _ := strings.Cut(e.Detail, " ")
+		if attempt, _, _ := strings.Cut(rest, " "); e.Kind == constants.EVENT_REVIEW && attempt == t.Attempt {
+			out = verdict
+		}
 	}
-	return verdict, err
+	return out, err
 }
 
 func recordVerdict(tx *store.Tx, id, verdict string) error {
