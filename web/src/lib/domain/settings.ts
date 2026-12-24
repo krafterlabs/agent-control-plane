@@ -49,5 +49,13 @@ export function encodeSetting(row: SettingRow, draft: string): string {
   if (row.kind === "bool" || row.kind === "number") return draft.trim();
   if (row.kind === "text") return JSON.stringify(draft);
   const items = draft.split(",").map((s) => s.trim()).filter(Boolean);
-  return JSON.stringify(row.numeric ? items.map(Number) : items);
+  return JSON.stringify(row.numeric ? items.map((s) => (/^-?\d+$/.test(s) ? Number(s) : s)) : items);
+}
+
+export function filterSections(sections: SettingSection[], query: string): SettingSection[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return sections;
+  return sections
+    .map((s) => ({ ...s, rows: s.rows.filter((r) => words.every((w) => `${s.title} ${r.label}`.toLowerCase().includes(w))) }))
+    .filter((s) => s.rows.length > 0);
 }

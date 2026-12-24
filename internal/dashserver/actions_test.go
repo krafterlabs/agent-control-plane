@@ -152,3 +152,14 @@ func TestConfigReadLeavesCommandsOut(t *testing.T) {
 		t.Fatalf("ran %v", run.lastArgs)
 	}
 }
+
+func TestAFailedActionSaysWhy(t *testing.T) {
+	cfg := testCfg()
+	cfg.Code = "c"
+	run := &fakeRun{stderr: "worktree /w on branch acp/x\nacp launch: decoding failed:\n\n* 'bands[0]' is not a number\n", code: 1}
+	rec := doAction(Handler(cfg, run, nil, nil), "c", "http://"+wantHostPort(), `{"action":"accept","ticket":"fix"}`)
+	want := `worktree /w on branch acp/x acp launch: decoding failed: * 'bands[0]' is not a number`
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), want) {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+}
