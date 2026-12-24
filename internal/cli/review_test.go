@@ -2,6 +2,8 @@ package cli
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -11,6 +13,10 @@ import (
 
 func TestLaunchReviewCopiesTheWorkIntoAReadOnlyTicket(t *testing.T) {
 	h := newHarness(t)
+	rules := testRules + "  code-reviewer: [gen]\n"
+	if err := os.WriteFile(filepath.Join(h.home, "config.yml"), []byte(rules), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	underDashboard(t, h)
 	dir := t.TempDir()
 	if code, _, errs := h.run("launch", "implementer", "--operator", "--cwd", dir, "--name", "work", "--text", "add the flag"); code != ExitOK {
