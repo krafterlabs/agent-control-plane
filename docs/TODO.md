@@ -56,6 +56,7 @@ Out of scope for version 1: freezing a running process (it would keep its scope 
 - [ ] **Check the CI savings** on the first pull request after this merges: compare its run against run 50392133871 (5 jobs, about 6 billed minutes) and record the numbers in ADR-5.
 - [ ] Still unseen on a real worker: `working` then `idle` from `source: hook`, and Gemini (`agy`) or Cursor as workers.
 - [ ] **Needs a logged-in Claude:** capture the idle prompt, a working spinner and the folder-trust dialog as fixtures before any pane hint may say `idle` or `working`.
+- [ ] **Folder trust stops a new worker:** Codex 0.180.0 and Gemini CLI 0.74.1 ask to trust a folder they have not seen, and the worker waits there. Codex remembers the repository, worktrees included; Gemini asks again for each worktree. ACP reports the activity as `unknown`, so `launch --wait` runs to its timeout.
 - [ ] **Unverified providers show `unknown`:** Gemini, Codex and Cursor turn hooks and screens, and generic commands. Each needs its CLI installed here and real captures.
 - [ ] **Needs a logged-in Claude:** confirm a pasted message is submitted (the Enter after 200 ms is not swallowed) and that `UserPromptSubmit` fires for it.
 - [ ] **herdr backend (blocked):** herdr cannot be installed here. Its CAO backend types commands into a pane shell, which breaks the argv rule (ADR-2). Find a way to start an argv array with a custom environment, then pass `terminaltest.Contract` (ADR-2).

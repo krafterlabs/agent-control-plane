@@ -5,7 +5,6 @@ import (
 	"errors"
 	"os/exec"
 	"sort"
-	"strings"
 
 	"acp/internal/config"
 )
@@ -42,7 +41,7 @@ func HostVersions(ctx context.Context, rules *config.Ruleset, run Runner) []CLIV
 		}
 		ver := ""
 		if err == nil {
-			ver = strings.TrimSpace(strings.SplitN(v, "\n", 2)[0])
+			ver = versionLine(v)
 		}
 		out = append(out, CLIVersion{Name: n, Binary: bin, Version: ver, Installed: true})
 	}

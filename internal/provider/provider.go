@@ -65,7 +65,7 @@ func Canary(ctx context.Context, adapter string, run Runner) (CanaryResult, bool
 	}
 	res.Installed = true
 	if err == nil {
-		res.Version = strings.TrimSpace(strings.SplitN(v, "\n", 2)[0])
+		res.Version = versionLine(v)
 	}
 	help, _ := run(ctx, r.Bin, "--help")
 	for _, f := range r.Flags {
@@ -148,4 +148,13 @@ var required = map[string]struct {
 	"claude": {"claude", claude.RequiredFlags},
 	"gemini": {"gemini", gemini.RequiredFlags},
 	"codex":  {"codex", codex.RequiredFlags},
+}
+
+func versionLine(out string) string {
+	for _, line := range strings.Split(out, "\n") {
+		if versionNumber.MatchString(line) {
+			return strings.TrimSpace(line)
+		}
+	}
+	return ""
 }
