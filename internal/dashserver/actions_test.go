@@ -117,3 +117,38 @@ func (b *briefRun) Run(ctx context.Context, args ...string) ([]byte, string, int
 	b.lastArgs = args
 	return []byte(`{}`), "", 3, nil
 }
+
+func TestSettingsCanBeChangedButNeverACommand(t *testing.T) {
+	for key, value := range map[string]string{
+		"retention_days": "30", "review_required": `["implementer"]`, "providers::claude::max_sessions": "2",
+		"profiles::codex_review::access": `"read_only"`, "routes::implementer::small": `["balanced"]`, "scoring::bands::small": "[0,2]",
+		"usage::providers::claude::window_tokens": "5",
+	} {
+		got, err := actionArgs(types.DashAction{Action: "setting", Key: key, Value: value}, "")
+		if err != nil || !slices.Equal(got, []string{"config", "set", "--", key, value}) {
+			t.Errorf("%s: %q %v", key, got, err)
+		}
+	}
+	for _, key := range []string{
+		"providers::claude::command", "providers::claude::adapter", "providers::claude", "providers", "providers.claude.command",
+		"profiles::x", "version", "Retention_days", "providers::claude::command::0", "--json",
+	} {
+		if args, err := actionArgs(types.DashAction{Action: "setting", Key: key, Value: "1"}, ""); err == nil {
+			t.Errorf("%s: accepted as %v", key, args)
+		}
+	}
+}
+
+func TestConfigReadLeavesCommandsOut(t *testing.T) {
+	run := &fakeRun{stdout: []byte(`{"providers":{"c":{"command":["secret"],"max_sessions":1}},"retention_days":90}`)}
+	req := httptest.NewRequest("GET", constants.DASHBOARD_ROUTE_API_CONFIG, nil)
+	req.Host = wantHostPort()
+	rec := httptest.NewRecorder()
+	Handler(testCfg(), run, nil, nil).ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "secret") || !strings.Contains(rec.Body.String(), "max_sessions") {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if strings.Join(run.lastArgs, " ") != "config show --effective --json" {
+		t.Fatalf("ran %v", run.lastArgs)
+	}
+}

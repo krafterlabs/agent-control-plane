@@ -6,6 +6,16 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-24
+
+### Added
+
+- A Settings page on the dashboard shows `config.yml` and, with `--actions`, changes it. Provider commands stay terminal-only.
+
+### Fixed
+
+- `acp config set` can change one size band of a route that was written as a list.
+
 ## [0.33.0] - 2026-12-24
 
 ### Added

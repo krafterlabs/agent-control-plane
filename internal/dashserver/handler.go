@@ -42,6 +42,9 @@ func Handler(cfg types.DashConfig, run types.Runner, page []byte, assets fs.FS) 
 		case constants.DASHBOARD_ROUTE_API_ACTIONS:
 			dashActions(w, r, cfg, wantHost)
 			return
+		case constants.DASHBOARD_ROUTE_API_CONFIG:
+			dashConfig(w, r, run, wantHost)
+			return
 		case constants.DASHBOARD_ROUTE_API_DO:
 			dashDo(w, r, cfg, run, wantHost)
 			return

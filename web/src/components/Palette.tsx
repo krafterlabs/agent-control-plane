@@ -13,6 +13,7 @@ const GO: { route: Route; label: string; keys: string }[] = [
   { route: "pipeline", label: "Go to Pipeline", keys: "g p" },
   { route: "ledger", label: "Go to Ledger", keys: "g l" },
   { route: "usage", label: "Go to Usage", keys: "g u" },
+  { route: "settings", label: "Go to Settings", keys: "g s" },
 ];
 
 export function Palette() {

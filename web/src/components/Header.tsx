@@ -4,7 +4,7 @@ import { Logo } from "@/components/Logo";
 import { clock } from "@/lib/format";
 import type { Route } from "@/lib/prefs";
 
-const TITLES: Record<Route, string> = { inbox: "Inbox", pipeline: "Pipeline", ledger: "Ledger", usage: "Usage" };
+const TITLES: Record<Route, string> = { inbox: "Inbox", pipeline: "Pipeline", ledger: "Ledger", usage: "Usage", settings: "Settings" };
 
 export function statusSentence(needs: number, blocked: number, running: number, total: number): string {
   if (total === 0) return "No ACP run is active.";

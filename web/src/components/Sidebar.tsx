@@ -27,6 +27,7 @@ const NAV: { route: Route; label: string; icon: IconName; key: string }[] = [
   { route: "pipeline", label: "Pipeline", icon: "pipeline", key: "g p" },
   { route: "ledger", label: "Ledger", icon: "ledger", key: "g l" },
   { route: "usage", label: "Usage", icon: "usage", key: "g u" },
+  { route: "settings", label: "Settings", icon: "settings", key: "g s" },
 ];
 
 const THEME_LABEL: Record<ThemeMode, string> = { dark: "Dark", light: "Light", auto: "Auto" };

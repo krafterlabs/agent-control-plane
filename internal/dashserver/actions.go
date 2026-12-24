@@ -14,8 +14,6 @@ import (
 	"acp/internal/types"
 )
 
-var dashWord = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]*$`)
-
 func dashActions(w http.ResponseWriter, r *http.Request, cfg types.DashConfig, wantHost string) {
 	if r.Method != constants.DASHBOARD_METHOD_GET {
 		dashMethodNotAllowed(w, constants.DASHBOARD_METHOD_GET)
@@ -71,6 +69,34 @@ func dashDo(w http.ResponseWriter, r *http.Request, cfg types.DashConfig, run ty
 	}
 }
 
+func dashConfig(w http.ResponseWriter, r *http.Request, run types.Runner, wantHost string) {
+	if r.Method != constants.DASHBOARD_METHOD_GET {
+		dashMethodNotAllowed(w, constants.DASHBOARD_METHOD_GET)
+		return
+	}
+	if ok, reason := Allowed(r.Method, r.Host, r.Header.Get("Origin"), r.Header.Get(constants.DASHBOARD_HEADER_FETCH_SITE), wantHost); !ok {
+		dashWriteJSONError(w, http.StatusForbidden, reason, 0)
+		return
+	}
+	stdout, stderr, code, err := run.Run(r.Context(), "config", "show", "--effective", "--json")
+	if err != nil {
+		dashWriteJSONError(w, http.StatusBadGateway, err.Error(), 0)
+		return
+	}
+	var cfg map[string]any
+	if code != 0 || json.Unmarshal(stdout, &cfg) != nil {
+		dashWriteJSONError(w, http.StatusBadGateway, dashFirstLine(stderr), code)
+		return
+	}
+	providers, _ := cfg["providers"].(map[string]any)
+	for _, p := range providers {
+		if fields, ok := p.(map[string]any); ok {
+			delete(fields, "command")
+		}
+	}
+	dashWriteJSON(w, cfg)
+}
+
 func actionArgs(in types.DashAction, brief string) ([]string, error) {
 	bad := errors.New(constants.DASHBOARD_ERR_ACTION)
 	reason := strings.TrimSpace(in.Text)
@@ -95,6 +121,12 @@ func actionArgs(in types.DashAction, brief string) ([]string, error) {
 			argv = append(argv, "--worktree")
 		}
 		return append(argv, in.Role), nil
+	}
+	if in.Action == constants.DASHBOARD_ACTION_SETTING {
+		if !dashSettable.MatchString(in.Key) {
+			return nil, bad
+		}
+		return []string{"config", "set", "--", in.Key, in.Value}, nil
 	}
 	if !dashWord.MatchString(in.Ticket) {
 		return nil, bad
@@ -137,3 +169,8 @@ func dashWriteJSON(w http.ResponseWriter, payload any) {
 	w.Header().Set("Cache-Control", constants.DASHBOARD_CACHE_CONTROL_NO_STORE)
 	_ = json.NewEncoder(w).Encode(payload)
 }
+
+var (
+	dashWord     = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]*$`)
+	dashSettable = regexp.MustCompile(strings.ReplaceAll(constants.DASHBOARD_SETTABLE_KEYS, "N", constants.DASHBOARD_SETTABLE_NAME))
+)

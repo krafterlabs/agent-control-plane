@@ -69,7 +69,7 @@ export function CommandDialog() {
 
 const SHORTCUTS: [string, [string, string][]][] = [
   ["Anywhere", [["Command palette", "Ctrl K  or  /"], ["Shortcut list", "?"], ["Sidebar", "["], ["Theme", "t"], ["Close top layer", "Esc"]]],
-  ["Go to", [["Inbox", "g i"], ["Pipeline", "g p"], ["Ledger", "g l"], ["Usage", "g u"]]],
+  ["Go to", [["Inbox", "g i"], ["Pipeline", "g p"], ["Ledger", "g l"], ["Usage", "g u"], ["Settings", "g s"]]],
   ["In the inbox", [["Next or previous step", "j  k"], ["Open details", "Enter"]]],
   ["In the run map", [["Pan", "Arrows"], ["Zoom in or out", "+  -"], ["Fit the whole run", "0"]]],
 ];

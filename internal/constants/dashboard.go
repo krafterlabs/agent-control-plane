@@ -21,6 +21,10 @@ const (
 
 	DASHBOARD_ROUTE_API_ACTIONS = "/api/actions"
 	DASHBOARD_ROUTE_API_DO      = "/api/do"
+	DASHBOARD_ROUTE_API_CONFIG  = "/api/config"
+	DASHBOARD_ACTION_SETTING    = "setting"
+	DASHBOARD_SETTABLE_KEYS     = `^(retention_days|keep_awake|default_role|review_required|dashboard::port|usage::enabled|usage::providers::N::window_tokens|native::advisor::(enabled|max_calls_per_task)|native::subagents::mode|providers::N::(enabled|opt_in|max_sessions|quota_ceiling_pct|quota_source)|profiles::N::(provider|model|model_ref|effort|access|weekly_ceiling_pct)|routes::N(::(small|normal|complex))?|scoring::complex_at_impact|scoring::(dimensions|bands)::N|models::N)$`
+	DASHBOARD_SETTABLE_NAME     = `[a-z0-9_.-]+`
 	DASHBOARD_HEADER_CODE       = "X-Acp-Code"
 	DASHBOARD_GUARD_REASON_CODE = "actions need the link printed by acp dashboard --actions"
 	DASHBOARD_ERR_ACTION        = "that action is missing or has a bad field"
