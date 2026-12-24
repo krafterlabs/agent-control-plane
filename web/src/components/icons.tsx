@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export type IconName = "inbox" | "pipeline" | "ledger" | "usage" | "side" | "menu" | "theme" | "density" | "chev" | "close" | "up" | "down" | "bell" | "warn";
+export type IconName = "inbox" | "pipeline" | "ledger" | "usage" | "side" | "menu" | "theme" | "density" | "chev" | "close" | "up" | "down" | "bell" | "warn" | "settings";
 
 const PATHS: Record<IconName, ReactNode> = {
   inbox: (<><path d="M2 9l2-5h8l2 5v3a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V9z" /><path d="M2 9h3.5l1 1.5h3L10.5 9H14" /></>),
@@ -16,6 +16,7 @@ const PATHS: Record<IconName, ReactNode> = {
   up: <path d="M4 10l4-4 4 4" />,
   down: <path d="M4 6l4 4 4-4" />,
   bell: (<><path d="M4 11V7a4 4 0 0 1 8 0v4l1 1.5H3z" /><path d="M6.5 14h3" /></>),
+  settings: (<><path d="M2 5h6M12 5h2M2 11h2M8 11h6" /><circle cx="10" cy="5" r="2" /><circle cx="6" cy="11" r="2" /></>),
   warn: (<><path d="M8 2l6.5 11.5h-13z" /><path d="M8 6.5v3M8 11.2v.1" /></>),
 };
 

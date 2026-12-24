@@ -57,6 +57,13 @@ func SetKey(data []byte, key, rawVal string) ([]byte, error) {
 			continue
 		}
 		m, ok := next.(map[string]any)
+		if list, isList := next.([]any); isList && parts[0] == "routes" {
+			m, ok = map[string]any{}, true
+			for _, band := range bandOrder {
+				m[band] = list
+			}
+			cur[p] = m
+		}
 		if !ok {
 			return nil, fmt.Errorf("key %q cannot descend through %s", key, p)
 		}

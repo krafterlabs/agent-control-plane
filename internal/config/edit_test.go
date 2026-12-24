@@ -79,3 +79,17 @@ func TestEffectiveYAMLRoundTrips(t *testing.T) {
 		t.Fatalf("generation changed: %s vs %s", back.Generation(), r.Generation())
 	}
 }
+
+func TestSetKeyCanEditOneBandOfAListRoute(t *testing.T) {
+	out, err := SetKey(DefaultYAML(), "routes::researcher::small", `["balanced"]`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := Parse(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := r.Routes["researcher"]; got["small"][0] != "balanced" || got["normal"][0] != "deep" || got["complex"][0] != "deep" {
+		t.Fatalf("%v", got)
+	}
+}

@@ -25,6 +25,8 @@ type DashAction struct {
 	Paths    string `json:"paths"`
 	ReadOnly bool   `json:"read_only"`
 	Worktree bool   `json:"worktree"`
+	Key      string `json:"key"`
+	Value    string `json:"value"`
 }
 
 type DashboardState struct {

@@ -223,7 +223,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const k = e.key;
       if (gPending.current && Date.now() - gPending.current < 1200) {
         gPending.current = 0;
-        const map: Record<string, Route> = { i: "inbox", p: "pipeline", l: "ledger", u: "usage" };
+        const map: Record<string, Route> = { i: "inbox", p: "pipeline", l: "ledger", u: "usage", s: "settings" };
         const target = map[k];
         if (target) {
           e.preventDefault();

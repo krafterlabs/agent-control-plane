@@ -550,7 +550,7 @@ Serve the local web dashboard (ADR-4) until Ctrl-C. The URL is printed once the 
   - `--open` (`bool`, default `false`): open the URL with `xdg-open` (Linux) or `open` (macOS).
   - `--json` (`bool`, default `false`): print `{"url", "port"}` (with `--ensure`: `{"url", "port", "started"}`).
   - `--ensure` (`bool`, default `false`): print the running dashboard's URL, or start one in the background first (ADR-4). Combines with `--port`, `--open` and `--json`.
-  - `--actions` (`bool`, default `false`): let the page act. Needs your own terminal; prints a link with a one-time code. Not with `--open` or `--ensure`. If a background dashboard holds the port, run `acp dashboard --stop` first.
+  - `--actions` (`bool`, default `false`): let the page act. Needs your own terminal; prints a link with a one-time code. Not with `--open` or `--ensure`. Its Settings page reads `acp config show --effective --json` and writes one key at a time with `acp config set`. If a background dashboard holds the port, run `acp dashboard --stop` first.
 - **Required arguments**: none.
 - **Exit codes**: `0` stopped by Ctrl-C or SIGTERM; `1` port in use, config or store error; `2` invalid flag or port outside 1 to 65535.
 - **Who may run it**: anyone; `--actions` needs a person at a terminal. `--stop` refuses a managed worker (ADR-2).
