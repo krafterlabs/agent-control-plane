@@ -132,7 +132,7 @@ func (s *Scheduler) reserve(ctx context.Context) ([]task.Ticket, error) {
 
 func leaseConflict(t task.Ticket, held []task.Ticket) string {
 	for _, h := range held {
-		if task.Overlaps(t.Brief, h.Brief) {
+		if task.Overlaps(realScope(t.Brief), realScope(h.Brief)) {
 			if h.Brief.Name == "" {
 				return h.ID
 			}
