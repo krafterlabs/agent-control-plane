@@ -8,7 +8,7 @@ import (
 	"unicode/utf8"
 )
 
-var RequiredFlags = []string{"--model", "--effort", "--permission-mode", "--append-system-prompt", "--allowedTools", "--disallowedTools"}
+var RequiredFlags = []string{"--model", "--effort", "--permission-mode", "--append-system-prompt", "--allowedTools", "--disallowedTools", "--session-id", "--resume"}
 
 func Argv(s Spec, briefFile string) ([]string, error) {
 	if s.Model == "" {
@@ -26,6 +26,13 @@ func Argv(s Spec, briefFile string) ([]string, error) {
 		return nil, fmt.Errorf("claude: unsupported access %q", s.Access)
 	}
 	a := []string{"claude", "--model", s.Model}
+	switch {
+	case s.Session == "":
+	case s.Resume:
+		a = append(a, "--resume", s.Session)
+	default:
+		a = append(a, "--session-id", s.Session)
+	}
 	switch s.Effort {
 	case "":
 	case "low", "medium", "high":
@@ -42,6 +49,11 @@ func Argv(s Spec, briefFile string) ([]string, error) {
 	a = append(a, deny...)
 	a = append(a, "--permission-mode", mode, "--append-system-prompt", s.Primer, "--", s.Prompt)
 	return a, nil
+}
+
+func HasSession(configDir, id string) bool {
+	found, _ := filepath.Glob(filepath.Join(configDir, "projects", "*", id+".jsonl"))
+	return len(found) > 0
 }
 
 func readRule(path string) string {

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"acp/internal/constants"
 	"acp/internal/store"
 	"acp/internal/task"
 	"acp/internal/terminal"
@@ -73,6 +74,11 @@ func (s *Scheduler) Rework(ctx context.Context, id, byOwner string) error {
 			return err
 		}
 		from := t.State
+		if from != task.Closed && t.Reason != "" {
+			if err := tx.Event(id, constants.EVENT_REWORK_NOTE, t.Reason); err != nil {
+				return err
+			}
+		}
 		if from == task.Closed {
 			if err := tx.Move(id, from, task.Stale, "rework requested"); err != nil {
 				return err

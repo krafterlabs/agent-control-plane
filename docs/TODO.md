@@ -32,6 +32,7 @@ Out of scope for version 1: freezing a running process (it would keep its scope 
 
 ## Any agent can take
 
+- [ ] **Resume on rework for Codex:** `codex resume` needs the id Codex chose; capture it from the hook payload. Gemini is unchecked.
 - [ ] **Same consolidation for the `skills` repository** (6 jobs, a two-version Python matrix for a suite that runs in under a second).
 - [ ] **Habit:** open pull requests as drafts (the `ci` job skips drafts), push once, then mark ready; many pushes were a large share of the minutes.
 - [ ] Parallel e2e tests: with `t.Parallel`, `TestFullFlowWithGenericProvider` failed two of three passes. Find out whether load explains it or reconcile can block a live worker, then parallelize (10 s instead of 31 s).

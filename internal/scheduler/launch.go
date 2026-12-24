@@ -3,6 +3,7 @@ package scheduler
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"time"
@@ -23,8 +24,18 @@ func (s *Scheduler) writeBrief(t task.Ticket) (string, error) {
 	if err := os.Chmod(s.BriefDir, 0o700); err != nil {
 		return "", err
 	}
+	text := t.Brief.Text
+	if err := s.Store.View(context.Background(), func(tx *store.Tx) error {
+		why, err := lastEvent(tx, t.ID, constants.EVENT_REWORK_NOTE)
+		if why != "" {
+			text += fmt.Sprintf(constants.REWORK_BRIEF_FMT, why)
+		}
+		return err
+	}); err != nil {
+		return "", err
+	}
 	path := task.BriefFile(s.BriefDir, t.ID)
-	return path, os.WriteFile(path, []byte(t.Brief.Text), 0o600)
+	return path, os.WriteFile(path, []byte(text), 0o600)
 }
 
 func (s *Scheduler) dropBrief(id string) {

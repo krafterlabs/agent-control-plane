@@ -2,6 +2,8 @@ package scheduler
 
 import (
 	"errors"
+	"os"
+	"strings"
 	"testing"
 
 	"acp/internal/task"
@@ -77,5 +79,23 @@ func TestReviewNeedsReportedWork(t *testing.T) {
 	}
 	if err := e.s.Report(ctx, work.ID, task.SessionID(work.ID), "done", "pass"); err == nil {
 		t.Fatal("a verdict on an ordinary ticket was recorded")
+	}
+}
+
+func TestReworkTellsTheWorkerWhy(t *testing.T) {
+	e := newEnv(t)
+	e.s.BriefDir = t.TempDir()
+	work := reported(t, e, brief("implementer", task.PriorityNormal, "a/**"), "o", "")
+	e.s.Report(ctx, work.ID, task.SessionID(work.ID), "done")
+	if err := e.s.Close(ctx, work.ID, "o", task.FailedD, "the flag is not tested"); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.s.Rework(ctx, work.ID, "o"); err != nil {
+		t.Fatal(err)
+	}
+	e.s.Tick(ctx)
+	got, err := os.ReadFile(task.BriefFile(e.s.BriefDir, work.ID))
+	if err != nil || !strings.Contains(string(got), "sent back: the flag is not tested") {
+		t.Fatalf("%q %v", got, err)
 	}
 }

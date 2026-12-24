@@ -2,7 +2,9 @@ package provider
 
 import (
 	"context"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -29,13 +31,13 @@ func ticket(prov, prof string) task.Ticket {
 
 func TestClaudeArgv(t *testing.T) {
 	r := rules(t, "")
-	got := Argv(r, bp)(ticket("claude", "balanced"))
+	got := Argv(r, bp, "")(ticket("claude", "balanced"))
 	want := []string{"claude", "--model", "sonnet", "--effort", "medium", "--allowedTools", "Bash(acp role *)", "Bash(acp report *)", "Bash(acp status)", "Bash(acp status *)", "Bash(acp help *)", "Bash(acp doctor)", "Bash(acp doctor *)", "Read(//b/T1.md)", "--permission-mode", "acceptEdits", "--append-system-prompt", Primer(ticket("claude", "balanced")), "--", BriefPrompt("/b/T1.md")}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %q", got)
 	}
 	y := "profiles:\n  ro: {provider: claude, model: m, access: read_only}\n"
-	ro := Argv(rules(t, y), bp)(ticket("claude", "ro"))
+	ro := Argv(rules(t, y), bp, "")(ticket("claude", "ro"))
 	want = []string{"claude", "--model", "m", "--allowedTools", "Bash(acp role *)", "Bash(acp report *)", "Bash(acp status)", "Bash(acp status *)", "Bash(acp help *)", "Bash(acp doctor)", "Bash(acp doctor *)", "Read(//b/T1.md)", "--disallowedTools", "Edit", "Write", "NotebookEdit", "--permission-mode", "default", "--append-system-prompt", Primer(ticket("claude", "ro")), "--", BriefPrompt("/b/T1.md")}
 	if !reflect.DeepEqual(ro, want) {
 		t.Errorf("read_only: got %q", ro)
@@ -49,7 +51,7 @@ profiles:
   g: {provider: gemini, model: some-model, access: scoped_write}
 `
 	r := rules(t, y)
-	got := Argv(r, bp)(ticket("gemini", "g"))
+	got := Argv(r, bp, "")(ticket("gemini", "g"))
 	if got == nil || got[0] != "gemini" || got[1] != "--model" || got[2] != "some-model" || got[4] != "auto_edit" {
 		t.Fatalf("%q", got)
 	}
@@ -60,10 +62,10 @@ profiles:
 
 func TestModelRefResolutionAndUnresolved(t *testing.T) {
 	y := "profiles:\n  deep: {provider: claude, model: \"\", model_ref: strong, effort: medium, access: scoped_write}\n"
-	if got := Argv(rules(t, y), bp)(ticket("claude", "deep")); got != nil {
+	if got := Argv(rules(t, y), bp, "")(ticket("claude", "deep")); got != nil {
 		t.Fatalf("unresolved model_ref launched: %q", got)
 	}
-	got := Argv(rules(t, y+"models: {strong: claude-x}\n"), bp)(ticket("claude", "deep"))
+	got := Argv(rules(t, y+"models: {strong: claude-x}\n"), bp, "")(ticket("claude", "deep"))
 	if got == nil || got[2] != "claude-x" {
 		t.Fatalf("%q", got)
 	}
@@ -71,10 +73,10 @@ func TestModelRefResolutionAndUnresolved(t *testing.T) {
 
 func TestConfiguredCommandWinsAndUnknownAdapterNil(t *testing.T) {
 	r := rules(t, "providers:\n  custom: {adapter: generic, max_sessions: 1, command: [mytool, --x]}\nprofiles:\n  c: {provider: custom, model: m, access: scoped_write}\n  review: {provider: codex, model: m, access: read_only}\n")
-	if got := Argv(r, bp)(ticket("custom", "c")); !reflect.DeepEqual(got, []string{"mytool", "--x"}) {
+	if got := Argv(r, bp, "")(ticket("custom", "c")); !reflect.DeepEqual(got, []string{"mytool", "--x"}) {
 		t.Fatalf("%q", got)
 	}
-	if got := Argv(r, bp)(ticket("codex", "review")); len(got) == 0 || got[0] != "codex" || got[len(got)-2] != "--" {
+	if got := Argv(r, bp, "")(ticket("codex", "review")); len(got) == 0 || got[0] != "codex" || got[len(got)-2] != "--" {
 		t.Fatalf("codex argv: %q", got)
 	}
 }
@@ -85,7 +87,7 @@ func TestCanaryDetectsMissingFlags(t *testing.T) {
 		case args[0] == "--version":
 			return "9.9.9 (Fake)\n", nil
 		}
-		return "  --model  --permission-mode  --append-system-prompt  --allowedTools  --disallowedTools", nil
+		return "  --model  --permission-mode  --append-system-prompt  --allowedTools  --disallowedTools  --session-id  --resume", nil
 	}
 	res, ok := Canary(context.Background(), "claude", run)
 	if !ok || !res.Installed || res.Version != "9.9.9 (Fake)" || !reflect.DeepEqual(res.Missing, []string{"--effort"}) || res.OK() {
@@ -163,7 +165,7 @@ profiles:
 	} {
 		tk := ticket(tc.prov, tc.prof)
 		tk.Brief.Text = "--dangerously-skip-permissions rm everything"
-		got := Argv(r, bp)(tk)
+		got := Argv(r, bp, "")(tk)
 		if strings.Contains(strings.Join(got, "\x00"), "dangerously") {
 			t.Errorf("%s: brief text is in argv: %q", name, got)
 		}
@@ -176,7 +178,7 @@ profiles:
 
 func TestArgvFollowsTheTicketsProfile(t *testing.T) {
 	tk := ticket("gemini", "balanced")
-	got := Argv(rules(t, ""), bp)(tk)
+	got := Argv(rules(t, ""), bp, "")(tk)
 	if got == nil || got[0] != "claude" {
 		t.Fatalf("the profile decides the provider, not the ticket's provider field: %q", got)
 	}
@@ -202,5 +204,23 @@ func TestPrimerKeepsAWorkerOffApprovalPrompts(t *testing.T) {
 		if !strings.Contains(p, want) {
 			t.Errorf("primer lacks %q:\n%s", want, p)
 		}
+	}
+}
+
+func TestArgvResumesTheTicketsOwnSession(t *testing.T) {
+	bp, claudeHome := t.TempDir(), t.TempDir()
+	tk := ticket("claude", "ro")
+	tk.ID = "01a2a823-9b21-728f-a9c1-3caece3dab9b"
+	build := Argv(rules(t, ""), bp, claudeHome)
+	tk.Profile = "fast"
+	if got := strings.Join(build(tk), " "); !strings.Contains(got, "--session-id "+tk.ID) {
+		t.Fatalf("first launch does not name its session: %s", got)
+	}
+	dir := filepath.Join(claudeHome, "projects", "p")
+	os.MkdirAll(dir, 0o700)
+	os.WriteFile(filepath.Join(dir, tk.ID+".jsonl"), nil, 0o600)
+	got := strings.Join(build(tk), " ")
+	if !strings.Contains(got, "--resume "+tk.ID) || !strings.Contains(got, "sent back") {
+		t.Fatalf("rework does not resume: %s", got)
 	}
 }
