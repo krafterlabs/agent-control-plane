@@ -6,6 +6,15 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.28.4] - 2026-12-24
+
+### Fixed
+
+- Web console: the empty-run screen now copies a command that works from a fresh terminal.
+- Web console: the quota ceiling warning sits above the summary tiles, and long step names and reasons no longer break the Queue tile.
+- Web console: an activity event reads "is working" instead of "to working", and an empty weekly quota says so instead of showing a blank box.
+- Web console: placeholder text now meets the 4.5:1 contrast rule, and the Usage queue lines up.
+
 ## [0.28.3] - 2026-12-24
 
 ### Fixed

@@ -57,7 +57,6 @@ export function InboxView() {
   const power = app.snapshot.state?.power;
   return (
     <Gate needsSteps>
-      <div className="strip"><QuotaTile /><QueueTile /></div>
       {high.map((h) => (
         <div key={h.provider} className="alert" role="status">
           <Icon name="warn" className="w" />
@@ -71,6 +70,7 @@ export function InboxView() {
           <span className="t"><b>This computer is on battery.</b> <span className="muted">{power.detail}</span></span>
         </div>
       ) : null}
+      <div className="strip"><QuotaTile /><QueueTile /></div>
       <FilterTags />
       <div onPointerEnter={() => app.pinList(true)} onPointerLeave={() => app.pinList(false)} onFocus={() => app.pinList(true)} onBlur={() => app.pinList(false)}>
         {total === 0 ? <p className="p-3 text-(length:--text) text-muted">No step matches these filters. <button type="button" className="btn sm" onClick={app.clearView}>Clear filters</button></p> : null}

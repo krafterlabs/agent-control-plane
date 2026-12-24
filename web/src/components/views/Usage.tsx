@@ -44,8 +44,8 @@ export function UsageView() {
             const waits = pendingDeps(s, app.steps);
             return (
               <li key={s.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-b-[0.0625rem] border-line py-2 text-(length:--text)">
-                <span><span className="muted">{i + 1}.</span> <StateGlyph state="queued" /> <button type="button" className="btn quiet sm mono" onClick={() => app.select(s.id)}>{stepLabel(s)}</button> <ProviderMark family={s.provider} /></span>
-                <span className="muted">{waits.length > 0 ? `Waits for ${waits.map((w) => labelOf(app.steps, w)).join(", ")}` : s.reason || "Ready to launch"}</span>
+                <span className="flex min-w-0 flex-wrap items-center gap-2"><span className="muted">{i + 1}.</span> <StateGlyph state="queued" /> <button type="button" className="btn quiet sm mono" onClick={() => app.select(s.id)}>{stepLabel(s)}</button> <ProviderMark family={s.provider} /></span>
+                <span className="muted self-center">{waits.length > 0 ? `Waits for ${waits.map((w) => labelOf(app.steps, w)).join(", ")}` : s.reason || "Ready to launch"}</span>
               </li>
             );
           })}
