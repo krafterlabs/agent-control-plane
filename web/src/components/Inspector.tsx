@@ -41,6 +41,7 @@ export function Inspector({ mode }: { mode: "docked" | "sheet" }) {
         <dt>ACP state</dt><dd>{step.acpState}</dd>
         <dt>Attempt</dt><dd className="mono">{step.attempt}</dd>
         <dt>Owner</dt><dd>{step.owner}</dd>
+        {step.review ? (<><dt>Review</dt><dd>{step.review === "pass" ? "Passed" : "Failed"}</dd></>) : null}
         <dt>Write scope</dt><dd className="mono">{scopeText(step.scope)}</dd>
         {step.startedAt !== null ? (<><dt>Launched</dt><dd>{stamp(step.startedAt, now)}</dd></>) : null}
         {elapsedMs(step, now) !== null ? (<><dt>Took</dt><dd>{duration(elapsedMs(step, now))}{step.state === "running" ? " so far" : ""}</dd></>) : null}
@@ -71,7 +72,7 @@ export function Inspector({ mode }: { mode: "docked" | "sheet" }) {
       ) : null}
       <h3 className="mt-4 mb-2 text-xs font-semibold tracking-[.04em] text-muted uppercase">Activity</h3>
       <ul className="flex flex-col gap-1 text-(length:--text) [&>li]:flex [&>li]:gap-3 [&_time]:flex-none [&_time]:text-muted">
-        {step.activity ? (
+        {step.activity && step.activity.state !== "unknown" ? (
           <li><time>{step.activity.since ? clock(Date.parse(step.activity.since)) : "now"}</time><span>{step.activity.state}{step.activity.heuristic ? " (guessed from the screen)" : ""}</span></li>
         ) : null}
         {history.map((e) => (

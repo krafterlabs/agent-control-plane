@@ -25,8 +25,9 @@ function alertDetail(h: High): string {
 
 function latest(step: Step): string {
   if (step.reason) return step.reason;
-  if (step.activity) return step.activity.state;
-  return STATE_WORD[step.state];
+  if (step.review) return step.review === "pass" ? "Review passed" : "Review failed";
+  if (step.activity && step.activity.state !== "unknown") return step.activity.state;
+  return step.role;
 }
 
 function Row({ step }: { step: Step }) {

@@ -61,6 +61,7 @@ export function parseTicket(raw: unknown): Ticket | null {
   const deps = asStringArray(raw.deps);
   const startedAt = asString(raw.started_at);
   const endedAt = asString(raw.ended_at);
+  const review = asString(raw.review);
   if (
     id === null ||
     name === null ||
@@ -101,5 +102,6 @@ export function parseTicket(raw: unknown): Ticket | null {
     activity,
     ...(startedAt === null ? {} : { started_at: startedAt }),
     ...(endedAt === null ? {} : { ended_at: endedAt }),
+    ...(review === null ? {} : { review }),
   };
 }

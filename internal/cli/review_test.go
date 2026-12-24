@@ -34,6 +34,14 @@ func TestLaunchReviewCopiesTheWorkIntoAReadOnlyTicket(t *testing.T) {
 		t.Fatalf("%d %q", code, errs)
 	}
 	all := listTickets(t, h)
+	if err := ledger(t, h).Tx(context.Background(), func(tx *store.Tx) error {
+		return tx.Event(work.ID, "review", "fail "+work.Attempt+" r1")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, out, _ := h.run("state", "--json"); !strings.Contains(out, `"review": "fail"`) {
+		t.Fatalf("state does not show the verdict: %s", out)
+	}
 	if len(all) != 2 {
 		t.Fatalf("%d tickets", len(all))
 	}

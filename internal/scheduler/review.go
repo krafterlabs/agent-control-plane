@@ -11,6 +11,15 @@ import (
 
 var ErrNeedsReview = constants.ERR_NEEDS_REVIEW
 
+func Verdict(tx *store.Tx, t task.Ticket) (string, error) {
+	last, err := lastEvent(tx, t.ID, constants.EVENT_REVIEW)
+	verdict, rest, _ := strings.Cut(last, " ")
+	if attempt, _, _ := strings.Cut(rest, " "); attempt != t.Attempt {
+		return "", err
+	}
+	return verdict, err
+}
+
 func recordVerdict(tx *store.Tx, id, verdict string) error {
 	of, err := lastEvent(tx, id, constants.EVENT_REVIEW_OF)
 	if err != nil {
@@ -34,11 +43,11 @@ func reviewPassed(tx *store.Tx, t task.Ticket) error {
 	if err != nil || of != "" {
 		return err
 	}
-	last, err := lastEvent(tx, t.ID, constants.EVENT_REVIEW)
+	verdict, err := Verdict(tx, t)
 	if err != nil {
 		return err
 	}
-	if !strings.HasPrefix(last, constants.VERDICT_PASS+" "+t.Attempt+" ") {
+	if verdict != constants.VERDICT_PASS {
 		return fmt.Errorf("%w: run acp launch code-reviewer --review %s", ErrNeedsReview, t.Brief.Name)
 	}
 	return nil
