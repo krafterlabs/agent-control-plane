@@ -63,6 +63,7 @@ func cmdLaunch(ctx context.Context, args []string, io IO) (int, error) {
 	asJSON := fs.Bool("json", false, "JSON output")
 	wait := fs.Bool("wait", false, "block until the ticket is reported or ends, then print the report")
 	timeout := fs.Duration("timeout", constants.LAUNCH_WAIT_DEFAULT, "with --wait: give up after this long")
+	only := fs.String("provider", "", "run on this provider, such as codex")
 	var scores scoreFlags
 	fs.Var(&scores, "score", "name=N:reason (repeatable)")
 	if err := parse(fs, io, args); err != nil {
@@ -108,7 +109,7 @@ func cmdLaunch(ctx context.Context, args []string, io IO) (int, error) {
 	if real, err := filepath.EvalSymlinks(dir); err == nil {
 		dir = real
 	}
-	br := task.Brief{Role: role, Kind: kind, Name: *name, Priority: pri, CWD: dir, Text: body, Scores: sc}
+	br := task.Brief{Provider: *only, Role: role, Kind: kind, Name: *name, Priority: pri, CWD: dir, Text: body, Scores: sc}
 	switch {
 	case *readOnly && *paths != "":
 		return ExitUsage, usageError{"--read-only and --paths are exclusive"}
@@ -158,6 +159,9 @@ func cmdLaunch(ctx context.Context, args []string, io IO) (int, error) {
 	if err := a.Sched.Reconcile(ctx); err != nil {
 		return ExitError, err
 	}
+	if err := warnNearLimit(ctx, a, io, br); err != nil {
+		return ExitError, err
+	}
 	tk, created, err := a.Sched.Submit(ctx, scheduler.SubmitRequest{Brief: br, Owner: owner, Receipt: *receipt})
 	if err != nil {
 		return ExitError, err
@@ -188,6 +192,23 @@ func cmdLaunch(ctx context.Context, args []string, io IO) (int, error) {
 		return ExitQueued, nil
 	}
 	return ExitOK, nil
+}
+
+func warnNearLimit(ctx context.Context, a *app.App, io IO, br task.Brief) error {
+	if br.Provider == "" {
+		return nil
+	}
+	ex, err := a.Sched.Preview(ctx, br, nil)
+	if err != nil {
+		return err
+	}
+	for _, c := range ex.Candidates {
+		if c.Warning != "" {
+			fmt.Fprintf(io.Err, "warning: %s\n", c.Warning)
+			return nil
+		}
+	}
+	return nil
 }
 
 func splitList(s string) []string {

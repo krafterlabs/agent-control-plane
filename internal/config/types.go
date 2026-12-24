@@ -6,14 +6,15 @@ import (
 )
 
 type RouteInput struct {
-	Role    string
-	Band    string
-	Scores  task.Scores
-	Quota   map[string]int
-	Weekly  map[string]int
-	Sonnet  map[string]int
-	Live    map[string]int
-	OptedIn map[string]bool
+	Role     string
+	Band     string
+	Provider string
+	Scores   task.Scores
+	Quota    map[string]int
+	Weekly   map[string]int
+	Sonnet   map[string]int
+	Live     map[string]int
+	OptedIn  map[string]bool
 
 	Launchable func(profile string) string
 }
@@ -21,6 +22,7 @@ type RouteInput struct {
 type Candidate struct {
 	Profile string
 	Skip    string
+	Warning string
 	Note    string
 }
 

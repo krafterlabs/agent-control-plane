@@ -2,7 +2,7 @@ role code-reviewer
 scores scope=1 uncertainty=0 impact=0 coordination=0 total=1
 band small
 rule routes.code-reviewer.small
-generation b78aefec97f8
+generation 3ab98507a8d6
 1. review eligible (quota Unknown)
 2. codex_review eligible
 result review

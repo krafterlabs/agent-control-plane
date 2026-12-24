@@ -197,7 +197,7 @@ func cmdSetup(ctx context.Context, args []string, io IO) (int, error) {
 	if err == nil && *global && *apply {
 		dashRestartAfterSetup(filepath.Join(l.Home, constants.INSTALL_BINARY_REL), slices.Contains(changed, constants.INSTALL_BINARY_REL), *asJSON, io)
 		if !*asJSON {
-			setupAskKeepAwake(io)
+			setupAskOnce(io)
 		}
 	}
 	if *global && *plan {

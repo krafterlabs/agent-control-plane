@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -46,5 +48,29 @@ func TestSessionStartHookLeavesOtherAgentsAlone(t *testing.T) {
 				t.Fatalf("enrolled: %q", out)
 			}
 		})
+	}
+}
+
+func TestSetupGlobalAsksOnceWhetherNewSessionsOrchestrate(t *testing.T) {
+	h := newHarness(t)
+	h.env["ACP_INSTALL_HOME"] = t.TempDir()
+	old := setupAskTTY
+	setupAskTTY = func(IO) bool { return true }
+	t.Cleanup(func() { setupAskTTY = old })
+	bin := filepath.Join(t.TempDir(), "acp-fake")
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	h.in = "\nn\n"
+	code, out, errs := h.run("setup", "-g", "--binary", bin)
+	if code != ExitOK || !strings.Contains(out, "orchestrator") {
+		t.Fatalf("setup did not ask: %d %q %q", code, out, errs)
+	}
+	b, _ := os.ReadFile(filepath.Join(h.home, "config.yml"))
+	if !strings.Contains(string(b), "default_role: none") {
+		t.Fatalf("the answer was not saved:\n%s", b)
+	}
+	if _, out, _ := h.run("setup", "-g", "--binary", bin); strings.Contains(out, "orchestrator, so") {
+		t.Fatalf("asked again:\n%s", out)
 	}
 }

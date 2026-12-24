@@ -234,6 +234,7 @@ Status: Accepted. Cost per agent is partly built.
 - 2026-12-23: `routes.default` and `routes.default_read`, the list form of a route and the `general` role were added, so every role can launch.
 - 2026-12-23: the `orchestrator` job role was removed: it had no route, and the session role and `acp-orchestrator` skill already cover it.
 - 2026-12-23: an agent you start yourself enrolls as orchestrator at session start (Claude Code `SessionStart` hook; `default_role: none` turns it off). It can then launch and close without `acp role`; so can its native subagents, which share its session.
+- 2026-12-24: `default_role` defaults to `ask` (`acp setup -g` asks once). `acp launch --provider` pins a ticket to one provider; the ledger gains a column, so an older `acp` cannot open a ledger a newer one has opened.
 - 2026-12-24: a profile is skipped when its built-in CLI is not installed; before, only Codex was checked.
 - 2026-12-24: built-in roles are implementer, researcher, code-reviewer, arc-reviewer, ui-designer and general; `reviewer`, `designer`, `writer` and `explorer` removed.
 - 2026-12-24: a role can be removed and restored (a `NAME.off` marker in the roles folder); nothing is deleted from the binary or the user's own files.
