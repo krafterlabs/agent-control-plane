@@ -348,7 +348,7 @@ Submit a scoped ticket and run one scheduler pass, preview routing without creat
   - `--preview` (`bool`, default `false`): show routing explanation without writing state or submitting a ticket.
   - `--wait` (`bool`, default `false`): after submitting, reconcile and admit each second until the ticket is `reported`, `closed`, `failed`, `dropped`, `blocked` or `stale`, then print the last report (with `--json`: `ticket`, `state`, `reason`, `evidence`, `timed_out`). Exclusive with `--preview`.
   - `--timeout` (`duration`, default `30m`): with `--wait`, stop waiting after this long; the worker keeps running.
-  - `--brief` (`string`, default `""`): path to a file containing the brief text (overrides `--text` when non-empty).
+  - `--brief` (`string`, default `""`): path to a file containing the brief text (cannot be used together with `--text`).
   - `--text` (`string`, default `""`): inline brief text.
   - `--paths` (`string`, default `""`): comma-separated write-scope glob patterns (omit both `--paths` and `--read-only` for unbounded write scope).
   - `--read-only` (`bool`, default `false`): request a read-only scope (mutually exclusive with `--paths`).
