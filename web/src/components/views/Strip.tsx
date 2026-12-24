@@ -28,7 +28,7 @@ export function QuotaTile({ wide = true }: { wide?: boolean }) {
   return (
     <section className={`tile${wide ? " wide" : ""}`} aria-labelledby="t-quota">
       <h2 id="t-quota"><span>Weekly quota</span>{rows.some((r) => r.ceiling !== null) ? <span className="cap">the mark is the ceiling</span> : null}</h2>
-      {rows.length === 0 ? <p className="muted" style={{ margin: 0 }}>ACP has not recorded any provider quota yet.</p> : (
+      {rows.every((r) => r.weekly === null) ? <p className="muted" style={{ margin: 0 }}>ACP has not recorded any weekly quota yet.</p> : (
         <div className="meters">
           {rows.map((r) => r.weekly === null ? null : <Meter key={r.provider} label={r.provider} glyph={providerGlyph(providerFamily(r.provider))} percent={r.weekly} ceiling={r.ceiling} />)}
         </div>
@@ -51,7 +51,7 @@ export function QueueTile() {
             return (
               <li key={s.id}>
                 <button type="button" className="btn quiet sm mono qid" onClick={() => app.select(s.id)}>{stepLabel(s)}</button>
-                <span className="muted">{waits.length > 0 ? `starts when ${waits.map((w) => labelOf(app.steps, w)).join(", ")} ${waits.length === 1 ? "reports" : "report"}` : s.reason || "ready to launch"}</span>
+                <span className="muted why" title={s.reason || undefined}>{waits.length > 0 ? `starts when ${waits.map((w) => labelOf(app.steps, w)).join(", ")} ${waits.length === 1 ? "reports" : "report"}` : s.reason || "ready to launch"}</span>
               </li>
             );
           })}

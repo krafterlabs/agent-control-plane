@@ -134,7 +134,7 @@ describe("states", () => {
     snapshot = { ...base, state: { ...base.state!, tickets: [] } };
     render(<App />);
     expect(screen.getByText("No ACP run is active.", { selector: "h2" })).toBeInTheDocument();
-    expect(screen.getAllByText("acp launch").length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Copy" })).toBeInTheDocument();
   });
 
   it("keeps data on screen, says it is stale and disables actions when disconnected", () => {
@@ -363,5 +363,32 @@ describe("Pipeline", () => {
     expect(edges.length).toBeGreaterThan(0);
     for (const edge of edges) expect(edge.getAttribute("marker-end")).toBe("url(#edge-arrow)");
     expect(document.getElementById("edge-arrow")).not.toBeNull();
+  });
+});
+
+describe("usability", () => {
+  it("offers a command that works from a fresh terminal on an empty run", () => {
+    snapshot = { ...base, state: { ...base.state!, tickets: [] }, graph: { ...base.graph!, nodes: [] } };
+    render(<App />);
+    expect(screen.getAllByText('acp role orchestrator && acp launch explorer --text "Describe the task"').length).toBeGreaterThan(0);
+  });
+
+  it("says no quota is recorded when no provider has a weekly reading", () => {
+    snapshot = { ...base, state: { ...base.state!, quota: base.state!.quota.filter((q) => q.pool === "five_hour") } };
+    render(<App />);
+    expect(screen.getByText("ACP has not recorded any weekly quota yet.")).toBeInTheDocument();
+  });
+
+  it("puts the ceiling alert above the summary tiles", () => {
+    render(<App />);
+    const alert = screen.getByText("claude is past its weekly ceiling.");
+    expect(alert.compareDocumentPosition(screen.getByText("Queue")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("words an activity event as a sentence", () => {
+    window.location.hash = "#/ledger";
+    snapshot = { ...base, events: [{ time: "2026-12-18T12:44:00Z", ticket: "session-join", name: "session-join", kind: "activity", from: "", to: "working" }] };
+    render(<App />);
+    expect(screen.getByText(/is working/)).toBeInTheDocument();
   });
 });

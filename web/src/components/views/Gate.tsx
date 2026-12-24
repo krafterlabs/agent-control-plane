@@ -21,7 +21,7 @@ function Skeleton({ rows = 6 }: { rows?: number }) {
 
 function EmptyRun() {
   const app = useApp();
-  const cmd = "acp launch";
+  const cmd = 'acp role orchestrator && acp launch explorer --text "Describe the task"';
   return (
     <StatePanel title="No ACP run is active." detail={<>Start one with <code className="mono">{cmd}</code> and it will appear here.</>}>
       <CmdLine command={cmd}><Button size="sm" onClick={async () => app.toast((await copyText(cmd)) ? `Copied: ${cmd}` : "Copy failed", "info")}>Copy</Button></CmdLine>
