@@ -43,13 +43,15 @@ func cmdSend(ctx context.Context, args []string, io IO) (int, error) {
 	id = tk.ID
 	if *operator {
 		who = tk.Owner
-		if err := operatorEvent(ctx, a, id, "send"); err != nil {
-			return ExitError, err
-		}
 	}
 	mid, err := a.Sched.Message(ctx, id, who, text)
 	if err != nil {
 		return ExitError, err
+	}
+	if *operator {
+		if err := operatorEvent(ctx, a, id, "send"); err != nil {
+			return ExitError, err
+		}
 	}
 	if _, err := a.Sched.Deliver(ctx); err != nil {
 		return ExitError, err

@@ -258,7 +258,7 @@ details.tile summary { cursor: pointer; } details.tile summary h2 { display: inl
 .pal-list [cmdk-group-heading] { font-size: var(--font-size-xs); color: var(--color-text-muted); padding: var(--space-2) var(--space-3) var(--space-1); font-weight: var(--font-weight-semibold); }
 .pal-item { display: flex; align-items: center; gap: var(--space-3); min-height: 2.25rem; padding: 0 var(--space-3); border-radius: var(--radius-md); cursor: pointer; font-size: var(--text); }
 .pal-item[data-selected="true"] { background: color-mix(in srgb, var(--color-accent-base) 12%, var(--color-bg-raised)); }
-.pal-item .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pal-item .d { color: var(--color-text-muted); font-size: var(--font-size-xs); }
+.pal-item .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pal-item .d { color: var(--color-text-muted); font-size: var(--font-size-xs); } .pal-item[data-selected="true"] .d { color: var(--color-text-primary); }
 
 .app[data-sidebar="drawer"] { grid-template-columns: minmax(0, 1fr); }
 

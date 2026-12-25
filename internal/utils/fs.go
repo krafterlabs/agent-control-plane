@@ -30,6 +30,14 @@ func WriteFileAtomic(path string, data []byte, mode, dirMode fs.FileMode) error 
 }
 
 func LockFile(path string) (func(), error) {
+	return lockFile(path, syscall.LOCK_EX|syscall.LOCK_NB)
+}
+
+func WaitLockFile(path string) (func(), error) {
+	return lockFile(path, syscall.LOCK_EX)
+}
+
+func lockFile(path string, how int) (func(), error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
 	}
@@ -37,7 +45,7 @@ func LockFile(path string) (func(), error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+	if err := syscall.Flock(int(f.Fd()), how); err != nil {
 		f.Close()
 		return nil, fmt.Errorf("lock %s: %w", path, err)
 	}

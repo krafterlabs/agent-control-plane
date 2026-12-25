@@ -3,7 +3,7 @@ import { useApp } from "@/app/AppContext";
 import { useNow } from "@/app/useNow";
 import { CmdLine } from "@/components/ui/CmdLine";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { commandFor } from "@/lib/domain/actions";
+import { commandFor, buttonTone } from "@/lib/domain/actions";
 import { elapsedMs, stepLabel } from "@/lib/domain/steps";
 import { duration } from "@/lib/format";
 
@@ -59,7 +59,7 @@ export function CommandDialog() {
           {app.canAct ? null : <CmdLine command={command} />}
           <div className="flex justify-end gap-2">
             <button type="button" className="btn" onClick={app.closePending}>Cancel</button>
-            <button type="button" className={`btn ${action.kind === "fail" || action.kind === "stop" ? "danger" : "primary"}`} onClick={app.canAct ? () => void run() : copy} disabled={app.busy || (action.kind === "send" && text.trim() === "")} autoFocus={action.confirm && !needsText}>{app.canAct ? action.label : "Copy command"}</button>
+            <button type="button" className={`btn ${buttonTone({ kind: action.kind, primary: true })}`} onClick={app.canAct ? () => void run() : copy} disabled={app.busy || (action.kind === "send" && text.trim() === "")} autoFocus={action.confirm && !needsText}>{app.canAct ? action.label : "Copy command"}</button>
           </div>
         </div>
       </DialogContent>

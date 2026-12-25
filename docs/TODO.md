@@ -52,8 +52,8 @@ Out of scope for version 1: freezing a running process (it would keep its scope 
 - [ ] **Business logic in `cli`:** dashboard process control, marketplace install and quota refresh belong in backend packages; `cli` should parse and print. Do it at the `cli` migration step.
 - [ ] **Test seams:** `cli` swaps package variables (dashboard, quota, brew, watch, guard). Pass them in as dependencies at the same step.
 - [ ] **Adding a provider** touches `provider.build`, `required`, `ForeignNames`, `HostVersions`, `agentNames` and config `efforts`. Give each adapter one table entry.
-- [ ] **One name per fact:** role, access and adapter literals outside `constants`; `sortedKeys` in both `config` and `install`; `config.contains` next to `slices.Contains`.
-- [ ] **Long functions:** split `cmdSetup` (204 lines) first; `TestSizeReport` lists the rest. `cmdRework` sits in `cli/quota.go`.
+- [ ] **One name per fact:** role, access and adapter literals outside `constants`.
+- [ ] **Long functions:** split `cmdSetup` (204 lines) first; `TestSizeReport` lists the rest.
 - [ ] **Unused until cost tracking:** `usage.Cost`, `Priced`, `ClaudeSession`, `GrokSession`.
 
 ## Needs a tool, an account or a machine

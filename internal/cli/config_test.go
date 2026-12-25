@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -110,4 +111,32 @@ func atTerminal(t *testing.T) {
 	old := editorTTY
 	editorTTY = func(io.Reader) bool { return true }
 	t.Cleanup(func() { editorTTY = old })
+}
+
+func TestSettingsSavedAtTheSameTimeAllSurvive(t *testing.T) {
+	h := newHarness(t)
+	want := map[string]string{"retention_days": "31", "providers::claude::max_sessions": "7", "providers::claude::quota_ceiling_pct": "81", "providers::claude::stop_ceiling_pct": "97", "dashboard::port": "6901"}
+	for round := range 5 {
+		if code, _, errs := h.run("config", "init", "--force"); code != ExitOK {
+			t.Fatalf("round %d: %d %q", round, code, errs)
+		}
+		var wg sync.WaitGroup
+		for key, value := range want {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				if code, _, errs := h.run("config", "set", key, value); code != ExitOK {
+					t.Errorf("%s: %d %q", key, code, errs)
+				}
+			}()
+		}
+		wg.Wait()
+		_, out, _ := h.run("config", "show", "--effective", "--json")
+		for key, value := range want {
+			leaf := key[strings.LastIndex(key, ":")+1:]
+			if !strings.Contains(strings.ReplaceAll(out, " ", ""), `"`+leaf+`":`+value) {
+				t.Fatalf("round %d: %s was lost", round, key)
+			}
+		}
+	}
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionsFor, commandFor } from "./actions";
+import { actionsFor, buttonTone, commandFor } from "./actions";
 import type { Step } from "./steps";
 
 const step = (acpState: string, state: Step["state"]): Step =>
@@ -34,5 +34,14 @@ describe("commandFor", () => {
 
   it("quotes user text", () => {
     expect(commandFor("send", "a", "it's fine")).toBe(`acp send a 'it'\\''s fine'`);
+  });
+});
+
+describe("buttonTone", () => {
+  it("never paints a destructive action as the primary one", () => {
+    expect(buttonTone({ kind: "fail", primary: true })).toBe("danger");
+    expect(buttonTone({ kind: "stop", primary: false })).toBe("danger");
+    expect(buttonTone({ kind: "accept", primary: true })).toBe("primary");
+    expect(buttonTone({ kind: "review", primary: false })).toBe("");
   });
 });
