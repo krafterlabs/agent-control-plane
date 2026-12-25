@@ -38,6 +38,9 @@ flowchart TD
     install["install<br/>manifest, generations"] --> host[("host files<br/>agents, skills, hooks")]
     cli --> graph["graph<br/>layers, renderers"]
     cli --> usage["usage<br/>transcript tokens"]
+    cli --> quota["quota<br/>reads and stores vendor quota"]
+    quota --> usage
+    quota --> store
     cli --> buildinfo["buildinfo<br/>version facts"]
     cli --> update["update<br/>release check, replace"]
 ```

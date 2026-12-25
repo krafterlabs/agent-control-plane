@@ -12,6 +12,7 @@ import (
 
 	"acp/internal/app"
 	"acp/internal/constants"
+	"acp/internal/quota"
 	"acp/internal/scheduler"
 	"acp/internal/store"
 	"acp/internal/task"
@@ -194,7 +195,7 @@ func cmdLaunch(ctx context.Context, args []string, io IO) (int, error) {
 		reviews = target.ID
 	}
 
-	refreshQuota(ctx, a, io.Getenv, false)
+	quota.Refresh(ctx, a.Store, a.Paths.State, a.Rules.Providers, io.Getenv, false)
 	if err := a.Sched.Reconcile(ctx); err != nil {
 		return ExitError, err
 	}

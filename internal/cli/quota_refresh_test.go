@@ -10,6 +10,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"acp/internal/quota"
 )
 
 func claudeCache(t *testing.T, home string, fetched time.Time, five, week int) {
@@ -173,12 +175,12 @@ func quotaHarness(t *testing.T, run func(name string, args []string) ([]byte, er
 	home := t.TempDir()
 	h.env["HOME"] = home
 	var calls []string
-	old := quotaCommand
-	quotaCommand = func(_ context.Context, _ string, name string, args ...string) ([]byte, error) {
+	old := quota.Command
+	quota.Command = func(_ context.Context, _ string, name string, args ...string) ([]byte, error) {
 		calls = append(calls, name+" "+strings.Join(args, " "))
 		return run(name, args)
 	}
-	t.Cleanup(func() { quotaCommand = old })
+	t.Cleanup(func() { quota.Command = old })
 	if code, _, errs := h.run("role", "orchestrator"); code != ExitOK {
 		t.Fatal(errs)
 	}
@@ -328,13 +330,13 @@ func TestQuotaReadsGroksWeeklyFigureForAGenericProvider(t *testing.T) {
 	}
 	h.env["HOME"] = t.TempDir()
 	var calls []string
-	old := quotaCommand
-	quotaCommand = func(_ context.Context, _ string, name string, args ...string) ([]byte, error) {
+	old := quota.Command
+	quota.Command = func(_ context.Context, _ string, name string, args ...string) ([]byte, error) {
 		calls = append(calls, name+" "+strings.Join(args, " "))
 		reset := time.Now().Add(72 * time.Hour).UTC().Format(time.RFC3339)
 		return []byte(`{"status":"ok","plan":"Plus","period":"weekly","usedPercent":48.5,"resetsAt":"` + reset + `","partialFailure":null}`), nil
 	}
-	t.Cleanup(func() { quotaCommand = old })
+	t.Cleanup(func() { quota.Command = old })
 	if code, _, errs := h.run("role", "orchestrator"); code != ExitOK {
 		t.Fatal(errs)
 	}

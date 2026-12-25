@@ -7,6 +7,7 @@ import (
 
 	"acp/internal/app"
 	"acp/internal/constants"
+	"acp/internal/quota"
 	"acp/internal/store"
 )
 
@@ -33,7 +34,7 @@ func quotaStatus(ctx context.Context, io IO, asJSON, force bool) (int, error) {
 		return ExitError, err
 	}
 	defer a.Close()
-	refreshQuota(ctx, a, io.Getenv, force)
+	quota.Refresh(ctx, a.Store, a.Paths.State, a.Rules.Providers, io.Getenv, force)
 	rows, err := quotaRows(ctx, a)
 	if err != nil {
 		return ExitError, err
