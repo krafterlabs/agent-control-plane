@@ -17,8 +17,14 @@ func (t *Tx) PutSchedule(s Schedule) error {
 	return err
 }
 
+func (t *Tx) UpdateSchedule(s Schedule, was time.Time) error {
+	_, err := t.q.ExecContext(t.ctx, `UPDATE schedules SET next_run=?, last_ticket=?, last_error=? WHERE name=? AND next_run=?`,
+		s.Next.UnixMilli(), s.Last, s.Error, s.Name, was.UnixMilli())
+	return err
+}
+
 func (t *Tx) Schedules() ([]Schedule, error) {
-	rows, err := t.q.QueryContext(t.ctx, `SELECT name,owner,every_ms,next_run,last_ticket,brief FROM schedules ORDER BY name`)
+	rows, err := t.q.QueryContext(t.ctx, `SELECT name,owner,every_ms,next_run,last_ticket,brief,last_error FROM schedules ORDER BY name`)
 	if err != nil {
 		return nil, err
 	}
@@ -28,7 +34,7 @@ func (t *Tx) Schedules() ([]Schedule, error) {
 		var s Schedule
 		var every, next int64
 		var brief string
-		if err := rows.Scan(&s.Name, &s.Owner, &every, &next, &s.Last, &brief); err != nil {
+		if err := rows.Scan(&s.Name, &s.Owner, &every, &next, &s.Last, &brief, &s.Error); err != nil {
 			return nil, err
 		}
 		s.Every, s.Next = time.Duration(every)*time.Millisecond, time.UnixMilli(next)

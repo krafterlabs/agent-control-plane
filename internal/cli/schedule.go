@@ -43,7 +43,7 @@ func cmdSchedule(ctx context.Context, args []string, io IO) (int, error) {
 	}
 	rows := []map[string]any{}
 	for _, s := range all {
-		rows = append(rows, map[string]any{"name": s.Name, "role": s.Brief.Role, "every": s.Every.String(), "next": s.Next.UTC().Format(time.RFC3339), "last": s.Last, "cwd": s.Brief.CWD})
+		rows = append(rows, map[string]any{"name": s.Name, "role": s.Brief.Role, "every": s.Every.String(), "next": s.Next.UTC().Format(time.RFC3339), "last": s.Last, "cwd": s.Brief.CWD, "error": s.Error})
 	}
 	if *asJSON {
 		printJSON(io, rows)
@@ -51,6 +51,9 @@ func cmdSchedule(ctx context.Context, args []string, io IO) (int, error) {
 	}
 	for _, s := range all {
 		fmt.Fprintf(io.Out, "%-20s %-14s every %-8s next %s\n", utils.Safe(s.Name), utils.Safe(s.Brief.Role), s.Every, s.Next.Format(time.RFC3339))
+		if s.Error != "" {
+			fmt.Fprintf(io.Out, "  failed: %s\n", utils.Safe(s.Error))
+		}
 	}
 	return ExitOK, nil
 }
@@ -58,9 +61,12 @@ func cmdSchedule(ctx context.Context, args []string, io IO) (int, error) {
 func removeSchedule(ctx context.Context, a *app.App, io IO, name string, operator bool) (int, error) {
 	var who string
 	var err error
-	if operator {
-		err = dashboardOnly(ctx, io)
-	} else {
+	switch {
+	case operator && fromActionDashboard(io):
+		err = refuseManagedWorker(ctx, io)
+	case operator:
+		err = refuseNonOperator(ctx, io)
+	default:
 		who, err = orchestrator(ctx, a, io)
 	}
 	if err != nil {

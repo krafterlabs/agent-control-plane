@@ -13,13 +13,13 @@ import (
 
 func (s *Scheduler) enforceLimits(ctx context.Context) error {
 	var running []task.Ticket
-	var used map[string]int
+	var used, sonnet map[string]int
 	if err := s.Store.View(ctx, func(tx *store.Tx) (err error) {
 		if running, err = tx.List(task.Running); err != nil {
 			return err
 		}
 		in, err := s.quotaIn(tx)
-		used = in.Quota
+		used, sonnet = in.Quota, in.Sonnet
 		return err
 	}); err != nil {
 		return err
@@ -27,6 +27,9 @@ func (s *Scheduler) enforceLimits(ctx context.Context) error {
 	var errs []error
 	for _, t := range running {
 		quota, known := used[t.Provider]
+		if week, ok := sonnet[t.Provider]; ok && s.Rules.RunsSonnet(s.Rules.Profiles[t.Profile]) && (!known || week > quota) {
+			quota, known = week, true
+		}
 		reason := limitReason(s.now().Sub(time.UnixMilli(t.ReservedAt)), s.Rules.Profiles[t.Profile].MaxMinutes, quota, known, s.Rules.Providers[t.Provider].StopCeilingPct)
 		if reason == "" {
 			continue

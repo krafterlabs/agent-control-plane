@@ -6,6 +6,16 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.39.2] - 2026-12-25
+
+### Fixed
+
+- A schedule removed while it was running no longer comes back.
+- A schedule that fails to submit shows why in `acp schedule` and on the dashboard.
+- `acp schedule remove NAME --operator` works from your own terminal.
+- A quota stop now counts the Sonnet week for Sonnet workers.
+- Recurring run times no longer drift later with each run.
+
 ## [0.39.1] - 2026-12-25
 
 ### Fixed

@@ -4,7 +4,7 @@ import { apiGet } from "@/lib/api/client";
 import { isRecord } from "@/lib/api/guards";
 import { stamp } from "@/lib/format";
 
-type Schedule = { name: string; role: string; every: string; next: string };
+type Schedule = { name: string; role: string; every: string; next: string; error?: string };
 
 export function SchedulesCard() {
   const app = useApp();
@@ -29,7 +29,7 @@ export function SchedulesCard() {
       {rows.map((s) => (
         <div className="setting" key={s.name}>
           <span>{s.name}</span>
-          <span className="muted truncate">{s.role} · every {s.every.replace(/(?<=[hm])0[ms](0s)?$/, "")} · next {stamp(Date.parse(s.next), Date.now())}</span>
+          <span className="muted truncate">{s.role} · every {s.every.replace(/(?<=[hm])0[ms](0s)?$/, "")} · next {stamp(Date.parse(s.next), Date.now())}{s.error ? <b role="alert" className="block whitespace-normal">Last run failed: {s.error}</b> : null}</span>
           <button type="button" className="btn sm" disabled={!app.canAct || app.busy} onClick={() => void remove(s.name)} aria-label={`Remove schedule ${s.name}`}>Remove</button>
         </div>
       ))}

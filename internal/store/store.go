@@ -124,6 +124,8 @@ var migrations = []string{
 		last_ticket TEXT NOT NULL DEFAULT '', brief TEXT NOT NULL);`,
 
 	`ALTER TABLE tickets ADD COLUMN goal TEXT NOT NULL DEFAULT '';`,
+
+	`ALTER TABLE schedules ADD COLUMN last_error TEXT NOT NULL DEFAULT '';`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
