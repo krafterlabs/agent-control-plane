@@ -59,16 +59,7 @@ func cmdSchedule(ctx context.Context, args []string, io IO) (int, error) {
 }
 
 func removeSchedule(ctx context.Context, a *app.App, io IO, name string, operator bool) (int, error) {
-	var who string
-	var err error
-	switch {
-	case operator && fromActionDashboard(io):
-		err = refuseManagedWorker(ctx, io)
-	case operator:
-		err = refuseNonOperator(ctx, io)
-	default:
-		who, err = orchestrator(ctx, a, io)
-	}
+	who, err := ticketCaller(ctx, a, io, operator)
 	if err != nil {
 		return ExitError, err
 	}

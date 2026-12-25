@@ -13,7 +13,8 @@ export function UsageView() {
   const app = useApp();
   const now = useNow();
   const quota = quotaByProvider(app.snapshot.state?.quota ?? []);
-  const queued = app.steps.filter((s) => s.state === "queued");
+  const queued = app.steps.filter((s) => s.state === "queued" || s.state === "paused");
+  const paused = app.snapshot.state?.queuePaused === true;
   return (
     <Gate>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,21.25rem),1fr))] gap-4">
@@ -37,14 +38,18 @@ export function UsageView() {
           </section>
         ) : null}
       </div>
-      <h2 className="mt-6 mb-3 text-md">Queue</h2>
+      <div className="mt-6 mb-3 flex items-center gap-3">
+        <h2 className="text-md">Queue</h2>
+        {app.canAct ? <button type="button" className="btn sm" disabled={app.busy} onClick={() => void app.act({ action: paused ? "queue-resume" : "queue-pause" }, paused ? "Queue resumed" : "Queue paused")}>{paused ? "Resume queue" : "Pause queue"}</button> : null}
+      </div>
+      {paused ? <p className="muted" role="status">The queue is paused. Nothing new starts; running work carries on.</p> : null}
       {queued.length === 0 ? <p className="muted">Nothing is waiting.</p> : (
         <ul className="flex flex-col gap-4">
           {queued.map((s, i) => {
             const waits = pendingDeps(s, app.steps);
             return (
               <li key={s.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-b-[0.0625rem] border-line py-2 text-(length:--text)">
-                <span className="flex min-w-0 flex-wrap items-center gap-2"><span className="muted">{i + 1}.</span> <StateGlyph state="queued" /> <button type="button" className="btn quiet sm mono" onClick={() => app.select(s.id)}>{stepLabel(s)}</button> <ProviderMark family={s.provider} /></span>
+                <span className="flex min-w-0 flex-wrap items-center gap-2"><span className="muted">{i + 1}.</span> <StateGlyph state={s.state} /> <button type="button" className="btn quiet sm mono" onClick={() => app.select(s.id)}>{stepLabel(s)}</button> <ProviderMark family={s.provider} /></span>
                 <span className="muted self-center">{waits.length > 0 ? `Waits for ${waits.map((w) => labelOf(app.steps, w)).join(", ")}` : s.reason || "Ready to launch"}</span>
               </li>
             );

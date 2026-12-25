@@ -41,7 +41,7 @@ func cmdState(ctx context.Context, args []string, io IO) (int, error) {
 	var native []store.NativeEvent
 	var ts []task.Ticket
 	var ss []store.Session
-	degraded := ""
+	degraded, paused := "", false
 	verdicts := map[string]string{}
 	if a.Store != nil {
 		err = a.Store.View(ctx, func(tx *store.Tx) (err error) {
@@ -58,6 +58,9 @@ func cmdState(ctx context.Context, args []string, io IO) (int, error) {
 				if verdicts[t.ID], err = scheduler.Verdict(tx, t); err != nil {
 					return err
 				}
+			}
+			if paused, err = tx.QueuePaused(); err != nil {
+				return err
 			}
 			native, err = tx.NativeEvents()
 			return err
@@ -97,7 +100,7 @@ func cmdState(ctx context.Context, args []string, io IO) (int, error) {
 	if *asJSON {
 		printJSON(io, map[string]any{
 			"schema": stateSchema, "ruleset_generation": a.Rules.Generation(), "host": a.Host.Name(),
-			"degraded": degraded, "tickets": tickets, "terminals": sessions, "counts": counts, "running_agents": agents,
+			"degraded": degraded, "tickets": tickets, "queue_paused": paused, "terminals": sessions, "counts": counts, "running_agents": agents,
 			"quota":                       quotaJSON(a, quota),
 			"native":                      monitor.Summarize(native, time.Now(), 10*time.Minute),
 			constants.STATE_FIELD_ADVISOR: adv,

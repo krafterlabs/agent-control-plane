@@ -26,8 +26,9 @@ const ACP_TO_STEP: Record<string, StepState> = {
   stale: "done",
 };
 
-export function stepStateOf(acpState: string): StepState {
-  return ACP_TO_STEP[acpState] ?? "queued";
+export function stepStateOf(acpState: string, held = false): StepState {
+  const state = ACP_TO_STEP[acpState] ?? "queued";
+  return held && acpState === "queued" ? "paused" : state;
 }
 
 export type Step = {
@@ -103,7 +104,7 @@ export function buildSteps(state: State | null, graph: Graph | null, events: Wat
     const node = nodes.get(t.id);
     const fromEvents = seen.get(t.id);
     const sinceReserved = node?.elapsed_ns ? Math.round(node.elapsed_ns / 1e6) : null;
-    const step = stepStateOf(t.state);
+    const step = stepStateOf(t.state, t.held);
     const ownStart = toMs(t.started_at);
     const ownEnd = toMs(t.ended_at);
     const startedAt = ownStart ?? (sinceReserved !== null ? graphAt - sinceReserved : (fromEvents?.startedAt ?? null));

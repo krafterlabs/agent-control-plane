@@ -183,6 +183,8 @@ func TestNativeDedupeAndMigrationFromV1(t *testing.T) {
 	s.db.Exec(`DROP TABLE messages`)
 	s.db.Exec(`DROP TABLE schedules`)
 	s.db.Exec(`ALTER TABLE tickets DROP COLUMN goal`)
+	s.db.Exec(`ALTER TABLE tickets DROP COLUMN held`)
+	s.db.Exec(`DROP TABLE control`)
 	s.db.Exec(`ALTER TABLE tickets DROP COLUMN closed_at`)
 	s.db.Exec(`ALTER TABLE tickets DROP COLUMN wanted_provider`)
 	s.db.Exec(`PRAGMA user_version = 1`)

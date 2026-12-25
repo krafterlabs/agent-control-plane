@@ -290,6 +290,9 @@ func ticketRow(t task.Ticket) map[string]any {
 	if t.Brief.Goal != "" {
 		row["goal"] = t.Brief.Goal
 	}
+	if t.Held && t.State == task.Queued {
+		row["held"] = true
+	}
 	if t.ReservedAt > 0 && t.State != task.Queued {
 		row["started_at"] = time.UnixMilli(t.ReservedAt).UTC().Format(time.RFC3339)
 	}

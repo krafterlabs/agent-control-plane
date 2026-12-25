@@ -23,6 +23,9 @@ describe("actionsFor", () => {
 
   it("offers no action for queued work and none to pause a run", () => {
     expect(actionsFor(step("queued", "queued"))).toEqual([]);
+    expect(actionsFor(step("queued", "queued"), true).map((a) => a.kind)).toEqual(["pause", "stop"]);
+    expect(actionsFor(step("queued", "paused"), true).map((a) => a.kind)).toEqual(["resume", "stop"]);
+    expect(commandFor("pause", "a")).toBe("acp pause a");
     expect(actionsFor(step("running", "running")).map((a) => a.kind)).toEqual(["send"]);
   });
 });

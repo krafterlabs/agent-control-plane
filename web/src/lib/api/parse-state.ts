@@ -165,6 +165,7 @@ export function parseState(raw: unknown): StateParseResult {
       advisor,
       summary: buildSummary(counts),
       ...(power ? { power } : {}),
+      ...(raw.queue_paused === true ? { queuePaused: true } : {}),
     },
     droppedRecords,
   };

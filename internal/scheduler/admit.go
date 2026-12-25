@@ -3,8 +3,8 @@ package scheduler
 import (
 	"context"
 	"fmt"
-	"sort"
 
+	"acp/internal/constants"
 	"acp/internal/store"
 	"acp/internal/task"
 )
@@ -38,27 +38,18 @@ func (s *Scheduler) reserve(ctx context.Context) ([]task.Ticket, error) {
 			return err
 		}
 		byID := map[string]task.Ticket{}
-		var queued, held []task.Ticket
+		var held []task.Ticket
 		for _, t := range all {
 			byID[t.ID] = t
-			switch {
-			case t.State == task.Queued:
-				queued = append(queued, t)
-			case t.State.HoldsCapacity():
+			if t.State.HoldsCapacity() {
 				held = append(held, t)
 			}
 		}
-		eff := effectivePriority(all, queued)
-		sort.SliceStable(queued, func(i, j int) bool {
-			a, b := queued[i], queued[j]
-			if eff[a.ID] != eff[b.ID] {
-				return eff[a.ID] > eff[b.ID]
-			}
-			if a.Arrival != b.Arrival {
-				return a.Arrival < b.Arrival
-			}
-			return a.ID < b.ID
-		})
+		queued := admissionOrder(all)
+		paused, err := tx.QueuePaused()
+		if err != nil {
+			return err
+		}
 		live := countByProvider(held)
 		in, err := s.quotaIn(tx)
 		if err != nil {
@@ -88,6 +79,12 @@ func (s *Scheduler) reserve(ctx context.Context) ([]task.Ticket, error) {
 					return err
 				}
 				continue
+			}
+			switch {
+			case paused:
+				wait = constants.QUEUE_REASON_PAUSED
+			case t.Held:
+				wait = constants.QUEUE_REASON_HELD
 			}
 			if wait != "" {
 				if err := note(wait); err != nil {

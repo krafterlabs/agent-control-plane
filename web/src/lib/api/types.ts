@@ -34,6 +34,7 @@ export type Ticket = {
   attempt: string;
   review?: string;
   goal?: string;
+  held?: boolean;
   activity?: TicketActivity;
   started_at?: string;
   ended_at?: string;
@@ -68,6 +69,7 @@ export type AdvisorSnapshot = {
 };
 
 export type State = {
+  queuePaused?: boolean;
   schema: number;
   ruleset_generation: string;
   host: string;

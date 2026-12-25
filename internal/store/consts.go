@@ -16,4 +16,4 @@ var ErrNotFound = errors.New("store: not found")
 const insertCols = `id, role, kind, name, priority, cwd, text, scope, scores, after_ids,
 	state, reason, attempt, generation, arrival, owner, provider, profile, receipt, wanted_provider, goal`
 
-const ticketCols = insertCols + `, reserved_at, closed_at`
+const ticketCols = insertCols + `, reserved_at, closed_at, held`
