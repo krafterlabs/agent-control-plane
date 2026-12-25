@@ -6,6 +6,12 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.39.0] - 2026-12-25
+
+### Added
+
+- Goals: `acp launch --goal TEXT` (or the New ticket box). The dashboard groups tickets by goal and counts what is done.
+
 ## [0.38.0] - 2026-12-25
 
 ### Added

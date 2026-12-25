@@ -15,13 +15,14 @@ export function NewTicketDialog() {
   const [readOnly, setReadOnly] = useState(false);
   const [worktree, setWorktree] = useState(false);
   const [every, setEvery] = useState("");
+  const [goal, setGoal] = useState("");
   if (!app.newTicketOpen) return null;
   const ready = (every === "" || name.trim() !== "") && role.trim() !== "" && cwd.startsWith("/") && text.trim() !== "" && !app.busy;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!ready) return;
     window.localStorage.setItem(CWD_KEY, cwd);
-    const ok = await app.act({ action: "launch", role: role.trim(), name: name.trim(), cwd, text, paths: paths.trim(), read_only: readOnly, worktree: worktree && !readOnly && every === "", every }, every ? "Ticket scheduled" : "Ticket created");
+    const ok = await app.act({ action: "launch", role: role.trim(), name: name.trim(), cwd, text, paths: paths.trim(), read_only: readOnly, worktree: worktree && !readOnly && every === "", every, goal: goal.trim() }, every ? "Ticket scheduled" : "Ticket created");
     if (ok) {
       setText("");
       setName("");
@@ -66,6 +67,11 @@ export function NewTicketDialog() {
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={worktree && !readOnly && every === ""} onChange={(e) => setWorktree(e.target.checked)} disabled={readOnly || every !== ""} />
             <span>Own git worktree and branch</span>
+          </label>
+          <label>
+            <span className="muted">Goal (optional)</span>
+            <input className="field" list="acp-goals" value={goal} onChange={(e) => setGoal(e.target.value)} />
+            <datalist id="acp-goals">{[...new Set(app.steps.flatMap((s) => (s.goal ? [s.goal] : [])))].map((g) => (<option key={g} value={g} />))}</datalist>
           </label>
           <label>
             <span className="muted">Repeat</span>

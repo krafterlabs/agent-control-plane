@@ -124,6 +124,9 @@ func actionArgs(in types.DashAction, brief string) ([]string, error) {
 		if in.Worktree {
 			argv = append(argv, "--worktree")
 		}
+		if in.Goal != "" {
+			argv = append(argv, "--goal="+in.Goal)
+		}
 		if in.Every != "" {
 			argv = append(argv, "--every="+in.Every)
 		}

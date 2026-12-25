@@ -2,7 +2,7 @@ import { STEP_STATES, type Step, type StepState } from "./steps";
 
 export type SortKey = "attention" | "id" | "provider" | "role" | "started";
 export type SortDir = "asc" | "desc";
-export type GroupBy = "state" | "provider" | "none";
+export type GroupBy = "state" | "provider" | "goal" | "none";
 
 export type ViewState = {
   tab: StepState | "all";
@@ -33,6 +33,7 @@ export const SORT_LABELS: Record<SortKey, string> = {
 export const GROUP_LABELS: Record<GroupBy, string> = {
   state: "State",
   provider: "Provider",
+  goal: "Goal",
   none: "None",
 };
 
@@ -105,6 +106,13 @@ export function groupSteps(steps: Step[], by: GroupBy): Group[] {
     return [...map.entries()]
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([provider, list]) => ({ key: provider, title: provider, state: null, steps: list }));
+  }
+  if (by === "goal") {
+    const goals = [...new Set(steps.map((s) => s.goal ?? ""))].sort((a, b) => Number(a === "") - Number(b === "") || a.localeCompare(b));
+    return goals.map((goal) => {
+      const list = steps.filter((s) => (s.goal ?? "") === goal);
+      return { key: `goal:${goal}`, title: `${goal || "No goal"} (${list.filter((s) => s.state === "done").length} of ${list.length} done)`, state: null, steps: list };
+    });
   }
   return STEP_STATES.map((state) => ({
     key: state,

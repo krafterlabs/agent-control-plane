@@ -49,6 +49,7 @@ export type Step = {
   profile: string;
   startedAt: number | null;
   endedAt: number | null;
+  goal?: string;
 };
 
 export function stepLabel(step: Pick<Step, "id" | "name">): string {
@@ -123,6 +124,7 @@ export function buildSteps(state: State | null, graph: Graph | null, events: Wat
       owner: t.owner,
       attempt: t.attempt,
       review: t.review,
+      goal: t.goal,
       profile: t.profile,
       startedAt,
       endedAt,
