@@ -124,6 +124,9 @@ func actionArgs(in types.DashAction, brief string) ([]string, error) {
 		if in.Worktree {
 			argv = append(argv, "--worktree")
 		}
+		if in.Every != "" {
+			argv = append(argv, "--every="+in.Every)
+		}
 		return append(argv, in.Role), nil
 	}
 	if in.Action == constants.DASHBOARD_ACTION_SETTING {
@@ -133,6 +136,11 @@ func actionArgs(in types.DashAction, brief string) ([]string, error) {
 		return []string{"config", "set", "--", in.Key, in.Value}, nil
 	}
 	switch in.Action {
+	case constants.DASHBOARD_ACTION_UNSCHEDULE:
+		if !dashWord.MatchString(in.Name) {
+			return nil, bad
+		}
+		return []string{"schedule", "--operator", "remove", in.Name}, nil
 	case constants.DASHBOARD_ACTION_UNSET:
 		if !dashRemovable.MatchString(in.Key) {
 			return nil, bad

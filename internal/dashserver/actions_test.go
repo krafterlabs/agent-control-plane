@@ -171,6 +171,8 @@ func TestRolesAndProfilesFromThePage(t *testing.T) {
 	}{
 		{types.DashAction{Action: "role-add", Name: "auditor", Access: "read", Description: "checks", Text: "--force"}, []string{"roles", "add", "--access=read", "--description=checks", "--body=--force", "--", "auditor"}},
 		{types.DashAction{Action: "role-remove", Name: "auditor"}, []string{"roles", "remove", "--", "auditor"}},
+		{types.DashAction{Action: "schedule-remove", Name: "nightly"}, []string{"schedule", "--operator", "remove", "nightly"}},
+		{types.DashAction{Action: "launch", Role: "implementer", CWD: "/w", Text: "x", Name: "n", Every: "24h"}, []string{"launch", "--operator", "--json", "--cwd=/w", "--brief=", "--name=n", "--every=24h", "implementer"}},
 		{types.DashAction{Action: "unset", Key: "profiles::mine"}, []string{"config", "unset", "--", "profiles::mine"}},
 		{types.DashAction{Action: "setting", Key: "profiles::mine", Value: "{}"}, []string{"config", "set", "--", "profiles::mine", "{}"}},
 	}

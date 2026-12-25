@@ -67,6 +67,7 @@ func cmdLaunch(ctx context.Context, args []string, io IO) (int, error) {
 	operator := fs.Bool("operator", false, constants.OPERATOR_FLAG_HELP)
 	worktree := fs.Bool("worktree", false, constants.WORKTREE_FLAG_HELP)
 	review := fs.String("review", "", constants.REVIEW_FLAG_HELP)
+	every := fs.Duration("every", 0, constants.SCHEDULE_FLAG_HELP)
 	var scores scoreFlags
 	fs.Var(&scores, "score", "name=N:reason (repeatable)")
 	if err := parse(fs, io, args); err != nil {
@@ -78,6 +79,8 @@ func cmdLaunch(ctx context.Context, args []string, io IO) (int, error) {
 	timeoutSet := false
 	fs.Visit(func(f *flag.Flag) { timeoutSet = timeoutSet || f.Name == "timeout" })
 	switch {
+	case *every != 0 && (*every < constants.SCHEDULE_MIN_EVERY || *name == "" || *wait || *preview || *worktree || *review != "" || *receipt != "" || *after != ""):
+		return ExitUsage, usageError{constants.SCHEDULE_ERR_FLAGS}
 	case *wait && *preview:
 		return ExitUsage, usageError{"--wait and --preview are exclusive"}
 	case *review != "" && (*worktree || *preview || *paths != "" || *receipt != ""):
@@ -165,6 +168,10 @@ func cmdLaunch(ctx context.Context, args []string, io IO) (int, error) {
 	}
 	if err != nil {
 		return ExitError, err
+	}
+
+	if *every != 0 {
+		return addSchedule(ctx, a, io, br, owner, *every, *asJSON)
 	}
 
 	reviews := ""

@@ -4,9 +4,8 @@ What is left, by who can unblock it. Finished work is in [CHANGELOG.md](../CHANG
 
 ## Parity with Paperclip
 
-In order. Done already: dashboard actions and settings, a worktree per ticket, second-agent review, resume on rework (Claude), hard stops on time and quota.
+In order. Done already: dashboard actions and settings, a worktree per ticket, second-agent review, resume on rework (Claude), hard stops on time and quota, recurring tickets.
 
-- [ ] **Recurring tickets:** a stored ticket that is submitted on a schedule, run by the scheduler pass.
 - [ ] **Goals:** group tickets under a goal and show its progress.
 - [ ] **Budgets in money:** needs cost per ticket first (under "Cost and limits").
 - [ ] **Verified Codex, Gemini and Cursor workers:** needs signed-in CLIs.

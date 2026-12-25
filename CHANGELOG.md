@@ -6,6 +6,12 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.38.0] - 2026-12-25
+
+### Added
+
+- Recurring tickets: `acp launch --every 24h --name nightly-audit ...`, listed and removed with `acp schedule` and from the dashboard. A run is skipped while the previous one is still open.
+
 ## [0.37.0] - 2026-12-25
 
 ### Added

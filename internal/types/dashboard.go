@@ -27,6 +27,7 @@ type DashAction struct {
 	Worktree    bool   `json:"worktree"`
 	Key         string `json:"key"`
 	Value       string `json:"value"`
+	Every       string `json:"every"`
 	Access      string `json:"access"`
 	Description string `json:"description"`
 }

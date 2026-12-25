@@ -45,6 +45,9 @@ func Handler(cfg types.DashConfig, run types.Runner, page []byte, assets fs.FS) 
 		case constants.DASHBOARD_ROUTE_API_ROLES:
 			dashAPI(w, r, run, wantHost, constants.DASHBOARD_METHOD_GET, []string{"roles", "list", constants.DASHBOARD_FLAG_JSON})
 			return
+		case constants.DASHBOARD_ROUTE_API_SCHEDULES:
+			dashAPI(w, r, run, wantHost, constants.DASHBOARD_METHOD_GET, []string{"schedule", constants.DASHBOARD_FLAG_JSON})
+			return
 		case constants.DASHBOARD_ROUTE_API_CONFIG:
 			dashConfig(w, r, run, wantHost)
 			return

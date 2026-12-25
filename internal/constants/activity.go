@@ -30,3 +30,10 @@ const (
 )
 
 const LIMIT_STOPPED_HINT = "; the worker was stopped, close the ticket or rework it"
+
+const (
+	SCHEDULE_MIN_EVERY = 5 * time.Minute
+	SCHEDULE_FLAG_HELP = "submit this ticket again every D (needs --name; at least 5m)"
+	SCHEDULE_ERR_FLAGS = "--every needs --name and at least 5m, and takes no --wait, --preview, --worktree, --review, --receipt or --after"
+	SCHEDULE_USAGE     = "usage: acp schedule [--json] [list] | acp schedule remove NAME"
+)

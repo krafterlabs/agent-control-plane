@@ -118,6 +118,10 @@ var migrations = []string{
 	CREATE INDEX messages_ticket ON messages(ticket, state, id);`,
 
 	`ALTER TABLE tickets ADD COLUMN wanted_provider TEXT NOT NULL DEFAULT '';`,
+
+	`CREATE TABLE schedules(
+		name TEXT PRIMARY KEY, owner TEXT NOT NULL, every_ms INTEGER NOT NULL, next_run INTEGER NOT NULL,
+		last_ticket TEXT NOT NULL DEFAULT '', brief TEXT NOT NULL);`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
