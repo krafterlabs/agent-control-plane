@@ -28,3 +28,5 @@ const (
 	LAUNCH_WAIT_GUESS_POLLS  = 3
 	LAUNCH_WAIT_SCREEN_LINES = 15
 )
+
+const LIMIT_STOPPED_HINT = "; the worker was stopped, close the ticket or rework it"

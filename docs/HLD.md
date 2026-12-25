@@ -643,6 +643,7 @@ Print a human-readable control-plane summary, or a machine-readable JSON snapsho
 
 ### `acp config` / `acp roles` / `acp graph` / `acp completion` / `acp update`
 
+- Hard stops: each reconcile stops a Running worker past `profiles.NAME.max_minutes`, or whose provider's quota reading is at `providers.NAME.stop_ceiling_pct`, and moves the ticket to Blocked. Both are 0 (off) by default. A dashboard with `--actions` runs `acp tick` every minute; without it they apply at the next command that reconciles.
 - `acp config [show|path|validate|init|set KEY VALUE|unset KEY|edit]`: manage `config.yml` with strict validation before atomic `0600` writes. `show --effective` prints the merged ruleset with real key names. `set` splits KEY on `.`, or on `::` when present (`models::gpt-5.1`), and rewrites the file without comments. `unset` removes a key the file adds; a built-in one can only be changed. `edit` keeps a rejected edit and prints its path.
 - `config edit` and `roles edit NAME` need stdin to be a terminal; otherwise they exit `2` without starting an editor, even with `EDITOR` set.
 - `acp roles [list|path|show NAME|add NAME|edit NAME|remove NAME|restore NAME]`: manage built-in and custom Markdown roles (`~/.acp/roles/`). `remove` writes `NAME.off` there: the role cannot be launched and `acp setup` deletes its unedited agent files; `restore` undoes it.

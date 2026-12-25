@@ -6,6 +6,13 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.37.0] - 2026-12-25
+
+### Added
+
+- Hard stops for running workers: `profiles.NAME.max_minutes` and `providers.NAME.stop_ceiling_pct`. The worker is stopped and the ticket shows Blocked with the reason.
+- A dashboard started with `--actions` runs a scheduler pass every minute, so queued tickets start and limits apply without a command.
+
 ## [0.36.0] - 2026-12-25
 
 ### Added

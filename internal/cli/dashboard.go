@@ -116,6 +116,9 @@ func cmdDashboard(ctx context.Context, args []string, io IO) (int, error) {
 	addr := net.JoinHostPort(bind, strconv.Itoa(port))
 	runCtx, stop := dashboardContext()
 	defer stop()
+	if cfg.Code != "" {
+		go tickWhile(runCtx, runner, constants.DASHBOARD_TICK_INTERVAL)
+	}
 	onListen := func(a net.Addr) {
 		boundPort := port
 		if ta, ok := a.(*net.TCPAddr); ok {

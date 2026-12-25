@@ -86,6 +86,7 @@ type Provider struct {
 	OptIn           bool   `mapstructure:"opt_in"`
 	MaxSessions     int    `mapstructure:"max_sessions"`
 	QuotaCeilingPct int    `mapstructure:"quota_ceiling_pct"`
+	StopCeilingPct  int    `mapstructure:"stop_ceiling_pct"`
 	QuotaSource     string `mapstructure:"quota_source"`
 
 	Command []string `mapstructure:"command"`
@@ -98,6 +99,7 @@ type Profile struct {
 	Effort           string `mapstructure:"effort"`
 	Access           string `mapstructure:"access"`
 	WeeklyCeilingPct int    `mapstructure:"weekly_ceiling_pct"`
+	MaxMinutes       int    `mapstructure:"max_minutes"`
 }
 
 type Native struct {

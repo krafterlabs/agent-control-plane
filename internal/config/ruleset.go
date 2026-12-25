@@ -157,6 +157,9 @@ func (r *Ruleset) Validate() error {
 		if p.QuotaSource != "" && p.QuotaSource != constants.QUOTA_ADAPTER_GROK {
 			add("providers.%s.quota_source %q must be empty or %q", n, p.QuotaSource, constants.QUOTA_ADAPTER_GROK)
 		}
+		if p.StopCeilingPct < 0 || p.StopCeilingPct > 100 {
+			add("providers.%s.stop_ceiling_pct %d outside 0..100", n, p.StopCeilingPct)
+		}
 		if p.QuotaCeilingPct < 0 || p.QuotaCeilingPct > 100 {
 			add("providers.%s.quota_ceiling_pct %d outside 0..100", n, p.QuotaCeilingPct)
 		}
@@ -172,6 +175,9 @@ func (r *Ruleset) Validate() error {
 		}
 		if !accesses[p.Access] {
 			add("profiles.%s.access %q must be read_only or scoped_write", n, p.Access)
+		}
+		if p.MaxMinutes < 0 {
+			add("profiles.%s.max_minutes %d must not be negative", n, p.MaxMinutes)
 		}
 		if p.WeeklyCeilingPct < 0 || p.WeeklyCeilingPct > 100 {
 			add("profiles.%s.weekly_ceiling_pct %d outside 0..100", n, p.WeeklyCeilingPct)
