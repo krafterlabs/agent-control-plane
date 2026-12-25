@@ -4,14 +4,11 @@ import { BREAKPOINT_FULL, BREAKPOINT_RAIL } from "@/app/constants";
 import { useWidth } from "@/app/useWidth";
 import { Icon, type IconName } from "@/components/icons";
 import { Logo } from "@/components/Logo";
-import { RadioMenu } from "@/components/Menu";
 import { familiesOf, providerGlyph } from "@/lib/domain/providers";
 import { quotaByProvider, quotaLevel } from "@/lib/domain/quota";
 import { providerFamily } from "@/lib/domain/steps";
 import { ago, clock } from "@/lib/format";
 import type { Route } from "@/lib/prefs";
-import { useTheme } from "@/lib/theme/ThemeProvider";
-import type { Density, ThemeMode } from "@/lib/theme/constants";
 
 export type SidebarMode = "full" | "rail" | "drawer";
 
@@ -30,13 +27,10 @@ const NAV: { route: Route; label: string; icon: IconName; key: string }[] = [
   { route: "settings", label: "Settings", icon: "settings", key: "g s" },
 ];
 
-const THEME_LABEL: Record<ThemeMode, string> = { dark: "Dark", light: "Light", auto: "Auto" };
-const DENSITY_LABEL: Record<Density, string> = { compact: "Compact", comfortable: "Comfortable" };
 
 export function Sidebar({ mode }: { mode: SidebarMode }) {
   const app = useApp();
   const now = useNow();
-  const { mode: theme, setMode, density, setDensity } = useTheme();
   const attention = app.counts.needs + app.counts.blocked;
   const rows = app.snapshot.state?.quota ?? [];
   const families = familiesOf([...app.steps.map((s) => s.provider), ...rows.map((r) => providerFamily(r.provider))]);
@@ -93,12 +87,6 @@ export function Sidebar({ mode }: { mode: SidebarMode }) {
             <span className="ico"><span className="dotc" data-live={live} aria-hidden="true" /></span>
             <span className="label">{conn}{updated}</span>
           </div>
-          <button type="button" className="navitem" aria-pressed={app.notify} onClick={() => app.setNotify(!app.notify)} title="Browser notifications for Needs you and Blocked" aria-label={`Notify: ${app.notify ? "on" : "off"}`}>
-            <span className="ico"><Icon name="bell" /></span>
-            <span className="label">Notify <b>{app.notify ? "on" : "off"}</b></span>
-          </button>
-          <RadioMenu label="Theme" icon="theme" value={theme} display={THEME_LABEL[theme]} options={(["dark", "light", "auto"] as const).map((m) => ({ value: m, label: THEME_LABEL[m] }))} onChange={(x) => setMode(x as ThemeMode)} />
-          <RadioMenu label="Density" icon="density" value={density} display={DENSITY_LABEL[density]} options={(["compact", "comfortable"] as const).map((d) => ({ value: d, label: DENSITY_LABEL[d] }))} onChange={(x) => setDensity(x as Density)} />
         </div>
       </aside>
     </>

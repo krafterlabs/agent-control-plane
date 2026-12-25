@@ -2,7 +2,7 @@ role implementer
 scores scope=3 uncertainty=3 impact=1 coordination=0 total=7
 band complex
 rule routes.implementer.complex
-generation e080867cfc0b
+generation c0b8b7ac228f
 1. deep eligible (quota Unknown)
 2. codex eligible (quota Unknown)
 result deep

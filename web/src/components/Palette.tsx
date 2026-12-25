@@ -18,7 +18,7 @@ const GO: { route: Route; label: string; keys: string }[] = [
 
 export function Palette() {
   const app = useApp();
-  const { mode, setMode } = useTheme();
+  const { mode } = useTheme();
   const input = useRef<HTMLInputElement>(null);
   const run = (fn: () => void) => () => {
     app.setPaletteOpen(false);
@@ -49,7 +49,7 @@ export function Palette() {
                   <span className="t">{a.label} <span className="mono">{stepLabel(s)}</span></span><span className="d">shows the acp command</span>
                 </Command.Item>
               ))}
-              <Command.Item value="toggle theme dark light" className="pal-item" onSelect={run(() => setMode(mode === "dark" ? "light" : "dark"))}><span className="t">Toggle theme</span><span className="kbd">t</span></Command.Item>
+              <Command.Item value="toggle theme dark light" className="pal-item" onSelect={run(() => app.chooseTheme(mode === "dark" ? "light" : "dark"))}><span className="t">Toggle theme</span><span className="kbd">t</span></Command.Item>
               <Command.Item value="toggle sidebar" className="pal-item" onSelect={run(app.toggleSidebar)}><span className="t">Toggle sidebar</span><span className="kbd">[</span></Command.Item>
               <Command.Item value="keyboard shortcuts help" className="pal-item" onSelect={run(() => app.setShortcutsOpen(true))}><span className="t">Keyboard shortcuts</span><span className="kbd">?</span></Command.Item>
               <Command.Item value="clear filters reset" className="pal-item" onSelect={run(app.clearView)}><span className="t">Clear filters</span></Command.Item>

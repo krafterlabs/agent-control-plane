@@ -97,6 +97,10 @@ func dashConfig(w http.ResponseWriter, r *http.Request, run types.Runner, wantHo
 	dashWriteJSON(w, cfg)
 }
 
+func dashKeys(pattern string) *regexp.Regexp {
+	return regexp.MustCompile(strings.ReplaceAll(pattern, "N", constants.DASHBOARD_SETTABLE_NAME))
+}
+
 func actionArgs(in types.DashAction, brief string) ([]string, error) {
 	bad := errors.New(constants.DASHBOARD_ERR_ACTION)
 	reason := strings.TrimSpace(in.Text)
@@ -127,6 +131,23 @@ func actionArgs(in types.DashAction, brief string) ([]string, error) {
 			return nil, bad
 		}
 		return []string{"config", "set", "--", in.Key, in.Value}, nil
+	}
+	switch in.Action {
+	case constants.DASHBOARD_ACTION_UNSET:
+		if !dashRemovable.MatchString(in.Key) {
+			return nil, bad
+		}
+		return []string{"config", "unset", "--", in.Key}, nil
+	case constants.DASHBOARD_ACTION_ROLE_ADD:
+		if !dashWord.MatchString(in.Name) || in.Access != "read" && in.Access != "write" {
+			return nil, bad
+		}
+		return []string{"roles", "add", "--access=" + in.Access, "--description=" + in.Description, "--body=" + in.Text, "--", in.Name}, nil
+	case constants.DASHBOARD_ACTION_ROLE_DEL:
+		if !dashWord.MatchString(in.Name) {
+			return nil, bad
+		}
+		return []string{"roles", "remove", "--", in.Name}, nil
 	}
 	if !dashWord.MatchString(in.Ticket) {
 		return nil, bad
@@ -171,6 +192,7 @@ func dashWriteJSON(w http.ResponseWriter, payload any) {
 }
 
 var (
-	dashWord     = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]*$`)
-	dashSettable = regexp.MustCompile(strings.ReplaceAll(constants.DASHBOARD_SETTABLE_KEYS, "N", constants.DASHBOARD_SETTABLE_NAME))
+	dashWord      = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]*$`)
+	dashSettable  = dashKeys(constants.DASHBOARD_SETTABLE_KEYS)
+	dashRemovable = dashKeys(constants.DASHBOARD_REMOVABLE_KEYS)
 )

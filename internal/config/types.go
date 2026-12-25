@@ -38,7 +38,10 @@ type Explanation struct {
 }
 
 type Dashboard struct {
-	Port int `mapstructure:"port"`
+	Port    int    `mapstructure:"port"`
+	Theme   string `mapstructure:"theme"`
+	Density string `mapstructure:"density"`
+	Notify  *bool  `mapstructure:"notify"`
 }
 
 type Ruleset struct {

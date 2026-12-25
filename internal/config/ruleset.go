@@ -83,6 +83,12 @@ func (r *Ruleset) Validate() error {
 	if r.Dashboard.Port < 1 || r.Dashboard.Port > 65535 {
 		add("dashboard.port %d outside 1..65535", r.Dashboard.Port)
 	}
+	if t := r.Dashboard.Theme; t != "" && !slices.Contains(constants.DASHBOARD_THEMES, t) {
+		add("dashboard.theme %q must be one of %s", t, strings.Join(constants.DASHBOARD_THEMES, ", "))
+	}
+	if d := r.Dashboard.Density; d != "" && !slices.Contains(constants.DASHBOARD_DENSITIES, d) {
+		add("dashboard.density %q must be one of %s", d, strings.Join(constants.DASHBOARD_DENSITIES, ", "))
+	}
 	max := 0
 	for k, v := range r.Scoring.Dimensions {
 		if v <= 0 {

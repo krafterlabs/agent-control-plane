@@ -35,7 +35,7 @@ var commandTable = []helpEntry{
 	{"version", "Session and tools", "", "Print the version", "acp version [--json]", "acp version --json"},
 	{"completion", "Session and tools", " SHELL", "Install shell completions for bash, zsh or fish (prints the script when piped or with --print)", "acp completion [--print] bash|zsh|fish  (prints a script for people; no JSON output)", "acp completion zsh"},
 	{"update", "Session and tools", "", "Check for or install a newer acp release", "acp update [--check] [--force] [--json]", "acp update --check"},
-	{"config", "Session and tools", "", "Show, validate, edit or update config.yml", "acp config [show|path|validate|init|set KEY VAL|edit]", "acp config set retention_days 30"},
+	{"config", "Session and tools", "", "Show, validate, edit or update config.yml", "acp config [show|path|validate|init|set KEY VAL|unset KEY|edit]", "acp config set retention_days 30"},
 	{"roles", "Session and tools", "", "List, show, add, edit or remove the agent roles you can launch (implementer, researcher, ...)", "acp roles [list|path|show NAME|add NAME|edit NAME|remove NAME|restore NAME]", "acp roles list"},
 	{"hook", "", "", "Ingest a host hook payload from stdin: subagents, advisor, or a worker's turn activity (called by installed hooks)", "acp hook PROVIDER subagent-start|subagent-stop|advisor|turn-start|turn-end|needs-input", "echo '{\"session_id\":\"s\",\"agent_id\":\"a\"}' | acp hook claude subagent-start"},
 }

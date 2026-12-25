@@ -131,7 +131,7 @@ func TestSettingsCanBeChangedButNeverACommand(t *testing.T) {
 	}
 	for _, key := range []string{
 		"providers::claude::command", "providers::claude::adapter", "providers::claude", "providers", "providers.claude.command",
-		"profiles::x", "version", "Retention_days", "providers::claude::command::0", "--json",
+		"profiles::x::command", "version", "Retention_days", "providers::claude::command::0", "--json",
 	} {
 		if args, err := actionArgs(types.DashAction{Action: "setting", Key: key, Value: "1"}, ""); err == nil {
 			t.Errorf("%s: accepted as %v", key, args)
@@ -161,5 +161,42 @@ func TestAFailedActionSaysWhy(t *testing.T) {
 	want := `worktree /w on branch acp/x acp launch: decoding failed: * 'bands[0]' is not a number`
 	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), want) {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestRolesAndProfilesFromThePage(t *testing.T) {
+	cases := []struct {
+		in   types.DashAction
+		want []string
+	}{
+		{types.DashAction{Action: "role-add", Name: "auditor", Access: "read", Description: "checks", Text: "--force"}, []string{"roles", "add", "--access=read", "--description=checks", "--body=--force", "--", "auditor"}},
+		{types.DashAction{Action: "role-remove", Name: "auditor"}, []string{"roles", "remove", "--", "auditor"}},
+		{types.DashAction{Action: "unset", Key: "profiles::mine"}, []string{"config", "unset", "--", "profiles::mine"}},
+		{types.DashAction{Action: "setting", Key: "profiles::mine", Value: "{}"}, []string{"config", "set", "--", "profiles::mine", "{}"}},
+	}
+	for _, c := range cases {
+		got, err := actionArgs(c.in, "")
+		if err != nil || !slices.Equal(got, c.want) {
+			t.Errorf("%s: %q %v", c.in.Action, got, err)
+		}
+	}
+	for _, bad := range []types.DashAction{
+		{Action: "role-add", Name: "-x", Access: "read"}, {Action: "role-add", Name: "a", Access: "root"}, {Action: "role-remove", Name: "../x"},
+		{Action: "unset", Key: "providers::claude"}, {Action: "unset", Key: "retention_days"},
+	} {
+		if args, err := actionArgs(bad, ""); err == nil {
+			t.Errorf("%+v: accepted as %v", bad, args)
+		}
+	}
+}
+
+func TestRolesAreReadThroughTheBinary(t *testing.T) {
+	run := &fakeRun{stdout: []byte(`[{"name":"implementer"}]`)}
+	req := httptest.NewRequest("GET", constants.DASHBOARD_ROUTE_API_ROLES, nil)
+	req.Host = wantHostPort()
+	rec := httptest.NewRecorder()
+	Handler(testCfg(), run, nil, nil).ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || strings.Join(run.lastArgs, " ") != "roles list --json" {
+		t.Fatalf("%d %v", rec.Code, run.lastArgs)
 	}
 }

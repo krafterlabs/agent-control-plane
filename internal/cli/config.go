@@ -92,6 +92,18 @@ func cmdConfig(ctx context.Context, args []string, io IO) (int, error) {
 			return ExitError, err
 		}
 		return configSet(io, paths.Config, fs.Arg(0), fs.Arg(1))
+	case "unset":
+		fs := newFlags("config", io)
+		if err := parse(fs, io, rest); err != nil {
+			return ExitUsage, err
+		}
+		if fs.NArg() != 1 {
+			return ExitUsage, usageError{"usage: acp config unset KEY"}
+		}
+		if err := refuseManagedWorker(ctx, io); err != nil {
+			return ExitError, err
+		}
+		return configUnset(io, paths.Config, fs.Arg(0))
 	case "edit":
 		fs := newFlags("config", io)
 		if err := parse(fs, io, rest); err != nil {
@@ -108,7 +120,7 @@ func cmdConfig(ctx context.Context, args []string, io IO) (int, error) {
 		}
 		return configEdit(ctx, io, paths.Config)
 	default:
-		return ExitUsage, usageError{"usage: acp config [show|path|validate|init|set|edit]"}
+		return ExitUsage, usageError{"usage: acp config [show|path|validate|init|set|unset|edit]"}
 	}
 }
 
@@ -212,6 +224,25 @@ func configSet(io IO, path, key, rawVal string) (int, error) {
 		return ExitError, err
 	}
 	fmt.Fprintf(io.Out, "updated %s (%s)\n", path, key)
+	return ExitOK, nil
+}
+
+func configUnset(io IO, path, key string) (int, error) {
+	b, _, err := config.ReadOrEmpty(path)
+	if err != nil {
+		return ExitError, err
+	}
+	next, err := config.UnsetKey(b, key)
+	if err != nil {
+		return ExitError, err
+	}
+	if err := checkRoles(io, next); err != nil {
+		return ExitError, err
+	}
+	if err := writeThrough(path, next, 0o600); err != nil {
+		return ExitError, err
+	}
+	fmt.Fprintf(io.Out, "updated %s (%s removed)\n", path, key)
 	return ExitOK, nil
 }
 

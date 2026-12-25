@@ -93,3 +93,50 @@ func TestSetKeyCanEditOneBandOfAListRoute(t *testing.T) {
 		t.Fatalf("%v", got)
 	}
 }
+
+func TestAppearanceIsUnsetUntilChosen(t *testing.T) {
+	r, err := Defaults()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Dashboard.Theme != "" || r.Dashboard.Density != "" || r.Dashboard.Notify != nil {
+		t.Fatalf("%+v", r.Dashboard)
+	}
+	for key, val := range map[string]string{"dashboard::theme": "light", "dashboard::density": "comfortable", "dashboard::notify": "false"} {
+		if _, err := SetKey(nil, key, val); err != nil {
+			t.Errorf("%s: %v", key, err)
+		}
+	}
+	for key, val := range map[string]string{"dashboard::theme": "pink", "dashboard::density": "huge"} {
+		if _, err := SetKey(nil, key, val); err == nil {
+			t.Errorf("%s=%s accepted", key, val)
+		}
+	}
+}
+
+func TestUnsetKeyRemovesOnlyWhatTheFileAdds(t *testing.T) {
+	added, err := SetKey(nil, "profiles::mine", `{provider: claude, model: sonnet, access: read_only, weekly_ceiling_pct: 70}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := UnsetKey(added, "profiles::mine")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, err := Parse(out); err != nil || r.Profiles["mine"].Provider != "" {
+		t.Fatalf("%v", err)
+	}
+	if _, err := UnsetKey(out, "profiles::balanced"); err == nil {
+		t.Fatal("a built-in profile must not be reported as removed")
+	}
+}
+
+func TestUnsetKeyTakesTheDotFormToo(t *testing.T) {
+	added, err := SetKey(nil, "profiles.mine", `{provider: claude, model: sonnet, access: read_only, weekly_ceiling_pct: 70}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := UnsetKey(added, "profiles.mine"); err != nil {
+		t.Fatal(err)
+	}
+}

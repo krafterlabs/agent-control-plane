@@ -239,12 +239,14 @@ describe("notifications", () => {
   it("is on by default and can be switched off and remembered", async () => {
     const user = userEvent.setup();
     const { unmount } = render(<App />);
-    const btn = screen.getByRole("button", { name: /Notify: on/ });
-    await user.click(btn);
-    expect(screen.getByRole("button", { name: /Notify: off/ })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Settings/ }));
+    const box = await screen.findByRole("checkbox", { name: "Browser notifications" });
+    expect(box).toBeChecked();
+    await user.click(box);
+    expect(box).not.toBeChecked();
     unmount();
     render(<App />);
-    expect(screen.getByRole("button", { name: /Notify: off/ })).toBeInTheDocument();
+    expect(await screen.findByRole("checkbox", { name: "Browser notifications" })).not.toBeChecked();
   });
 });
 

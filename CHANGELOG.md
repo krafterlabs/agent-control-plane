@@ -6,6 +6,17 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-12-25
+
+### Added
+
+- Theme, density and notifications are on the dashboard's Settings page and saved to `config.yml`.
+- Add and remove roles and profiles from the Settings page. `acp config unset KEY` removes a key you added.
+
+### Changed
+
+- The Settings page uses the same cards as the other pages. The controls at the foot of the sidebar moved there.
+
 ## [0.35.0] - 2026-12-24
 
 ### Added
