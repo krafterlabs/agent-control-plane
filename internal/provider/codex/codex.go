@@ -14,7 +14,11 @@ func Argv(s Spec) ([]string, error) {
 	default:
 		return nil, fmt.Errorf("codex: unsupported access %q", s.Access)
 	}
-	a := []string{"codex", "--no-daemon"}
+	a := []string{"codex"}
+	if s.Resume {
+		a = append(a, "resume")
+	}
+	a = append(a, "--no-daemon")
 	if s.Model != "" {
 		a = append(a, "--model", s.Model)
 	}
@@ -25,5 +29,9 @@ func Argv(s Spec) ([]string, error) {
 	default:
 		return nil, fmt.Errorf("codex: unsupported effort %q", s.Effort)
 	}
-	return append(a, "--sandbox", sandbox, "--ask-for-approval", "on-request", "--", s.Primer+"\n\n"+s.Prompt), nil
+	a = append(a, "--sandbox", sandbox, "--ask-for-approval", "on-request", "--")
+	if s.Resume {
+		a = append(a, s.Session)
+	}
+	return append(a, s.Primer+"\n\n"+s.Prompt), nil
 }

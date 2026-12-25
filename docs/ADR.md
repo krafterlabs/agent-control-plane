@@ -121,7 +121,7 @@ Status: Accepted. Cost per ticket is built for Claude workers.
 - `config set|init|edit`, `roles add|edit`, `setup` (except `--plan` and `--rollback --dry-run`), `update` (except `--check`), installing shell completion and `dashboard --stop` refuse a managed worker: a process at or under a pane of the terminal inventory, or one with `ACP_TICKET` set. An unreadable inventory or ancestor refuses. A missing `tmux` means there are no workers. If the pane list cannot be read, refusal applies only when the caller descends from a `tmux` process, so a broken `tmux` never blocks rollback or uninstall.
 - Write scopes are compared as paths anchored at the ticket's working directory, which `launch` records as absolute. When only one side can be anchored they overlap. An unbounded scope overlaps every writer. Leases release only when the owner accepts the result. `review_required` (roles, default none) makes accept wait for a passing review of the current attempt by a second, read-only ticket.
 - `launch --worktree` gives a ticket a git worktree and branch under `~/.acp/worktrees/`, so writers of the same files run side by side. ACP never merges or deletes one.
-- A Claude worker's session id is its ticket id, so a rework resumes it when the transcript exists. Codex and Gemini start fresh. Every provider gets the reason it was sent back in the brief.
+- A Claude worker's session id is its ticket id, so a rework resumes it when the transcript exists. A Codex worker chooses its own id, so ACP records it from the session-start hook and resumes it while its rollout file exists. Gemini starts fresh. Every provider gets the reason it was sent back in the brief.
 
 **Providers, briefs and argv**
 - Argv is an array, never a shell string. The only task text in argv is a fixed pointer after `--`. The brief is written to `<state>/briefs/<ticket>.md` (file 0600, folder 0700) and passed as `ACP_BRIEF_FILE`. Briefs are limited to 32 KB and names to 200 bytes; they travel in a file because tmux rejects commands over about 16 KB.
@@ -241,6 +241,7 @@ Status: Accepted. Cost per ticket is built for Claude workers.
 - 2026-12-24: a profile is skipped when its built-in CLI is not installed; before, only Codex was checked.
 - 2026-12-24: built-in roles are implementer, researcher, code-reviewer, arc-reviewer, ui-designer and general; `reviewer`, `designer`, `writer` and `explorer` removed.
 - 2026-12-24: a role can be removed and restored (a `NAME.off` marker in the roles folder); nothing is deleted from the binary or the user's own files.
+- 2026-12-25: Codex rework resumes the recorded session.
 
 ## ADR-3 Install, setup and update
 

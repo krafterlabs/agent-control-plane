@@ -6,6 +6,12 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.44.0] - 2026-12-25
+
+### Added
+
+- Rework resumes a Codex worker's earlier session. Run `acp setup -g` once and trust the new hook in Codex when it asks; until then a rework starts fresh, as before.
+
 ## [0.43.0] - 2026-12-25
 
 ### Added
