@@ -11,11 +11,12 @@ import (
 	"testing"
 
 	"acp/internal/config"
+	"acp/internal/marketplace"
 	"acp/internal/types"
 )
 
 func TestMain(m *testing.M) {
-	setupExecRunner = stubSetupExecRunner
+	marketplace.Exec = stubSetupExecRunner
 	dir, err := os.MkdirTemp("", "acp-cli-home-")
 	if err != nil {
 		panic(err)

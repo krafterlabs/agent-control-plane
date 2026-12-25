@@ -1,4 +1,4 @@
-package cli
+package utils
 
 import (
 	"errors"
@@ -9,10 +9,9 @@ import (
 	"syscall"
 
 	"acp/internal/constants"
-	"acp/internal/utils"
 )
 
-func writeThrough(path string, data []byte, mode fs.FileMode) error {
+func WriteThrough(path string, data []byte, mode fs.FileMode) error {
 	target, err := followLinks(path)
 	if err != nil {
 		return err
@@ -24,7 +23,7 @@ func writeThrough(path string, data []byte, mode fs.FileMode) error {
 	case !errors.Is(err, fs.ErrNotExist):
 		return err
 	}
-	return utils.WriteFileAtomic(target, data, mode, 0o700)
+	return WriteFileAtomic(target, data, mode, 0o700)
 }
 
 func followLinks(path string) (string, error) {

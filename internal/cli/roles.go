@@ -169,7 +169,7 @@ func rolesAdd(io IO, dir, name, desc, access, body string, force bool) (int, err
 	if _, err := os.Stat(dest); err == nil && !force {
 		return ExitError, fmt.Errorf("%s already exists (pass --force to overwrite)", dest)
 	}
-	if err := writeThrough(dest, b, 0o600); err != nil {
+	if err := utils.WriteThrough(dest, b, 0o600); err != nil {
 		return ExitError, err
 	}
 	fmt.Fprintf(io.Out, "wrote %s\n", dest)
@@ -200,7 +200,7 @@ func rolesEdit(ctx context.Context, io IO, dir, name string) (int, error) {
 	if err != nil {
 		return ExitError, err
 	}
-	if err := writeThrough(dest, edited, 0o600); err != nil {
+	if err := utils.WriteThrough(dest, edited, 0o600); err != nil {
 		return ExitError, err
 	}
 	fmt.Fprintf(io.Out, "saved %s\n", dest)
@@ -223,7 +223,7 @@ func rolesToggle(io IO, dir, name string, remove bool) (int, error) {
 	case !remove && !removed[name]:
 		return ExitError, fmt.Errorf("role %q is not removed", name)
 	case remove:
-		err = writeThrough(marker, nil, 0o600)
+		err = utils.WriteThrough(marker, nil, 0o600)
 	default:
 		err = os.Remove(marker)
 	}
