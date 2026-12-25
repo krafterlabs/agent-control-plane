@@ -45,7 +45,7 @@ testdata/            all test data, at the path of the package that uses it (tes
 bin/bench/, dist/    generated and git-ignored
 ```
 
-Migrated so far: `internal/buildinfo`, `internal/dashproc`, `internal/graph`, `internal/marketplace`, `internal/proc`, `internal/quota`, `internal/update`, `internal/usage` (ADR-1), `internal/dashserver`, `web` (ADR-4). New packages are born migrated: add a `.migrated` file with the package.
+Migrated so far: `internal/buildinfo`, `internal/dashproc`, `internal/graph`, `internal/marketplace`, `internal/monitor`, `internal/proc`, `internal/quota`, `internal/update`, `internal/usage` (ADR-1), `internal/dashserver`, `web` (ADR-4). New packages are born migrated: add a `.migrated` file with the package.
 
 - Layers: foundation (`constants`, `types`, `utils`), backend, front ends (`cli`, `dashserver`, `web`), composition (`app`). Foundation never imports upward: `types` imports the standard library only, `constants` imports `types`, `utils` imports `types` and `constants`. Backend never imports `cli` or `app`. Adapters (`terminal/tmux`, `terminal/fake`) are imported only by `app` and tests. **Checked by:** `internal/archtest` `TestImportDirections`.
 - Where things go: constants in `internal/constants/<domain>.go`, plain-data types and interfaces in `internal/types/<domain>.go`, helpers used by two or more packages in `internal/utils/<domain>.go`; a helper used by one package stays private beside its caller. **Checked by:** `TestConstantsLiveInConstantsPackage`, `TestTypesLiveInTypesPackage`.
