@@ -8,6 +8,11 @@ import (
 	"acp/internal/task"
 )
 
+func (t *Tx) SetOwner(id, owner string) error {
+	_, err := t.q.ExecContext(t.ctx, `UPDATE tickets SET owner=? WHERE id=?`, owner, id)
+	return err
+}
+
 func (t *Tx) SetHeld(id string, held bool) error {
 	return t.updateQueued(`UPDATE tickets SET held=?, reason='' WHERE id=? AND state='queued'`, held, id)
 }

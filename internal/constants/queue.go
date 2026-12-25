@@ -10,6 +10,7 @@ const (
 	EVENT_HELD               = "held"
 	EVENT_RELEASED           = "released"
 	EVENT_PRIORITY           = "priority"
+	EVENT_HANDED_OVER        = "handed-over"
 	EVENT_QUEUE_PAUSED       = "queue-paused"
 	EVENT_QUEUE_RESUMED      = "queue-resumed"
 )

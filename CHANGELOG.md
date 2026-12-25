@@ -6,6 +6,12 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.43.0] - 2026-12-25
+
+### Added
+
+- `acp handover --to SESSION TICKET...` gives the tickets of an ended orchestrator to a live one, so a resumed or forked session can close or rework them again. Only you can run it, from your own terminal or the actions dashboard.
+
 ## [0.42.0] - 2026-12-25
 
 ### Added

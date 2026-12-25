@@ -352,6 +352,7 @@ Status: Accepted. The web console reads; `--actions` lets its owner act from it.
 **No terminal dashboard**
 - `acp tui` was removed (2026-12-22). The web console is the only dashboard. CLI color comes from one table (`STATE_LABELS`).
 - `acp close TICKET --failed|--dropped --reason TEXT --operator` keeps the one thing only it could do: the operator frees a ticket whose orchestrator is gone. It needs an interactive terminal, refuses a managed worker and can never accept work (only the actions dashboard can, for the owner).
+- A resumed or forked orchestrator is a new session and owns nothing. `acp handover` lets the operator move tickets to it, only when the old owner has ended (a session ACP cannot check counts as not ended). Acceptance stays with the owner.
 
 ### Why
 
@@ -396,6 +397,7 @@ Status: Accepted. The web console reads; `--actions` lets its owner act from it.
 - 0081 (2026-12-22): run map stays readable.
 - 0082 (2026-12-22): idle time cut from the run map.
 - 2026-12-22: terminal dashboard removed; `close --operator` added.
+- 2026-12-25: `handover` added for tickets whose orchestrator has ended.
 - 2026-12-24: actions in the page behind a one-time code (`--actions`).
 - 2026-12-24: settings page; the dashboard configures ACP through `acp config`.
 - 2026-12-25: appearance settings, roles and profiles on the settings page.

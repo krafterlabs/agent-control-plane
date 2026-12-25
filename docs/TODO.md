@@ -11,7 +11,6 @@ In order. Done already: dashboard actions and settings, a worktree per ticket, s
 
 ## Waiting on the owner
 
-- [ ] Decide: an orchestrator session that is resumed or forked gets a new identity and can no longer close its own tickets, which then hold their write scope. Proposed: the operator hands them to a named live session, only once the old owner has ended.
 - [ ] Add the status line snippet (HLD, under `acp quota`) to `~/.claude/statusline.sh`; until then ACP has no live Claude reading.
 - [ ] Update to the latest release where you use the console (`acp update` or `brew upgrade acp`), then stop a dashboard from before 0.15 by hand once: it recorded no process birth, so ACP will not signal it.
 - [ ] Run the real-ACP, screen-reader and macOS pass on the web console.
@@ -25,7 +24,6 @@ In order. Done already: dashboard actions and settings, a worktree per ticket, s
 
 Design reference (interactive, sample data only): https://claude.ai/artifact/N8kvqwmgXVNongtvGUhRPX. Rebuilds the read-only dashboard of 0.13.0 with the same server and the same four routes; no new backend feature. Each ticket is test first.
 
-- [ ] Move the remaining `web/src/styles/app.css` styles to Tailwind utilities (ADR-4), one view per change: shell, header, strip tiles and meters, inbox rows, table, run map, menu.
 - [ ] In a real browser with a live quota reading, check that Refresh on Usage updates the percentage and its "recorded" time.
 - [ ] **Console follow-ups** (need ACP backend work, so the console leaves them out): context use, model, working directory and last message per step (T8); Undo (T9).
 - [ ] **Console polish left from review**: after a rework the event-based start fallback keeps the first "running" time (only for an older `acp`).
@@ -46,11 +44,9 @@ Out of scope for version 1: freezing a running process (it would keep its scope 
 ## Code review follow-ups (2026-12-23)
 
 - [ ] **Second terminal backend:** the managed-worker guard fails closed only under `tmux` (`session/guard.go` `underTmux`). A new adapter must answer for this before it ships, or a failed inventory lets a worker through.
-- [ ] **Business logic in `cli`:** dashboard process control, marketplace install and quota refresh belong in backend packages; `cli` should parse and print. Do it at the `cli` migration step.
 - [ ] **Test seams:** `cli` swaps package variables (dashboard, quota, brew, watch, guard). Pass them in as dependencies at the same step.
 - [ ] **Adding a provider** touches `provider.build`, `required`, `ForeignNames`, `HostVersions`, `agentNames` and config `efforts`. Give each adapter one table entry.
 - [ ] **One name per fact:** role, access and adapter literals outside `constants`.
-- [ ] **Long functions:** split `cmdSetup` (204 lines) first; `TestSizeReport` lists the rest.
 
 ## Needs a tool, an account or a machine
 
@@ -78,7 +74,6 @@ Out of scope for version 1: freezing a running process (it would keep its scope 
 ## Cost and limits
 
 - [ ] Cost for Codex and Grok tickets: ACP does not record their session IDs.
-- [ ] Check the Claude subagent transcript layout on a real account.
 - [ ] Find a usage source for Cursor (no usage command, no local data found).
 - [ ] Check the Codex rollout `token_count` fields for cost.
 - [ ] Cursor: no usage command in `cursor-agent`, and it is not logged in here (`cursor-agent login` is the owner's step), so there is no reading.
