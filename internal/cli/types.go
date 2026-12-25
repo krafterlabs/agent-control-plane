@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"acp/internal/session"
+	"acp/internal/task"
 )
 
 type IO struct {
@@ -103,4 +104,13 @@ type roleDetail struct {
 type setupOptions struct {
 	plan, apply, rollback, dry, global, noMarketplace, asJSON bool
 	generation, home, binary                                  string
+}
+
+type launchOptions struct {
+	file, text, paths, after, name, cwd, receipt, allow, provider, review, goal string
+	preview, readOnly, asJSON, wait, operator, worktree                         bool
+	timeout, every                                                              time.Duration
+	scores                                                                      scoreFlags
+	brief                                                                       task.Brief
+	opted                                                                       map[string]bool
 }
