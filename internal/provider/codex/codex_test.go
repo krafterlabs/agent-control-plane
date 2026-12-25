@@ -14,6 +14,8 @@ func TestArgv(t *testing.T) {
 			[]string{"codex", "--no-daemon", "--sandbox", "workspace-write", "--ask-for-approval", "on-request", "--", "primer\n\nread /b"}},
 		"read with model and effort": {Spec{Model: "m", Effort: "high", Access: "read_only", Primer: "primer", Prompt: "-p"},
 			[]string{"codex", "--no-daemon", "--model", "m", "--config", `model_reasoning_effort="high"`, "--sandbox", "read-only", "--ask-for-approval", "on-request", "--", "primer\n\n-p"}},
+		"resume": {Spec{Access: "scoped_write", Primer: "primer", Prompt: "read /b", Session: "s", Resume: true},
+			[]string{"codex", "resume", "--no-daemon", "--sandbox", "workspace-write", "--ask-for-approval", "on-request", "--", "s", "primer\n\nread /b"}},
 	} {
 		got, err := Argv(tc.spec)
 		if err != nil || !slices.Equal(got, tc.want) {

@@ -18,7 +18,7 @@ func cmdHook(ctx context.Context, args []string, io_ IO) (int, error) {
 	}
 	provider, event := args[0], args[1]
 	if event == constants.HOOK_EVENT_SESSION_START {
-		return sessionStartHook(ctx, io_)
+		return sessionStartHook(ctx, provider, io_)
 	}
 	if _, ok := constants.HOOK_ACTIVITY[event]; ok {
 		return activityHook(ctx, event, io_)

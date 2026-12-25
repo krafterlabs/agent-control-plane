@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"encoding/json"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -72,5 +74,57 @@ func TestSetupGlobalAsksOnceWhetherNewSessionsOrchestrate(t *testing.T) {
 	}
 	if _, out, _ := h.run("setup", "-g", "--binary", bin); strings.Contains(out, "orchestrator, so") {
 		t.Fatalf("asked again:\n%s", out)
+	}
+}
+
+func TestCodexWorkerSessionIsRecordedForItsTicketOnly(t *testing.T) {
+	h := newHarness(t)
+	runningTicket(t, h, "parser")
+	var state struct {
+		Tickets []struct {
+			ID string `json:"id"`
+		} `json:"tickets"`
+	}
+	_, out, _ := h.run("state", "--json")
+	if err := json.Unmarshal([]byte(out), &state); err != nil || len(state.Tickets) != 1 {
+		t.Fatalf("state: %v %s", err, out)
+	}
+	rollout := filepath.Join(t.TempDir(), "r.jsonl")
+	if err := os.WriteFile(rollout, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	payload := `{"session_id":"01a2ae92-6df9-7ae0-b515-1541923d403d","transcript_path":"` + rollout + `"}`
+	saved := func() []string {
+		var found []string
+		filepath.WalkDir(h.home, func(path string, _ fs.DirEntry, _ error) error {
+			if strings.HasSuffix(path, ".codex-session") {
+				found = append(found, path)
+			}
+			return nil
+		})
+		return found
+	}
+	for _, c := range []struct {
+		provider, ticket string
+		want             int
+	}{{"codex", "../escape", 0}, {"claude", state.Tickets[0].ID, 0}, {"codex", state.Tickets[0].ID, 1}} {
+		h.in = payload
+		h.env["ACP_TICKET"] = c.ticket
+		if code, _, errs := h.run("hook", c.provider, "session-start"); code != ExitOK {
+			t.Fatalf("hook: %d %q", code, errs)
+		}
+		if got := saved(); len(got) != c.want {
+			t.Fatalf("%s %s: saved %v", c.provider, c.ticket, got)
+		}
+	}
+}
+
+func TestCodexSessionWithoutATicketIsNotEnrolled(t *testing.T) {
+	h := newHarness(t)
+	if code, out := hookRun(h, nil, "codex", "session-start"); code != ExitOK || out != "" {
+		t.Fatalf("%d %q", code, out)
+	}
+	if _, out, _ := h.run("role", "--json"); strings.Contains(out, `"orchestrator"`) {
+		t.Fatalf("enrolled: %q", out)
 	}
 }

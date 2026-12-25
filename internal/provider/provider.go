@@ -42,6 +42,9 @@ func Argv(rules *config.Ruleset, briefDir, claudeDir string) func(task.Ticket) [
 			sp.Session = t.ID
 			sp.Resume = claude.HasSession(claudeDir, t.ID)
 		}
+		if r.prov.Adapter == "codex" {
+			sp.Session, sp.Resume = codex.LoadSession(briefDir, t.ID)
+		}
 		if sp.Resume {
 			sp.Prompt = constants.RESUME_PROMPT_PREFIX + sp.Prompt
 		}

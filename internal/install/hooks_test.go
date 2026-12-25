@@ -33,8 +33,8 @@ func TestClaudeTurnHooksAreInstalledFromDocumentedEvents(t *testing.T) {
 			t.Errorf("%s -> %q", ev, got[ev])
 		}
 	}
-	for _, p := range []string{"cursor", "codex"} {
-		if n := len(AssetHookSet(p)); n != 2 {
+	for p, events := range map[string]int{"cursor": 2, "codex": 3} {
+		if n := len(AssetHookSet(p)); n != events {
 			t.Errorf("%s has %d hooks; turn hooks for it are unverified and must not be installed", p, n)
 		}
 	}

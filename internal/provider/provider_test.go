@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"acp/internal/config"
+	"acp/internal/provider/codex"
 	"acp/internal/task"
 )
 
@@ -222,5 +223,25 @@ func TestArgvResumesTheTicketsOwnSession(t *testing.T) {
 	got := strings.Join(build(tk), " ")
 	if !strings.Contains(got, "--resume "+tk.ID) || !strings.Contains(got, "sent back") {
 		t.Fatalf("rework does not resume: %s", got)
+	}
+}
+
+func TestArgvResumesACodexTicketOnceItsSessionIsRecorded(t *testing.T) {
+	bp := t.TempDir()
+	tk := ticket("codex", "cx")
+	tk.ID = "01a2a823-9b21-728f-a9c1-3caece3dab9b"
+	build := Argv(rules(t, "providers:\n  codex: {adapter: codex, max_sessions: 1}\nprofiles:\n  cx: {provider: codex, access: scoped_write}\n"), bp, "")
+	if got := build(tk); len(got) < 2 || got[1] == "resume" {
+		t.Fatalf("first launch: %q", got)
+	}
+	rollout := filepath.Join(bp, "rollout.jsonl")
+	os.WriteFile(rollout, nil, 0o600)
+	id := "01a2ae92-6df9-7ae0-b515-1541923d403d"
+	if err := codex.SaveSession(bp, tk.ID, []byte(`{"session_id":"`+id+`","transcript_path":"`+rollout+`"}`)); err != nil {
+		t.Fatal(err)
+	}
+	got := build(tk)
+	if len(got) < 3 || got[1] != "resume" || got[len(got)-2] != id || !strings.Contains(got[len(got)-1], "sent back") {
+		t.Fatalf("rework does not resume: %q", got)
 	}
 }

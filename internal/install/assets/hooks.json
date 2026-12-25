@@ -12,6 +12,7 @@
     "subagentStop": "subagent-stop"
   },
   "codex": {
+    "SessionStart": "session-start",
     "SubagentStart": "subagent-start",
     "SubagentStop": "subagent-stop"
   }
