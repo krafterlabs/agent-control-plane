@@ -1,15 +1,23 @@
 import { useCallback, useEffect, useState } from "react";
 import { useApp } from "@/app/AppContext";
+import { AppearanceCard } from "@/components/views/Appearance";
+import { ProfilesCard } from "@/components/views/Profiles";
+import { RolesCard } from "@/components/views/Roles";
 import { apiGet } from "@/lib/api/client";
+import { isRecord } from "@/lib/api/guards";
 import { encodeSetting, filterSections, settingSections, type SettingRow, type SettingSection } from "@/lib/domain/settings";
 
 export function SettingsView() {
   const [sections, setSections] = useState<SettingSection[] | null>(null);
   const [error, setError] = useState("");
+  const [names, setNames] = useState<{ providers: string[]; profiles: string[] }>({ providers: [], profiles: [] });
   const [query, setQuery] = useState("");
   const load = useCallback(async () => {
     try {
-      setSections(settingSections(await apiGet("/api/config")));
+      const config = await apiGet("/api/config");
+      const keys = (field: string) => (isRecord(config) && isRecord(config[field]) ? Object.keys(config[field]).sort() : []);
+      setNames({ providers: keys("providers"), profiles: keys("profiles") });
+      setSections(settingSections(config));
       setError("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not read the settings.");
@@ -17,20 +25,27 @@ export function SettingsView() {
   }, []);
   useEffect(() => void load(), [load]);
   const app = useApp();
-  if (error) return <p role="alert">{error} <button type="button" className="btn sm" onClick={() => void load()}>Try again</button></p>;
-  if (!sections) return <p className="muted">Loading settings…</p>;
-  const shown = filterSections(sections, query);
+  const shown = filterSections(sections ?? [], query);
   return (
-    <div className="flex max-w-3xl flex-col gap-4 text-(length:--text)">
-      <p className="muted">{app.canAct ? "Saved to config.yml and used by the next ticket. Provider commands are edited with acp config edit." : "Read only. Run acp dashboard --actions to change settings."}</p>
-      <input type="search" className="field" placeholder="Find a setting" aria-label="Find a setting" value={query} onChange={(e) => setQuery(e.target.value)} />
-      {shown.length === 0 ? <p className="muted">No setting matches.</p> : null}
-      {shown.map((s) => (
-        <details key={`${s.title}:${query !== ""}`} open={query !== "" || s.title === "General" || s.title === "Providers"}>
-          <summary className="ghead">{s.title}<span className="n">{s.rows.length}</span></summary>
-          {s.rows.map((r) => <Setting key={`${r.key}=${r.value}`} row={r} saved={load} />)}
-        </details>
-      ))}
+    <div className="flex flex-col gap-4 text-(length:--text)">
+      {query === "" ? <AppearanceCard /> : null}
+      {error ? <p role="alert">{error} <button type="button" className="btn sm" onClick={() => void load()}>Try again</button></p> : null}
+      {!sections && !error ? <p className="muted">Loading settings…</p> : null}
+      {sections ? (
+        <>
+          <p className="muted">{app.canAct ? "Saved to config.yml and used by the next ticket. Provider commands are edited with acp config edit." : "Read only. Run acp dashboard --actions to change settings."}</p>
+          <input type="search" className="field" placeholder="Find a setting" aria-label="Find a setting" value={query} onChange={(e) => setQuery(e.target.value)} />
+          {shown.length === 0 ? <p className="muted">No setting matches.</p> : null}
+          {shown.map((s) => (
+            <details className="tile" key={`${s.title}:${query !== ""}`} open={query !== "" || s.title === "General" || s.title === "Providers"}>
+              <summary><h2>{s.title}<span className="cap">{s.rows.length}</span></h2></summary>
+              {s.rows.map((r) => <Setting key={`${r.key}=${r.value}`} row={r} saved={load} />)}
+            </details>
+          ))}
+        </>
+      ) : null}
+      {query === "" ? <RolesCard /> : null}
+      {query === "" && sections ? <ProfilesCard providers={names.providers} profiles={names.profiles} saved={load} /> : null}
     </div>
   );
 }
@@ -45,7 +60,7 @@ function Setting({ row, saved }: { row: SettingRow; saved: () => Promise<void> }
   };
   const field = { className: "field", value: draft, disabled: locked, "aria-label": row.label };
   return (
-    <form className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_5rem] items-center gap-3 px-3 py-1" onSubmit={(e) => { e.preventDefault(); void save(draft); }}>
+    <form className="setting" onSubmit={(e) => { e.preventDefault(); void save(draft); }}>
       <span>{row.label}</span>
       {row.kind === "bool" ? (
         <input type="checkbox" className="justify-self-start" aria-label={row.label} checked={draft === "true"} disabled={locked} onChange={(e) => void save(String(e.target.checked))} />

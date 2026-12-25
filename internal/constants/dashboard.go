@@ -23,7 +23,12 @@ const (
 	DASHBOARD_ROUTE_API_DO      = "/api/do"
 	DASHBOARD_ROUTE_API_CONFIG  = "/api/config"
 	DASHBOARD_ACTION_SETTING    = "setting"
-	DASHBOARD_SETTABLE_KEYS     = `^(retention_days|keep_awake|default_role|review_required|dashboard::port|usage::enabled|usage::providers::N::window_tokens|native::advisor::(enabled|max_calls_per_task)|native::subagents::mode|providers::N::(enabled|opt_in|max_sessions|quota_ceiling_pct|quota_source)|profiles::N::(provider|model|model_ref|effort|access|weekly_ceiling_pct)|routes::N(::(small|normal|complex))?|scoring::complex_at_impact|scoring::(dimensions|bands)::N|models::N)$`
+	DASHBOARD_ACTION_UNSET      = "unset"
+	DASHBOARD_ACTION_ROLE_ADD   = "role-add"
+	DASHBOARD_ACTION_ROLE_DEL   = "role-remove"
+	DASHBOARD_ROUTE_API_ROLES   = "/api/roles"
+	DASHBOARD_REMOVABLE_KEYS    = `^profiles::N$`
+	DASHBOARD_SETTABLE_KEYS     = `^(retention_days|keep_awake|default_role|review_required|dashboard::(port|theme|density|notify)|usage::enabled|usage::providers::N::window_tokens|native::advisor::(enabled|max_calls_per_task)|native::subagents::mode|providers::N::(enabled|opt_in|max_sessions|quota_ceiling_pct|quota_source)|profiles::N(::(provider|model|model_ref|effort|access|weekly_ceiling_pct))?|routes::N(::(small|normal|complex))?|scoring::complex_at_impact|scoring::(dimensions|bands)::N|models::N)$`
 	DASHBOARD_SETTABLE_NAME     = `[a-z0-9_.-]+`
 	DASHBOARD_HEADER_CODE       = "X-Acp-Code"
 	DASHBOARD_GUARD_REASON_CODE = "actions need the link printed by acp dashboard --actions"
@@ -114,4 +119,9 @@ const (
 	DASHBOARD_ERR_PORT_HELD_FMT     = "port %d is held by a process acp cannot confirm is its dashboard, probably one from an older acp; stop it with kill $(lsof -ti tcp:%d -sTCP:LISTEN)"
 	DASHBOARD_WARN_RESTART_FMT      = "warning: could not restart the dashboard on the new acp: %v; then start it with acp dashboard --ensure"
 	DASHBOARD_RESTARTED_FMT         = "restarted dashboard %s"
+)
+
+var (
+	DASHBOARD_THEMES    = []string{"dark", "light", "auto"}
+	DASHBOARD_DENSITIES = []string{"compact", "comfortable"}
 )

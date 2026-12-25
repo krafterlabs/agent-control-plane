@@ -4,7 +4,7 @@ export type SettingKind = "bool" | "number" | "list" | "text";
 export type SettingRow = { key: string; label: string; kind: SettingKind; value: string; numeric: boolean; choices?: string[] };
 export type SettingSection = { title: string; rows: SettingRow[] };
 
-const HIDDEN = /^(version|pricing(::|$)|providers::[^:]+::(adapter|command))/;
+const HIDDEN = /^(version|dashboard::(theme|density|notify)$|pricing(::|$)|providers::[^:]+::(adapter|command))/;
 
 const CHOICES: [RegExp, string[]][] = [
   [/^keep_awake$/, ["ask", "yes", "no"]],

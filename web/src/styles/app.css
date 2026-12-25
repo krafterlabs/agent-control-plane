@@ -143,6 +143,11 @@ textarea.field { display: block; resize: vertical; }
 .qlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.125rem; font-size: var(--text); }
 .qlist li { display: flex; flex-direction: column; min-width: 0; } .qlist .qid { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; text-align: left; padding: 0; min-height: 1.375rem; font-weight: var(--font-weight-semibold); }
 .qlist .why { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.setting + .setting { margin-top: var(--space-2); }
+.setting { display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 28rem) auto; align-items: center; gap: var(--space-3); justify-content: start; }
+.setting-form { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); max-width: 42.75rem; }
+.setting-form .field { max-width: 100%; }
+details.tile summary { cursor: pointer; } details.tile summary h2 { display: inline-flex; gap: var(--space-2); }
 .tile .big { font-size: var(--font-size-xl); font-weight: var(--font-weight-semibold); line-height: var(--font-lineHeight-tight); }
 .tile .foot-note { font-size: var(--font-size-xs); color: var(--color-text-muted); }
 .tile .foot-note:empty { display: none; }

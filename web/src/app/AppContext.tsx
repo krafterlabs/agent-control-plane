@@ -1,5 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { actionCode, actionsEnabled, runAction, type ActionRequest } from "@/lib/api/actions";
+import { apiGet } from "@/lib/api/client";
+import { readAppearance } from "@/lib/domain/appearance";
+import type { Density, ThemeMode } from "@/lib/theme/constants";
 import { type StepAction, actionsFor } from "@/lib/domain/actions";
 import { buildSteps, countByState, type Step } from "@/lib/domain/steps";
 import { type Group, type ViewState, layoutView, pinLayout, DEFAULT_VIEW } from "@/lib/domain/view";
@@ -37,6 +40,8 @@ export type AppValue = {
   select: (id: string | null) => void;
   notify: boolean;
   setNotify: (on: boolean) => void;
+  chooseTheme: (theme: ThemeMode) => void;
+  chooseDensity: (density: Density) => void;
   sidebarCollapsed: boolean;
   toggleSidebar: () => void;
   drawerOpen: boolean;
@@ -84,7 +89,7 @@ function isTyping(target: EventTarget | null): boolean {
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const snapshot = useDashboardStore();
-  const { mode, setMode } = useTheme();
+  const { mode, setMode, setDensity } = useTheme();
   const [prefs, setPrefs] = useState<Prefs>(() => loadPrefs());
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -113,6 +118,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (actionCode() === "") return;
     void actionsEnabled().then(setCanAct);
   }, []);
+
+  useEffect(() => {
+    void apiGet("/api/config").then((config) => {
+      const saved = readAppearance(config);
+      if (saved.theme) setMode(saved.theme);
+      if (saved.density) setDensity(saved.density);
+      if (saved.notify !== undefined) setPrefs((p) => ({ ...p, notify: saved.notify === true }));
+    }, () => undefined);
+  }, [setMode, setDensity]);
 
   useEffect(() => savePrefs(prefs), [prefs]);
   useEffect(() => setPinned(null), [prefs.view]);
@@ -206,6 +220,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     [toast],
   );
+  const keep = useCallback(
+    (name: string, value: string | boolean) => {
+      if (canAct) void act({ action: "setting", key: `dashboard::${name}`, value: JSON.stringify(value) }, `Saved ${name}`);
+    },
+    [canAct, act],
+  );
+  const chooseTheme = useCallback((theme: ThemeMode) => { setMode(theme); keep("theme", theme); }, [setMode, keep]);
+  const chooseDensity = useCallback((density: Density) => { setDensity(density); keep("density", density); }, [setDensity, keep]);
   const stepActions = useCallback((step: Step) => actionsFor(step, canAct), [canAct]);
 
   const ref = useRef({ visibleIds, selectedId, mode, route });
@@ -234,7 +256,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (k === "/") { e.preventDefault(); setPaletteOpen(true); }
       else if (k === "?") { e.preventDefault(); setShortcutsOpen(true); }
       else if (k === "[") toggleSidebar();
-      else if (k === "t") setMode(ref.current.mode === "dark" ? "light" : "dark");
+      else if (k === "t") chooseTheme(ref.current.mode === "dark" ? "light" : "dark");
       else if (k === "g") gPending.current = Date.now();
       else if (k === "Escape") { select(null); setDrawerOpen(false); }
       else if ((k === "j" || k === "k") && ref.current.route === "inbox") {
@@ -247,7 +269,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [go, select, setMode, toggleSidebar]);
+  }, [go, select, chooseTheme, toggleSidebar]);
 
   const seenAttention = useRef<string[] | null>(null);
   useEffect(() => {
@@ -270,6 +292,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const setNotify = useCallback(
     (on: boolean) => {
       setPrefs((p) => ({ ...p, notify: on }));
+      keep("notify", on);
       if (!on) return;
       if (typeof Notification === "undefined") {
         toast("This browser cannot show notifications.", "warn");
@@ -283,7 +306,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         toast("Notifications are blocked. Allow them in the browser's site settings.", "warn");
       }
     },
-    [toast],
+    [toast, keep],
   );
 
   useEffect(() => {
@@ -294,7 +317,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const value: AppValue = {
     snapshot, steps, health, lastDataAt, lostAt: lost.current, counts, route, go, view, setView, clearView, groups, visibleIds,
     folded: prefs.foldedGroups, toggleFold, pinList, selectedId, selected, select,
-    notify: prefs.notify, setNotify, sidebarCollapsed: prefs.sidebarCollapsed, toggleSidebar, drawerOpen, setDrawerOpen, paletteOpen, setPaletteOpen,
+    notify: prefs.notify, setNotify, chooseTheme, chooseDensity, sidebarCollapsed: prefs.sidebarCollapsed, toggleSidebar, drawerOpen, setDrawerOpen, paletteOpen, setPaletteOpen,
     shortcutsOpen, setShortcutsOpen, toasts, toast, dismissToast, pending,
     ask: (step, action) => setPending({ step, action }), closePending: () => setPending(null), actionsFor: stepActions, canAct, busy, act, newTicketOpen, setNewTicketOpen,
   };

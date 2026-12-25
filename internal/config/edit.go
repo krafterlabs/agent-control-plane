@@ -19,11 +19,7 @@ func DefaultYAML() []byte {
 }
 
 func SetKey(data []byte, key, rawVal string) ([]byte, error) {
-	sep := "."
-	if strings.Contains(key, "::") {
-		sep = "::"
-	}
-	parts := strings.Split(key, sep)
+	parts := splitKey(key)
 	for _, p := range parts {
 		if p == "" {
 			return nil, fmt.Errorf("invalid key %q", key)
@@ -70,6 +66,31 @@ func SetKey(data []byte, key, rawVal string) ([]byte, error) {
 		cur = m
 	}
 	cur[parts[len(parts)-1]] = val
+	out, err := yaml.Marshal(root)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := Parse(out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func UnsetKey(data []byte, key string) ([]byte, error) {
+	var root map[string]any
+	if err := yaml.Unmarshal(data, &root); err != nil {
+		return nil, fmt.Errorf("ruleset: %w", err)
+	}
+	parts := splitKey(key)
+	cur := root
+	for _, p := range parts[:len(parts)-1] {
+		cur, _ = cur[p].(map[string]any)
+	}
+	last := parts[len(parts)-1]
+	if _, ok := cur[last]; !ok {
+		return nil, fmt.Errorf("%s is built in or not set: it can be changed but not removed", key)
+	}
+	delete(cur, last)
 	out, err := yaml.Marshal(root)
 	if err != nil {
 		return nil, err
@@ -136,4 +157,11 @@ func tagged(v reflect.Value) any {
 		return out
 	}
 	return v.Interface()
+}
+
+func splitKey(key string) []string {
+	if strings.Contains(key, "::") {
+		return strings.Split(key, "::")
+	}
+	return strings.Split(key, ".")
 }

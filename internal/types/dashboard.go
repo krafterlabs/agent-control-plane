@@ -16,17 +16,19 @@ type DashConfig struct {
 }
 
 type DashAction struct {
-	Action   string `json:"action"`
-	Ticket   string `json:"ticket"`
-	Text     string `json:"text"`
-	Role     string `json:"role"`
-	Name     string `json:"name"`
-	CWD      string `json:"cwd"`
-	Paths    string `json:"paths"`
-	ReadOnly bool   `json:"read_only"`
-	Worktree bool   `json:"worktree"`
-	Key      string `json:"key"`
-	Value    string `json:"value"`
+	Action      string `json:"action"`
+	Ticket      string `json:"ticket"`
+	Text        string `json:"text"`
+	Role        string `json:"role"`
+	Name        string `json:"name"`
+	CWD         string `json:"cwd"`
+	Paths       string `json:"paths"`
+	ReadOnly    bool   `json:"read_only"`
+	Worktree    bool   `json:"worktree"`
+	Key         string `json:"key"`
+	Value       string `json:"value"`
+	Access      string `json:"access"`
+	Description string `json:"description"`
 }
 
 type DashboardState struct {

@@ -19,7 +19,7 @@ What is left, by who can unblock it. Finished work is in [CHANGELOG.md](../CHANG
 Design reference (interactive, sample data only): https://claude.ai/artifact/N8kvqwmgXVNongtvGUhRPX. Rebuilds the read-only dashboard of 0.13.0 with the same server and the same four routes; no new backend feature. Each ticket is test first.
 
 - [ ] Move the remaining `web/src/styles/app.css` styles to Tailwind utilities (ADR-4), one view per change: shell, header, strip tiles and meters, inbox rows, table, run map, menu, dialog and palette frames.
-- [ ] In a real browser, check comfortable density on every view and that Refresh on Usage updates the percentage and its "recorded" time.
+- [ ] In a real browser with a live quota reading, check that Refresh on Usage updates the percentage and its "recorded" time.
 - [ ] **Console follow-ups** (need ACP backend work, so the console leaves them out): cost, context use, model, working directory and last message per step (T8); Pause, Resume, Undo and the Paused state, which need new commands (T9).
 - [ ] **Console polish left from review**: after a rework the event-based start fallback keeps the first "running" time (only for an older `acp`).
 - [ ] **Delegation setup**: independent reviews by Grok, Gemini and Cursor need the folder trusted in Grok (done for one run), `agy` signed in and `cursor-agent` logged in; Claude workers wait while the weekly quota is above its 90% ceiling.

@@ -342,7 +342,7 @@ Status: Accepted. The web console reads; `--actions` lets its owner act from it.
 - `web/dist` is git-ignored; only `web/dist/.gitkeep` and `web/fallback.html` are tracked (`//go:embed all:dist` needs the folder). `make web` (`npm ci` when the lock file changed, then build) precedes `make build`, `test`, `cover`, `setup`, the CI `verify` step and GoReleaser. `npm audit` runs in CI. Budget: under 400 KB gzip and 1.2 MB of binary growth, checked by a test (about 140 KB: JS 134, CSS 6).
 
 **Data rules for the page**
-- The Settings page writes `config.yml` through `acp config set`, one key per request, from an allowlist of keys in the server. Provider `command` and `adapter` are not on it and `command` is not sent to the page: whoever held the link could otherwise run any program.
+- The Settings page writes `config.yml` through `acp config set` and `acp config unset` (profiles only), one key per request, from an allowlist of keys in the server, and adds or removes roles through `acp roles`. Provider `command` and `adapter` are not on it and `command` is not sent to the page: whoever held the link could otherwise run any program.
 - It shows only what `acp ... --json` provides. Row actions open a dialog with the exact command (`acp close ID`, `acp close ID --failed --reason TEXT`, `acp rework ID`, `acp send ID TEXT`); there is no Undo, Pause or Resume. With `--actions` the dialog runs the action instead, and the page adds Stop and a New ticket form.
 - Design states: reported is Needs you; blocked, uncertain and failed are Blocked; running; queued and reserved are Waiting; closed, dropped and stale are Done.
 - Tickets carry `started_at` (reserved) and `ended_at` (closed, failed or dropped; the ledger's `closed_at`). For an older `acp` the map falls back to the graph's `elapsed_ns` and a closing event seen since the page opened; `activity.since` is never a start. A step with no time is dashed and labelled "time unknown", after what it waited on. Queued steps sit after the now line. A blocked or reported step counts as running until now.
@@ -397,6 +397,7 @@ Status: Accepted. The web console reads; `--actions` lets its owner act from it.
 - 2026-12-22: terminal dashboard removed; `close --operator` added.
 - 2026-12-24: actions in the page behind a one-time code (`--actions`).
 - 2026-12-24: settings page; the dashboard configures ACP through `acp config`.
+- 2026-12-25: appearance settings, roles and profiles on the settings page.
 
 ## ADR-5 Delivery
 
