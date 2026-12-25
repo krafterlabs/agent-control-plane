@@ -1,6 +1,7 @@
 package proc
 
 import (
+	"acp/internal/constants"
 	"fmt"
 	"os"
 	"strconv"
@@ -21,7 +22,7 @@ func startToken(pid int) (string, error) {
 		return "", err
 	}
 	if len(f) < 20 {
-		return "", errMalformed
+		return "", constants.ERR_PROC_MALFORMED
 	}
 	return f[19], nil
 }
@@ -29,7 +30,7 @@ func startToken(pid int) (string, error) {
 func cmdline(pid int) ([]string, error) {
 	b, err := os.ReadFile(fmt.Sprintf("/proc/%d/cmdline", pid))
 	if err != nil {
-		return nil, ErrGone
+		return nil, constants.ERR_PROC_GONE
 	}
 	return strings.Split(strings.TrimRight(string(b), "\x00"), "\x00"), nil
 }
@@ -37,16 +38,16 @@ func cmdline(pid int) ([]string, error) {
 func statFields(pid int) ([]string, error) {
 	b, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
 	if err != nil {
-		return nil, ErrGone
+		return nil, constants.ERR_PROC_GONE
 	}
 	s := string(b)
 	i := strings.LastIndexByte(s, ')')
 	if i < 0 {
-		return nil, errMalformed
+		return nil, constants.ERR_PROC_MALFORMED
 	}
 	f := strings.Fields(s[i+1:])
 	if len(f) < 2 {
-		return nil, errMalformed
+		return nil, constants.ERR_PROC_MALFORMED
 	}
 	return f, nil
 }

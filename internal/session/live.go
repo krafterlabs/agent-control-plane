@@ -1,11 +1,11 @@
 package session
 
 import (
+	"acp/internal/constants"
 	"errors"
 	"strconv"
 	"strings"
 
-	"acp/internal/proc"
 	"acp/internal/store"
 	"acp/internal/terminal"
 )
@@ -20,7 +20,7 @@ func Liveness(p Proc, obs []terminal.Observation, obsErr error, s store.Session)
 		switch {
 		case err == nil && b == s.Birth:
 			return "live"
-		case err == nil || errors.Is(err, proc.ErrGone):
+		case err == nil || errors.Is(err, constants.ERR_PROC_GONE):
 			return "ended"
 		}
 		return "unknown"

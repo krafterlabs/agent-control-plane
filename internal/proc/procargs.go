@@ -1,19 +1,20 @@
 package proc
 
 import (
+	"acp/internal/constants"
 	"bytes"
 	"encoding/binary"
 )
 
 func parseProcArgs(b []byte) ([]string, error) {
 	if len(b) < 4 {
-		return nil, errMalformed
+		return nil, constants.ERR_PROC_MALFORMED
 	}
 	argc := int(binary.NativeEndian.Uint32(b[:4]))
 	rest := b[4:]
 	end := bytes.IndexByte(rest, 0)
 	if end < 0 {
-		return nil, errMalformed
+		return nil, constants.ERR_PROC_MALFORMED
 	}
 	rest = bytes.TrimLeft(rest[end:], "\x00")
 	out := make([]string, 0, argc)
@@ -32,7 +33,7 @@ func parseProcArgs(b []byte) ([]string, error) {
 		rest = rest[i+1:]
 	}
 	if len(out) != argc {
-		return nil, errMalformed
+		return nil, constants.ERR_PROC_MALFORMED
 	}
 	return out, nil
 }

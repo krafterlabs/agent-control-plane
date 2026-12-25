@@ -38,14 +38,13 @@ Out of scope for version 1: freezing a running process (it would keep its scope 
 - [ ] **Habit:** open pull requests as drafts (the `ci` job skips drafts), push once, then mark ready; many pushes were a large share of the minutes.
 - [ ] Parallel e2e tests: with `t.Parallel`, `TestFullFlowWithGenericProvider` failed two of three passes. Find out whether load explains it or reconcile can block a live worker, then parallelize (10 s instead of 31 s).
 - [ ] Registry-driven CLI dispatch (ADR-1) would let `help --json`, dispatch and completion share one table; owner decision on the e2e tests is pending.
-- [~] Rules rollout ([ADR-1](ADR.md#adr-1-product-and-code)): `buildinfo`, `graph`, `update`, `usage` are migrated. Remaining: `task`, `config`, `store`, `scheduler`, `session`, `terminal`, `provider`, `proc`, `monitor`, `install`, `cli`, `app`; one package per pull request, in dependency order.
+- [~] Rules rollout ([ADR-1](ADR.md#adr-1-product-and-code)): `buildinfo`, `graph`, `update`, `usage` are migrated. Remaining: `task`, `config`, `store`, `scheduler`, `session`, `terminal`, `provider`, `monitor`, `install`, `cli`, `app`; one package per pull request, in dependency order.
 - [ ] CLI registry and test strategy ([ADR-1](ADR.md#adr-1-product-and-code)): the help table exists; the registry that also drives dispatch, role and app mode, and completion does not. Owner decision pending on replacing e2e and PTY tests.
 
 ## Code review follow-ups (2026-12-23)
 
 - [ ] **Second terminal backend:** the managed-worker guard fails closed only under `tmux` (`session/guard.go` `underTmux`). A new adapter must answer for this before it ships, or a failed inventory lets a worker through.
 - [ ] **Test seams:** `cli` swaps package variables (dashboard, quota, brew, watch, guard). Pass them in as dependencies at the same step.
-- [ ] **Adding a provider** touches `provider.build`, `required`, `ForeignNames`, `HostVersions`, `agentNames` and config `efforts`. Give each adapter one table entry.
 - [ ] **One name per fact:** role, access and adapter literals outside `constants`.
 
 ## Needs a tool, an account or a machine

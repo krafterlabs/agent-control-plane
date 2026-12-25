@@ -1,6 +1,7 @@
 package proc
 
 import (
+	"acp/internal/constants"
 	"fmt"
 
 	"golang.org/x/sys/unix"
@@ -9,7 +10,7 @@ import (
 func record(pid int) (*unix.KinfoProc, error) {
 	k, err := unix.SysctlKinfoProc("kern.proc.pid", pid)
 	if err != nil || int(k.Proc.P_pid) != pid {
-		return nil, ErrGone
+		return nil, constants.ERR_PROC_GONE
 	}
 	return k, nil
 }
@@ -29,7 +30,7 @@ func startToken(pid int) (string, error) {
 	}
 	t := k.Proc.P_starttime
 	if t.Sec == 0 && t.Usec == 0 {
-		return "", errMalformed
+		return "", constants.ERR_PROC_MALFORMED
 	}
 	return fmt.Sprintf("%d.%06d", t.Sec, t.Usec), nil
 }
@@ -37,7 +38,7 @@ func startToken(pid int) (string, error) {
 func cmdline(pid int) ([]string, error) {
 	b, err := unix.SysctlRaw("kern.procargs2", pid)
 	if err != nil {
-		return nil, ErrGone
+		return nil, constants.ERR_PROC_GONE
 	}
 	return parseProcArgs(b)
 }

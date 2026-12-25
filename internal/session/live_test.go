@@ -1,11 +1,11 @@
 package session
 
 import (
+	"acp/internal/constants"
 	"errors"
 	"fmt"
 	"testing"
 
-	"acp/internal/proc"
 	"acp/internal/store"
 	"acp/internal/terminal"
 )
@@ -23,7 +23,7 @@ func (b birthProc) Birth(pid int) (string, error) {
 	if birth, ok := b.births[pid]; ok {
 		return birth, nil
 	}
-	return "", fmt.Errorf("pid %d: %w", pid, proc.ErrGone)
+	return "", fmt.Errorf("pid %d: %w", pid, constants.ERR_PROC_GONE)
 }
 
 func TestLiveness(t *testing.T) {
