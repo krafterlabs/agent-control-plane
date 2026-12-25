@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"slices"
 	"time"
 
@@ -107,3 +108,5 @@ func addSchedule(ctx context.Context, a *app.App, io IO, br task.Brief, owner st
 	}
 	return ExitOK, nil
 }
+
+var scheduleName = regexp.MustCompile(constants.SCHEDULE_NAME)
