@@ -33,5 +33,3 @@ release:
     - glob: install.sh
     - glob: uninstall.sh
 
-changelog:
-  disable: true

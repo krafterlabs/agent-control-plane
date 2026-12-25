@@ -203,7 +203,7 @@ func dashWriteJSON(w http.ResponseWriter, payload any) {
 }
 
 var (
-	dashWord      = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]*$`)
+	dashWord      = regexp.MustCompile(constants.DASHBOARD_WORD_PATTERN)
 	dashSettable  = dashKeys(constants.DASHBOARD_SETTABLE_KEYS)
 	dashRemovable = dashKeys(constants.DASHBOARD_REMOVABLE_KEYS)
 )

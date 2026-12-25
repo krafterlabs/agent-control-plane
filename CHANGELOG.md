@@ -6,6 +6,15 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.39.3] - 2026-12-25
+
+### Fixed
+
+- GitHub release pages show the release notes again instead of being empty.
+- On narrow screens the dashboard header shows its whole status line, and a failed recurring ticket uses the full width.
+- A quota stop on a Sonnet worker says it was the Sonnet week.
+- The `acp schedule` usage line lists `--operator`.
+
 ## [0.39.2] - 2026-12-25
 
 ### Fixed

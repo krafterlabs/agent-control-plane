@@ -263,3 +263,4 @@ details.tile summary { cursor: pointer; } details.tile summary h2 { display: inl
 .app[data-sidebar="drawer"] { grid-template-columns: minmax(0, 1fr); }
 
 @media (max-width: 56.1875rem) { .minimap { display: none; } }
+@media (max-width: 56.1875rem) { .topbar { flex-wrap: wrap; } .crumb { display: contents; } .crumb h1 { margin-right: auto; } .status-sentence { order: 1; flex-basis: 100%; white-space: normal; } }

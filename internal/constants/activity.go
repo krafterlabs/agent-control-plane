@@ -35,7 +35,6 @@ const (
 	SCHEDULE_MIN_EVERY = 5 * time.Minute
 	SCHEDULE_FLAG_HELP = "submit this ticket again every D (needs --name; at least 5m)"
 	SCHEDULE_ERR_FLAGS = "--every needs --name and at least 5m, and takes no --wait, --preview, --worktree, --review, --receipt or --after"
-	SCHEDULE_NAME      = `^[A-Za-z0-9][A-Za-z0-9._/-]*$`
 	SCHEDULE_ERR_NAME  = "--name of a recurring ticket takes letters, digits, dot, dash, underscore or slash, without spaces"
-	SCHEDULE_USAGE     = "usage: acp schedule [--json] [list] | acp schedule remove NAME"
+	SCHEDULE_USAGE     = "usage: acp schedule [--json] [list] | acp schedule remove NAME [--operator]"
 )

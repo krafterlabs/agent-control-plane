@@ -115,4 +115,4 @@ func addSchedule(ctx context.Context, a *app.App, io IO, br task.Brief, owner st
 	return ExitOK, nil
 }
 
-var scheduleName = regexp.MustCompile(constants.SCHEDULE_NAME)
+var scheduleName = regexp.MustCompile(constants.DASHBOARD_WORD_PATTERN)

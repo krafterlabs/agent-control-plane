@@ -125,8 +125,12 @@ func TestSonnetWeekStopsOnlySonnetWorkers(t *testing.T) {
 		if err := e.s.Reconcile(ctx); err != nil {
 			t.Fatal(err)
 		}
-		if got := get(t, e, tk.ID).State; got != want {
-			t.Errorf("%s: %s", model, got)
+		got := get(t, e, tk.ID)
+		if got.State != want {
+			t.Errorf("%s: %s", model, got.State)
+		}
+		if want == task.Blocked && !strings.Contains(got.Reason, "Sonnet week 95%") {
+			t.Errorf("%s: %q", model, got.Reason)
 		}
 	}
 }
