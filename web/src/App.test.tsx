@@ -364,11 +364,11 @@ describe("other views", () => {
     expect(screen.getByRole("meter", { name: "claude · Sonnet weekly use" })).toHaveAttribute("aria-valuenow", "33");
   });
 
-  it("shows quota in usage and says cost is not reported", () => {
+  it("shows quota in usage and says when no cost is known", () => {
     window.location.hash = "#/usage";
     render(<App />);
     expect(screen.getAllByText(/76%/).length).toBeGreaterThan(0);
-    expect(screen.getByText(/Cost is not shown/)).toBeInTheDocument();
+    expect(screen.getByText(/No token counts yet/)).toBeInTheDocument();
   });
 });
 

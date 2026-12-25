@@ -3,49 +3,94 @@ package usage
 import (
 	"bufio"
 	"encoding/json"
-	"io/fs"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"acp/internal/constants"
 	"acp/internal/types"
+	"acp/internal/utils"
 )
 
-func ClaudeSession(claudeDir, sessionID string) (types.UsageSplit, string, bool) {
-	var sum types.UsageSplit
-	if sessionID == "" || strings.ContainsAny(sessionID, `/\`) || strings.Contains(sessionID, "..") {
-		return sum, "", false
+func TicketModels(claudeDir, cachePath string, ids []string) map[string]map[string]types.UsageSplit {
+	cache := map[string]types.UsageCacheEntry{}
+	if data, err := os.ReadFile(cachePath); err == nil && json.Unmarshal(data, &cache) != nil {
+		cache = map[string]types.UsageCacheEntry{}
 	}
-	var model string
-	found := false
-	seen := map[string]bool{}
-	_ = filepath.WalkDir(filepath.Join(claudeDir, "projects"), func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || d.Name() != sessionID+".jsonl" {
-			return nil
+	out, changed := map[string]map[string]types.UsageSplit{}, false
+	for _, id := range ids {
+		files := sessionFiles(claudeDir, id)
+		if len(files) == 0 {
+			continue
 		}
+		stamp := stampFiles(files)
+		entry, known := cache[id]
+		if !known || entry.Stamp != stamp {
+			entry = types.UsageCacheEntry{Stamp: stamp, Models: readSession(files, id)}
+			cache[id], changed = entry, true
+		}
+		out[id] = entry.Models
+	}
+	if changed {
+		if data, err := json.Marshal(cache); err == nil {
+			_ = utils.WriteFileAtomic(cachePath, data, 0o600, 0o700)
+		}
+	}
+	return out
+}
+
+func ClaudeSession(claudeDir, sessionID string) (map[string]types.UsageSplit, bool) {
+	files := sessionFiles(claudeDir, sessionID)
+	if len(files) == 0 {
+		return nil, false
+	}
+	return readSession(files, sessionID), true
+}
+
+func sessionFiles(claudeDir, sessionID string) []string {
+	if sessionID == "" || strings.ContainsAny(sessionID, `/\*?[`) || strings.Contains(sessionID, "..") {
+		return nil
+	}
+	root := filepath.Join(claudeDir, "projects", "*")
+	files, _ := filepath.Glob(filepath.Join(root, sessionID+".jsonl"))
+	subagents, _ := filepath.Glob(filepath.Join(root, sessionID, "subagents", "*.jsonl"))
+	return append(files, subagents...)
+}
+
+func stampFiles(files []string) string {
+	var b strings.Builder
+	for _, p := range files {
+		if info, err := os.Stat(p); err == nil {
+			fmt.Fprintf(&b, "%s:%d:%d;", p, info.Size(), info.ModTime().UnixNano())
+		}
+	}
+	return b.String()
+}
+
+func readSession(files []string, sessionID string) map[string]types.UsageSplit {
+	sums, seen := map[string]types.UsageSplit{}, map[string]bool{}
+	for _, p := range files {
 		f, err := os.Open(p)
 		if err != nil {
-			return nil
+			continue
 		}
-		defer f.Close()
-		found = true
 		r := bufio.NewReaderSize(f, 64*1024)
 		for {
 			line, err := r.ReadBytes('\n')
 			if len(line) > 0 && len(line) <= constants.USAGE_CLAUDE_MAX_LINE {
-				addClaudeLine(line, sessionID, seen, &sum, &model)
+				addClaudeLine(line, sessionID, seen, sums)
 			}
 			if err != nil {
 				break
 			}
 		}
-		return nil
-	})
-	return sum, model, found
+		f.Close()
+	}
+	return sums
 }
 
-func addClaudeLine(line []byte, sessionID string, seen map[string]bool, sum *types.UsageSplit, model *string) {
+func addClaudeLine(line []byte, sessionID string, seen map[string]bool, sums map[string]types.UsageSplit) {
 	var rec struct {
 		SessionID string `json:"sessionId"`
 		RequestID string `json:"requestId"`
@@ -66,11 +111,10 @@ func addClaudeLine(line []byte, sessionID string, seen map[string]bool, sum *typ
 		seen[key] = true
 	}
 	u := rec.Message.Usage
+	sum := sums[rec.Message.Model]
 	sum.Input += u.Input
 	sum.Output += u.Output
 	sum.CacheWrite += u.CacheCreation
 	sum.CacheRead += u.CacheRead
-	if rec.Message.Model != "" {
-		*model = rec.Message.Model
-	}
+	sums[rec.Message.Model] = sum
 }

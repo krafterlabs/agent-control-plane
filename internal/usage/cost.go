@@ -21,3 +21,24 @@ func Priced(u types.UsageSplit, p types.UsagePrice) (float64, bool) {
 	}
 	return Cost(u, p), true
 }
+
+func TicketCost(models map[string]types.UsageSplit, prices map[string]types.UsagePrice) types.TicketCost {
+	if len(models) == 0 {
+		return types.TicketCost{Source: constants.USAGE_SOURCE_UNKNOWN}
+	}
+	var total types.UsageSplit
+	sum, priced := 0.0, true
+	for model, u := range models {
+		total.Input += u.Input
+		total.Output += u.Output
+		total.CacheWrite += u.CacheWrite
+		total.CacheRead += u.CacheRead
+		c, ok := Priced(u, prices[model])
+		sum, priced = sum+c, priced && (ok || u == types.UsageSplit{})
+	}
+	out := types.TicketCost{Tokens: &total, Source: constants.USAGE_SOURCE_TRANSCRIPT}
+	if priced {
+		out.Cost = &sum
+	}
+	return out
+}

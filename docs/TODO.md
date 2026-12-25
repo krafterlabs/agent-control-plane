@@ -6,7 +6,7 @@ What is left, by who can unblock it. Finished work is in [CHANGELOG.md](../CHANG
 
 In order. Done already: dashboard actions and settings, a worktree per ticket, second-agent review, resume on rework (Claude), hard stops on time and quota, recurring tickets, goals.
 
-- [ ] **Budgets in money:** needs cost per ticket first (under "Cost and limits").
+- [ ] **Budgets in money:** cost per ticket exists for Claude; the limit and what it does at the limit are still to design.
 - [ ] **Verified Codex, Gemini and Cursor workers:** needs signed-in CLIs.
 
 ## Waiting on the owner
@@ -27,10 +27,9 @@ Design reference (interactive, sample data only): https://claude.ai/artifact/N8k
 
 - [ ] Move the remaining `web/src/styles/app.css` styles to Tailwind utilities (ADR-4), one view per change: shell, header, strip tiles and meters, inbox rows, table, run map, menu, dialog and palette frames.
 - [ ] In a real browser with a live quota reading, check that Refresh on Usage updates the percentage and its "recorded" time.
-- [ ] **Console follow-ups** (need ACP backend work, so the console leaves them out): cost, context use, model, working directory and last message per step (T8); Undo (T9).
+- [ ] **Console follow-ups** (need ACP backend work, so the console leaves them out): context use, model, working directory and last message per step (T8); Undo (T9).
 - [ ] **Console polish left from review**: after a rework the event-based start fallback keeps the first "running" time (only for an older `acp`).
 - [ ] **Delegation setup**: independent reviews by Grok, Gemini and Cursor need the folder trusted in Grok (done for one run), `agy` signed in and `cursor-agent` logged in; Claude workers wait while the weekly quota is above its 90% ceiling.
-- [ ] **`acp state --json` adds `tokens`, `cost`** (T8), after the session join under "Cost per agent".
 
 Out of scope for version 1: freezing a running process (it would keep its scope lease and quota slot), remote or multi-user access, user accounts (ADR-4).
 
@@ -52,7 +51,6 @@ Out of scope for version 1: freezing a running process (it would keep its scope 
 - [ ] **Adding a provider** touches `provider.build`, `required`, `ForeignNames`, `HostVersions`, `agentNames` and config `efforts`. Give each adapter one table entry.
 - [ ] **One name per fact:** role, access and adapter literals outside `constants`.
 - [ ] **Long functions:** split `cmdSetup` (204 lines) first; `TestSizeReport` lists the rest.
-- [ ] **Unused until cost tracking:** `usage.Cost`, `Priced`, `ClaudeSession`, `GrokSession`.
 
 ## Needs a tool, an account or a machine
 
@@ -79,8 +77,8 @@ Out of scope for version 1: freezing a running process (it would keep its scope 
 
 ## Cost and limits
 
-- [ ] Join a ticket to its vendor session ID. Open question: Claude's `sessionId` is in hook payloads, Grok's is in `~/.grok/sessions/<folder>/prompt_history.jsonl`; neither is stored on the ACP session row today. An explorer run on this failed (three times) on shell-policy refusals, so the code still needs reading by hand.
-- [ ] Cost per step in the web console, `acp status` and `acp state --json` (`tokens`, `cost`, `source`); `--` when unknown.
+- [ ] Cost for Codex and Grok tickets: ACP does not record their session IDs.
+- [ ] Check the Claude subagent transcript layout on a real account.
 - [ ] Find a usage source for Cursor (no usage command, no local data found).
 - [ ] Check the Codex rollout `token_count` fields for cost.
 - [ ] Cursor: no usage command in `cursor-agent`, and it is not logged in here (`cursor-agent login` is the owner's step), so there is no reading.
