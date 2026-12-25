@@ -1,14 +1,15 @@
-package cli
+package quota
 
 import (
 	"context"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"time"
 
-	"acp/internal/app"
+	"acp/internal/config"
 	"acp/internal/constants"
 	"acp/internal/store"
 	"acp/internal/types"
@@ -16,21 +17,21 @@ import (
 	"acp/internal/utils"
 )
 
-var quotaCommand = func(ctx context.Context, dir, name string, args ...string) ([]byte, error) {
+var Command = func(ctx context.Context, dir, name string, args ...string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = dir
 	cmd.WaitDelay = time.Second
 	return cmd.Output()
 }
 
-func refreshQuota(ctx context.Context, a *app.App, getenv func(string) string, force bool) {
+func Refresh(ctx context.Context, st *store.Store, state string, providers map[string]config.Provider, getenv func(string) string, force bool) {
 	home := getenv(constants.ENV_HOME)
-	if a.Store == nil || home == "" {
+	if st == nil || home == "" {
 		return
 	}
 	read := map[string][]types.UsageQuota{}
-	for _, n := range sortedProviders(a) {
-		p := a.Rules.Providers[n]
+	for _, n := range slices.Sorted(maps.Keys(providers)) {
+		p := providers[n]
 		if !p.IsEnabled() {
 			continue
 		}
@@ -39,9 +40,9 @@ func refreshQuota(ctx context.Context, a *app.App, getenv func(string) string, f
 			source = p.QuotaSource
 		}
 		if _, done := read[source]; !done {
-			read[source] = readQuota(ctx, a.Paths.State, home, source, getenv, force)
+			read[source] = readQuota(ctx, state, home, source, getenv, force)
 		}
-		storeQuota(ctx, a.Store, n, read[source])
+		storeQuota(ctx, st, n, read[source])
 	}
 }
 
@@ -136,7 +137,7 @@ func runQuotaCommand(ctx context.Context, state, adapter string, force bool, nam
 	_ = os.Chtimes(stamp, now, now)
 	ctx, cancel := context.WithTimeout(ctx, constants.QUOTA_COMMAND_TIMEOUT)
 	defer cancel()
-	out, err := quotaCommand(ctx, dir, name, args...)
+	out, err := Command(ctx, dir, name, args...)
 	if err != nil {
 		retry := time.Now().Add(constants.QUOTA_COMMAND_RETRY - constants.QUOTA_COMMAND_EVERY)
 		_ = os.Chtimes(stamp, retry, retry)

@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"acp/internal/app"
+	"acp/internal/quota"
 	"acp/internal/task"
 )
 
@@ -28,7 +29,7 @@ func cmdTick(ctx context.Context, args []string, io IO) (int, error) {
 		}
 		return ExitOK, nil
 	}
-	refreshQuota(ctx, a, io.Getenv, false)
+	quota.Refresh(ctx, a.Store, a.Paths.State, a.Rules.Providers, io.Getenv, false)
 	if err := a.Sched.Reconcile(ctx); err != nil {
 		return ExitError, err
 	}
