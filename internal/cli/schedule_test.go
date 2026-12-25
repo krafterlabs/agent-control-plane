@@ -10,6 +10,7 @@ func TestLaunchEveryStoresAScheduleInsteadOfATicket(t *testing.T) {
 	h.run("role", "orchestrator")
 	for _, bad := range [][]string{
 		{"launch", "implementer", "--every", "1h", "--text", "x"},
+		{"launch", "implementer", "--every", "1h", "--name", "Nightly audit", "--text", "x"},
 		{"launch", "implementer", "--every", "1s", "--name", "n", "--text", "x"},
 		{"launch", "implementer", "--every", "1h", "--name", "n", "--text", "x", "--wait"},
 		{"schedule", "remove"},

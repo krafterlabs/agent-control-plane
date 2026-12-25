@@ -79,6 +79,8 @@ func (r *Ruleset) Route(in RouteInput) (Explanation, error) {
 				c.Skip = fmt.Sprintf("%s %d%% at or above ceiling %d%%", weekName, week, prof.WeeklyCeilingPct)
 			} else if !known {
 				c.Note = "quota Unknown"
+			} else if prov.AtStopCeiling(used) {
+				c.Skip = fmt.Sprintf("%s %d%% at or above stop ceiling %d%%", usedName, used, prov.StopCeilingPct)
 			} else if prov.AtCeiling(used) {
 				c.Skip = fmt.Sprintf("%s %d%% at or above ceiling %d%%", usedName, used, prov.QuotaCeilingPct)
 			}

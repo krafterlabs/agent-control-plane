@@ -20,6 +20,10 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+func (p Provider) AtStopCeiling(used int) bool {
+	return p.StopCeilingPct > 0 && used >= p.StopCeilingPct
+}
+
 func (p Provider) AtCeiling(used int) bool { return p.QuotaCeilingPct > 0 && used >= p.QuotaCeilingPct }
 
 func (p Profile) AtWeeklyCeiling(used int) bool {

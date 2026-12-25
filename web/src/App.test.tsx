@@ -409,3 +409,23 @@ describe("usability", () => {
     expect(screen.getByText(/is working/)).toBeInTheDocument();
   });
 });
+
+describe("new ticket", () => {
+  it("does not stay recurring after a scheduled ticket", async () => {
+    const user = userEvent.setup();
+    window.sessionStorage.setItem("acp.actionCode", "c0de");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true, enabled: true }), { status: 200 })));
+    render(<App />);
+    await user.click((await screen.findAllByRole("button", { name: "New ticket" }))[0]!);
+    await user.type(screen.getByLabelText("What should be done"), "audit");
+    await user.type(screen.getByLabelText("Folder (full path)"), "/w");
+    await user.selectOptions(screen.getByLabelText("Repeat"), "24h");
+    await user.type(screen.getByLabelText(/^Name/), "nightly");
+    await user.click(screen.getByRole("button", { name: "Start ticket" }));
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await user.click(screen.getAllByRole("button", { name: "New ticket" })[0]!);
+    expect(screen.getByLabelText("Repeat")).toHaveValue("");
+    window.sessionStorage.clear();
+    vi.unstubAllGlobals();
+  });
+});

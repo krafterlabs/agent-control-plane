@@ -6,6 +6,15 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.39.1] - 2026-12-25
+
+### Fixed
+
+- A worker no longer starts when its provider is already at `stop_ceiling_pct`, only to be stopped at once.
+- The New ticket box goes back to "Once" after scheduling a recurring ticket.
+- A recurring ticket's name may not contain spaces, so the dashboard can always remove it.
+- The message on a stopped ticket now says how to rework it.
+
 ## [0.39.0] - 2026-12-25
 
 ### Added

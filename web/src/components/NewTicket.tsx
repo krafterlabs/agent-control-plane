@@ -26,6 +26,7 @@ export function NewTicketDialog() {
     if (ok) {
       setText("");
       setName("");
+      setEvery("");
       app.setNewTicketOpen(false);
     }
   };
@@ -52,7 +53,7 @@ export function NewTicketDialog() {
               <datalist id="acp-roles">{ROLES.map((r) => (<option key={r} value={r} />))}</datalist>
             </label>
             <label>
-              <span className="muted">{every ? "Name (needed to repeat)" : "Name (optional)"}</span>
+              <span className="muted">{every ? "Name (needed to repeat, no spaces)" : "Name (optional)"}</span>
               <input className="field" value={name} onChange={(e) => setName(e.target.value)} />
             </label>
           </div>

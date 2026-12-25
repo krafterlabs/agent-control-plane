@@ -82,6 +82,8 @@ func cmdLaunch(ctx context.Context, args []string, io IO) (int, error) {
 	switch {
 	case *every != 0 && (*every < constants.SCHEDULE_MIN_EVERY || *name == "" || *wait || *preview || *worktree || *review != "" || *receipt != "" || *after != ""):
 		return ExitUsage, usageError{constants.SCHEDULE_ERR_FLAGS}
+	case *every != 0 && !scheduleName.MatchString(*name):
+		return ExitUsage, usageError{constants.SCHEDULE_ERR_NAME}
 	case *wait && *preview:
 		return ExitUsage, usageError{"--wait and --preview are exclusive"}
 	case *review != "" && (*worktree || *preview || *paths != "" || *receipt != ""):

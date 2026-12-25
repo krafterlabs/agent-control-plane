@@ -66,3 +66,43 @@ func TestLimitsStopARunningWorker(t *testing.T) {
 		})
 	}
 }
+
+func TestStoppedWorkCanBeReworkedAsItsMessageSays(t *testing.T) {
+	e := newEnv(t)
+	tk := submit(t, e, brief("implementer", task.PriorityNormal, "a/**"), "o")
+	e.s.Tick(ctx)
+	run := get(t, e, tk.ID)
+	prof := e.s.Rules.Profiles[run.Profile]
+	prof.MaxMinutes = 1
+	e.s.Rules.Profiles[run.Profile] = prof
+	*e.clk = e.clk.Add(time.Hour)
+	if err := e.s.Reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := get(t, e, tk.ID).Reason; !strings.Contains(got, "close it as failed, then rework it") {
+		t.Fatalf("%q", got)
+	}
+	if err := e.s.Close(ctx, tk.ID, "o", task.FailedD, "stopped"); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.s.Rework(ctx, tk.ID, "o"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestNothingStartsAtTheStopCeiling(t *testing.T) {
+	e := newEnv(t)
+	p := e.s.Rules.Providers["claude"]
+	p.StopCeilingPct, p.QuotaCeilingPct = 80, 90
+	e.s.Rules.Providers["claude"] = p
+	e.s.Store.Tx(ctx, func(tx *store.Tx) error {
+		return tx.PutQuota("claude", "five_hour", 80, e.clk.Add(-time.Minute), e.clk.Add(time.Hour))
+	})
+	tk := submit(t, e, brief("implementer", task.PriorityNormal, "a/**"), "o")
+	if got, err := e.s.Tick(ctx); err != nil || len(got) != 0 {
+		t.Fatalf("launched %d %v", len(got), err)
+	}
+	if got := get(t, e, tk.ID); got.State != task.Queued || !strings.Contains(got.Reason, "stop ceiling 80%") {
+		t.Fatalf("%s %q", got.State, got.Reason)
+	}
+}
