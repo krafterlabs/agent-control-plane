@@ -42,3 +42,13 @@ func operatorEvent(ctx context.Context, a *app.App, id, action string) error {
 		return tx.Event(id, constants.OPERATOR_EVENT_PREFIX+action, "from the dashboard")
 	})
 }
+
+func ticketCaller(ctx context.Context, a *app.App, io IO, operator bool) (string, error) {
+	switch {
+	case operator && fromActionDashboard(io):
+		return "", refuseManagedWorker(ctx, io)
+	case operator:
+		return "", refuseNonOperator(ctx, io)
+	}
+	return orchestrator(ctx, a, io)
+}

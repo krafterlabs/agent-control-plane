@@ -5,7 +5,7 @@ import { isRecord } from "./guards";
 const CODE_KEY = "acp.actionCode";
 
 export type ActionRequest = {
-  action: "accept" | "fail" | "stop" | "rework" | "send" | "launch" | "review" | "setting" | "unset" | "role-add" | "role-remove" | "schedule-remove";
+  action: "accept" | "fail" | "stop" | "rework" | "send" | "launch" | "review" | "setting" | "unset" | "role-add" | "role-remove" | "schedule-remove" | "pause" | "resume" | "queue-pause" | "queue-resume";
   every?: string;
   goal?: string;
   access?: string;

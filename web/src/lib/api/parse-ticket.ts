@@ -105,5 +105,6 @@ export function parseTicket(raw: unknown): Ticket | null {
     ...(endedAt === null ? {} : { ended_at: endedAt }),
     ...(review === null ? {} : { review }),
     ...(goal === null ? {} : { goal }),
+    ...(raw.held === true ? { held: true } : {}),
   };
 }

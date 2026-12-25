@@ -176,7 +176,7 @@ func scanTicket(r scanner) (task.Ticket, error) {
 	var scope, scores, after, state string
 	err := r.Scan(&tk.ID, &tk.Brief.Role, &tk.Brief.Kind, &tk.Brief.Name, &pri, &tk.Brief.CWD, &tk.Brief.Text,
 		&scope, &scores, &after, &state, &tk.Reason, &tk.Attempt, &tk.Generation, &tk.Arrival, &tk.Owner,
-		&tk.Provider, &tk.Profile, &tk.Receipt, &tk.Brief.Provider, &tk.Brief.Goal, &tk.ReservedAt, &tk.ClosedAt)
+		&tk.Provider, &tk.Profile, &tk.Receipt, &tk.Brief.Provider, &tk.Brief.Goal, &tk.ReservedAt, &tk.ClosedAt, &tk.Held)
 	if errors.Is(err, sql.ErrNoRows) {
 		return tk, ErrNotFound
 	}

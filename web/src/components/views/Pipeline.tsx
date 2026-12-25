@@ -170,7 +170,7 @@ export function PipelineView() {
           </div>
         </div>
         <div className="flex flex-wrap gap-x-6 gap-y-2 border-t-[0.0625rem] border-line px-4 py-3 text-xs text-muted">
-          <span className="flex flex-wrap items-center gap-3" aria-label="States">{STEP_STATES.filter((s) => s !== "paused").map((s) => (<span key={s} className="chip" data-s={s}><StateGlyph state={s} pulse={false} />{STATE_WORD[s]}</span>))}</span>
+          <span className="flex flex-wrap items-center gap-3" aria-label="States">{STEP_STATES.map((s) => (<span key={s} className="chip" data-s={s}><StateGlyph state={s} pulse={false} />{STATE_WORD[s]}</span>))}</span>
           <span className="flex flex-wrap items-center gap-3" aria-label="Providers">{familiesOf([...Object.keys(PROVIDER_GLYPHS), ...app.steps.map((s) => s.provider)]).map((f) => (<span key={f}>{providerGlyph(f)} {f}</span>))}</span>
           <span className="flex flex-wrap items-center gap-3"><span>Card: state, name, provider mark, role, time taken. The bar along the foot is its duration.</span></span>
           <span className="flex flex-wrap items-center gap-3"><span>— waits on</span><span>╌ not started yet</span>{layout.breaks.length > 0 ? <span>┊ idle time left out</span> : null}{layout.finished ? null : <span>┆ now</span>}{unknown > 0 ? <span>Dashed card: ACP recorded no time for it, so it sits after what it waited on.</span> : null}</span>

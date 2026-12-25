@@ -174,6 +174,10 @@ func TestRolesAndProfilesFromThePage(t *testing.T) {
 		{types.DashAction{Action: "schedule-remove", Name: "nightly"}, []string{"schedule", "--operator", "remove", "nightly"}},
 		{types.DashAction{Action: "launch", Role: "implementer", CWD: "/w", Text: "x", Name: "n", Every: "24h", Goal: "v1"}, []string{"launch", "--operator", "--json", "--cwd=/w", "--brief=", "--name=n", "--goal=v1", "--every=24h", "implementer"}},
 		{types.DashAction{Action: "unset", Key: "profiles::mine"}, []string{"config", "unset", "--", "profiles::mine"}},
+		{types.DashAction{Action: "pause", Ticket: "fix"}, []string{"pause", "--operator", "--json", "fix"}},
+		{types.DashAction{Action: "resume", Ticket: "fix"}, []string{"resume", "--operator", "--json", "fix"}},
+		{types.DashAction{Action: "queue-pause"}, []string{"pause", "--operator", "--json", "--queue"}},
+		{types.DashAction{Action: "queue-resume"}, []string{"resume", "--operator", "--json", "--queue"}},
 		{types.DashAction{Action: "setting", Key: "profiles::mine", Value: "{}"}, []string{"config", "set", "--", "profiles::mine", "{}"}},
 	}
 	for _, c := range cases {

@@ -142,6 +142,10 @@ func actionArgs(in types.DashAction, brief string) ([]string, error) {
 		return []string{"config", "set", "--", in.Key, in.Value}, nil
 	}
 	switch in.Action {
+	case constants.DASHBOARD_ACTION_QUEUE_PAUSE:
+		return []string{"pause", "--operator", "--json", "--queue"}, nil
+	case constants.DASHBOARD_ACTION_QUEUE_RESUME:
+		return []string{"resume", "--operator", "--json", "--queue"}, nil
 	case constants.DASHBOARD_ACTION_UNSCHEDULE:
 		if !dashWord.MatchString(in.Name) {
 			return nil, bad
@@ -167,6 +171,10 @@ func actionArgs(in types.DashAction, brief string) ([]string, error) {
 		return nil, bad
 	}
 	switch in.Action {
+	case constants.DASHBOARD_ACTION_PAUSE:
+		return []string{"pause", "--operator", "--json", in.Ticket}, nil
+	case constants.DASHBOARD_ACTION_RESUME:
+		return []string{"resume", "--operator", "--json", in.Ticket}, nil
 	case constants.DASHBOARD_ACTION_ACCEPT:
 		return []string{"close", "--operator", "--json", in.Ticket}, nil
 	case constants.DASHBOARD_ACTION_FAIL:

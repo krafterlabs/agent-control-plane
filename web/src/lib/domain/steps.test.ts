@@ -172,3 +172,11 @@ describe("stepLabel", () => {
     expect(stepLabel({ id: "01a2", name: "" })).toBe("01a2");
   });
 });
+
+describe("a held ticket", () => {
+  it("shows as paused", () => {
+    expect(stepStateOf("queued", true)).toBe("paused");
+    expect(stepStateOf("queued")).toBe("queued");
+    expect(stepStateOf("closed", true)).toBe("done");
+  });
+});

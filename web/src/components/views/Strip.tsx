@@ -40,10 +40,10 @@ export function QuotaTile({ wide = true }: { wide?: boolean }) {
 
 export function QueueTile() {
   const app = useApp();
-  const q = app.steps.filter((s) => s.state === "queued");
+  const q = app.steps.filter((s) => s.state === "queued" || s.state === "paused");
   return (
     <section className="tile" aria-labelledby="t-queue">
-      <h2 id="t-queue"><span>Queue</span><span className="cap">{q.length} waiting</span></h2>
+      <h2 id="t-queue"><span>Queue</span><span className="cap">{app.snapshot.state?.queuePaused ? "paused · " : ""}{q.length} waiting</span></h2>
       {q.length === 0 ? <p className="muted" style={{ margin: 0 }}>Nothing is waiting.</p> : (
         <ul className="qlist">
           {q.slice(0, 3).map((s) => {

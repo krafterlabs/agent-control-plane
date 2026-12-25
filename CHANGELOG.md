@@ -6,6 +6,13 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.40.0] - 2026-12-25
+
+### Added
+
+- Pause and resume queued tickets, or the whole queue, with `acp pause` and `acp resume` or from the dashboard.
+- `acp priority TICKET low|normal|high` moves a queued ticket up or down the line.
+
 ## [0.39.4] - 2026-12-25
 
 ### Fixed

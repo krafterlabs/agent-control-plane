@@ -49,6 +49,7 @@ type Ticket struct {
 	Receipt    string
 	ReservedAt int64
 	ClosedAt   int64
+	Held       bool
 	Deps       []Dep
 }
 
