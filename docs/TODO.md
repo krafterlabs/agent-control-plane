@@ -25,7 +25,7 @@ In order. Done already: dashboard actions and settings, a worktree per ticket, s
 
 Design reference (interactive, sample data only): https://claude.ai/artifact/N8kvqwmgXVNongtvGUhRPX. Rebuilds the read-only dashboard of 0.13.0 with the same server and the same four routes; no new backend feature. Each ticket is test first.
 
-- [ ] Move the remaining `web/src/styles/app.css` styles to Tailwind utilities (ADR-4), one view per change: shell, header, strip tiles and meters, inbox rows, table, run map, menu, dialog and palette frames.
+- [ ] Move the remaining `web/src/styles/app.css` styles to Tailwind utilities (ADR-4), one view per change: shell, header, strip tiles and meters, inbox rows, table, run map, menu.
 - [ ] In a real browser with a live quota reading, check that Refresh on Usage updates the percentage and its "recorded" time.
 - [ ] **Console follow-ups** (need ACP backend work, so the console leaves them out): context use, model, working directory and last message per step (T8); Undo (T9).
 - [ ] **Console polish left from review**: after a rework the event-based start fallback keeps the first "running" time (only for an older `acp`).

@@ -247,19 +247,6 @@ details.tile summary { cursor: pointer; } details.tile summary h2 { display: inl
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 
-.dlg-overlay { position: fixed; inset: 0; z-index: 70; background: color-mix(in srgb, var(--color-bg-base) 65%, transparent); }
-.dlg { position: fixed; z-index: 71; left: 50%; top: 14vh; transform: translateX(-50%); width: min(32.5rem, calc(100vw - 2 * var(--space-4))); max-height: 76vh; overflow: auto; background: var(--color-bg-raised); color: var(--color-text-primary); border: 0.0625rem solid var(--color-border-subtle); border-radius: var(--radius-xl); padding: var(--space-6); box-shadow: var(--shadow-md); display: flex; flex-direction: column; gap: var(--space-3); }
-.dlg.palette { padding: var(--space-4); top: 12vh; width: min(37.5rem, calc(100vw - 2 * var(--space-4))); }
-.dlg-head { display: flex; flex-direction: column; gap: var(--space-1); }
-.dlg-title { margin: 0; font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); line-height: var(--font-lineHeight-tight); }
-.dlg-desc { margin: 0; font-size: var(--text); color: var(--color-text-muted); }
-.pal-input { width: 100%; min-height: 2.5rem; border: 0.0625rem solid var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-bg-base); color: inherit; padding: 0 var(--space-3); font: inherit; }
-.pal-list { max-height: 50vh; overflow: auto; margin-top: var(--space-2); }
-.pal-list [cmdk-group-heading] { font-size: var(--font-size-xs); color: var(--color-text-muted); padding: var(--space-2) var(--space-3) var(--space-1); font-weight: var(--font-weight-semibold); }
-.pal-item { display: flex; align-items: center; gap: var(--space-3); min-height: 2.25rem; padding: 0 var(--space-3); border-radius: var(--radius-md); cursor: pointer; font-size: var(--text); }
-.pal-item[data-selected="true"] { background: color-mix(in srgb, var(--color-accent-base) 12%, var(--color-bg-raised)); }
-.pal-item .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pal-item .d { color: var(--color-text-muted); font-size: var(--font-size-xs); } .pal-item[data-selected="true"] .d { color: var(--color-text-primary); }
-
 .app[data-sidebar="drawer"] { grid-template-columns: minmax(0, 1fr); }
 
 @media (max-width: 56.1875rem) { .minimap { display: none; } }

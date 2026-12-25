@@ -16,6 +16,11 @@ const GO: { route: Route; label: string; keys: string }[] = [
   { route: "settings", label: "Go to Settings", keys: "g s" },
 ];
 
+const LIST = "max-h-[50vh] overflow-auto mt-[var(--space-2)] [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:text-muted [&_[cmdk-group-heading]]:px-[var(--space-3)] [&_[cmdk-group-heading]]:pt-[var(--space-2)] [&_[cmdk-group-heading]]:pb-[var(--space-1)] [&_[cmdk-group-heading]]:font-semibold";
+const ITEM = "group/item flex items-center gap-[var(--space-3)] min-h-[2.25rem] px-[var(--space-3)] rounded-[var(--radius-md)] cursor-pointer text-(length:--text) data-[selected=true]:bg-[color-mix(in_srgb,var(--color-accent-base)_12%,var(--color-bg-raised))]";
+const TITLE = "flex-1 min-w-0 truncate";
+const DETAIL = "text-muted text-xs group-data-[selected=true]/item:text-fg";
+
 export function Palette() {
   const app = useApp();
   const { mode } = useTheme();
@@ -29,40 +34,40 @@ export function Palette() {
   const stepActions = app.steps.flatMap((s) => app.actionsFor(s).map((a) => ({ s, a })));
   return (
     <Dialog open={app.paletteOpen} onOpenChange={app.setPaletteOpen}>
-      <DialogContent className="palette" aria-describedby="pal-desc" onOpenAutoFocus={(e) => { e.preventDefault(); input.current?.focus(); }}>
+      <DialogContent palette aria-describedby="pal-desc" onOpenAutoFocus={(e) => { e.preventDefault(); input.current?.focus(); }}>
         <DialogTitle className="sr-only">Command palette</DialogTitle>
         <DialogDescription id="pal-desc" className="sr-only">Type a step id, a view or an action. Enter runs the highlighted item.</DialogDescription>
         <Command label="Command palette" loop>
-          <Command.Input ref={input} className="pal-input" placeholder="Type a step id, a view or an action" />
-          <Command.List className="pal-list">
+          <Command.Input ref={input} className="w-full min-h-[2.5rem] border-[0.0625rem] border-line rounded-[var(--radius-md)] bg-surface px-[var(--space-3)]" placeholder="Type a step id, a view or an action" />
+          <Command.List className={LIST}>
             <Command.Empty className="p-3 text-xs text-muted">No match. Try a step id, or “inbox”.</Command.Empty>
             <Command.Group heading="Recent steps">
               {recent.map((s) => (
-                <Command.Item key={`s-${s.id}`} value={`step ${stepLabel(s)} ${s.id} ${STATE_WORD[s.state]}`} className="pal-item" onSelect={run(() => { app.go("inbox"); app.select(s.id); })}>
-                  <StateGlyph state={s.state} pulse={false} /><span className="t mono">{stepLabel(s)}</span><span className="d">{STATE_WORD[s.state]}</span><span className="kbd">Enter</span>
+                <Command.Item key={`s-${s.id}`} value={`step ${stepLabel(s)} ${s.id} ${STATE_WORD[s.state]}`} className={ITEM} onSelect={run(() => { app.go("inbox"); app.select(s.id); })}>
+                  <StateGlyph state={s.state} pulse={false} /><span className={`${TITLE} mono`}>{stepLabel(s)}</span><span className={DETAIL}>{STATE_WORD[s.state]}</span><span className="kbd">Enter</span>
                 </Command.Item>
               ))}
             </Command.Group>
             <Command.Group heading="Actions">
               {stepActions.map(({ s, a }) => (
-                <Command.Item key={`a-${s.id}-${a.kind}`} value={`${a.label} ${stepLabel(s)} ${s.id} ${a.kind}`} className="pal-item" onSelect={run(() => app.ask(s, a))}>
-                  <span className="t">{a.label} <span className="mono">{stepLabel(s)}</span></span><span className="d">shows the acp command</span>
+                <Command.Item key={`a-${s.id}-${a.kind}`} value={`${a.label} ${stepLabel(s)} ${s.id} ${a.kind}`} className={ITEM} onSelect={run(() => app.ask(s, a))}>
+                  <span className={TITLE}>{a.label} <span className="mono">{stepLabel(s)}</span></span><span className={DETAIL}>shows the acp command</span>
                 </Command.Item>
               ))}
-              <Command.Item value="toggle theme dark light" className="pal-item" onSelect={run(() => app.chooseTheme(mode === "dark" ? "light" : "dark"))}><span className="t">Toggle theme</span><span className="kbd">t</span></Command.Item>
-              <Command.Item value="toggle sidebar" className="pal-item" onSelect={run(app.toggleSidebar)}><span className="t">Toggle sidebar</span><span className="kbd">[</span></Command.Item>
-              <Command.Item value="keyboard shortcuts help" className="pal-item" onSelect={run(() => app.setShortcutsOpen(true))}><span className="t">Keyboard shortcuts</span><span className="kbd">?</span></Command.Item>
-              <Command.Item value="clear filters reset" className="pal-item" onSelect={run(app.clearView)}><span className="t">Clear filters</span></Command.Item>
+              <Command.Item value="toggle theme dark light" className={ITEM} onSelect={run(() => app.chooseTheme(mode === "dark" ? "light" : "dark"))}><span className={TITLE}>Toggle theme</span><span className="kbd">t</span></Command.Item>
+              <Command.Item value="toggle sidebar" className={ITEM} onSelect={run(app.toggleSidebar)}><span className={TITLE}>Toggle sidebar</span><span className="kbd">[</span></Command.Item>
+              <Command.Item value="keyboard shortcuts help" className={ITEM} onSelect={run(() => app.setShortcutsOpen(true))}><span className={TITLE}>Keyboard shortcuts</span><span className="kbd">?</span></Command.Item>
+              <Command.Item value="clear filters reset" className={ITEM} onSelect={run(app.clearView)}><span className={TITLE}>Clear filters</span></Command.Item>
             </Command.Group>
             <Command.Group heading="Go to">
               {GO.map((g) => (
-                <Command.Item key={g.route} value={g.label} className="pal-item" onSelect={run(() => app.go(g.route))}><span className="t">{g.label}</span><span className="kbd">{g.keys}</span></Command.Item>
+                <Command.Item key={g.route} value={g.label} className={ITEM} onSelect={run(() => app.go(g.route))}><span className={TITLE}>{g.label}</span><span className="kbd">{g.keys}</span></Command.Item>
               ))}
             </Command.Group>
             {families.length > 0 ? (
               <Command.Group heading="Filter">
                 {families.map((f) => (
-                  <Command.Item key={f} value={`filter provider ${f}`} className="pal-item" onSelect={run(() => app.setView({ provider: f }))}><span className="t">Only {f}</span></Command.Item>
+                  <Command.Item key={f} value={`filter provider ${f}`} className={ITEM} onSelect={run(() => app.setView({ provider: f }))}><span className={TITLE}>Only {f}</span></Command.Item>
                 ))}
               </Command.Group>
             ) : null}
