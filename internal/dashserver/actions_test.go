@@ -176,6 +176,7 @@ func TestRolesAndProfilesFromThePage(t *testing.T) {
 		{types.DashAction{Action: "unset", Key: "profiles::mine"}, []string{"config", "unset", "--", "profiles::mine"}},
 		{types.DashAction{Action: "pause", Ticket: "fix"}, []string{"pause", "--operator", "--json", "fix"}},
 		{types.DashAction{Action: "resume", Ticket: "fix"}, []string{"resume", "--operator", "--json", "fix"}},
+		{types.DashAction{Action: "priority", Ticket: "fix", Value: "high"}, []string{"priority", "--operator", "--json", "fix", "high"}},
 		{types.DashAction{Action: "queue-pause"}, []string{"pause", "--operator", "--json", "--queue"}},
 		{types.DashAction{Action: "queue-resume"}, []string{"resume", "--operator", "--json", "--queue"}},
 		{types.DashAction{Action: "setting", Key: "profiles::mine", Value: "{}"}, []string{"config", "set", "--", "profiles::mine", "{}"}},

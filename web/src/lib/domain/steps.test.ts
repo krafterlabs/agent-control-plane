@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { State, Ticket, WatchEvent } from "@/lib/api/types";
-import { buildSteps, countByState, elapsedMs, pendingDeps, providerFamily, seenFromEvents, stepStateOf, stepLabel } from "./steps";
+import { buildSteps, countByState, elapsedMs, pendingDeps, providerFamily, queueOf, waitText, seenFromEvents, stepStateOf, stepLabel } from "./steps";
 
 const ticket = (over: Partial<Ticket>): Ticket => ({
   id: "a",
@@ -178,5 +178,37 @@ describe("a held ticket", () => {
     expect(stepStateOf("queued", true)).toBe("paused");
     expect(stepStateOf("queued")).toBe("queued");
     expect(stepStateOf("closed", true)).toBe("done");
+  });
+});
+
+describe("the queue", () => {
+  const steps = () =>
+    buildSteps(
+      stateOf([
+        ticket({ id: "low", name: "low", position: 2 }),
+        ticket({ id: "held", position: 3, held: true, deps: ["low"], started_at: "2026-01-01T00:00:00Z" }),
+        ticket({ id: "top", name: "top", position: 1 }),
+        ticket({ id: "after", position: 4, deps: ["top"] }),
+      ]),
+      null,
+      [],
+    );
+
+  it("lists tickets in launch order", () => {
+    expect(queueOf(steps()).map((s) => s.id)).toEqual(["top", "low", "held", "after"]);
+  });
+
+  it("never shows a run time for paused work", () => {
+    const held = steps().find((s) => s.id === "held")!;
+    expect(held.startedAt).toBeNull();
+    expect(elapsedMs(held, Date.now())).toBeNull();
+  });
+
+  it("says paused before anything else it waits for", () => {
+    const all = steps();
+    const text = (id: string) => waitText(all.find((s) => s.id === id)!, all);
+    expect(text("held")).toBe("Paused");
+    expect(text("after")).toBe("Waits for top");
+    expect(text("top")).toBe("Ready to launch");
   });
 });

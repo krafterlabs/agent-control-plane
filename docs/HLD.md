@@ -238,7 +238,7 @@ To work on the page with hot reload, keep a dashboard running and run `ACP_DASHB
 **CLI additions (phase 2; each tests first).**
 
 - Store and scheduler core: migration 12 adds `tickets.held` and a `control(key, value)` table; `Scheduler.Hold`, `Release`, `SetPriority`, `PauseQueue`, `ResumeQueue`; admission skips a held ticket (reason `held by owner`) and every queued ticket while the queue is paused (reason `queue paused`); running work is never touched; a held ticket whose prerequisite breaks still goes Stale.
-- `acp pause TICKET... | --queue` and `acp resume TICKET... | --queue` (hold and release; `--json`; `--queue` needs `--operator`); `acp priority TICKET low|normal|high` changes a queued ticket (`acp queue` stays an alias of `acp status`).
+- `acp pause TICKET... | --queue` and `acp resume TICKET... | --queue` (hold and release; `--json`; `--queue` needs `--operator`); `acp priority TICKET low|normal|high` changes a queued ticket (`acp queue` stays an alias of `acp status`); `acp state --json` gives each queued ticket its `position` in launch order and its `priority`.
 - `acp config keys --json` (key path with `<name>` placeholders for maps, kind, default, short doc from a constants table), `acp config get KEY [--json]`, `acp config show --effective --json`.
 - `acp tail TICKET [--lines N] [--json]`: the last N lines (default 40, at most 200) of the ticket's terminal, cleaned of control sequences; refuses a ticket that has no terminal.
 - `acp state --json` gains `held`, `queue_paused`, and (after the session join) `tokens` and `cost` per ticket.

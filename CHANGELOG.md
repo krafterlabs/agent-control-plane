@@ -6,6 +6,18 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.41.0] - 2026-12-25
+
+### Added
+
+- The dashboard queue shows launch order and lets you set a ticket's priority.
+
+### Fixed
+
+- `acp pause` and `acp resume` try every ticket and report what changed, even when one fails.
+- A paused ticket no longer shows a run time or claims it will start.
+- Tab completion and `acp state` cover the new pause commands and a paused queue.
+
 ## [0.40.0] - 2026-12-25
 
 ### Added

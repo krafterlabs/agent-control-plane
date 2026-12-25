@@ -15,3 +15,5 @@ const (
 )
 
 var ERR_QUEUE_NEEDS_OPERATOR = errors.New("pausing the whole queue affects every orchestrator; use --operator from your own terminal or the dashboard")
+
+var PRIORITY_NAMES = map[string]bool{"low": true, "normal": true, "high": true}

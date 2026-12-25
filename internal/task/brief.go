@@ -18,6 +18,16 @@ func ParsePriority(s string) (Priority, error) {
 	return 0, fmt.Errorf("task: unknown priority %q", s)
 }
 
+func (p Priority) String() string {
+	switch p {
+	case PriorityLow:
+		return "low"
+	case PriorityHigh:
+		return "high"
+	}
+	return "normal"
+}
+
 func (b Brief) Validate() error {
 	var errs []error
 	if strings.TrimSpace(b.Role) == "" {

@@ -73,8 +73,15 @@ func cmdState(ctx context.Context, args []string, io IO) (int, error) {
 	if aerr != nil {
 		degraded = "activity unavailable: " + aerr.Error()
 	}
+	position := map[string]int{}
+	for i, t := range scheduler.AdmissionOrder(ts) {
+		position[t.ID] = i + 1
+	}
 	for _, t := range ts {
 		row := ticketRow(t)
+		if n := position[t.ID]; n > 0 {
+			row["position"], row["priority"] = n, t.Brief.Priority.String()
+		}
 		if v := verdicts[t.ID]; v != "" {
 			row["review"] = v
 		}
@@ -125,6 +132,9 @@ func cmdState(ctx context.Context, args []string, io IO) (int, error) {
 	}
 	fmt.Fprintf(io.Out, "tickets: %d (%s)\n", len(tickets), strings.Join(cparts, ", "))
 	fmt.Fprintf(io.Out, "terminals: %d/%d alive\n", alive, len(obs))
+	if paused {
+		fmt.Fprintln(io.Out, "queue: paused")
+	}
 	if line := activitySummary(act); line != "" {
 		fmt.Fprintf(io.Out, "activity: %s\n", line)
 	}

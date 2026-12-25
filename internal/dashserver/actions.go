@@ -171,6 +171,11 @@ func actionArgs(in types.DashAction, brief string) ([]string, error) {
 		return nil, bad
 	}
 	switch in.Action {
+	case constants.DASHBOARD_ACTION_PRIORITY:
+		if !constants.PRIORITY_NAMES[in.Value] {
+			return nil, bad
+		}
+		return []string{"priority", "--operator", "--json", in.Ticket, in.Value}, nil
 	case constants.DASHBOARD_ACTION_PAUSE:
 		return []string{"pause", "--operator", "--json", in.Ticket}, nil
 	case constants.DASHBOARD_ACTION_RESUME:

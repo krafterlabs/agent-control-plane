@@ -3,9 +3,11 @@ package cli
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"acp/internal/app"
 	"acp/internal/constants"
+	"acp/internal/utils"
 )
 
 func cmdPause(ctx context.Context, args []string, io IO) (int, error) {
@@ -50,25 +52,32 @@ func holdTickets(ctx context.Context, args []string, io IO, held bool) (int, err
 		}
 		changed = append(changed, "queue")
 	}
+	var problems []string
 	for _, ref := range fs.Args() {
 		tk, err := resolveTicket(ctx, a, ref)
-		if err != nil {
-			return ExitError, err
+		if err == nil {
+			err = a.Sched.Hold(ctx, tk.ID, who, *operator, held)
 		}
-		if err := a.Sched.Hold(ctx, tk.ID, who, *operator, held); err != nil {
-			return ExitError, err
+		if err != nil {
+			problems = append(problems, ref+": "+err.Error())
+			continue
 		}
 		changed = append(changed, tk.Label())
 	}
-	if _, err := a.Sched.Tick(ctx); err != nil {
-		return ExitError, err
+	if len(changed) > 0 {
+		if _, err := a.Sched.Tick(ctx); err != nil {
+			return ExitError, err
+		}
 	}
 	if *asJSON {
 		printJSON(io, map[string]any{done: changed})
-		return ExitOK, nil
+	} else {
+		for _, what := range changed {
+			fmt.Fprintf(io.Out, "%s %s\n", done, utils.Safe(what))
+		}
 	}
-	for _, what := range changed {
-		fmt.Fprintf(io.Out, "%s %s\n", done, what)
+	if len(problems) > 0 {
+		return ExitError, fmt.Errorf("%s", strings.Join(problems, "; "))
 	}
 	return ExitOK, nil
 }

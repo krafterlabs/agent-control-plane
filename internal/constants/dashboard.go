@@ -46,6 +46,7 @@ const (
 	DASHBOARD_REVIEW_ROLE         = "code-reviewer"
 	DASHBOARD_ACTION_PAUSE        = "pause"
 	DASHBOARD_ACTION_RESUME       = "resume"
+	DASHBOARD_ACTION_PRIORITY     = "priority"
 	DASHBOARD_ACTION_QUEUE_PAUSE  = "queue-pause"
 	DASHBOARD_ACTION_QUEUE_RESUME = "queue-resume"
 	DASHBOARD_ACTION_ACCEPT       = "accept"

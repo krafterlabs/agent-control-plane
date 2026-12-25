@@ -106,5 +106,7 @@ export function parseTicket(raw: unknown): Ticket | null {
     ...(review === null ? {} : { review }),
     ...(goal === null ? {} : { goal }),
     ...(raw.held === true ? { held: true } : {}),
+    ...(typeof raw.position === "number" ? { position: raw.position } : {}),
+    ...(typeof raw.priority === "string" ? { priority: raw.priority } : {}),
   };
 }

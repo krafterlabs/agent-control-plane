@@ -3,7 +3,7 @@ import { useNow } from "@/app/useNow";
 import { STALE_AFTER_MS } from "@/app/constants";
 import { providerGlyph } from "@/lib/domain/providers";
 import { LEVEL_WORD, quotaByProvider, quotaLevel, type QuotaLevel } from "@/lib/domain/quota";
-import { pendingDeps, providerFamily, labelOf, stepLabel } from "@/lib/domain/steps";
+import { providerFamily, queueOf, stepLabel, waitText } from "@/lib/domain/steps";
 import { ago } from "@/lib/format";
 
 export function Meter({ label, glyph, percent, ceiling, pool = "weekly" }: { label: string; glyph: string; percent: number; ceiling: number | null; pool?: string }) {
@@ -40,21 +40,18 @@ export function QuotaTile({ wide = true }: { wide?: boolean }) {
 
 export function QueueTile() {
   const app = useApp();
-  const q = app.steps.filter((s) => s.state === "queued" || s.state === "paused");
+  const q = queueOf(app.steps);
   return (
     <section className="tile" aria-labelledby="t-queue">
       <h2 id="t-queue"><span>Queue</span><span className="cap">{app.snapshot.state?.queuePaused ? "paused · " : ""}{q.length} waiting</span></h2>
       {q.length === 0 ? <p className="muted" style={{ margin: 0 }}>Nothing is waiting.</p> : (
         <ul className="qlist">
-          {q.slice(0, 3).map((s) => {
-            const waits = pendingDeps(s, app.steps);
-            return (
-              <li key={s.id}>
-                <button type="button" className="btn quiet sm mono qid" onClick={() => app.select(s.id)}>{stepLabel(s)}</button>
-                <span className="muted why" title={s.reason || undefined}>{waits.length > 0 ? `starts when ${waits.map((w) => labelOf(app.steps, w)).join(", ")} ${waits.length === 1 ? "reports" : "report"}` : s.reason || "ready to launch"}</span>
-              </li>
-            );
-          })}
+          {q.slice(0, 3).map((s) => (
+            <li key={s.id}>
+              <button type="button" className="btn quiet sm mono qid" onClick={() => app.select(s.id)}>{stepLabel(s)}</button>
+              <span className="muted why" title={s.reason || undefined}>{waitText(s, app.steps)}</span>
+            </li>
+          ))}
           {q.length > 3 ? <li className="muted">and {q.length - 3} more in Usage</li> : null}
         </ul>
       )}
