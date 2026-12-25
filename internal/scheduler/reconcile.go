@@ -32,7 +32,7 @@ func (s *Scheduler) Reconcile(ctx context.Context) error {
 			live[o.AttemptID] = o
 		}
 	}
-	return s.Store.Tx(ctx, func(tx *store.Tx) error {
+	if err := s.Store.Tx(ctx, func(tx *store.Tx) error {
 		ts, err := tx.List(task.Reserved, task.Uncertain, task.Running)
 		if err != nil {
 			return err
@@ -65,7 +65,10 @@ func (s *Scheduler) Reconcile(ctx context.Context) error {
 			}
 		}
 		return nil
-	})
+	}); err != nil {
+		return err
+	}
+	return s.enforceLimits(ctx)
 }
 
 func (s *Scheduler) Report(ctx context.Context, id, bySession, evidence string, verdict ...string) error {

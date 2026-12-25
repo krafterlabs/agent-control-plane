@@ -2,6 +2,16 @@
 
 What is left, by who can unblock it. Finished work is in [CHANGELOG.md](../CHANGELOG.md), decisions in [ADR.md](ADR.md), structure in [HLD.md](HLD.md), rules in [AGENTS.md](../AGENTS.md). Delete an item when it is done.
 
+## Parity with Paperclip
+
+In order. Done already: dashboard actions and settings, a worktree per ticket, second-agent review, resume on rework (Claude), hard stops on time and quota.
+
+- [ ] **Recurring tickets:** a stored ticket that is submitted on a schedule, run by the scheduler pass.
+- [ ] **Goals:** group tickets under a goal and show its progress.
+- [ ] **Budgets in money:** needs cost per ticket first (under "Cost and limits").
+- [ ] **Verified Codex, Gemini and Cursor workers:** needs signed-in CLIs.
+- [ ] **Decide:** remote or phone access, multiple users, secrets and plugins. ADR-4 keeps the dashboard local with one user; these would reverse it.
+
 ## Waiting on the owner
 
 - [ ] Decide: an orchestrator session that is resumed or forked gets a new identity and can no longer close its own tickets, which then hold their write scope. Proposed: the operator hands them to a named live session, only once the old owner has ended.
@@ -24,7 +34,6 @@ Design reference (interactive, sample data only): https://claude.ai/artifact/N8k
 - [ ] **Console polish left from review**: after a rework the event-based start fallback keeps the first "running" time (only for an older `acp`).
 - [ ] **Delegation setup**: independent reviews by Grok, Gemini and Cursor need the folder trusted in Grok (done for one run), `agy` signed in and `cursor-agent` logged in; Claude workers wait while the weekly quota is above its 90% ceiling.
 - [ ] **Queue control** (T1, T5): `held` and queue pause in the store and scheduler, `acp pause|resume|queue`, priorities. Pause holds queued work only, never freezes a running process.
-- [ ] **`acp tail TICKET`** (T6): last lines of a worker's terminal, cleaned by `safe()`, 200 at most.
 - [ ] **`acp state --json` adds `held`, `queue_paused`, `tokens`, `cost`** (T8), after the session join under "Cost per agent".
 
 Out of scope for version 1: freezing a running process (it would keep its scope lease and quota slot), remote or multi-user access, user accounts (ADR-4).
