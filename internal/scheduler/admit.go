@@ -45,7 +45,7 @@ func (s *Scheduler) reserve(ctx context.Context) ([]task.Ticket, error) {
 				held = append(held, t)
 			}
 		}
-		queued := admissionOrder(all)
+		queued := AdmissionOrder(all)
 		paused, err := tx.QueuePaused()
 		if err != nil {
 			return err

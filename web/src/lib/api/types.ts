@@ -35,6 +35,8 @@ export type Ticket = {
   review?: string;
   goal?: string;
   held?: boolean;
+  position?: number;
+  priority?: string;
   activity?: TicketActivity;
   started_at?: string;
   ended_at?: string;

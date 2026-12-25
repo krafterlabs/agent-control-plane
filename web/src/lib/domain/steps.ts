@@ -51,6 +51,8 @@ export type Step = {
   startedAt: number | null;
   endedAt: number | null;
   goal?: string;
+  position?: number;
+  priority?: string;
 };
 
 export function stepLabel(step: Pick<Step, "id" | "name">): string {
@@ -107,7 +109,8 @@ export function buildSteps(state: State | null, graph: Graph | null, events: Wat
     const step = stepStateOf(t.state, t.held);
     const ownStart = toMs(t.started_at);
     const ownEnd = toMs(t.ended_at);
-    const startedAt = ownStart ?? (sinceReserved !== null ? graphAt - sinceReserved : (fromEvents?.startedAt ?? null));
+    const waiting = step === "queued" || step === "paused";
+    const startedAt = waiting ? null : ownStart ?? (sinceReserved !== null ? graphAt - sinceReserved : (fromEvents?.startedAt ?? null));
     const endedAt = step === "done" ? (ownEnd ?? fromEvents?.endedAt ?? null) : null;
     return {
       id: t.id,
@@ -126,6 +129,8 @@ export function buildSteps(state: State | null, graph: Graph | null, events: Wat
       attempt: t.attempt,
       review: t.review,
       goal: t.goal,
+      position: t.position,
+      priority: t.priority,
       profile: t.profile,
       startedAt,
       endedAt,
@@ -145,6 +150,18 @@ export function pendingDeps(step: Step, all: Step[]): string[] {
     const dep = byId.get(d);
     return dep !== undefined && dep.state !== "done";
   });
+}
+
+export function queueOf(steps: Step[]): Step[] {
+  const place = (s: Step) => s.position ?? Number.MAX_SAFE_INTEGER;
+  return steps.filter((s) => s.state === "queued" || s.state === "paused").sort((a, b) => place(a) - place(b));
+}
+
+export function waitText(step: Step, all: Step[]): string {
+  if (step.state === "paused") return "Paused";
+  const waits = pendingDeps(step, all);
+  if (waits.length > 0) return `Waits for ${waits.map((w) => labelOf(all, w)).join(", ")}`;
+  return step.reason || "Ready to launch";
 }
 
 export function countByState(steps: Step[]): Record<StepState, number> {

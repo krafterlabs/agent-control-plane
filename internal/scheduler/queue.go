@@ -46,23 +46,7 @@ func (s *Scheduler) PauseQueue(ctx context.Context, paused bool) error {
 	})
 }
 
-func (s *Scheduler) onQueued(ctx context.Context, id, byOwner string, operator bool, change func(*store.Tx) error) error {
-	return s.Store.Tx(ctx, func(tx *store.Tx) error {
-		t, err := tx.Get(id)
-		if err != nil {
-			return err
-		}
-		if !operator && (t.Owner == "" || t.Owner != byOwner) {
-			return fmt.Errorf("%w: %q", ErrNotOwner, byOwner)
-		}
-		if t.State != task.Queued {
-			return fmt.Errorf("scheduler: %s is %s; only queued work can be changed", t.Label(), t.State)
-		}
-		return change(tx)
-	})
-}
-
-func admissionOrder(all []task.Ticket) []task.Ticket {
+func AdmissionOrder(all []task.Ticket) []task.Ticket {
 	var queued []task.Ticket
 	for _, t := range all {
 		if t.State == task.Queued {
@@ -81,4 +65,20 @@ func admissionOrder(all []task.Ticket) []task.Ticket {
 		return a.ID < b.ID
 	})
 	return queued
+}
+
+func (s *Scheduler) onQueued(ctx context.Context, id, byOwner string, operator bool, change func(*store.Tx) error) error {
+	return s.Store.Tx(ctx, func(tx *store.Tx) error {
+		t, err := tx.Get(id)
+		if err != nil {
+			return err
+		}
+		if !operator && (t.Owner == "" || t.Owner != byOwner) {
+			return fmt.Errorf("%w: %q", ErrNotOwner, byOwner)
+		}
+		if t.State != task.Queued {
+			return fmt.Errorf("scheduler: %s is %s; only queued work can be changed", t.Label(), t.State)
+		}
+		return change(tx)
+	})
 }

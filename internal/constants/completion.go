@@ -12,7 +12,7 @@ const (
 
 var CLI_ALIASES = map[string]string{"pick": "launch", "queue": "status", "--version": "version"}
 
-var COMPLETION_TICKET_COMMANDS = map[string]bool{"status": true, "watch": true, "report": true, "close": true, "rework": true, "send": true, "stop": true}
+var COMPLETION_TICKET_COMMANDS = map[string]bool{"status": true, "watch": true, "report": true, "close": true, "rework": true, "send": true, "stop": true, "pause": true, "resume": true, "priority": true}
 
 var COMPLETION_WORDS = map[string][]string{
 	"role":       {"worker", "orchestrator"},
