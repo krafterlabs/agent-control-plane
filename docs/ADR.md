@@ -94,7 +94,7 @@ Status: Accepted. Two parts are still in progress: the package migration and the
 
 ## ADR-2 Work model and safety
 
-Status: Accepted. Cost per agent is partly built.
+Status: Accepted. Cost per ticket is built for Claude workers.
 
 ### Decision
 
@@ -162,8 +162,8 @@ Status: Accepted. Cost per agent is partly built.
 
 **Cost and usage**
 - The usage collector (`usage.enabled`, default off) reads local Claude and Gemini transcripts only: lines in the last 24 hours (by line timestamp, else file time), a Claude message id counted once, tokens only unless `window_tokens` is set, then a percent. Recomputed at most once a minute (`USAGE_REFRESH`), shown in the Config view, not fed to quota severity.
-- Cost per agent (partly built: the Claude and Grok readers, the cost function and the `pricing:` table exist; the ticket join and `COST` column do not): read what the tool wrote, never ask a model or the network, and join on the session ID recorded at enrollment. Claude: `~/.claude/projects/<project>/<session>.jsonl` (`sessionId`, `message.model`, `message.usage` with `input_tokens`, `output_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`; `costUSD` is empty). Codex: rollout `token_count`, cost fields unchecked. Grok `usage SESSION_ID` prints tokens and model. A headless Grok run leaves only `~/.grok/sessions/<folder>/prompt_history.jsonl` (no tokens). Cursor, Gemini and Antigravity: unknown, never estimated from prompt length.
-- Currency comes only from the operator's `pricing:` table (per million tokens for input, output, cache write, cache read); ACP ships no prices. Display is one `COST` column: `--` unknown, tokens when unpriced, `~` before an API-price equivalent. `--json` carries `tokens` (`input`, `output`, `cache_write`, `cache_read`), `cost` (number or null) and `source` (`transcript` or `unknown`). Reads happen at most once a minute per session, never in `View`.
+- Cost per ticket (built for Claude): read what the tool wrote, never ask a model or the network. A Claude worker's session ID is its ticket ID, so ACP reads `~/.claude/projects/*/<ticket>.jsonl` and `<ticket>/subagents/*.jsonl` (`sessionId`, `message.model`, `message.usage`), each model priced on its own, and re-reads a session only when its files change (`cost-cache.json` in the ACP home). Subagent file layout not verified against a real account. Codex: rollout `token_count`, cost fields unchecked. Grok `usage SESSION_ID` prints tokens and model. A headless Grok run leaves only `~/.grok/sessions/<folder>/prompt_history.jsonl` (no tokens). Cursor, Gemini and Antigravity: unknown, never estimated from prompt length.
+- Currency comes only from the operator's `pricing:` table (per million tokens for input, output, cache write, cache read); ACP ships no prices, and one unpriced model leaves the whole ticket unpriced. Display is one `COST` column: `--` unknown, tokens when unpriced, `~` before an API-price equivalent. `--json` carries `tokens` (`input`, `output`, `cache_write`, `cache_read`), `cost` (number or null) and `source` (`transcript` or `unknown`).
 
 **State report and sleep**
 - `acp state --json` has `running_agents` (live sessions with no ticket, the dashboard's "N agents running", built by `agentSessions`) and `power` (`on_battery`, `known`, `keep_awake`, `warn`, `detail`).
@@ -222,6 +222,7 @@ Status: Accepted. Cost per agent is partly built.
 - 0050, 0052: ID prefixes (0050) superseded by names and UUIDv7 (0052).
 - 0053: `running_agents`.
 - 0055 (2026-12-18): cost per agent, partly built.
+- 2026-12-25: cost per ticket built for Claude; a cache keyed on file size and time replaces the once-a-minute read.
 - 0056 (2026-12-18): weekly ceiling per model.
 - 0069 (2026-12-21): keep awake; amended by 0074 and 0079.
 - 0073 (2026-12-21): status line quota and the Sonnet week.

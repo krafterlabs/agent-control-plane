@@ -43,6 +43,12 @@ function parseState(raw: unknown): TicketState | null {
   return TICKET_STATES.includes(s as TicketState) ? (s as TicketState) : null;
 }
 
+function parseUsage(tokens: unknown, cost: unknown): Pick<Ticket, "tokens" | "cost"> {
+  if (!isRecord(tokens)) return {};
+  const total = ["input", "output", "cache_write", "cache_read"].reduce((sum, key) => sum + (asNumber(tokens[key]) ?? 0), 0);
+  return { tokens: total, cost: asNumber(cost) };
+}
+
 export function parseTicket(raw: unknown): Ticket | null {
   if (!isRecord(raw)) {
     return null;
@@ -106,6 +112,7 @@ export function parseTicket(raw: unknown): Ticket | null {
     ...(review === null ? {} : { review }),
     ...(goal === null ? {} : { goal }),
     ...(raw.held === true ? { held: true } : {}),
+    ...parseUsage(raw.tokens, raw.cost),
     ...(typeof raw.position === "number" ? { position: raw.position } : {}),
     ...(typeof raw.priority === "string" ? { priority: raw.priority } : {}),
   };

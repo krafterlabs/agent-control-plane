@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { useApp } from "@/app/AppContext";
 import { useNow } from "@/app/useNow";
 import { ProviderMark, StateChip } from "@/components/glyphs";
-import { elapsedMs, pendingDeps, STATE_WORD, type Step, labelOf, stepLabel } from "@/lib/domain/steps";
+import { costText, elapsedMs, pendingDeps, STATE_WORD, type Step, labelOf, stepLabel } from "@/lib/domain/steps";
 import { clock, duration, stamp } from "@/lib/format";
 import { buttonTone } from "@/lib/domain/actions";
 
@@ -44,6 +44,7 @@ export function Inspector({ mode }: { mode: "docked" | "sheet" }) {
         <dt>Attempt</dt><dd className="mono">{step.attempt}</dd>
         <dt>Owner</dt><dd>{step.owner}</dd>
         {step.review ? (<><dt>Review</dt><dd>{step.review === "pass" ? "Passed" : "Failed"}</dd></>) : null}
+        {step.tokens === undefined ? null : <><dt>Cost</dt><dd>{costText(step)}</dd></>}
         <dt>Write scope</dt><dd className="mono">{scopeText(step.scope)}</dd>
         {step.startedAt !== null ? (<><dt>Launched</dt><dd>{stamp(step.startedAt, now)}</dd></>) : null}
         {elapsedMs(step, now) !== null ? (<><dt>Took</dt><dd>{duration(elapsedMs(step, now))}{step.state === "running" ? " so far" : ""}</dd></>) : null}

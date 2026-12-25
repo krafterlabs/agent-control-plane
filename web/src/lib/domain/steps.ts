@@ -53,6 +53,8 @@ export type Step = {
   goal?: string;
   position?: number;
   priority?: string;
+  tokens?: number;
+  cost?: number | null;
 };
 
 export function stepLabel(step: Pick<Step, "id" | "name">): string {
@@ -131,6 +133,8 @@ export function buildSteps(state: State | null, graph: Graph | null, events: Wat
       goal: t.goal,
       position: t.position,
       priority: t.priority,
+      tokens: t.tokens,
+      cost: t.cost,
       profile: t.profile,
       startedAt,
       endedAt,
@@ -162,6 +166,13 @@ export function waitText(step: Step, all: Step[]): string {
   const waits = pendingDeps(step, all);
   if (waits.length > 0) return `Waits for ${waits.map((w) => labelOf(all, w)).join(", ")}`;
   return step.reason || "Ready to launch";
+}
+
+export function costText({ tokens, cost }: Pick<Step, "tokens" | "cost">): string {
+  if (tokens === undefined) return "--";
+  if (cost !== undefined && cost !== null) return `~${cost.toFixed(2)}`;
+  if (tokens >= 1_000_000) return `${(tokens / 1_000_000).toFixed(1)}M tok`;
+  return tokens >= 1_000 ? `${(tokens / 1_000).toFixed(1)}k tok` : `${tokens} tok`;
 }
 
 export function countByState(steps: Step[]): Record<StepState, number> {

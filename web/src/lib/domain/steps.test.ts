@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { State, Ticket, WatchEvent } from "@/lib/api/types";
-import { buildSteps, countByState, elapsedMs, pendingDeps, providerFamily, queueOf, waitText, seenFromEvents, stepStateOf, stepLabel } from "./steps";
+import { buildSteps, costText, countByState, elapsedMs, pendingDeps, providerFamily, queueOf, waitText, seenFromEvents, stepStateOf, stepLabel } from "./steps";
 
 const ticket = (over: Partial<Ticket>): Ticket => ({
   id: "a",
@@ -210,5 +210,22 @@ describe("the queue", () => {
     expect(text("held")).toBe("Paused");
     expect(text("after")).toBe("Waits for top");
     expect(text("top")).toBe("Ready to launch");
+  });
+});
+
+describe("cost", () => {
+  it.each([
+    [{}, "--"],
+    [{ tokens: 950, cost: null }, "950 tok"],
+    [{ tokens: 1500, cost: null }, "1.5k tok"],
+    [{ tokens: 2_500_000, cost: null }, "2.5M tok"],
+    [{ tokens: 1500, cost: 1.234 }, "~1.23"],
+  ])("shows %j as %s", (step, want) => {
+    expect(costText(step)).toBe(want);
+  });
+
+  it("reads tokens and cost from the server", () => {
+    const [step] = buildSteps(stateOf([ticket({ tokens: 12, cost: 0.5 })]), null, []);
+    expect(costText(step!)).toBe("~0.50");
   });
 });

@@ -13,3 +13,14 @@ type UsagePrice struct {
 	CacheWrite float64 `json:"cache_write" mapstructure:"cache_write"`
 	CacheRead  float64 `json:"cache_read" mapstructure:"cache_read"`
 }
+
+type TicketCost struct {
+	Tokens *UsageSplit `json:"tokens"`
+	Cost   *float64    `json:"cost"`
+	Source string      `json:"source"`
+}
+
+type UsageCacheEntry struct {
+	Stamp  string                `json:"stamp"`
+	Models map[string]UsageSplit `json:"models"`
+}

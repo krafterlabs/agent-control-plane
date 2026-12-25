@@ -6,6 +6,12 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.42.0] - 2026-12-25
+
+### Added
+
+- Tokens and cost for each Claude ticket in `acp status`, `acp state --json` and the dashboard. Cost uses only the prices in your `pricing:` table; `--` means unknown.
+
 ## [0.41.0] - 2026-12-25
 
 ### Added

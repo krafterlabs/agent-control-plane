@@ -6,7 +6,7 @@ import { Meter, QuotaTile } from "@/components/views/Strip";
 import { ProviderMark, StateGlyph } from "@/components/glyphs";
 import { providerGlyph } from "@/lib/domain/providers";
 import { quotaByProvider } from "@/lib/domain/quota";
-import { providerFamily, queueOf, stepLabel, waitText } from "@/lib/domain/steps";
+import { costText, providerFamily, queueOf, stepLabel, waitText } from "@/lib/domain/steps";
 import { ago } from "@/lib/format";
 
 export function UsageView() {
@@ -15,6 +15,7 @@ export function UsageView() {
   const quota = quotaByProvider(app.snapshot.state?.quota ?? []);
   const queued = queueOf(app.steps);
   const paused = app.snapshot.state?.queuePaused === true;
+  const used = app.steps.filter((s) => s.tokens !== undefined).sort((a, b) => (b.tokens ?? 0) - (a.tokens ?? 0));
   return (
     <Gate>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,21.25rem),1fr))] gap-4">
@@ -62,7 +63,17 @@ export function UsageView() {
           ))}
         </ul>
       )}
-      <p className="muted mt-6">Cost is not shown: ACP does not report it to the dashboard yet.</p>
+      <h2 className="mt-6 mb-3 text-md">Cost per ticket</h2>
+      {used.length === 0 ? <p className="muted">No token counts yet. They are read for Claude workers only.</p> : (
+        <ul className="flex flex-col">
+          {used.map((s) => (
+            <li key={s.id} className="flex items-center justify-between gap-2 border-b-[0.0625rem] border-line py-2 text-(length:--text)">
+              <button type="button" className="btn quiet sm mono" onClick={() => app.select(s.id)}>{stepLabel(s)}</button>
+              <span className="mono">{costText(s)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </Gate>
   );
 }

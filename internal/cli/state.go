@@ -77,8 +77,9 @@ func cmdState(ctx context.Context, args []string, io IO) (int, error) {
 	for i, t := range scheduler.AdmissionOrder(ts) {
 		position[t.ID] = i + 1
 	}
+	costs := ticketCosts(a, io.Getenv, ts)
 	for _, t := range ts {
-		row := ticketRow(t)
+		row := addCost(ticketRow(t), costs[t.ID])
 		if n := position[t.ID]; n > 0 {
 			row["position"], row["priority"] = n, t.Brief.Priority.String()
 		}

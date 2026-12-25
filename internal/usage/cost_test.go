@@ -38,3 +38,19 @@ func TestPricedOnlyWhenEveryUsedKindHasAPrice(t *testing.T) {
 		t.Error("cache reads used but unpriced must not be priced")
 	}
 }
+
+func TestTicketCostPricesEveryModelOrNone(t *testing.T) {
+	models := map[string]types.UsageSplit{"a": {Input: 1_000_000}, "b": {Output: 1_000_000}}
+	table := map[string]types.UsagePrice{"a": {Input: 2}, "b": {Output: 3}}
+	got := TicketCost(models, table)
+	if got.Source != "transcript" || got.Cost == nil || *got.Cost != 5 || got.Tokens == nil || got.Tokens.Input != 1_000_000 || got.Tokens.Output != 1_000_000 {
+		t.Fatalf("%+v", got)
+	}
+	delete(table, "b")
+	if got := TicketCost(models, table); got.Cost != nil || got.Tokens == nil {
+		t.Fatalf("a partly priced ticket claimed a cost: %+v", got)
+	}
+	if got := TicketCost(nil, table); got.Source != "unknown" || got.Tokens != nil || got.Cost != nil {
+		t.Fatalf("%+v", got)
+	}
+}

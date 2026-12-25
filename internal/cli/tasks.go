@@ -331,9 +331,10 @@ func cmdStatus(ctx context.Context, args []string, io IO) (int, error) {
 		for _, t := range ts {
 			if t.ID == wantT.ID {
 				if *asJSON {
-					printJSON(io, ticketRow(t))
+					printJSON(io, addCost(ticketRow(t), ticketCosts(a, io.Getenv, []task.Ticket{t})[t.ID]))
 				} else {
 					fmt.Fprintf(io.Out, "%s %s %s\n", t.Label(), t.State, utils.Safe(t.Reason))
+					fmt.Fprintf(io.Out, "cost: %s\n", costWord(ticketCosts(a, io.Getenv, []task.Ticket{t})[t.ID]))
 					printActivity(ctx, a, io, t)
 				}
 				if t.State == task.Queued {
@@ -344,9 +345,10 @@ func cmdStatus(ctx context.Context, args []string, io IO) (int, error) {
 		}
 		return ExitError, fmt.Errorf("no ticket %q", fs.Arg(0))
 	}
+	costs := ticketCosts(a, io.Getenv, ts)
 	rows := []map[string]any{}
 	for _, t := range ts {
-		rows = append(rows, ticketRow(t))
+		rows = append(rows, addCost(ticketRow(t), costs[t.ID]))
 	}
 	if *asJSON {
 		printJSON(io, rows)
@@ -361,7 +363,7 @@ func cmdStatus(ctx context.Context, args []string, io IO) (int, error) {
 		width = max(width, len([]rune(utils.Safe(t.Label()))))
 	}
 	for _, t := range ts {
-		fmt.Fprintf(io.Out, "%-*s %s %-9s %-12s %s\n", width, utils.Safe(t.Label()), stateWord(th, string(t.State), 5), t.State, utils.Safe(t.Brief.Role), utils.Safe(t.Reason))
+		fmt.Fprintf(io.Out, "%-*s %s %-9s %-12s %-10s %s\n", width, utils.Safe(t.Label()), stateWord(th, string(t.State), 5), t.State, utils.Safe(t.Brief.Role), costWord(costs[t.ID]), utils.Safe(t.Reason))
 	}
 	return ExitOK, nil
 }
