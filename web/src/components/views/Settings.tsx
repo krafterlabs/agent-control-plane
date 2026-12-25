@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useApp } from "@/app/AppContext";
 import { AppearanceCard } from "@/components/views/Appearance";
 import { ProfilesCard } from "@/components/views/Profiles";
+import { SchedulesCard } from "@/components/views/Schedules";
 import { RolesCard } from "@/components/views/Roles";
 import { apiGet } from "@/lib/api/client";
 import { isRecord } from "@/lib/api/guards";
@@ -44,6 +45,7 @@ export function SettingsView() {
           ))}
         </>
       ) : null}
+      {query === "" ? <SchedulesCard /> : null}
       {query === "" ? <RolesCard /> : null}
       {query === "" && sections ? <ProfilesCard providers={names.providers} profiles={names.profiles} saved={load} /> : null}
     </div>

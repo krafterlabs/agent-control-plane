@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"time"
+
+	"acp/internal/task"
 )
 
 type NativeEvent struct {
@@ -29,6 +31,13 @@ type Store struct {
 type Tx struct {
 	q   *sql.Tx
 	ctx context.Context
+}
+
+type Schedule struct {
+	Name, Owner, Last string
+	Every             time.Duration
+	Next              time.Time
+	Brief             task.Brief
 }
 
 type Event struct {

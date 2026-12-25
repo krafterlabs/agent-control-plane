@@ -27,6 +27,7 @@ var commandTable = []helpEntry{
 	{"close", "Work on tickets", " [TICKET]", "Accept, fail or drop a ticket (orchestrator; TICKET defaults to $ACP_TICKET)", "acp close [--json] [TICKET] [--failed|--dropped --reason TEXT [--operator]]", "acp close parser --failed --reason \"tests failed\""},
 	{"rework", "Work on tickets", " [TICKET]", "Requeue a closed, failed or stale ticket (orchestrator; TICKET defaults to $ACP_TICKET)", "acp rework [--json] [TICKET]", "acp rework parser"},
 	{"send", "Work on tickets", " TICKET MESSAGE", "Send one line to a running worker at its next idle turn (orchestrator, ticket owner)", "acp send [--json] TICKET MESSAGE", "acp send parser use the v2 client, not v1"},
+	{"schedule", "Work on tickets", "", "List or remove recurring tickets (create one with acp launch --every)", "acp schedule [--json] [list] | acp schedule remove NAME", "acp schedule list"},
 	{"stop", "Work on tickets", " (--all|TICKET...)", "Force-stop queued or live tickets you own: kills the worker and drops the ticket (orchestrator)", "acp stop [--json] --reason TEXT (TICKET... | --all)", "acp stop --reason \"superseded\" parser"},
 	{"quota", "Providers", "", "Show how much of each provider's quota is used (read automatically)", "acp quota [status] [--json] [--refresh]", "acp quota"},
 	{"role", "Session and tools", "", "Enroll this process as a session role: worker (do a ticket) or orchestrator (launch and close)", "acp role [--json] worker|orchestrator", "acp role orchestrator"},

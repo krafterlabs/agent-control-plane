@@ -32,6 +32,9 @@ func cmdTick(ctx context.Context, args []string, io IO) (int, error) {
 	if err := a.Sched.Reconcile(ctx); err != nil {
 		return ExitError, err
 	}
+	if _, err := a.Sched.SubmitDue(ctx); err != nil {
+		fmt.Fprintf(io.Err, "acp tick: %v\n", err)
+	}
 	launched, err := a.Sched.Tick(ctx)
 	if err != nil {
 		return ExitError, err

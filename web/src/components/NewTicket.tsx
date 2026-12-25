@@ -14,13 +14,14 @@ export function NewTicketDialog() {
   const [paths, setPaths] = useState("");
   const [readOnly, setReadOnly] = useState(false);
   const [worktree, setWorktree] = useState(false);
+  const [every, setEvery] = useState("");
   if (!app.newTicketOpen) return null;
-  const ready = role.trim() !== "" && cwd.startsWith("/") && text.trim() !== "" && !app.busy;
+  const ready = (every === "" || name.trim() !== "") && role.trim() !== "" && cwd.startsWith("/") && text.trim() !== "" && !app.busy;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!ready) return;
     window.localStorage.setItem(CWD_KEY, cwd);
-    const ok = await app.act({ action: "launch", role: role.trim(), name: name.trim(), cwd, text, paths: paths.trim(), read_only: readOnly, worktree: worktree && !readOnly }, "Ticket created");
+    const ok = await app.act({ action: "launch", role: role.trim(), name: name.trim(), cwd, text, paths: paths.trim(), read_only: readOnly, worktree: worktree && !readOnly && every === "", every }, every ? "Ticket scheduled" : "Ticket created");
     if (ok) {
       setText("");
       setName("");
@@ -50,7 +51,7 @@ export function NewTicketDialog() {
               <datalist id="acp-roles">{ROLES.map((r) => (<option key={r} value={r} />))}</datalist>
             </label>
             <label>
-              <span className="muted">Name (optional)</span>
+              <span className="muted">{every ? "Name (needed to repeat)" : "Name (optional)"}</span>
               <input className="field" value={name} onChange={(e) => setName(e.target.value)} />
             </label>
           </div>
@@ -63,8 +64,17 @@ export function NewTicketDialog() {
             <span>Read only</span>
           </label>
           <label className="flex items-center gap-2">
-            <input type="checkbox" checked={worktree && !readOnly} onChange={(e) => setWorktree(e.target.checked)} disabled={readOnly} />
+            <input type="checkbox" checked={worktree && !readOnly && every === ""} onChange={(e) => setWorktree(e.target.checked)} disabled={readOnly || every !== ""} />
             <span>Own git worktree and branch</span>
+          </label>
+          <label>
+            <span className="muted">Repeat</span>
+            <select className="field" value={every} onChange={(e) => setEvery(e.target.value)}>
+              <option value="">Once</option>
+              <option value="1h">Every hour</option>
+              <option value="24h">Every day</option>
+              <option value="168h">Every week</option>
+            </select>
           </label>
           <div className="flex justify-end gap-2">
             <button type="button" className="btn" onClick={() => app.setNewTicketOpen(false)}>Cancel</button>

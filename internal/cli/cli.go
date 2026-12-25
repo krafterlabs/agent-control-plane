@@ -93,7 +93,7 @@ func Run(args []string, io IO) int {
 
 var commands = map[string]func(context.Context, []string, IO) (int, error){
 	"role": cmdRole, "launch": cmdLaunch, "status": cmdStatus, "watch": cmdWatch, "report": cmdReport,
-	"close": cmdClose, "send": cmdSend, "stop": cmdStop, "state": cmdState, "doctor": cmdDoctor,
+	"close": cmdClose, "send": cmdSend, "schedule": cmdSchedule, "stop": cmdStop, "state": cmdState, "doctor": cmdDoctor,
 	"quota": cmdQuota, "rework": cmdRework, "tick": cmdTick, "hook": cmdHook, "setup": cmdSetup,
 	"dashboard": cmdDashboard, "version": cmdVersion, "config": cmdConfig,
 	"roles": cmdRoles, "graph": cmdGraph, "completion": cmdCompletion, "update": cmdUpdate,
@@ -240,6 +240,8 @@ func migrates(cmd string, rest []string) bool {
 		return !hasFlag(rest, "preview")
 	case "config":
 		return sub == "init" || sub == "set" || sub == "edit"
+	case "schedule":
+		return sub == "remove"
 	case "roles":
 		return sub == "add" || sub == "edit" || sub == "remove" || sub == "restore"
 	case "setup":
