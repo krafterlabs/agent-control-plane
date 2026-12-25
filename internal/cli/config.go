@@ -208,7 +208,7 @@ func configInit(io IO, path string, force bool) (int, error) {
 	} else if ok && !force {
 		return ExitError, fmt.Errorf("%s already exists (pass --force to overwrite)", path)
 	}
-	if err := writeThrough(path, config.DefaultYAML(), 0o600); err != nil {
+	if err := utils.WriteThrough(path, config.DefaultYAML(), 0o600); err != nil {
 		return ExitError, err
 	}
 	fmt.Fprintf(io.Out, "wrote %s\n", path)
@@ -232,7 +232,7 @@ func configSet(io IO, path, key, rawVal string) (int, error) {
 	if err := checkRoles(io, next); err != nil {
 		return ExitError, err
 	}
-	if err := writeThrough(path, next, 0o600); err != nil {
+	if err := utils.WriteThrough(path, next, 0o600); err != nil {
 		return ExitError, err
 	}
 	fmt.Fprintf(io.Out, "updated %s (%s)\n", path, key)
@@ -256,7 +256,7 @@ func configUnset(io IO, path, key string) (int, error) {
 	if err := checkRoles(io, next); err != nil {
 		return ExitError, err
 	}
-	if err := writeThrough(path, next, 0o600); err != nil {
+	if err := utils.WriteThrough(path, next, 0o600); err != nil {
 		return ExitError, err
 	}
 	fmt.Fprintf(io.Out, "updated %s (%s removed)\n", path, key)
@@ -275,7 +275,7 @@ func configEdit(ctx context.Context, io IO, path string) (int, error) {
 	if err != nil {
 		return ExitError, err
 	}
-	if err := writeThrough(path, edited, 0o600); err != nil {
+	if err := utils.WriteThrough(path, edited, 0o600); err != nil {
 		return ExitError, err
 	}
 	fmt.Fprintf(io.Out, "saved %s\n", path)

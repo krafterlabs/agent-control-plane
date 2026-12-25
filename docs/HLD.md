@@ -40,6 +40,7 @@ flowchart TD
     cli --> usage["usage<br/>transcript tokens"]
     cli --> quota["quota<br/>reads and stores vendor quota"]
     cli --> dashproc["dashproc<br/>starts and stops the dashboard"]
+    cli --> marketplace["marketplace<br/>Claude plugin install"]
     quota --> usage
     quota --> store
     cli --> buildinfo["buildinfo<br/>version facts"]

@@ -11,6 +11,7 @@ import (
 	"acp/internal/app"
 	"acp/internal/constants"
 	"acp/internal/install"
+	"acp/internal/marketplace"
 	"acp/internal/types"
 )
 
@@ -109,11 +110,11 @@ func setupRollback(ctx context.Context, l install.Layout, o setupOptions, io IO)
 	did, err := l.Rollback(target, o.dry)
 	if o.global && o.home == "" {
 		if o.dry {
-			for _, line := range marketplaceRollbackDryLines() {
+			for _, line := range marketplace.RollbackDryLines() {
 				fmt.Fprintf(io.Out, "%s\n", line)
 			}
 		} else {
-			marketplaceRollback(ctx, io, false)
+			marketplace.Rollback(ctx, io.Err, false)
 		}
 	}
 	if o.asJSON {
@@ -138,7 +139,7 @@ func setupInstall(ctx context.Context, l install.Layout, o setupOptions, io IO) 
 	if err != nil {
 		return ExitError, err
 	}
-	marketplaceActive := setupMarketplaceActive(o.global, o.home != "", o.noMarketplace)
+	marketplaceActive := marketplace.Active(o.global, o.home != "", o.noMarketplace)
 	wanted, err := items(marketplaceActive)
 	if err != nil {
 		return ExitError, err
@@ -150,10 +151,10 @@ func setupInstall(ctx context.Context, l install.Layout, o setupOptions, io IO) 
 		acts, err = l.Apply(wanted, install.Options{Version: Version})
 	}
 	changed := printSetupActions(io, o, acts)
-	var marketplace types.MarketplaceSetup
+	var plugins types.MarketplaceSetup
 	if err == nil && o.global && o.apply {
 		var more []string
-		marketplace, more, err = setupMarketplace(ctx, l, o, io, marketplaceActive, items)
+		plugins, more, err = setupMarketplace(ctx, l, o, io, marketplaceActive, items)
 		changed = append(changed, more...)
 	}
 	if err == nil && o.global && o.apply {
@@ -163,7 +164,9 @@ func setupInstall(ctx context.Context, l install.Layout, o setupOptions, io IO) 
 		}
 	}
 	if o.global && o.plan {
-		marketplacePrintPlanTail(io)
+		for _, line := range marketplace.PlanLines() {
+			fmt.Fprintln(io.Out, line)
+		}
 	}
 	if o.asJSON {
 		mode := "apply"
@@ -172,7 +175,7 @@ func setupInstall(ctx context.Context, l install.Layout, o setupOptions, io IO) 
 		}
 		payload := map[string]any{"mode": mode, "home": l.Home, "changed": changed}
 		if o.global && o.apply {
-			payload["marketplace"] = marketplace
+			payload["marketplace"] = plugins
 		}
 		printJSON(io, payload)
 	}
@@ -186,17 +189,17 @@ func setupInstall(ctx context.Context, l install.Layout, o setupOptions, io IO) 
 }
 
 func setupMarketplace(ctx context.Context, l install.Layout, o setupOptions, io IO, active bool, items func(bool) ([]install.Item, error)) (types.MarketplaceSetup, []string, error) {
-	m := marketplaceApply(ctx, io, o.noMarketplace, o.home != "")
+	m := marketplace.Apply(ctx, io.Err, io.Getenv, o.noMarketplace, o.home != "")
 	m.ClaudeSkill = constants.MARKETPLACE_CLAUDE_SKILL_EMBEDDED
 	acpPlugin := constants.MARKETPLACE_PLUGINS[0]
 	if !active {
 		return m, nil, nil
 	}
-	if marketplaceInstalled(m, acpPlugin) {
+	if marketplace.Installed(m, acpPlugin) {
 		m.ClaudeSkill = constants.MARKETPLACE_CLAUDE_SKILL_PLUGIN
 		return m, nil, nil
 	}
-	w := fmt.Sprintf(constants.MARKETPLACE_WARN_ACP_FALLBACK_FMT, marketplaceArgvLine(marketplaceInstallArgv(acpPlugin)))
+	w := fmt.Sprintf(constants.MARKETPLACE_WARN_ACP_FALLBACK_FMT, marketplace.ArgvLine(marketplace.InstallArgv(acpPlugin)))
 	fmt.Fprintln(io.Err, w)
 	m.Warnings = append(m.Warnings, w)
 	changed, err := applyEmbeddedSkill(l, o, io, items)

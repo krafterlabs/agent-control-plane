@@ -12,10 +12,11 @@ import (
 	"testing"
 
 	"acp/internal/constants"
+	"acp/internal/marketplace"
 )
 
 func TestSetupMarketplaceRunnerIsNotRealInTests(t *testing.T) {
-	if reflect.ValueOf(setupExecRunner).Pointer() == reflect.ValueOf(realSetupExecRunner).Pointer() {
+	if reflect.ValueOf(marketplace.Exec).Pointer() != reflect.ValueOf(stubSetupExecRunner).Pointer() {
 		t.Fatal("real marketplace runner must not run in tests")
 	}
 }
@@ -32,12 +33,12 @@ func TestSetupPlanGlobalEndsWithMarketplaceWouldRun(t *testing.T) {
 	if code != ExitOK || errs != "" {
 		t.Fatalf("plan %d %q %q", code, out, errs)
 	}
-	wantAdd := constants.MARKETPLACE_WOULD_RUN_PREFIX + strings.Join(marketplaceAddArgv(), " ")
+	wantAdd := constants.MARKETPLACE_WOULD_RUN_PREFIX + strings.Join(marketplace.AddArgv(), " ")
 	var tail strings.Builder
 	tail.WriteString(wantAdd)
 	tail.WriteString("\n")
 	for _, p := range constants.MARKETPLACE_PLUGINS {
-		tail.WriteString(constants.MARKETPLACE_WOULD_RUN_PREFIX + strings.Join(marketplaceInstallArgv(p), " "))
+		tail.WriteString(constants.MARKETPLACE_WOULD_RUN_PREFIX + strings.Join(marketplace.InstallArgv(p), " "))
 		tail.WriteString("\n")
 	}
 	if !strings.HasSuffix(out, tail.String()) {
@@ -128,7 +129,7 @@ func TestSetupApplyGlobalMarketplaceFailureStillExitZero(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("apply code %d", code)
 	}
-	want := marketplaceArgvLine(marketplaceInstallArgv(rec.failInstallPlugin))
+	want := marketplace.ArgvLine(marketplace.InstallArgv(rec.failInstallPlugin))
 	if !strings.Contains(errs, rec.failInstallPlugin) || !strings.Contains(errs, want) {
 		t.Fatalf("stderr %q", errs)
 	}
@@ -150,7 +151,7 @@ func TestSetupApplyGlobalAcpPluginFailureFallsBackEmbedded(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("apply code %d", code)
 	}
-	wantWarn := fmt.Sprintf(constants.MARKETPLACE_WARN_ACP_FALLBACK_FMT, marketplaceArgvLine(marketplaceInstallArgv(constants.MARKETPLACE_PLUGINS[0])))
+	wantWarn := fmt.Sprintf(constants.MARKETPLACE_WARN_ACP_FALLBACK_FMT, marketplace.ArgvLine(marketplace.InstallArgv(constants.MARKETPLACE_PLUGINS[0])))
 	if !strings.Contains(errs, wantWarn) {
 		t.Fatalf("stderr %q", errs)
 	}
@@ -264,7 +265,7 @@ func TestSetupRollbackGlobalDryRunWouldUninstall(t *testing.T) {
 		t.Fatalf("rollback %d %q %q", code, out, errs)
 	}
 	for _, p := range constants.MARKETPLACE_PLUGINS {
-		want := constants.MARKETPLACE_WOULD_RUN_PREFIX + strings.Join(marketplaceUninstallArgv(p), " ")
+		want := constants.MARKETPLACE_WOULD_RUN_PREFIX + strings.Join(marketplace.UninstallArgv(p), " ")
 		if !strings.Contains(out, want) {
 			t.Fatalf("missing uninstall preview %s:\n%s", p, out)
 		}
@@ -297,7 +298,7 @@ func TestSetupRollbackGlobalRunsUninstall(t *testing.T) {
 		t.Fatalf("calls %v", rec.argv)
 	}
 	for i, p := range constants.MARKETPLACE_PLUGINS {
-		want := strings.Join(marketplaceUninstallArgv(p), " ")
+		want := strings.Join(marketplace.UninstallArgv(p), " ")
 		if strings.Join(rec.argv[i], " ") != want {
 			t.Fatalf("got %v", rec.argv[i])
 		}
@@ -342,9 +343,9 @@ type recordingSetupExec struct {
 func installRecordingSetupExec(t *testing.T) *recordingSetupExec {
 	t.Helper()
 	rec := &recordingSetupExec{claudeFound: false}
-	oldExec := setupExecRunner
-	oldLook := setupClaudeLookPath
-	setupExecRunner = func(ctx context.Context, argv []string) (int, string, string, error) {
+	oldExec := marketplace.Exec
+	oldLook := marketplace.LookPath
+	marketplace.Exec = func(ctx context.Context, argv []string) (int, string, string, error) {
 		cp := append([]string(nil), argv...)
 		rec.argv = append(rec.argv, cp)
 		if len(cp) >= 2 && cp[1] == constants.CLAUDE_PLUGIN_MARKETPLACE {
@@ -357,7 +358,7 @@ func installRecordingSetupExec(t *testing.T) *recordingSetupExec {
 			if rec.failInstall {
 				return 1, "", "fail", nil
 			}
-			if rec.failInstallPlugin != "" && cp[len(cp)-1] == marketplacePluginRef(rec.failInstallPlugin) {
+			if rec.failInstallPlugin != "" && cp[len(cp)-1] == marketplace.PluginRef(rec.failInstallPlugin) {
 				return 1, "", "fail", nil
 			}
 		}
@@ -366,59 +367,17 @@ func installRecordingSetupExec(t *testing.T) *recordingSetupExec {
 		}
 		return 0, "", "", nil
 	}
-	setupClaudeLookPath = func(name string) (string, error) {
+	marketplace.LookPath = func(name string) (string, error) {
 		if rec.claudeFound && name == constants.CLAUDE_BIN {
 			return constants.CLAUDE_BIN, nil
 		}
 		return "", exec.ErrNotFound
 	}
 	t.Cleanup(func() {
-		setupExecRunner = oldExec
-		setupClaudeLookPath = oldLook
+		marketplace.Exec = oldExec
+		marketplace.LookPath = oldLook
 	})
 	return rec
-}
-
-func TestWithMarketplaceAutoUpdate(t *testing.T) {
-	source := `"source":{"repo":"krafterlabs/skills","source":"github"}`
-	cases := []struct {
-		name, in string
-		changed  bool
-		want     bool
-	}{
-		{"no file", "", true, true},
-		{"declared without the key", `{"model":"x","extraKnownMarketplaces":{"krafterlabs":{` + source + `}}}`, true, true},
-		{"operator turned it off", `{"extraKnownMarketplaces":{"krafterlabs":{` + source + `,"autoUpdate":false}}}`, false, false},
-	}
-	for _, c := range cases {
-		out, changed, err := withMarketplaceAutoUpdate([]byte(c.in))
-		if err != nil || changed != c.changed {
-			t.Fatalf("%s: changed %v err %v", c.name, changed, err)
-		}
-		if !changed {
-			continue
-		}
-		var got struct {
-			Model   string `json:"model"`
-			Markets map[string]struct {
-				Source     map[string]string `json:"source"`
-				AutoUpdate bool              `json:"autoUpdate"`
-			} `json:"extraKnownMarketplaces"`
-		}
-		if err := json.Unmarshal(out, &got); err != nil {
-			t.Fatal(err)
-		}
-		m := got.Markets[constants.MARKETPLACE_NAME]
-		if m.AutoUpdate != c.want || m.Source["repo"] != constants.MARKETPLACE_REPO {
-			t.Fatalf("%s: %s", c.name, out)
-		}
-		if strings.Contains(c.in, `"model"`) && got.Model != "x" {
-			t.Fatalf("%s: lost other settings: %s", c.name, out)
-		}
-	}
-	if _, _, err := withMarketplaceAutoUpdate([]byte("{broken")); err == nil {
-		t.Fatal("broken settings must not be overwritten")
-	}
 }
 
 func TestSetupApplyGlobalTurnsPluginAutoUpdateOn(t *testing.T) {
@@ -438,26 +397,5 @@ func TestSetupApplyGlobalTurnsPluginAutoUpdateOn(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join(h.home, ".claude", "settings.json"))
 	if err != nil || !strings.Contains(string(b), `"autoUpdate": true`) || !strings.Contains(string(b), `"hooks"`) {
 		t.Fatalf("%v %s", err, b)
-	}
-}
-
-func TestMarketplaceAutoUpdateKeepsASymlinkedSettingsFile(t *testing.T) {
-	dir, dotfiles := t.TempDir(), t.TempDir()
-	real := filepath.Join(dotfiles, "settings.json")
-	link := filepath.Join(dir, constants.CLAUDE_SETTINGS_FILE)
-	if err := os.WriteFile(real, []byte(`{}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(real, link); err != nil {
-		t.Fatal(err)
-	}
-	if err := marketplaceAutoUpdate(func(k string) string { return map[string]string{constants.ENV_CLAUDE_CONFIG_DIR: dir}[k] }); err != nil {
-		t.Fatal(err)
-	}
-	if fi, err := os.Lstat(link); err != nil || fi.Mode()&os.ModeSymlink == 0 {
-		t.Fatalf("the link was replaced by a file: %v %v", fi, err)
-	}
-	if b, _ := os.ReadFile(real); !strings.Contains(string(b), constants.CLAUDE_SETTINGS_AUTO_UPDATE) {
-		t.Fatalf("the linked file was not updated: %s", b)
 	}
 }

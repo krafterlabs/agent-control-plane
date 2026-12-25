@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"context"
 	"flag"
 	"io"
 	"time"
@@ -83,10 +82,6 @@ type watchQuotaTicket struct {
 	Profile  string
 	Provider string
 }
-
-type setupExecFunc func(ctx context.Context, argv []string) (code int, stdout, stderr string, err error)
-
-type setupLookPathFunc func(string) (string, error)
 
 type completeSource struct {
 	tickets func() []string
