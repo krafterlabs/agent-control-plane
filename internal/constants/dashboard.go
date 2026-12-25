@@ -27,6 +27,7 @@ const (
 	DASHBOARD_ACTION_UNSCHEDULE   = "schedule-remove"
 	DASHBOARD_ROUTE_API_SCHEDULES = "/api/schedules"
 	DASHBOARD_TICK_INTERVAL       = time.Minute
+	DASHBOARD_WORD_PATTERN        = `^[A-Za-z0-9][A-Za-z0-9._/-]*$`
 	DASHBOARD_ACTION_ROLE_ADD     = "role-add"
 	DASHBOARD_ACTION_ROLE_DEL     = "role-remove"
 	DASHBOARD_ROUTE_API_ROLES     = "/api/roles"

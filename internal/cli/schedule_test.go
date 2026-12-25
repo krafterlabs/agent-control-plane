@@ -42,6 +42,12 @@ func TestLaunchEveryStoresAScheduleInsteadOfATicket(t *testing.T) {
 	}
 }
 
+func TestScheduleUsageNamesOperator(t *testing.T) {
+	if _, _, errs := newHarness(t).run("schedule", "bogus"); !strings.Contains(errs, "remove NAME [--operator]") {
+		t.Fatalf("%q", errs)
+	}
+}
+
 func TestScheduleCanBeRemovedFromTheOperatorsTerminal(t *testing.T) {
 	h := newHarness(t)
 	h.run("role", "orchestrator")

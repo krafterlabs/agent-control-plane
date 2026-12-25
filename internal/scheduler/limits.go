@@ -26,11 +26,12 @@ func (s *Scheduler) enforceLimits(ctx context.Context) error {
 	}
 	var errs []error
 	for _, t := range running {
+		pool := "quota"
 		quota, known := used[t.Provider]
 		if week, ok := sonnet[t.Provider]; ok && s.Rules.RunsSonnet(s.Rules.Profiles[t.Profile]) && (!known || week > quota) {
-			quota, known = week, true
+			pool, quota, known = "Sonnet week", week, true
 		}
-		reason := limitReason(s.now().Sub(time.UnixMilli(t.ReservedAt)), s.Rules.Profiles[t.Profile].MaxMinutes, quota, known, s.Rules.Providers[t.Provider].StopCeilingPct)
+		reason := limitReason(s.now().Sub(time.UnixMilli(t.ReservedAt)), s.Rules.Profiles[t.Profile].MaxMinutes, pool, quota, known, s.Rules.Providers[t.Provider].StopCeilingPct)
 		if reason == "" {
 			continue
 		}
@@ -47,12 +48,12 @@ func (s *Scheduler) enforceLimits(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-func limitReason(age time.Duration, maxMinutes, quota int, quotaKnown bool, stopPct int) string {
+func limitReason(age time.Duration, maxMinutes int, pool string, quota int, quotaKnown bool, stopPct int) string {
 	switch {
 	case maxMinutes > 0 && age >= time.Duration(maxMinutes)*time.Minute:
 		return fmt.Sprintf("ran past the %d minute limit%s", maxMinutes, constants.LIMIT_STOPPED_HINT)
 	case stopPct > 0 && quotaKnown && quota >= stopPct:
-		return fmt.Sprintf("quota %d%% reached the stop ceiling %d%%%s", quota, stopPct, constants.LIMIT_STOPPED_HINT)
+		return fmt.Sprintf("%s %d%% reached the stop ceiling %d%%%s", pool, quota, stopPct, constants.LIMIT_STOPPED_HINT)
 	}
 	return ""
 }

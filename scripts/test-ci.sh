@@ -87,6 +87,7 @@ grep -q 'sh scripts/release-pending.sh CHANGELOG.md' "$rel" || fail "a run that 
 grep -q '::warning ' "$rel" || fail "the unreleased warning must show on the run page"
 grep -q 'sh scripts/release-notes.sh .* CHANGELOG.md' "$rel" || fail "the release text must come from the CHANGELOG section through scripts/release-notes.sh"
 grep -q -- '--release-notes' "$rel" || fail "goreleaser must publish the CHANGELOG notes, not commit subjects"
+! awk '/^changelog:/{c=1;next} /^[^ ]/{c=0} c' .goreleaser.yaml | grep -q 'disable: true' || fail "goreleaser drops the --release-notes file when its changelog is disabled"
 grep -q 'cancel-in-progress: false' "$rel" || fail "a release in progress must never be cancelled"
 grep -q 'GITHUB_REF" != refs/heads/master' "$rel" || fail "a manual run on a branch must never tag a release; only master or a v* tag may release"
 [ "$(awk '/^  version:$/{v=1} v && /^    runs-on:/{sub(/^    runs-on: */, ""); print; exit}' "$rel")" = ubuntu-slim ] || fail "the version check runs on every merge and must use ubuntu-slim"
