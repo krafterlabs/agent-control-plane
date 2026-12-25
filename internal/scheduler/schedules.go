@@ -37,15 +37,17 @@ func (s *Scheduler) SubmitDue(ctx context.Context) ([]task.Ticket, error) {
 			tk, created, err := s.Submit(ctx, SubmitRequest{Brief: sc.Brief, Owner: sc.Owner, Receipt: fmt.Sprintf("sched-%s-%d", sc.Name, sc.Next.UnixMilli())})
 			if err != nil {
 				errs = append(errs, fmt.Errorf("schedule %s: %w", sc.Name, err))
+				sc.Error = err.Error()
 			} else {
-				sc.Last = tk.ID
+				sc.Last, sc.Error = tk.ID, ""
 				if created {
 					out = append(out, tk)
 				}
 			}
 		}
-		sc.Next = s.now().Add(sc.Every)
-		if err := s.Store.Tx(ctx, func(tx *store.Tx) error { return tx.PutSchedule(sc) }); err != nil {
+		was := sc.Next
+		sc.Next = was.Add(sc.Every * (s.now().Sub(was)/sc.Every + 1))
+		if err := s.Store.Tx(ctx, func(tx *store.Tx) error { return tx.UpdateSchedule(sc, was) }); err != nil {
 			errs = append(errs, err)
 		}
 	}

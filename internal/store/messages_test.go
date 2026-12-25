@@ -74,7 +74,7 @@ func TestMigrationFromV6AddsMessages(t *testing.T) {
 		t.Fatalf("v6 -> v7: %v", err)
 	}
 	defer s2.Close()
-	if SchemaVersion() != 10 {
+	if SchemaVersion() != 11 {
 		t.Fatalf("schema %d", SchemaVersion())
 	}
 	if err := s2.Tx(ctx, func(tx *Tx) error {

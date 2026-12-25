@@ -1,6 +1,7 @@
 package scheduler
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -59,5 +60,30 @@ func TestScheduleThatCannotBeSubmittedWaitsForItsNextPeriod(t *testing.T) {
 	}
 	if _, err := e.s.SubmitDue(ctx); err != nil {
 		t.Fatalf("retried at once: %v", err)
+	}
+}
+
+func TestScheduleFailureIsKeptAndTimesDoNotDrift(t *testing.T) {
+	e := newEnv(t)
+	planned := e.s.Now()
+	get := func() store.Schedule {
+		var all []store.Schedule
+		e.s.Store.View(ctx, func(tx *store.Tx) (err error) { all, err = tx.Schedules(); return })
+		return all[0]
+	}
+	e.s.Store.Tx(ctx, func(tx *store.Tx) error {
+		return tx.PutSchedule(store.Schedule{Name: "gone", Owner: "o", Every: time.Hour, Next: planned, Brief: brief("nobody", task.PriorityNormal)})
+	})
+	*e.clk = e.clk.Add(3*time.Hour + time.Minute)
+	e.s.SubmitDue(ctx)
+	got := get()
+	if !strings.Contains(got.Error, "nobody") || !got.Next.Equal(planned.Add(4*time.Hour)) {
+		t.Fatalf("%q next %s", got.Error, got.Next.Sub(planned))
+	}
+	got.Brief.Role, got.Brief.Name = "implementer", "n"
+	e.s.Store.Tx(ctx, func(tx *store.Tx) error { return tx.PutSchedule(got) })
+	*e.clk = e.clk.Add(time.Hour)
+	if _, err := e.s.SubmitDue(ctx); err != nil || get().Error != "" {
+		t.Fatalf("%v %q", err, get().Error)
 	}
 }

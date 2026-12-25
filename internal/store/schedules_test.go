@@ -25,6 +25,23 @@ func TestSchedulesRoundTrip(t *testing.T) {
 		if err != nil || len(got) != 1 || got[0].Name != "n" || got[0].Every != time.Hour || !got[0].Next.Equal(want.Next) || got[0].Last != "T1" || got[0].Brief.Scope.Paths == nil {
 			t.Fatalf("%+v %v", got, err)
 		}
+		moved := want
+		moved.Next, moved.Error = time.UnixMilli(9000), "boom"
+		if err := tx.UpdateSchedule(moved, want.Next); err != nil {
+			return err
+		}
+		if got, _ := tx.Schedules(); got[0].Error != "boom" || !got[0].Next.Equal(moved.Next) {
+			t.Fatalf("%+v", got)
+		}
+		if err := tx.DeleteSchedule("n"); err != nil {
+			return err
+		}
+		if err := tx.UpdateSchedule(moved, moved.Next); err != nil {
+			return err
+		}
+		if got, _ := tx.Schedules(); len(got) != 0 {
+			t.Fatalf("a removed schedule came back: %+v", got)
+		}
 		if err := tx.DeleteSchedule("n"); err != nil {
 			return err
 		}

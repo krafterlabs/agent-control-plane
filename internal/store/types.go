@@ -35,6 +35,7 @@ type Tx struct {
 
 type Schedule struct {
 	Name, Owner, Last string
+	Error             string
 	Every             time.Duration
 	Next              time.Time
 	Brief             task.Brief

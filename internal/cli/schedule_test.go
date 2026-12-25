@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"io"
 	"strings"
 	"testing"
 )
@@ -38,5 +39,23 @@ func TestLaunchEveryStoresAScheduleInsteadOfATicket(t *testing.T) {
 	h.env["ACP_TICKET"] = "T1"
 	if code, _, _ := h.run("schedule", "remove", "nightly"); code != ExitError {
 		t.Errorf("a worker removed a schedule")
+	}
+}
+
+func TestScheduleCanBeRemovedFromTheOperatorsTerminal(t *testing.T) {
+	h := newHarness(t)
+	h.run("role", "orchestrator")
+	if code, _, errs := h.run("launch", "implementer", "--every", "1h", "--name", "orphan", "--text", "x"); code != ExitOK {
+		t.Fatalf("%d %q", code, errs)
+	}
+	old := operatorTerminal
+	t.Cleanup(func() { operatorTerminal = old })
+	operatorTerminal = func(io.Reader) bool { return false }
+	if code, _, _ := h.run("schedule", "remove", "orphan", "--operator"); code != ExitError {
+		t.Fatalf("removed without a terminal: %d", code)
+	}
+	operatorTerminal = func(io.Reader) bool { return true }
+	if code, _, errs := h.run("schedule", "remove", "orphan", "--operator"); code != ExitOK {
+		t.Fatalf("%d %q", code, errs)
 	}
 }

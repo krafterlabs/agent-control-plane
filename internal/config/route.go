@@ -66,7 +66,7 @@ func (r *Ruleset) Route(in RouteInput) (Explanation, error) {
 			week, weekKnown := in.Weekly[prof.Provider]
 			used, known := in.Quota[prof.Provider]
 			weekName, usedName := "weekly quota", "quota"
-			if sonnet, ok := in.Sonnet[prof.Provider]; ok && r.runsSonnet(prof) {
+			if sonnet, ok := in.Sonnet[prof.Provider]; ok && r.RunsSonnet(prof) {
 				if !weekKnown || sonnet > week {
 					week, weekName = sonnet, "Sonnet week"
 				}
@@ -122,6 +122,14 @@ func (e Explanation) String() string {
 	return b.String()
 }
 
+func (r *Ruleset) RunsSonnet(p Profile) bool {
+	model := p.Model
+	if p.ModelRef != "" {
+		model = r.Models[p.ModelRef]
+	}
+	return strings.Contains(strings.ToLower(model), constants.QUOTA_MODEL_SONNET)
+}
+
 func (r *Ruleset) ofProvider(role, provider string, list []string) ([]string, error) {
 	prov, ok := r.Providers[provider]
 	if !ok {
@@ -150,12 +158,4 @@ func nearLimit(prof Profile, prov Provider, in RouteInput) string {
 		return fmt.Sprintf("%s quota %d%%, ceiling %d%%", prof.Provider, used, prov.QuotaCeilingPct)
 	}
 	return ""
-}
-
-func (r *Ruleset) runsSonnet(p Profile) bool {
-	model := p.Model
-	if p.ModelRef != "" {
-		model = r.Models[p.ModelRef]
-	}
-	return strings.Contains(strings.ToLower(model), constants.QUOTA_MODEL_SONNET)
 }

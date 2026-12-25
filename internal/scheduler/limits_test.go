@@ -106,3 +106,27 @@ func TestNothingStartsAtTheStopCeiling(t *testing.T) {
 		t.Fatalf("%s %q", got.State, got.Reason)
 	}
 }
+
+func TestSonnetWeekStopsOnlySonnetWorkers(t *testing.T) {
+	for model, want := range map[string]task.State{"claude-sonnet-x": task.Blocked, "claude-opus-x": task.Running} {
+		e := newEnv(t)
+		tk := submit(t, e, brief("implementer", task.PriorityNormal, "a/**"), "o")
+		e.s.Tick(ctx)
+		run := get(t, e, tk.ID)
+		prof := e.s.Rules.Profiles[run.Profile]
+		prof.Model, prof.ModelRef = model, ""
+		e.s.Rules.Profiles[run.Profile] = prof
+		p := e.s.Rules.Providers[run.Provider]
+		p.StopCeilingPct = 90
+		e.s.Rules.Providers[run.Provider] = p
+		e.s.Store.Tx(ctx, func(tx *store.Tx) error {
+			return tx.PutQuota(run.Provider, "seven_day_sonnet", 95, e.clk.Add(-time.Minute), e.clk.Add(time.Hour))
+		})
+		if err := e.s.Reconcile(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if got := get(t, e, tk.ID).State; got != want {
+			t.Errorf("%s: %s", model, got)
+		}
+	}
+}
