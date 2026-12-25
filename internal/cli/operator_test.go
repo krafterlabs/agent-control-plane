@@ -8,6 +8,7 @@ import (
 
 	"acp/internal/app"
 	"acp/internal/constants"
+	"acp/internal/dashproc"
 	"acp/internal/store"
 	"acp/internal/task"
 	"acp/internal/types"
@@ -19,7 +20,7 @@ func underDashboard(t *testing.T, h *harness) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := dashSaveState(path, types.DashboardState{PID: 1, Birth: "d:1", Actions: true}); err != nil {
+	if err := dashproc.Save(path, types.DashboardState{PID: 1, Birth: "d:1", Actions: true}); err != nil {
 		t.Fatal(err)
 	}
 	h.proc = procMap{parent: map[int]int{300: 1}, birth: map[int]string{1: "d:1"}, cmd: map[int][]string{}}

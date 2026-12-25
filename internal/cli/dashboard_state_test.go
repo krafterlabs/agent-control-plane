@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"acp/internal/constants"
+	"acp/internal/dashproc"
 	"acp/internal/types"
 )
 
@@ -23,9 +24,9 @@ func TestDashboardForegroundWritesAndRemovesState(t *testing.T) {
 	oldGetpid := dashboardGetpid
 	dashboardGetpid = func() int { return 4242 }
 	t.Cleanup(func() { dashboardGetpid = oldGetpid })
-	oldBirth := dashboardBirth
-	dashboardBirth = testBirth
-	t.Cleanup(func() { dashboardBirth = oldBirth })
+	oldBirth := dashproc.Birth
+	dashproc.Birth = testBirth
+	t.Cleanup(func() { dashproc.Birth = oldBirth })
 	cleanup, ready := patchDashboard(t, port, &dashTestRunner{})
 	statePath := filepath.Join(home, constants.DASHBOARD_STATE_FILE)
 	h := &harness{t: t, home: home, pid: 300,

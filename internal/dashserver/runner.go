@@ -12,28 +12,11 @@ import (
 
 	"acp/internal/constants"
 	"acp/internal/types"
+	"acp/internal/utils"
 )
 
 func NewExecRunner(bin string) types.Runner {
 	return execRunner{bin: bin}
-}
-
-func ChildEnv() []string {
-	strip := map[string]bool{
-		constants.ENV_ACP_TICKET:     true,
-		constants.ENV_ACP_ROLE:       true,
-		constants.ENV_ACP_ATTEMPT:    true,
-		constants.ENV_ACP_BRIEF_FILE: true,
-	}
-	var out []string
-	for _, kv := range os.Environ() {
-		key, _, _ := strings.Cut(kv, "=")
-		if strip[key] {
-			continue
-		}
-		out = append(out, kv)
-	}
-	return out
 }
 
 func (e execRunner) Run(ctx context.Context, args ...string) (stdout []byte, stderr string, code int, err error) {
@@ -65,7 +48,7 @@ func (e execRunner) Stream(ctx context.Context, args ...string) (io.ReadCloser, 
 
 func dashCommand(ctx context.Context, bin string, args []string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, bin, args...)
-	cmd.Env = ChildEnv()
+	cmd.Env = utils.ChildEnv()
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return dashKillGroup(cmd.Process.Pid) }
 	cmd.WaitDelay = constants.DASHBOARD_RUNNER_WAIT_DELAY
