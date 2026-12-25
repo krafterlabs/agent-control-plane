@@ -104,3 +104,8 @@ type roleDetail struct {
 	Now         map[string]string   `json:"now,omitempty"`
 	Body        string              `json:"body"`
 }
+
+type setupOptions struct {
+	plan, apply, rollback, dry, global, noMarketplace, asJSON bool
+	generation, home, binary                                  string
+}
