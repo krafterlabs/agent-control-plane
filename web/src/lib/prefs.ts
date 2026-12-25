@@ -16,7 +16,7 @@ export const DEFAULT_PREFS: Prefs = { view: DEFAULT_VIEW, sidebarCollapsed: fals
 
 const TABS = ["all", "needs", "blocked", "running", "queued", "paused", "done"];
 const SORTS = ["attention", "id", "provider", "role", "started"];
-const GROUPS = ["state", "provider", "none"];
+const GROUPS = ["state", "provider", "goal", "none"];
 
 export function sanitize(raw: unknown): Prefs {
   if (typeof raw !== "object" || raw === null) return DEFAULT_PREFS;

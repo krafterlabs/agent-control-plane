@@ -30,10 +30,10 @@ func (t *Tx) Submit(tk task.Ticket) (out task.Ticket, created bool, err error) {
 		tk.Generation = 1
 	}
 	b := tk.Brief
-	_, err = t.q.ExecContext(t.ctx, `INSERT INTO tickets(`+insertCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+	_, err = t.q.ExecContext(t.ctx, `INSERT INTO tickets(`+insertCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		tk.ID, b.Role, b.Kind, b.Name, int(b.Priority), b.CWD, b.Text, marshal(b.Scope.Paths), marshal(b.Scores),
 		marshal(b.After), string(tk.State), tk.Reason, tk.Attempt, tk.Generation, tk.Arrival, tk.Owner,
-		tk.Provider, tk.Profile, tk.Receipt, b.Provider)
+		tk.Provider, tk.Profile, tk.Receipt, b.Provider, b.Goal)
 	if err != nil {
 		return tk, false, err
 	}
@@ -176,7 +176,7 @@ func scanTicket(r scanner) (task.Ticket, error) {
 	var scope, scores, after, state string
 	err := r.Scan(&tk.ID, &tk.Brief.Role, &tk.Brief.Kind, &tk.Brief.Name, &pri, &tk.Brief.CWD, &tk.Brief.Text,
 		&scope, &scores, &after, &state, &tk.Reason, &tk.Attempt, &tk.Generation, &tk.Arrival, &tk.Owner,
-		&tk.Provider, &tk.Profile, &tk.Receipt, &tk.Brief.Provider, &tk.ReservedAt, &tk.ClosedAt)
+		&tk.Provider, &tk.Profile, &tk.Receipt, &tk.Brief.Provider, &tk.Brief.Goal, &tk.ReservedAt, &tk.ClosedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return tk, ErrNotFound
 	}

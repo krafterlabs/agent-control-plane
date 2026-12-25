@@ -33,6 +33,7 @@ export type Ticket = {
   generation: number;
   attempt: string;
   review?: string;
+  goal?: string;
   activity?: TicketActivity;
   started_at?: string;
   ended_at?: string;

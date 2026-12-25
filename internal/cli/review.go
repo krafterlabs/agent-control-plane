@@ -33,6 +33,9 @@ func reviewBrief(ctx context.Context, a *app.App, br *task.Brief, target task.Ti
 		br.Name = constants.REVIEW_NAME_PREFIX + target.Brief.Name
 	}
 	br.CWD = target.Brief.CWD
+	if br.Goal == "" {
+		br.Goal = target.Brief.Goal
+	}
 	br.Scope = task.Scope{Paths: []string{}}
 	return nil
 }

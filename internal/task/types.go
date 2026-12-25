@@ -20,6 +20,7 @@ type Brief struct {
 	Rework      string
 	AllowClaude bool
 	Provider    string
+	Goal        string
 }
 
 type Graph map[string][]string

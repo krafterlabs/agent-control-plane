@@ -37,6 +37,7 @@ export function Inspector({ mode }: { mode: "docked" | "sheet" }) {
       <dl className="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1 text-(length:--text) [&>dd]:min-w-0 [&>dd]:wrap-anywhere [&>dt]:text-muted">
         <dt>Provider</dt><dd><ProviderMark family={step.provider} /> <span className="muted mono">{step.providerKey}</span></dd>
         <dt>Role</dt><dd>{step.role}</dd>
+        {step.goal ? (<><dt>Goal</dt><dd>{step.goal}</dd></>) : null}
         <dt>Ticket</dt><dd className="mono">{step.id}</dd>
         <dt>ACP state</dt><dd>{step.acpState}</dd>
         <dt>Attempt</dt><dd className="mono">{step.attempt}</dd>

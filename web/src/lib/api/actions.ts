@@ -7,6 +7,7 @@ const CODE_KEY = "acp.actionCode";
 export type ActionRequest = {
   action: "accept" | "fail" | "stop" | "rework" | "send" | "launch" | "review" | "setting" | "unset" | "role-add" | "role-remove" | "schedule-remove";
   every?: string;
+  goal?: string;
   access?: string;
   description?: string;
   key?: string;

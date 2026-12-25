@@ -94,3 +94,11 @@ describe("pinLayout", () => {
     expect(pinLayout(null, fresh)).toBe(fresh);
   });
 });
+
+describe("grouping by goal", () => {
+  it("counts what is done under each goal and keeps unnamed work last", () => {
+    const step = (id: string, goal: string, state: "done" | "running") => ({ id, goal, state }) as unknown as Parameters<typeof groupSteps>[0][number];
+    const groups = groupSteps([step("a", "", "running"), step("b", "ship", "done"), step("c", "ship", "running")], "goal");
+    expect(groups.map((g) => g.title)).toEqual(["ship (1 of 2 done)", "No goal (0 of 1 done)"]);
+  });
+});

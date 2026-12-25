@@ -68,6 +68,7 @@ func cmdLaunch(ctx context.Context, args []string, io IO) (int, error) {
 	worktree := fs.Bool("worktree", false, constants.WORKTREE_FLAG_HELP)
 	review := fs.String("review", "", constants.REVIEW_FLAG_HELP)
 	every := fs.Duration("every", 0, constants.SCHEDULE_FLAG_HELP)
+	goal := fs.String("goal", "", "goal this ticket works towards; group by it on the dashboard")
 	var scores scoreFlags
 	fs.Var(&scores, "score", "name=N:reason (repeatable)")
 	if err := parse(fs, io, args); err != nil {
@@ -119,7 +120,7 @@ func cmdLaunch(ctx context.Context, args []string, io IO) (int, error) {
 	if real, err := filepath.EvalSymlinks(dir); err == nil {
 		dir = real
 	}
-	br := task.Brief{Provider: *only, Role: role, Kind: kind, Name: *name, Priority: pri, CWD: dir, Text: body, Scores: sc}
+	br := task.Brief{Provider: *only, Role: role, Kind: kind, Name: *name, Priority: pri, CWD: dir, Text: body, Scores: sc, Goal: strings.TrimSpace(utils.Safe(*goal))}
 	switch {
 	case *readOnly && *paths != "":
 		return ExitUsage, usageError{"--read-only and --paths are exclusive"}
@@ -284,6 +285,9 @@ func ticketRow(t task.Ticket) map[string]any {
 	row := map[string]any{"id": t.ID, "state": t.State, "reason": t.Reason, "role": t.Brief.Role, "name": t.Brief.Name,
 		"provider": t.Provider, "profile": t.Profile, "owner": t.Owner, "attempt": t.Attempt,
 		"generation": t.Generation, "deps": deps, "scope": scope}
+	if t.Brief.Goal != "" {
+		row["goal"] = t.Brief.Goal
+	}
 	if t.ReservedAt > 0 && t.State != task.Queued {
 		row["started_at"] = time.UnixMilli(t.ReservedAt).UTC().Format(time.RFC3339)
 	}

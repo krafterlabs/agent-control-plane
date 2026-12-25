@@ -122,6 +122,8 @@ var migrations = []string{
 	`CREATE TABLE schedules(
 		name TEXT PRIMARY KEY, owner TEXT NOT NULL, every_ms INTEGER NOT NULL, next_run INTEGER NOT NULL,
 		last_ticket TEXT NOT NULL DEFAULT '', brief TEXT NOT NULL);`,
+
+	`ALTER TABLE tickets ADD COLUMN goal TEXT NOT NULL DEFAULT '';`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
