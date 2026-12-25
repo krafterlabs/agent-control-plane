@@ -13,7 +13,6 @@ import (
 	"acp/internal/constants"
 	"acp/internal/provider/claude"
 	"acp/internal/provider/codex"
-	"acp/internal/provider/gemini"
 	"acp/internal/provider/generic"
 	"acp/internal/task"
 )
@@ -66,12 +65,12 @@ func ExecRunner(ctx context.Context, name string, args ...string) (string, error
 }
 
 func Canary(ctx context.Context, adapter string, run Runner) (CanaryResult, bool) {
-	r, ok := required[adapter]
+	r, ok := adapters[adapter]
 	if !ok {
 		return CanaryResult{}, false
 	}
 	res := CanaryResult{Adapter: adapter}
-	v, err := run(ctx, r.Bin, "--version")
+	v, err := run(ctx, adapter, "--version")
 	if errors.Is(err, exec.ErrNotFound) {
 		return res, true
 	}
@@ -79,7 +78,7 @@ func Canary(ctx context.Context, adapter string, run Runner) (CanaryResult, bool
 	if err == nil {
 		res.Version = versionLine(v)
 	}
-	help, _ := run(ctx, r.Bin, "--help")
+	help, _ := run(ctx, adapter, "--help")
 	for _, f := range r.Flags {
 		if !strings.Contains(help, f) {
 			res.Missing = append(res.Missing, f)
@@ -100,9 +99,8 @@ func Launchable(rules *config.Ruleset, lookPath func(string) (string, error)) fu
 		if _, err := build(r, "", Spec{Prompt: "x", Primer: "x"}); err != nil {
 			return err.Error()
 		}
-		bin := required[r.prov.Adapter].Bin
-		if _, err := lookPath(bin); err != nil {
-			return bin + constants.SKIP_NOT_INSTALLED_SUFFIX
+		if _, err := lookPath(r.prov.Adapter); err != nil {
+			return r.prov.Adapter + constants.SKIP_NOT_INSTALLED_SUFFIX
 		}
 		return ""
 	}
@@ -111,8 +109,7 @@ func Launchable(rules *config.Ruleset, lookPath func(string) (string, error)) fu
 func ForeignNames(rules *config.Ruleset) map[string][]string {
 	out := map[string][]string{}
 	for name, p := range rules.Providers {
-		switch {
-		case p.Adapter == "claude" || p.Adapter == "gemini" || p.Adapter == "codex":
+		if _, ok := adapters[p.Adapter]; ok {
 			out[name] = []string{p.Adapter}
 		}
 	}
@@ -142,24 +139,10 @@ func build(r resolved, briefFile string, sp Spec) ([]string, error) {
 		return nil, errors.New(r.modelErr)
 	}
 	sp.Model, sp.Effort, sp.Access = r.model, r.prof.Effort, r.prof.Access
-	switch r.prov.Adapter {
-	case "claude":
-		return claude.Argv(sp, briefFile)
-	case "gemini":
-		return gemini.Argv(sp)
-	case "codex":
-		return codex.Argv(sp)
+	if adapter, ok := adapters[r.prov.Adapter]; ok {
+		return adapter.Argv(sp, briefFile)
 	}
 	return nil, fmt.Errorf("adapter %q has no launcher yet (set providers.%s.command)", r.prov.Adapter, r.prof.Provider)
-}
-
-var required = map[string]struct {
-	Bin   string
-	Flags []string
-}{
-	"claude": {"claude", claude.RequiredFlags},
-	"gemini": {"gemini", gemini.RequiredFlags},
-	"codex":  {"codex", codex.RequiredFlags},
 }
 
 func versionLine(out string) string {

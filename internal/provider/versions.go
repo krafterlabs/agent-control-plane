@@ -12,16 +12,15 @@ import (
 func HostVersions(ctx context.Context, rules *config.Ruleset, run Runner) []CLIVersion {
 	bins := map[string]string{}
 	if rules == nil {
-		bins["claude"] = "claude"
-		bins["codex"] = "codex"
-		bins["gemini"] = "gemini"
+		for name := range adapters {
+			bins[name] = name
+		}
 	} else {
 		for name, p := range rules.Providers {
 			if !p.IsEnabled() {
 				continue
 			}
-			switch p.Adapter {
-			case "claude", "gemini", "codex":
+			if _, ok := adapters[p.Adapter]; ok {
 				bins[name] = p.Adapter
 			}
 		}
