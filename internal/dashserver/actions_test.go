@@ -202,3 +202,31 @@ func TestRolesAreReadThroughTheBinary(t *testing.T) {
 		t.Fatalf("%d %v", rec.Code, run.lastArgs)
 	}
 }
+
+type ctxRun struct {
+	fakeRun
+	err      error
+	deadline bool
+}
+
+func (c *ctxRun) Run(ctx context.Context, args ...string) ([]byte, string, int, error) {
+	c.err = ctx.Err()
+	_, c.deadline = ctx.Deadline()
+	return []byte(`{}`), "", 0, nil
+}
+
+func TestAnActionFinishesWhenTheBrowserGoesAway(t *testing.T) {
+	cfg := testCfg()
+	cfg.Code = "c"
+	run := &ctxRun{}
+	gone, cancel := context.WithCancel(context.Background())
+	cancel()
+	req := httptest.NewRequestWithContext(gone, "POST", constants.DASHBOARD_ROUTE_API_DO, strings.NewReader(`{"action":"accept","ticket":"fix"}`))
+	req.Host = wantHostPort()
+	req.Header.Set("Origin", "http://"+wantHostPort())
+	req.Header.Set(constants.DASHBOARD_HEADER_CODE, "c")
+	Handler(cfg, run, nil, nil).ServeHTTP(httptest.NewRecorder(), req)
+	if run.err != nil || !run.deadline {
+		t.Fatalf("command context: err=%v deadline=%v", run.err, run.deadline)
+	}
+}

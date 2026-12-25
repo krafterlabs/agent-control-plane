@@ -1,6 +1,7 @@
 package dashserver
 
 import (
+	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
@@ -58,7 +59,9 @@ func dashDo(w http.ResponseWriter, r *http.Request, cfg types.DashConfig, run ty
 		dashWriteJSONError(w, http.StatusBadRequest, err.Error(), 0)
 		return
 	}
-	_, stderr, code, err := run.Run(r.Context(), argv...)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), constants.DASHBOARD_ACTION_TIMEOUT)
+	defer cancel()
+	_, stderr, code, err := run.Run(ctx, argv...)
 	switch {
 	case err != nil:
 		dashWriteJSONError(w, http.StatusBadGateway, err.Error(), 0)

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"acp/internal/app"
+	"acp/internal/constants"
 	"acp/internal/store"
 	"acp/internal/task"
 	"acp/internal/types"
@@ -107,5 +108,27 @@ func TestDashboardMessageMayStartWithADash(t *testing.T) {
 	code, _, errs := h.run("send", "--operator", "--json", "--", "missing", "--help")
 	if code == ExitOK || strings.Contains(errs, "usage:") {
 		t.Fatalf("the message was read as a flag: %d %q", code, errs)
+	}
+}
+
+func TestARefusedMessageIsNotLoggedAsSentFromTheDashboard(t *testing.T) {
+	h := newHarness(t)
+	id := runningTicket(t, h, "parser")
+	if code, _, errs := h.run("close", id, "--failed", "--reason", "x"); code != ExitOK {
+		t.Fatalf("close: %d %q", code, errs)
+	}
+	underDashboard(t, h)
+	if code, _, _ := h.run("send", "--operator", id, "hello"); code == ExitOK {
+		t.Fatal("a failed ticket took a message")
+	}
+	var logged bool
+	if err := ledger(t, h).View(context.Background(), func(tx *store.Tx) error {
+		events, err := tx.Events(id)
+		for _, e := range events {
+			logged = logged || e.Kind == constants.OPERATOR_EVENT_PREFIX+"send"
+		}
+		return err
+	}); err != nil || logged {
+		t.Fatalf("logged=%v %v", logged, err)
 	}
 }

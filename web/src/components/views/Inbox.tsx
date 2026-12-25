@@ -8,6 +8,7 @@ import { QuotaTile, QueueTile } from "@/components/views/Strip";
 import { quotaByProvider, quotaLevel } from "@/lib/domain/quota";
 import { elapsedMs, STATE_WORD, type Step, stepLabel } from "@/lib/domain/steps";
 import { duration } from "@/lib/format";
+import { buttonTone } from "@/lib/domain/actions";
 
 type High = { provider: string; weekly: number | null; ceiling: number | null };
 
@@ -44,7 +45,7 @@ function Row({ step }: { step: Step }) {
       <span className="took">{duration(elapsedMs(step, now))}</span>
       <span className="acts">
         {actions.map((a) => (
-          <button key={a.kind} type="button" className={`btn sm ${a.kind === "fail" ? "danger" : "primary"}`} disabled={off} title={off ? "Lost connection to ACP" : undefined} onClick={(e) => { e.stopPropagation(); app.ask(step, a); }}>{a.label}</button>
+          <button key={a.kind} type="button" className={`btn sm ${buttonTone(a)}`} disabled={off} title={off ? "Lost connection to ACP" : undefined} onClick={(e) => { e.stopPropagation(); app.ask(step, a); }}>{a.label}</button>
         ))}
       </span>
     </li>

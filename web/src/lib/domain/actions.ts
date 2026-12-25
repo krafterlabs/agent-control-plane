@@ -34,6 +34,11 @@ export function commandFor(kind: ActionKind, rawId: string, text = ""): string {
   }
 }
 
+export function buttonTone({ kind, primary }: Pick<StepAction, "kind" | "primary">): "danger" | "primary" | "" {
+  if (kind === "fail" || kind === "stop") return "danger";
+  return primary ? "primary" : "";
+}
+
 export function actionsFor(step: Step, canAct = false): StepAction[] {
   const make = (kind: ActionKind, label: string, confirm: boolean, primary: boolean): StepAction => ({
     kind,

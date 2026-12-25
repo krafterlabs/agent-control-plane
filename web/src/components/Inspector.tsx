@@ -4,6 +4,7 @@ import { useNow } from "@/app/useNow";
 import { ProviderMark, StateChip } from "@/components/glyphs";
 import { elapsedMs, pendingDeps, STATE_WORD, type Step, labelOf, stepLabel } from "@/lib/domain/steps";
 import { clock, duration, stamp } from "@/lib/format";
+import { buttonTone } from "@/lib/domain/actions";
 
 function scopeText(scope: Step["scope"]): string {
   return Array.isArray(scope) ? scope.join(", ") : scope;
@@ -60,7 +61,7 @@ export function Inspector({ mode }: { mode: "docked" | "sheet" }) {
           </p>
           <div className="flex flex-wrap gap-2">
             {actions.map((a) => (
-              <button key={a.kind} type="button" className={`btn sm${a.primary ? " primary" : ""}${a.kind === "fail" ? " danger" : ""}`} onClick={() => app.ask(step, a)} disabled={disabled} title={disabled ? "Lost connection to ACP" : undefined}>{a.label}</button>
+              <button key={a.kind} type="button" className={`btn sm ${buttonTone(a)}`} onClick={() => app.ask(step, a)} disabled={disabled} title={disabled ? "Lost connection to ACP" : undefined}>{a.label}</button>
             ))}
           </div>
         </div>

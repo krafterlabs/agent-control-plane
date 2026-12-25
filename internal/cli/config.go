@@ -12,6 +12,8 @@ import (
 
 	"acp/internal/app"
 	"acp/internal/config"
+	"acp/internal/constants"
+	"acp/internal/utils"
 )
 
 var editorTTY = isInputTerminal
@@ -196,6 +198,11 @@ func checkRoles(io IO, data []byte) error {
 }
 
 func configInit(io IO, path string, force bool) (int, error) {
+	unlock, err := lockConfig(path)
+	if err != nil {
+		return ExitError, err
+	}
+	defer unlock()
 	if _, ok, err := config.ReadOrEmpty(path); err != nil {
 		return ExitError, err
 	} else if ok && !force {
@@ -209,6 +216,11 @@ func configInit(io IO, path string, force bool) (int, error) {
 }
 
 func configSet(io IO, path, key, rawVal string) (int, error) {
+	unlock, err := lockConfig(path)
+	if err != nil {
+		return ExitError, err
+	}
+	defer unlock()
 	b, _, err := config.ReadOrEmpty(path)
 	if err != nil {
 		return ExitError, err
@@ -228,6 +240,11 @@ func configSet(io IO, path, key, rawVal string) (int, error) {
 }
 
 func configUnset(io IO, path, key string) (int, error) {
+	unlock, err := lockConfig(path)
+	if err != nil {
+		return ExitError, err
+	}
+	defer unlock()
 	b, _, err := config.ReadOrEmpty(path)
 	if err != nil {
 		return ExitError, err
@@ -263,6 +280,10 @@ func configEdit(ctx context.Context, io IO, path string) (int, error) {
 	}
 	fmt.Fprintf(io.Out, "saved %s\n", path)
 	return ExitOK, nil
+}
+
+func lockConfig(path string) (func(), error) {
+	return utils.WaitLockFile(path + constants.LOCK_FILE_SUFFIX)
 }
 
 func editInEditor(ctx context.Context, io IO, ext string, seed []byte, validate func([]byte) error) ([]byte, error) {

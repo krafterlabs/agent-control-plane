@@ -6,6 +6,16 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.39.4] - 2026-12-25
+
+### Fixed
+
+- The dashboard's "Close as failed" button in the ticket panel is readable again, and Stop is marked as destructive everywhere.
+- Closing the dashboard tab no longer interrupts an action that is already running.
+- Settings saved at the same moment no longer overwrite each other.
+- A message the dashboard could not send is no longer logged as sent.
+- The command palette button can be activated by saying its visible label.
+
 ## [0.39.3] - 2026-12-25
 
 ### Fixed

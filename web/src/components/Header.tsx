@@ -33,7 +33,7 @@ export function Header({ showMenu }: { showMenu: boolean }) {
         {app.canAct ? (
           <button type="button" className="btn primary" onClick={() => app.setNewTicketOpen(true)}>New ticket</button>
         ) : null}
-        <button type="button" className="pal-btn" onClick={() => app.setPaletteOpen(true)} aria-label="Open command palette" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K">
+        <button type="button" className="pal-btn" onClick={() => app.setPaletteOpen(true)} aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K">
           <span>Search or run a command…</span><kbd className="kbd">{mac ? "⌘K" : "Ctrl K"}</kbd>
         </button>
       </header>
