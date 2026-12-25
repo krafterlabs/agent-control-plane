@@ -5,6 +5,7 @@ import (
 
 	"acp/internal/app"
 	"acp/internal/constants"
+	"acp/internal/dashproc"
 	"acp/internal/session"
 	"acp/internal/store"
 )
@@ -21,7 +22,7 @@ func fromActionDashboard(io IO) bool {
 	if err != nil {
 		return false
 	}
-	st, ok, err := dashLoadState(path)
+	st, ok, err := dashproc.Load(path)
 	if err != nil || !ok || !st.Actions || st.Birth == "" {
 		return false
 	}

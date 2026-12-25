@@ -27,6 +27,7 @@ internal/terminal/   Host implementations: fake/ (in-memory), tmux/, terminalmoc
 internal/provider/   adapters: claude, gemini, generic; canaries
 internal/monitor/    native subagent summaries and advisor view
 internal/quota/      reads each provider's quota and stores it
+internal/dashproc/   starts, stops and restarts the background dashboard process
 internal/install/    manifest, generations, hooks, rollback, embedded assets (no plugin code; the Claude Code band comes from the skills marketplace, ADR-3)
 internal/dashserver/ web dashboard HTTP server; runs `acp ... --json`, no backend imports (front end)
 web/                 the dashboard app: Vite, React, Radix in src/, build output in dist/ (git-ignored, built by `make web`), embed.go (package web)
@@ -43,7 +44,7 @@ testdata/            all test data, at the path of the package that uses it (tes
 bin/bench/, dist/    generated and git-ignored
 ```
 
-Migrated so far: `internal/buildinfo`, `internal/graph`, `internal/quota`, `internal/update`, `internal/usage` (ADR-1), `internal/dashserver`, `web` (ADR-4). New packages are born migrated: add a `.migrated` file with the package.
+Migrated so far: `internal/buildinfo`, `internal/dashproc`, `internal/graph`, `internal/quota`, `internal/update`, `internal/usage` (ADR-1), `internal/dashserver`, `web` (ADR-4). New packages are born migrated: add a `.migrated` file with the package.
 
 - Layers: foundation (`constants`, `types`, `utils`), backend, front ends (`cli`, `dashserver`, `web`), composition (`app`). Foundation never imports upward: `types` imports the standard library only, `constants` imports `types`, `utils` imports `types` and `constants`. Backend never imports `cli` or `app`. Adapters (`terminal/tmux`, `terminal/fake`) are imported only by `app` and tests. **Checked by:** `internal/archtest` `TestImportDirections`.
 - Where things go: constants in `internal/constants/<domain>.go`, plain-data types and interfaces in `internal/types/<domain>.go`, helpers used by two or more packages in `internal/utils/<domain>.go`; a helper used by one package stays private beside its caller. **Checked by:** `TestConstantsLiveInConstantsPackage`, `TestTypesLiveInTypesPackage`.

@@ -17,6 +17,7 @@ import (
 
 	"acp/internal/app"
 	"acp/internal/constants"
+	"acp/internal/dashproc"
 	"acp/internal/dashserver"
 	"acp/internal/types"
 	"acp/web"
@@ -26,6 +27,7 @@ var (
 	dashboardServe      = dashserver.Serve
 	dashboardNewRunner  = dashserver.NewExecRunner
 	dashboardPage       = web.Index
+	dashboardGetpid     = os.Getpid
 	dashboardAssets     = web.Assets
 	dashboardExecutable = os.Executable
 	dashboardOpen       = dashOpenBrowser
@@ -95,7 +97,7 @@ func cmdDashboard(ctx context.Context, args []string, io IO) (int, error) {
 		return ExitError, err
 	}
 	myPid := dashboardGetpid()
-	defer dashDropStateIfMine(statePath, myPid)
+	defer dashproc.DropIfMine(statePath, myPid)
 	bin, err := dashboardExecutable()
 	if err != nil {
 		return ExitError, err
@@ -125,8 +127,8 @@ func cmdDashboard(ctx context.Context, args []string, io IO) (int, error) {
 			boundPort = ta.Port
 		}
 		url := fmt.Sprintf("http://%s:%d/", constants.DASHBOARD_WANT_HOST_PREFIX, boundPort)
-		birth, _ := dashboardBirth(myPid)
-		_ = dashSaveState(statePath, types.DashboardState{PID: myPid, Port: boundPort, URL: url, Build: dashCurrentBuild(), Birth: birth, Actions: *actions})
+		birth, _ := dashproc.Birth(myPid)
+		_ = dashproc.Save(statePath, types.DashboardState{PID: myPid, Port: boundPort, URL: url, Build: dashCurrentBuild(), Birth: birth, Actions: *actions})
 		url += fragment
 		if *asJSON {
 			printJSON(io, map[string]any{"url": url, "port": boundPort})
