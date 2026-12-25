@@ -1,11 +1,11 @@
 package cli
 
 import (
+	"acp/internal/constants"
 	"errors"
 	"testing"
 
 	"acp/internal/config"
-	"acp/internal/proc"
 	"acp/internal/session"
 	"acp/internal/store"
 	"acp/internal/task"
@@ -14,7 +14,7 @@ import (
 type noProc struct{}
 
 func (noProc) Parent(int) (int, error)       { return 0, errors.New("none") }
-func (noProc) Birth(int) (string, error)     { return "", proc.ErrGone }
+func (noProc) Birth(int) (string, error)     { return "", constants.ERR_PROC_GONE }
 func (noProc) Cmdline(int) ([]string, error) { return nil, errors.New("gone") }
 
 func TestCountRunningSkipsTicketAndEndedSessions(t *testing.T) {
