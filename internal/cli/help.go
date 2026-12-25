@@ -30,6 +30,7 @@ var commandTable = []helpEntry{
 	{"schedule", "Work on tickets", "", "List or remove recurring tickets (create one with acp launch --every)", "acp schedule [--json] [list] | acp schedule remove NAME", "acp schedule list"},
 	{"stop", "Work on tickets", " (--all|TICKET...)", "Force-stop queued or live tickets you own: kills the worker and drops the ticket (orchestrator)", "acp stop [--json] --reason TEXT (TICKET... | --all)", "acp stop --reason \"superseded\" parser"},
 	{"pause", "Work on tickets", " [TICKET...]", "Hold queued tickets, or the whole queue; running work is not touched", "acp pause [--json] [--operator] (TICKET... | --queue)", "acp pause parser"},
+	{"handover", "Work on tickets", " TICKET...", "Give an ended orchestrator's tickets to a live one, with --to SESSION (operator)", "acp handover [--json] --to SESSION TICKET...", "acp handover --to ext-1234 parser"},
 	{"resume", "Work on tickets", " [TICKET...]", "Release held tickets or the paused queue", "acp resume [--json] [--operator] (TICKET... | --queue)", "acp resume --operator --queue"},
 	{"priority", "Work on tickets", " TICKET LEVEL", "Change a queued ticket's place in line", "acp priority [--json] [--operator] TICKET low|normal|high", "acp priority parser high"},
 	{"quota", "Providers", "", "Show how much of each provider's quota is used (read automatically)", "acp quota [status] [--json] [--refresh]", "acp quota"},

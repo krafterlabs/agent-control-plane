@@ -22,6 +22,7 @@ Work on tickets:
   schedule               List or remove recurring tickets (create one with acp launch --every)
   stop (--all|TICKET...) Force-stop queued or live tickets you own: kills the worker and drops the ticket (orchestrator)
   pause [TICKET...]      Hold queued tickets, or the whole queue; running work is not touched
+  handover TICKET...     Give an ended orchestrator's tickets to a live one, with --to SESSION (operator)
   resume [TICKET...]     Release held tickets or the paused queue
   priority TICKET LEVEL  Change a queued ticket's place in line
 
