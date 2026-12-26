@@ -64,6 +64,44 @@ describe("Inbox", () => {
     expect(within(dialog).getByText(/read-only/)).toBeInTheDocument();
   });
 
+  it("lists what happened newest first, whatever order it arrived in", () => {
+    window.location.hash = "#/ledger";
+    const at = (day: number, ticket: string) => ({ time: `2026-12-${day}T12:00:00Z`, ticket, name: ticket, kind: "state" as const, from: "running", to: "failed" });
+    snapshot = { ...base, events: [at(10, "old-one"), at(20, "new-one")] };
+    render(<App />);
+    const lines = within(screen.getByRole("heading", { name: "What happened" }).nextElementSibling as HTMLElement).getAllByRole("listitem");
+    expect(lines[0]).toHaveTextContent("new-one");
+  });
+
+  it("drops a confirm when the ticket has moved on", async () => {
+    const user = userEvent.setup();
+    const view = render(<App />);
+    await user.click(screen.getByRole("button", { name: "Accept" }));
+    await screen.findByRole("alertdialog");
+    withState({ tickets: tweak("pricing-config", { state: "closed" }) });
+    view.rerender(<App />);
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it("says it is read only and how to turn the buttons on", async () => {
+    render(<App />);
+    expect(await screen.findByRole("note")).toHaveTextContent("Read only: pause, resume, stop, send and new tickets are off.");
+    expect(screen.getByRole("note")).toHaveTextContent("acp dashboard --actions");
+  });
+
+  it("puts send, stop and pause on the row when the dashboard allows actions", async () => {
+    window.sessionStorage.setItem("acp.actionCode", "c0de");
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(url === "/api/actions" ? { enabled: true } : { ok: true }))));
+    render(<App />);
+    await screen.findByRole("button", { name: "New ticket" });
+    for (const name of ["Send message", "Stop", "Pause"]) {
+      expect(screen.getAllByRole("button", { name }).length).toBeGreaterThan(0);
+    }
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+    window.sessionStorage.clear();
+    vi.unstubAllGlobals();
+  });
+
   it("acts from the page when the dashboard allows it", async () => {
     const user = userEvent.setup();
     window.sessionStorage.setItem("acp.actionCode", "c0de");

@@ -22,6 +22,13 @@ export function CommandDialog() {
   const p = app.pending;
   const [text, setText] = useState("");
   useEffect(() => setText(""), [p?.step.id, p?.action.kind]);
+  const live = p ? app.steps.find((x) => x.id === p.step.id) : undefined;
+  const moved = p !== null && live?.acpState !== p.step.acpState;
+  useEffect(() => {
+    if (!moved) return;
+    app.closePending();
+    app.toast("The ticket changed state. Check it and try again.", "warn");
+  }, [moved]);
   if (!p) return null;
   const { step, action } = p;
   const needsText = action.kind === "send" || action.kind === "fail" || action.kind === "stop";

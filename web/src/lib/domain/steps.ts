@@ -180,11 +180,15 @@ export function queueOf(steps: Step[]): Step[] {
   return steps.filter((s) => s.state === "queued" || s.state === "paused").sort((a, b) => place(a) - place(b));
 }
 
+export function namedReason(reason: string, all: Step[]): string {
+  return reason.replace(/\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b(?: \(([^)]+)\))?/g, (id, name: string | undefined) => name ?? labelOf(all, id));
+}
+
 export function waitText(step: Step, all: Step[]): string {
   if (step.state === "paused") return "Paused";
   const waits = pendingDeps(step, all);
   if (waits.length > 0) return `Waits for ${waits.map((w) => labelOf(all, w)).join(", ")}`;
-  return step.reason || "Ready to launch";
+  return namedReason(step.reason, all) || "Ready to launch";
 }
 
 export function costText({ tokens, cost }: Pick<Step, "tokens" | "cost">): string {

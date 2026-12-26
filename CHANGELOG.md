@@ -15,6 +15,9 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ### Fixed
 
+- `acp dashboard --actions` now takes over from a dashboard already running in the background, instead of failing with "port in use".
+- A read-only dashboard says so, and running and queued tickets have their buttons on the row.
+- The Ledger history is in time order.
 - A provider you disabled no longer shows old quota in the dashboard or the band.
 - "Asking you" now clears when the tool you allowed finishes, not only at the end of the turn.
 - `acp watch --json` gives each ticket's first event the real time and previous state.

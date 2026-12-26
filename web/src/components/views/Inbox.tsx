@@ -6,7 +6,7 @@ import { Icon } from "@/components/icons";
 import { Gate } from "@/components/views/Gate";
 import { QuotaTile, QueueTile } from "@/components/views/Strip";
 import { quotaByProvider, quotaLevel } from "@/lib/domain/quota";
-import { activityWords, elapsedMs, isAsking, providerFamily, STATE_WORD, type Step, stepLabel, waitText } from "@/lib/domain/steps";
+import { activityWords, elapsedMs, isAsking, namedReason, providerFamily, STATE_WORD, type Step, stepLabel, waitText } from "@/lib/domain/steps";
 import type { AgentSession } from "@/lib/api/types";
 import { duration } from "@/lib/format";
 import { buttonTone } from "@/lib/domain/actions";
@@ -28,7 +28,8 @@ function alertDetail(h: High): string {
 function latest(step: Step, all: Step[]): string {
   if (isAsking(step)) return activityWords("waiting_input", step.activity?.tool, step.activity?.heuristic);
   if (step.state === "queued" || step.state === "paused") return waitText(step, all);
-  if (step.reason) return step.reason;
+  if (step.reason) return namedReason(step.reason, all);
+  if (step.acpState === "reported" && !step.review) return "Report ready";
   if (step.review) return step.review === "pass" ? "Review passed" : "Review failed";
   if (step.activity && step.activity.state !== "unknown") return step.activity.state;
   return step.role;
@@ -75,7 +76,8 @@ function OtherSessions() {
 function Row({ step }: { step: Step }) {
   const app = useApp();
   const now = useNow();
-  const actions = app.actionsFor(step).filter((a) => a.primary && step.acpState !== "running" && !isAsking(step));
+  const live = step.acpState === "running" || step.state === "queued" || step.state === "paused";
+  const actions = app.actionsFor(step).filter((a) => (app.canAct && live) || (a.primary && step.acpState !== "running" && !isAsking(step)));
   const took = duration(elapsedMs(step, now));
   const off = app.health === "disconnected";
   return (

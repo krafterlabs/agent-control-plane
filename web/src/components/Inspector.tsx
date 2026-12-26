@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { useApp } from "@/app/AppContext";
 import { useNow } from "@/app/useNow";
 import { ProviderMark, StateChip } from "@/components/glyphs";
-import { activityWords, costText, elapsedMs, isAsking, pendingDeps, STATE_WORD, type Step, labelOf, stepLabel } from "@/lib/domain/steps";
+import { activityWords, costText, elapsedMs, isAsking, pendingDeps, STATE_WORD, type Step, labelOf, stepLabel, namedReason } from "@/lib/domain/steps";
 import { clock, duration, stamp } from "@/lib/format";
 import { buttonTone } from "@/lib/domain/actions";
 import { TicketDetail } from "@/components/TicketDetail";
@@ -61,8 +61,8 @@ export function Inspector({ mode }: { mode: "docked" | "sheet" }) {
             {isAsking(step)
               ? `${stepLabel(step)} ${activityWords("waiting_input", step.activity?.tool, step.activity?.heuristic).replace("asking?", "may be asking")}. Answer it in the worker's terminal.`
               : step.state === "needs"
-              ? `${stepLabel(step)} reported${step.reason ? `: ${step.reason}` : ""}. Accept it or close it as failed.`
-              : `${step.reason || "It cannot continue"}. Close it as failed, then run it again.`}
+              ? `${stepLabel(step)} reported${step.reason ? `: ${namedReason(step.reason, app.steps)}` : ""}. Accept it or close it as failed.`
+              : `${namedReason(step.reason ?? "", app.steps) || "It cannot continue"}. Close it as failed, then run it again.`}
           </p>
           <div className="flex flex-wrap gap-2">
             {actions.map((a) => (

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"acp/internal/dashproc"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -10,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -531,5 +533,41 @@ func TestDashboardOpenOnlyWithFlag(t *testing.T) {
 func TestDashboardAddrInUseDetect(t *testing.T) {
 	if !dashAddrInUse(&net.OpError{Err: syscall.EADDRINUSE}) {
 		t.Fatal("eaddrinuse")
+	}
+}
+
+func TestActionsReplacesTheBackgroundDashboard(t *testing.T) {
+	h := newHarness(t)
+	old := exec.Command("sleep", "30")
+	if err := old.Start(); err != nil {
+		t.Fatal(err)
+	}
+	gone := make(chan struct{})
+	go func() { _ = old.Wait(); close(gone) }()
+	t.Cleanup(func() { _ = old.Process.Kill() })
+	birth, err := dashproc.Birth(old.Process.Pid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	statePath, err := dashStateFilePath(func(k string) string { return h.env[k] })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := dashproc.Save(statePath, types.DashboardState{PID: old.Process.Pid, Port: 6911, Birth: birth}); err != nil {
+		t.Fatal(err)
+	}
+	prev := operatorTerminal
+	operatorTerminal = func(io.Reader) bool { return true }
+	t.Cleanup(func() { operatorTerminal = prev })
+	restore, _ := patchDashboard(t, 6911, &dashTestRunner{})
+	defer restore()
+	dashboardServe = func(context.Context, string, http.Handler, func(net.Addr)) error { return nil }
+	if code, _, errs := h.run("dashboard", "--actions", "--port", "6911"); code != ExitOK {
+		t.Fatalf("%d %s", code, errs)
+	}
+	select {
+	case <-gone:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the read-only dashboard still holds the port")
 	}
 }

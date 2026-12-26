@@ -84,7 +84,7 @@ export function LedgerView() {
       <h2 className="mt-6 mb-3 text-md">What happened</h2>
       {events.length === 0 ? <p className="muted">No events since this page opened. New changes will appear here.</p> : (
         <ol>
-          {events.slice(0, 80).map((e, i) => (
+          {[...events].sort((a, b) => Date.parse(b.time) - Date.parse(a.time)).slice(0, 80).map((e, i) => (
             <li key={`${e.time}-${e.ticket}-${i}`} className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3 border-b-[0.0625rem] border-line py-2 text-(length:--text)">
               <time className="font-mono text-xs text-muted">{stamp(Date.parse(e.time), now)}</time>
               <span><span className="mono">{labelOf(app.steps, e.ticket)}</span> {e.kind === "new" ? `was created as ${e.to}` : e.kind === "stalled" ? "stalled" : e.kind === "quota" ? "quota changed" : e.kind === "done" ? "finished" : e.kind === "activity" ? `is ${activityWords(e.to)}` : `${e.from} to ${e.to}`}</span>

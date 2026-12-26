@@ -65,6 +65,7 @@ export type AppValue = {
   closePending: () => void;
   actionsFor: (step: Step) => StepAction[];
   canAct: boolean;
+  readOnly: boolean;
   busy: boolean;
   act: (request: ActionRequest, done: string) => Promise<boolean>;
   newTicketOpen: boolean;
@@ -117,7 +118,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [pending, setPending] = useState<Pending>(null);
   const [pinned, setPinned] = useState<Group[] | null>(null);
-  const [canAct, setCanAct] = useState(false);
+  const [allowed, setAllowed] = useState<boolean | null>(() => (actionCode() === "" ? false : null));
+  const canAct = allowed === true;
   const [busy, setBusy] = useState(false);
   const [ceilings, setCeilings] = useState<[string, number][]>([]);
   const [newTicketOpen, setNewTicketOpen] = useState(false);
@@ -135,7 +137,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (actionCode() === "") return;
-    void actionsEnabled().then(setCanAct);
+    void actionsEnabled().then(setAllowed);
   }, []);
 
   useEffect(() => {
@@ -344,7 +346,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     folded: prefs.foldedGroups, toggleFold, pinList, selectedId, selected, select,
     notify: prefs.notify, setNotify, chooseTheme, chooseDensity, sidebarCollapsed: prefs.sidebarCollapsed, toggleSidebar, drawerOpen, setDrawerOpen, paletteOpen, setPaletteOpen,
     shortcutsOpen, setShortcutsOpen, toasts, toast, dismissToast, pending,
-    ask: (step, action) => setPending({ step, action }), closePending: () => setPending(null), actionsFor: stepActions, canAct, busy, act, newTicketOpen, setNewTicketOpen,
+    ask: (step, action) => setPending({ step, action }), closePending: () => setPending(null), actionsFor: stepActions, canAct, readOnly: allowed === false, busy, act, newTicketOpen, setNewTicketOpen,
   };
   return (
     <Ctx.Provider value={value}>

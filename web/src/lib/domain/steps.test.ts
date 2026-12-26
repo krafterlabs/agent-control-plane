@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { State, Ticket, WatchEvent } from "@/lib/api/types";
 import { buildSteps, costText, countByState, elapsedMs, pendingDeps, providerFamily, queueOf, waitText, seenFromEvents, stepStateOf, stepLabel, activityWords, needsAttention } from "./steps";
+import type { Step } from "./steps";
 
 const ticket = (over: Partial<Ticket>): Ticket => ({
   id: "a",
@@ -252,5 +253,12 @@ describe("asking sessions", () => {
     const state = { tickets: [ticket({ id: "f", state: "failed" }), ticket({ id: "u", state: "uncertain" }), ticket({ id: "r", state: "reported" })] } as State;
     const steps = buildSteps(state, null, []);
     expect(steps.filter(needsAttention).map((s) => s.id)).toEqual(["u", "r"]);
+  });
+});
+
+describe("wait reasons", () => {
+  it("never shows a raw ticket id", () => {
+    const step = { state: "queued", deps: [], reason: "write scope overlaps 01a2b2c4-1ac3-7c77-972f-6c83b5b556e7 (pricing-config)" } as unknown as Step;
+    expect(waitText(step, [step])).toBe("write scope overlaps pricing-config");
   });
 });
