@@ -429,3 +429,201 @@ describe("new ticket", () => {
     vi.unstubAllGlobals();
   });
 });
+
+const withState = (patch: Partial<NonNullable<DashboardSnapshot["state"]>>) => {
+  snapshot = { ...base, state: { ...base.state!, ...patch } };
+};
+const tweak = (id: string, patch: object) => base.state!.tickets.map((t) => (t.id === id ? { ...t, ...patch } : t));
+const asking = { state: "waiting_input", heuristic: false, tool: "Bash" };
+
+describe("other sessions", () => {
+  const agents = [
+    { provider: "claude", folder: "site", state: "waiting_input" as const, tool: "Edit" },
+    { provider: "codex", state: "working" as const },
+    { provider: "", state: "idle" as const },
+    { provider: "claude", state: "unknown" as const },
+    { provider: "claude", state: "unknown" as const },
+  ];
+
+  it("lists them in the inbox and folds the silent ones into one row", () => {
+    withState({ agents });
+    render(<App />);
+    const group = screen.getByRole("region", { name: /Other sessions/ });
+    expect(within(group).getByText("site")).toBeInTheDocument();
+    expect(within(group).getByText("asks to use Edit", { selector: ".what" })).toBeInTheDocument();
+    expect(within(group).getByText("codex", { selector: ".id" })).toBeInTheDocument();
+    expect(within(group).getByText("2 sessions with no activity yet")).toBeInTheDocument();
+    expect(group.compareDocumentPosition(screen.getByRole("region", { name: /Needs you/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(group).queryByRole("button", { name: "Accept" })).not.toBeInTheDocument();
+  });
+
+  it("shows them when there is no ticket at all", () => {
+    withState({ tickets: [], agents });
+    render(<App />);
+    expect(screen.queryByText("No ACP run is active.", { selector: "h2" })).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: /Other sessions/ })).toBeInTheDocument();
+    expect(screen.getByText("No tickets. 1 other session needs you.")).toBeInTheDocument();
+    expect(document.title).toBe("(1) ACP");
+  });
+});
+
+describe("a ticket that asks", () => {
+  it("needs you, says what it asks, and offers no Accept", async () => {
+    const user = userEvent.setup();
+    withState({ tickets: tweak("session-join", { activity: asking }) });
+    render(<App />);
+    expect(screen.getByText("2 steps need you, 1 blocked. 1 running.")).toBeInTheDocument();
+    expect(screen.getByLabelText("3 need attention")).toBeInTheDocument();
+    expect(document.title).toBe("(3) ACP");
+    await user.click(screen.getByRole("button", { name: /^session-join, Needs you/ }));
+    const insp = screen.getByRole("complementary", { name: "Details of session-join" });
+    expect(insp).toHaveTextContent("session-join asks to use Bash. Answer it in the worker's terminal.");
+    expect(within(insp).queryByRole("button", { name: "Accept" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Accept" })).toHaveLength(1);
+    expect(screen.queryByText("waiting_input")).not.toBeInTheDocument();
+  });
+});
+
+describe("honest reading", () => {
+  it("says how many tickets could not be read", () => {
+    withState({ tickets: [], unreadTickets: 2 });
+    render(<App />);
+    expect(screen.getByText("2 tickets could not be read.")).toBeInTheDocument();
+    expect(screen.queryByText("No ACP run is active.", { selector: "h2" })).not.toBeInTheDocument();
+  });
+
+  it("does not count a failed ticket as needing attention", () => {
+    withState({ tickets: tweak("cost-column", { state: "failed" }) });
+    render(<App />);
+    expect(screen.getByLabelText("1 need attention")).toBeInTheDocument();
+    expect(screen.getByText("1 step needs you. 2 running.")).toBeInTheDocument();
+    expect(screen.getByText("cost-column")).toBeInTheDocument();
+  });
+
+  it("leaves out changes whose previous state is unknown", () => {
+    window.location.hash = "#/ledger";
+    snapshot = { ...base, events: [{ time: "2026-12-18T12:44:00Z", ticket: "session-join", name: "session-join", kind: "state", from: "", to: "running" }] };
+    render(<App />);
+    expect(screen.queryByText(/is running|to running/)).not.toBeInTheDocument();
+    expect(screen.getByText(/No events since this page opened/)).toBeInTheDocument();
+  });
+
+  it("words the wait the same way in the row and the queue card", () => {
+    withState({ tickets: tweak("docs-dashboard", { deps: ["session-join", "pricing-config"] }) });
+    render(<App />);
+    expect(screen.getAllByText("Waits for session-join, pricing-config")).toHaveLength(2);
+  });
+
+  it("draws no provider mark when there is no provider", () => {
+    withState({ tickets: tweak("pricing-config", { provider: "" }) });
+    render(<App />);
+    const row = screen.getByRole("button", { name: /^pricing-config/ }).closest("li")!;
+    expect(row.querySelector(".prov")!.textContent).toBe("");
+  });
+
+  it("names only providers in use in the run map legend", () => {
+    window.location.hash = "#/pipeline";
+    render(<App />);
+    expect(screen.getByLabelText("Providers", { selector: "span" })).toHaveTextContent(/^◆ claude▲ grok$/);
+  });
+
+  it("gives phone rows a second line with the state and the reason", () => {
+    render(<App />);
+    const row = screen.getByRole("button", { name: /^pricing-config/ }).closest("li")!;
+    expect(row.querySelector(".sub")!.textContent).toMatch(/^Needs you · awaiting review/);
+  });
+
+  it("shows the configured ceilings when no quota is recorded", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ providers: { claude: { quota_ceiling_pct: 90 } } }))));
+    withState({ quota: [] });
+    render(<App />);
+    expect(await screen.findByText(/Configured ceilings: claude 90%/)).toBeInTheDocument();
+    expect(screen.queryByText(/No ceiling is configured/)).not.toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("brief and report", () => {
+  it("shows both as plain text, first, when actions are on", async () => {
+    const user = userEvent.setup();
+    window.sessionStorage.setItem("acp.actionCode", "c0de");
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => new Response(JSON.stringify(url === "/api/detail" ? { brief: "<b>do it</b>", report: "done it" } : { enabled: true })));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    await screen.findByRole("button", { name: "New ticket" });
+    await user.click(screen.getByRole("button", { name: /^pricing-config, Needs you/ }));
+    const insp = screen.getByRole("complementary", { name: "Details of pricing-config" });
+    expect(await within(insp).findByText("<b>do it</b>")).toBeInTheDocument();
+    expect(within(insp).getByText("done it")).toBeInTheDocument();
+    expect(within(insp).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Brief", "Report", "Properties", "Activity"]);
+    expect(fetchMock).toHaveBeenCalledWith("/api/detail", expect.objectContaining({ method: "POST", body: JSON.stringify({ ticket: "pricing-config" }), headers: expect.objectContaining({ "X-Acp-Code": "c0de" }) }));
+    window.sessionStorage.clear();
+    vi.unstubAllGlobals();
+  });
+
+  it("says how to get them when actions are off", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole("button", { name: /^pricing-config, Needs you/ }));
+    expect(screen.getByRole("complementary", { name: "Details of pricing-config" })).toHaveTextContent("To read the brief and report, run acp dashboard --actions");
+  });
+});
+
+describe("keyboard safety", () => {
+  it("can switch single-key shortcuts off, keeping Ctrl+K", async () => {
+    const user = userEvent.setup();
+    window.location.hash = "#/settings";
+    render(<App />);
+    await user.click(await screen.findByRole("checkbox", { name: "Single-key shortcuts" }));
+    (document.activeElement as HTMLElement).blur();
+    await user.keyboard("gp?");
+    expect(window.location.hash).toBe("#/settings");
+    expect(screen.queryByText("Keyboard shortcuts")).not.toBeInTheDocument();
+    await user.keyboard("{Control>}k{/Control}");
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("leaves letters typed on a select alone", async () => {
+    const user = userEvent.setup();
+    window.location.hash = "#/settings";
+    render(<App />);
+    (await screen.findByRole("combobox", { name: "Theme" })).focus();
+    await user.keyboard("gp");
+    expect(window.location.hash).toBe("#/settings");
+  });
+
+  for (const [name, open] of [["Accept", "Accept"], ["palette", "{Control>}k{/Control}"], ["shortcuts", "?"]] as const) {
+    it(`returns focus after the ${name} dialog closes`, async () => {
+      const user = userEvent.setup();
+      render(<App />);
+      const accept = screen.getByRole("button", { name: "Accept" });
+      accept.focus();
+      await user.keyboard(name === "Accept" ? "{Enter}" : open);
+      await screen.findByRole(name === "Accept" ? "alertdialog" : "dialog");
+      await user.keyboard("{Escape}");
+      await vi.waitFor(() => expect(document.activeElement).toBe(accept));
+    });
+  }
+});
+
+describe("a list in use", () => {
+  it("keeps its order while keyboard focus moves between rows", async () => {
+    const user = userEvent.setup();
+    const view = render(<App />);
+    screen.getByRole("button", { name: /^pricing-config/ }).focus();
+    withState({ tickets: tweak("session-join", { state: "closed" }) });
+    view.rerender(<App />);
+    await user.tab();
+    expect(screen.getByRole("button", { name: /^session-join, Done/ })).toBeInTheDocument();
+  });
+
+  it("leaves focus in a confirm dialog opened from the palette", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.keyboard("{Control>}k{/Control}");
+    await user.click(await screen.findByRole("option", { name: /^Accept pricing-config/ }));
+    const dialog = await screen.findByRole("alertdialog");
+    await new Promise((r) => setTimeout(r, 30));
+    expect(dialog.contains(document.activeElement)).toBe(true);
+  });
+});

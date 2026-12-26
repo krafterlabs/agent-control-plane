@@ -1,3 +1,4 @@
+import { asNumber, isRecord } from "@/lib/api/guards";
 import type { QuotaRow } from "@/lib/api/types";
 
 export type QuotaLevel = "under" | "near" | "past";
@@ -18,6 +19,14 @@ export const LEVEL_WORD: Record<QuotaLevel, string> = {
 };
 
 export type ProviderQuota = { provider: string; weekly: number | null; sonnetWeekly: number | null; fiveHour: number | null; recordedAt: string; ceiling: number | null };
+
+export function configCeilings(config: unknown): [string, number][] {
+  if (!isRecord(config) || !isRecord(config.providers)) return [];
+  return Object.entries(config.providers).flatMap(([name, p]): [string, number][] => {
+    const ceiling = isRecord(p) ? asNumber(p.quota_ceiling_pct) : null;
+    return ceiling ? [[name, ceiling]] : [];
+  });
+}
 
 export function quotaByProvider(rows: QuotaRow[]): ProviderQuota[] {
   const map = new Map<string, ProviderQuota>();

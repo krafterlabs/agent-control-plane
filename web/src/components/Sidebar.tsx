@@ -31,7 +31,7 @@ const NAV: { route: Route; label: string; icon: IconName; key: string }[] = [
 export function Sidebar({ mode }: { mode: SidebarMode }) {
   const app = useApp();
   const now = useNow();
-  const attention = app.counts.needs + app.counts.blocked;
+  const attention = app.attention;
   const rows = app.snapshot.state?.quota ?? [];
   const families = familiesOf([...app.steps.map((s) => s.provider), ...rows.map((r) => providerFamily(r.provider))]);
   const quota = quotaByProvider(rows);

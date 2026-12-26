@@ -65,6 +65,8 @@ type watchItem struct {
 	Activity string
 	Since    time.Time
 	Stalled  bool
+	From     string
+	Moved    time.Time
 }
 
 type watchEvent struct {

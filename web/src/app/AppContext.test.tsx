@@ -51,4 +51,25 @@ describe("AppProvider", () => {
     await act(() => vi.advanceTimersByTimeAsync(STALE_AFTER_MS));
     expect(seen.at(-1)?.health).toBe("stale");
   });
+
+  it("does not turn stale while the tab is hidden, and counts again once shown", async () => {
+    vi.useFakeTimers();
+    const seen: AppValue[] = [];
+    function Probe() {
+      seen.push(useApp());
+      return null;
+    }
+    const show = (value: "visible" | "hidden") => {
+      Object.defineProperty(document, "visibilityState", { value, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    };
+    render(<ThemeProvider><AppProvider><Probe /></AppProvider></ThemeProvider>);
+    await act(async () => show("hidden"));
+    await act(() => vi.advanceTimersByTimeAsync(STALE_AFTER_MS * 3));
+    expect(seen.at(-1)?.health).toBe("live");
+    await act(async () => show("visible"));
+    expect(seen.at(-1)?.health).toBe("live");
+    await act(() => vi.advanceTimersByTimeAsync(STALE_AFTER_MS + 1));
+    expect(seen.at(-1)?.health).toBe("stale");
+  });
 });

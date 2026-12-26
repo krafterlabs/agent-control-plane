@@ -53,6 +53,6 @@ export function Gate({ children, needsSteps = false }: { children: ReactNode; ne
   const app = useApp();
   if (app.health === "loading") return <Skeleton />;
   if (app.health === "error") return <ErrorPanel />;
-  if (needsSteps && app.steps.length === 0) return <EmptyRun />;
+  if (needsSteps && app.steps.length === 0) return app.snapshot.state?.unreadTickets ? null : <EmptyRun />;
   return <>{children}</>;
 }

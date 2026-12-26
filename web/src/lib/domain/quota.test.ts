@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { quotaByProvider, quotaLevel } from "./quota";
+import { configCeilings, quotaByProvider, quotaLevel } from "./quota";
 
 describe("quotaLevel", () => {
   it.each([
@@ -37,5 +37,12 @@ describe("quotaByProvider", () => {
   it("carries the ceiling ACP sends for the provider", () => {
     const rows = [{ provider: "claude", pool: "seven_day", percent: 76, recorded_at: "a", expires_at: "", ceiling_pct: 70 }];
     expect(quotaByProvider(rows)[0]?.ceiling).toBe(70);
+  });
+});
+
+describe("configured ceilings", () => {
+  it("reads each provider's ceiling from the config and ignores the rest", () => {
+    expect(configCeilings({ providers: { claude: { quota_ceiling_pct: 90 }, codex: { quota_ceiling_pct: 0 }, gemini: {} } })).toEqual([["claude", 90]]);
+    expect(configCeilings(null)).toEqual([]);
   });
 });

@@ -39,6 +39,7 @@ func cmdState(ctx context.Context, args []string, io IO) (int, error) {
 	defer a.Close()
 	tickets, sessions := []map[string]any{}, []map[string]any{}
 	var native []store.NativeEvent
+	var agentRows map[string]store.AgentRow
 	var ts []task.Ticket
 	var ss []store.Session
 	degraded, paused := "", false
@@ -62,7 +63,10 @@ func cmdState(ctx context.Context, args []string, io IO) (int, error) {
 			if paused, err = tx.QueuePaused(); err != nil {
 				return err
 			}
-			native, err = tx.NativeEvents()
+			if native, err = tx.NativeEvents(); err != nil {
+				return err
+			}
+			agentRows, err = tx.AgentActivities()
 			return err
 		})
 		if err != nil {
@@ -98,7 +102,7 @@ func cmdState(ctx context.Context, args []string, io IO) (int, error) {
 	for _, o := range obs {
 		sessions = append(sessions, map[string]any{"locator": o.Locator, "attempt": o.AttemptID, "alive": o.Alive})
 	}
-	agents := runningAgents(a, agentScanner(io.Getenv), obs, err, ss, ts)
+	agents := describeAgents(runningAgents(a, agentScanner(io.Getenv), obs, err, ss, ts), agentRows)
 	counts := map[task.State]int{}
 	for _, t := range tickets {
 		counts[t["state"].(task.State)]++
@@ -108,7 +112,7 @@ func cmdState(ctx context.Context, args []string, io IO) (int, error) {
 	if *asJSON {
 		printJSON(io, map[string]any{
 			"schema": stateSchema, "ruleset_generation": a.Rules.Generation(), "host": a.Host.Name(),
-			"degraded": degraded, "tickets": tickets, "queue_paused": paused, "terminals": sessions, "counts": counts, "running_agents": agents,
+			"degraded": degraded, "tickets": tickets, "queue_paused": paused, "terminals": sessions, "counts": counts, "running_agents": len(agents), "agents": agents,
 			"quota":                       quotaJSON(a, quota),
 			"native":                      monitor.Summarize(native, time.Now(), 10*time.Minute),
 			constants.STATE_FIELD_ADVISOR: adv,

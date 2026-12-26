@@ -33,10 +33,14 @@ export function StateChip({ state }: { state: StepState }) {
 export function ProviderMark({ family }: { family: string }) {
   return (
     <span className="prov">
-      <span className="pglyph" aria-hidden="true">
-        {providerGlyph(family)}
-      </span>{" "}
-      {family}
+      {family ? (
+        <>
+          <span className="pglyph" aria-hidden="true">
+            {providerGlyph(family)}
+          </span>{" "}
+          {family}
+        </>
+      ) : null}
     </span>
   );
 }

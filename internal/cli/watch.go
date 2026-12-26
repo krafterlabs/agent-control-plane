@@ -69,7 +69,7 @@ func watchRun(ctx context.Context, a *app.App, io IO, names []string, asJSON boo
 		if err := ctx.Err(); err != nil {
 			return ExitError, err
 		}
-		loaded, err := loadWatch(ctx, a, names, prev)
+		loaded, err := loadWatch(ctx, a, names, prev, asJSON && first)
 		if err != nil {
 			return ExitError, err
 		}
@@ -123,7 +123,7 @@ func watchRun(ctx context.Context, a *app.App, io IO, names []string, asJSON boo
 	}
 }
 
-func loadWatch(ctx context.Context, a *app.App, names []string, prev snapshot) (snapshot, error) {
+func loadWatch(ctx context.Context, a *app.App, names []string, prev snapshot, dated bool) (snapshot, error) {
 	var ts []task.Ticket
 	if a.Store != nil {
 		if err := a.Store.View(ctx, func(tx *store.Tx) (err error) { ts, err = watchTickets(tx, names, prev); return }); err != nil {
@@ -139,8 +139,18 @@ func loadWatch(ctx context.Context, a *app.App, names []string, prev snapshot) (
 		acts = map[string]types.Activity{}
 	}
 	s := snapshot{byID: make(map[string]watchItem, len(picked))}
+	var moves map[string]store.StateMove
+	if dated && a.Store != nil {
+		if err := a.Store.View(ctx, func(tx *store.Tx) (err error) { moves, err = tx.LastMoves(); return }); err != nil {
+			return snapshot{}, err
+		}
+	}
 	for _, t := range picked {
-		s.byID[t.ID] = watchFrom(t, acts[t.ID])
+		item := watchFrom(t, acts[t.ID])
+		if m := moves[t.ID]; m.To == item.State {
+			item.From, item.Moved = m.From, m.TS
+		}
+		s.byID[t.ID] = item
 		if watchQuotaLive(t.State) {
 			s.quotaTickets = append(s.quotaTickets, watchQuotaTicket{ID: t.ID, Name: t.Label(), State: string(t.State), Profile: t.Profile, Provider: t.Provider})
 		}
@@ -254,7 +264,11 @@ func watchLoadQuotaReadings(ctx context.Context, a *app.App, now time.Time) (map
 func watchInitial(s snapshot, now time.Time) []watchEvent {
 	var out []watchEvent
 	for _, t := range s.ordered() {
-		out = append(out, watchEvent{Time: now, Ticket: t.ID, Name: t.Name, Kind: constants.WATCH_KIND_STATE, To: t.State})
+		e := watchEvent{Time: now, Ticket: t.ID, Name: t.Name, Kind: constants.WATCH_KIND_STATE, To: t.State}
+		if !t.Moved.IsZero() {
+			e.Time, e.From = t.Moved, t.From
+		}
+		out = append(out, e)
 	}
 	return out
 }

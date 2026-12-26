@@ -51,3 +51,28 @@ describe("parseState", () => {
     expect(state?.advisor).toEqual({ state: raw.advisor.state });
   });
 });
+
+describe("agents, activity and unreadable tickets", () => {
+  const raw = () => JSON.parse(readFileSync(path.join(TESTDATA, "state.json"), "utf8"));
+
+  it("reads agent sessions and treats a missing list as absent", () => {
+    expect(parseState(raw()).state?.agents).toBeUndefined();
+    const agents = [{ provider: "", state: "waiting_input", tool: "Bash" }, { provider: "codex", folder: "x", state: "sleeping" }, { state: "idle" }, 4];
+    expect(parseState({ ...raw(), agents }).state?.agents).toEqual([
+      { provider: "", state: "waiting_input", tool: "Bash" },
+      { provider: "codex", folder: "x", state: "unknown" },
+    ]);
+  });
+
+  it("keeps the asking tool, keeps a ticket with a bad activity and counts only unreadable tickets", () => {
+    const body = raw();
+    body.tickets[0].activity = { state: "waiting_input", heuristic: false, tool: "Bash" };
+    body.tickets[1].activity = { nonsense: true };
+    body.tickets[2].state = "brand-new-state";
+    const state = parseState({ ...body, quota: [{}] }).state!;
+    expect(state.tickets[0]?.activity?.tool).toBe("Bash");
+    expect(state.tickets[1]?.id).toBe("grok-session-usage");
+    expect(state.tickets[1]?.activity).toBeUndefined();
+    expect(state.unreadTickets).toBe(1);
+  });
+});

@@ -26,3 +26,16 @@ describe("notificationText", () => {
     expect(notificationText(s("a", "needs")).title).toBe("ACP: a needs you");
   });
 });
+
+describe("asking", () => {
+  it("says which tool a session asks to use", () => {
+    const step = { id: "a", state: "needs", reason: "old reason", acpState: "running", activity: { state: "waiting_input", tool: "Bash", heuristic: false } } as Step;
+    expect(notificationText(step)).toEqual({ title: "ACP: a needs you", body: "It asks to use Bash." });
+  });
+
+  it("leaves failed tickets out", () => {
+    const failed = { id: "f", state: "blocked", acpState: "failed", reason: "" } as Step;
+    expect(attentionIds([failed])).toEqual([]);
+    expect(newAttention([], [failed])).toEqual([]);
+  });
+});

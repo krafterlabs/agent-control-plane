@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"strconv"
 	"testing"
 
 	"acp/internal/terminal"
@@ -40,5 +41,22 @@ func TestAgentsListsTopLevelUnmanagedAgentProcesses(t *testing.T) {
 	want := []Running{{PID: 10, Birth: "10:1", App: "claude"}, {PID: 40, Birth: "40:1", App: "gemini"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %+v, want %+v", got, want)
+	}
+}
+
+type chainProc struct{ argv map[int][]string }
+
+func (chainProc) Parent(pid int) (int, error)         { return pid - 1, nil }
+func (chainProc) Birth(pid int) (string, error)       { return strconv.Itoa(pid), nil }
+func (c chainProc) Cmdline(pid int) ([]string, error) { return c.argv[pid], nil }
+
+func TestAgentOfPicksTheOutermostProviderProcess(t *testing.T) {
+	names := map[string][]string{"claude": {"claude"}}
+	p := chainProc{argv: map[int][]string{3: {"claude"}, 5: {"/usr/bin/claude"}, 6: {"sh"}}}
+	if birth, app, ok := AgentOf(p, 6, names); !ok || birth != "3" || app != "claude" {
+		t.Fatalf("got %q %q %v", birth, app, ok)
+	}
+	if _, _, ok := AgentOf(chainProc{}, 6, names); ok {
+		t.Fatal("found an agent where there is none")
 	}
 }

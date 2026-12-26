@@ -2,9 +2,10 @@ import { useEffect, useRef } from "react";
 import { useApp } from "@/app/AppContext";
 import { useNow } from "@/app/useNow";
 import { ProviderMark, StateChip } from "@/components/glyphs";
-import { costText, elapsedMs, pendingDeps, STATE_WORD, type Step, labelOf, stepLabel } from "@/lib/domain/steps";
+import { activityWords, costText, elapsedMs, isAsking, pendingDeps, STATE_WORD, type Step, labelOf, stepLabel } from "@/lib/domain/steps";
 import { clock, duration, stamp } from "@/lib/format";
 import { buttonTone } from "@/lib/domain/actions";
+import { TicketDetail } from "@/components/TicketDetail";
 
 function scopeText(scope: Step["scope"]): string {
   return Array.isArray(scope) ? scope.join(", ") : scope;
@@ -21,7 +22,7 @@ export function Inspector({ mode }: { mode: "docked" | "sheet" }) {
   if (!step) return null;
   const waiting = pendingDeps(step, app.steps);
   const actions = app.actionsFor(step);
-  const history = app.snapshot.events.filter((e) => e.ticket === step.id && (e.kind === "state" || e.kind === "new" || e.kind === "stalled")).slice(0, 8);
+  const history = app.snapshot.events.filter((e) => e.ticket === step.id && ((e.kind === "state" && e.from !== "") || e.kind === "new" || e.kind === "stalled")).slice(0, 8);
   const disabled = app.health === "disconnected";
   const link = (id: string) => (
     <button key={id} type="button" className="btn quiet sm mono" onClick={() => app.select(id)}>{labelOf(app.steps, id)}</button>
@@ -34,9 +35,10 @@ export function Inspector({ mode }: { mode: "docked" | "sheet" }) {
         <StateChip state={step.state} />
         <button ref={closeRef} type="button" className="btn quiet icon" aria-label="Close details" onClick={() => app.select(null)}>✕</button>
       </div>
+      <TicketDetail key={`${step.id} ${step.acpState} ${step.attempt}`} ticket={step.id} />
       <h3 className="mt-4 mb-2 text-xs font-semibold tracking-[.04em] text-muted uppercase">Properties</h3>
       <dl className="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1 text-(length:--text) [&>dd]:min-w-0 [&>dd]:wrap-anywhere [&>dt]:text-muted">
-        <dt>Provider</dt><dd><ProviderMark family={step.provider} /> <span className="muted mono">{step.providerKey}</span></dd>
+        {step.providerKey ? <><dt>Provider</dt><dd><ProviderMark family={step.provider} /> <span className="muted mono">{step.providerKey}</span></dd></> : null}
         <dt>Role</dt><dd>{step.role}</dd>
         {step.goal ? (<><dt>Goal</dt><dd>{step.goal}</dd></>) : null}
         <dt>Ticket</dt><dd className="mono">{step.id}</dd>
@@ -47,7 +49,7 @@ export function Inspector({ mode }: { mode: "docked" | "sheet" }) {
         {step.tokens === undefined ? null : <><dt>Cost</dt><dd>{costText(step)}</dd></>}
         <dt>Write scope</dt><dd className="mono">{scopeText(step.scope)}</dd>
         {step.startedAt !== null ? (<><dt>Launched</dt><dd>{stamp(step.startedAt, now)}</dd></>) : null}
-        {elapsedMs(step, now) !== null ? (<><dt>Took</dt><dd>{duration(elapsedMs(step, now))}{step.state === "running" ? " so far" : ""}</dd></>) : null}
+        {elapsedMs(step, now) !== null ? (<><dt>Took</dt><dd>{duration(elapsedMs(step, now))}{step.acpState === "running" ? " so far" : ""}</dd></>) : null}
         {waiting.length > 0 ? (<><dt>Waiting on</dt><dd>{waiting.map(link)}</dd></>) : null}
         {step.deps.length > 0 ? (<><dt>Depends on</dt><dd>{step.deps.map(link)}</dd></>) : null}
         {step.dependents.length > 0 ? (<><dt>Blocks</dt><dd>{step.dependents.map(link)}</dd></>) : null}
@@ -56,7 +58,9 @@ export function Inspector({ mode }: { mode: "docked" | "sheet" }) {
         <div className={`needbox${step.state === "blocked" ? " blocked" : ""}`}>
           <p>
             <strong>{STATE_WORD[step.state]}.</strong>{" "}
-            {step.state === "needs"
+            {isAsking(step)
+              ? `${stepLabel(step)} ${activityWords("waiting_input", step.activity?.tool, step.activity?.heuristic).replace("asking?", "may be asking")}. Answer it in the worker's terminal.`
+              : step.state === "needs"
               ? `${stepLabel(step)} reported${step.reason ? `: ${step.reason}` : ""}. Accept it or close it as failed.`
               : `${step.reason || "It cannot continue"}. Close it as failed, then run it again.`}
           </p>
@@ -76,7 +80,7 @@ export function Inspector({ mode }: { mode: "docked" | "sheet" }) {
       <h3 className="mt-4 mb-2 text-xs font-semibold tracking-[.04em] text-muted uppercase">Activity</h3>
       <ul className="flex flex-col gap-1 text-(length:--text) [&>li]:flex [&>li]:gap-3 [&_time]:flex-none [&_time]:text-muted">
         {step.activity && step.activity.state !== "unknown" ? (
-          <li><time>{step.activity.since ? clock(Date.parse(step.activity.since)) : "now"}</time><span>{step.activity.state}{step.activity.heuristic ? " (guessed from the screen)" : ""}</span></li>
+          <li><time>{step.activity.since ? clock(Date.parse(step.activity.since)) : "now"}</time><span>{activityWords(step.activity.state, step.activity.tool, step.activity.heuristic)}{step.activity.heuristic ? " (guessed from the screen)" : ""}</span></li>
         ) : null}
         {history.map((e) => (
           <li key={`${e.time}-${e.kind}-${e.to}`}><time>{clock(Date.parse(e.time))}</time><span>{e.kind === "new" ? `Created as ${e.to}` : e.kind === "stalled" ? "Stalled" : `${e.from} to ${e.to}`}</span></li>

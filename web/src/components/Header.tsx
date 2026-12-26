@@ -6,18 +6,21 @@ import type { Route } from "@/lib/prefs";
 
 const TITLES: Record<Route, string> = { inbox: "Inbox", pipeline: "Pipeline", ledger: "Ledger", usage: "Usage", settings: "Settings" };
 
-export function statusSentence(needs: number, blocked: number, running: number, total: number): string {
-  if (total === 0) return "No ACP run is active.";
-  if (needs + blocked === 0) return running > 0 ? `Nothing needs you. ${running} running.` : "Nothing needs you.";
+export function statusSentence(needs: number, blocked: number, running: number, total: number, asking = 0): string {
+  const others = asking > 0 ? `${asking} other ${asking === 1 ? "session needs" : "sessions need"} you` : "";
+  if (total === 0) return others ? `No tickets. ${others}.` : "No ACP run is active.";
+  if (needs + blocked + asking === 0) return running > 0 ? `Nothing needs you. ${running} running.` : "Nothing needs you.";
   const parts = [];
   if (needs > 0) parts.push(`${needs} ${needs === 1 ? "step needs" : "steps need"} you`);
   if (blocked > 0) parts.push(`${blocked} blocked`);
+  if (others) parts.push(others);
   return `${parts.join(", ")}. ${running} running.`;
 }
 
 export function Header({ showMenu }: { showMenu: boolean }) {
   const app = useApp();
-  const sentence = statusSentence(app.counts.needs, app.counts.blocked, app.counts.running, app.steps.length);
+  const sentence = statusSentence(app.counts.needs, app.blocked, app.counts.running, app.steps.length, app.asking);
+  const unread = app.snapshot.state?.unreadTickets ?? 0;
   const mac = /Mac|iPhone/.test(navigator.platform);
   return (
     <>
@@ -37,6 +40,12 @@ export function Header({ showMenu }: { showMenu: boolean }) {
           <span>Search or run a command…</span><kbd className="kbd">{mac ? "⌘K" : "Ctrl K"}</kbd>
         </button>
       </header>
+      {unread > 0 ? (
+        <div className="banner" role="alert">
+          <Icon name="warn" className="d" />
+          <span>{unread} {unread === 1 ? "ticket" : "tickets"} could not be read.</span> <span className="muted">Run acp state --json to see them.</span>
+        </div>
+      ) : null}
       {app.health === "disconnected" ? (
         <div className="banner" role="alert">
           <Icon name="warn" className="d" />

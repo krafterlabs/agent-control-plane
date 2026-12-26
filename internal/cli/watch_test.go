@@ -168,13 +168,17 @@ func TestWatchJSONLines(t *testing.T) {
 		got = append(got, watchEvent{Time: at, Ticket: row.Ticket, Name: row.Name, Kind: row.Kind, From: row.From, To: row.To})
 	}
 	want := []watchEvent{
-		{Time: now, Ticket: tk.ID, Name: "parser", Kind: constants.WATCH_KIND_STATE, To: string(task.Running)},
+		{Ticket: tk.ID, Name: "parser", Kind: constants.WATCH_KIND_STATE, From: string(task.Reserved), To: string(task.Running)},
 		{Time: now, Ticket: tk.ID, Name: "parser", Kind: constants.WATCH_KIND_STATE, From: string(task.Running), To: string(task.Blocked)},
 		{Time: now, Ticket: tk.ID, Name: "parser", Kind: constants.WATCH_KIND_DONE, To: string(task.Blocked)},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("%+v", got)
 	}
+	if got[0].Time.IsZero() || got[0].Time.Equal(now) {
+		t.Fatalf("the first event must carry the real transition time, got %s", got[0].Time)
+	}
+	got[0].Time = time.Time{}
 	for i := range want {
 		if got[i] != want[i] {
 			t.Fatalf("got %+v want %+v", got[i], want[i])

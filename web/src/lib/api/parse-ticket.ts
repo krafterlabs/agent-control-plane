@@ -25,7 +25,8 @@ function parseActivity(raw: unknown): TicketActivity | null {
   }
   const source = asString(raw.source) ?? undefined;
   const since = asString(raw.since) ?? undefined;
-  return { state, heuristic, source, since };
+  const tool = asString(raw.tool);
+  return { state, heuristic, source, since, ...(tool === null ? {} : { tool }) };
 }
 
 function parseScope(raw: unknown): TicketScope | null {
@@ -85,14 +86,7 @@ export function parseTicket(raw: unknown): Ticket | null {
   ) {
     return null;
   }
-  let activity: TicketActivity | undefined;
-  if (raw.activity !== undefined) {
-    const parsed = parseActivity(raw.activity);
-    if (parsed === null) {
-      return null;
-    }
-    activity = parsed;
-  }
+  const activity = parseActivity(raw.activity) ?? undefined;
   return {
     id,
     name,

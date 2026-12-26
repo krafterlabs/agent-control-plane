@@ -6,7 +6,8 @@ import { Icon } from "@/components/icons";
 import { Gate } from "@/components/views/Gate";
 import { QuotaTile, QueueTile } from "@/components/views/Strip";
 import { quotaByProvider, quotaLevel } from "@/lib/domain/quota";
-import { elapsedMs, STATE_WORD, type Step, stepLabel } from "@/lib/domain/steps";
+import { activityWords, elapsedMs, isAsking, providerFamily, STATE_WORD, type Step, stepLabel, waitText } from "@/lib/domain/steps";
+import type { AgentSession } from "@/lib/api/types";
 import { duration } from "@/lib/format";
 import { buttonTone } from "@/lib/domain/actions";
 
@@ -24,30 +25,72 @@ function alertDetail(h: High): string {
   return `${h.weekly}% of weekly, ceiling ${h.ceiling}%.${past ? ` New ${h.provider} work waits.` : ""}`;
 }
 
-function latest(step: Step): string {
+function latest(step: Step, all: Step[]): string {
+  if (isAsking(step)) return activityWords("waiting_input", step.activity?.tool, step.activity?.heuristic);
+  if (step.state === "queued" || step.state === "paused") return waitText(step, all);
   if (step.reason) return step.reason;
   if (step.review) return step.review === "pass" ? "Review passed" : "Review failed";
   if (step.activity && step.activity.state !== "unknown") return step.activity.state;
   return step.role;
 }
 
+function sessionWords(a: AgentSession): string {
+  return activityWords(a.state, a.tool);
+}
+
+function OtherSessions() {
+  const app = useApp();
+  const now = useNow();
+  const { tab, provider, query } = app.view;
+  const sessions = (app.snapshot.state?.agents ?? []).filter(
+    (a) => (tab === "all" || (tab === "needs" && a.state === "waiting_input")) && (provider === null || a.provider === provider) && (a.folder || a.provider || "session").toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  if (sessions.length === 0) return null;
+  const known = sessions.filter((a) => a.state !== "unknown").sort((a, b) => Number(b.state === "waiting_input") - Number(a.state === "waiting_input"));
+  const silent = sessions.length - known.length;
+  return (
+    <section className="group" aria-labelledby="g-sessions">
+      <h2 id="g-sessions" className="ghead">Other sessions <span className="n">{sessions.length}</span></h2>
+      <ul className="rows">
+        {known.map((a, i) => {
+          const since = a.since ? duration(now - Date.parse(a.since)) : "";
+          return (
+            <li key={i} className="irow session" data-s={a.state === "waiting_input" ? "needs" : a.state === "working" ? "running" : "paused"}>
+              <StateGlyph state={a.state === "waiting_input" ? "needs" : a.state === "working" ? "running" : "paused"} />
+              <span className="id">{a.folder || a.provider || "session"}</span>
+              <span className="what">{sessionWords(a)}</span>
+              <ProviderMark family={providerFamily(a.provider)} />
+              <span className="took">{since}</span>
+              <span className="acts" />
+              <span className="sub">{[sessionWords(a), since].filter(Boolean).join(" · ")}</span>
+            </li>
+          );
+        })}
+        {silent > 0 ? <li className="p-3 text-(length:--text) text-muted">{silent} {silent === 1 ? "session" : "sessions"} with no activity yet</li> : null}
+      </ul>
+    </section>
+  );
+}
+
 function Row({ step }: { step: Step }) {
   const app = useApp();
   const now = useNow();
-  const actions = app.actionsFor(step).filter((a) => a.primary && step.state !== "running");
+  const actions = app.actionsFor(step).filter((a) => a.primary && step.acpState !== "running" && !isAsking(step));
+  const took = duration(elapsedMs(step, now));
   const off = app.health === "disconnected";
   return (
     <li className="irow" data-s={step.state} data-selected={app.selectedId === step.id} onClick={() => app.select(step.id)}>
       <StateGlyph state={step.state} />
       <button type="button" className="id btn quiet sm mono" style={{ justifyContent: "flex-start", padding: 0 }} onClick={(e) => { e.stopPropagation(); app.select(step.id); }} aria-label={`${stepLabel(step)}, ${STATE_WORD[step.state]}. Open details`}>{stepLabel(step)}</button>
-      <span className="what">{latest(step)}</span>
+      <span className="what">{latest(step, app.steps)}</span>
       <ProviderMark family={step.provider} />
-      <span className="took">{duration(elapsedMs(step, now))}</span>
+      <span className="took">{took}</span>
       <span className="acts">
         {actions.map((a) => (
           <button key={a.kind} type="button" className={`btn sm ${buttonTone(a)}`} disabled={off} title={off ? "Lost connection to ACP" : undefined} onClick={(e) => { e.stopPropagation(); app.ask(step, a); }}>{a.label}</button>
         ))}
       </span>
+      <span className="sub">{[STATE_WORD[step.state], latest(step, app.steps), took].filter(Boolean).join(" · ")}</span>
     </li>
   );
 }
@@ -58,7 +101,7 @@ export function InboxView() {
   const total = app.groups.reduce((n, g) => n + g.steps.length, 0);
   const power = app.snapshot.state?.power;
   return (
-    <Gate needsSteps>
+    <Gate needsSteps={!app.snapshot.state?.agents?.length}>
       {high.map((h) => (
         <div key={h.provider} className="alert" role="status">
           <Icon name="warn" className="w" />
@@ -74,8 +117,9 @@ export function InboxView() {
       ) : null}
       <div className="strip"><QuotaTile /><QueueTile /></div>
       <FilterTags />
-      <div onPointerEnter={() => app.pinList(true)} onPointerLeave={() => app.pinList(false)} onFocus={() => app.pinList(true)} onBlur={() => app.pinList(false)}>
-        {total === 0 ? <p className="p-3 text-(length:--text) text-muted">No step matches these filters. <button type="button" className="btn sm" onClick={app.clearView}>Clear filters</button></p> : null}
+      <div onPointerEnter={() => app.pinList(true)} onPointerLeave={() => app.pinList(false)} onFocus={() => app.pinList(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) app.pinList(false); }}>
+        {app.asking > 0 ? <OtherSessions /> : null}
+        {total === 0 && app.steps.length > 0 ? <p className="p-3 text-(length:--text) text-muted">No step matches these filters. <button type="button" className="btn sm" onClick={app.clearView}>Clear filters</button></p> : null}
         {app.groups.map((g) => {
           const open = !app.folded.includes(g.key);
           return (
@@ -92,7 +136,8 @@ export function InboxView() {
             </section>
           );
         })}
-        {app.counts.needs + app.counts.blocked === 0 && app.view.tab === "all" && app.view.group === "state" && app.steps.length > 0 ? (
+        {app.asking === 0 ? <OtherSessions /> : null}
+        {app.attention === 0 && app.view.tab === "all" && app.view.group === "state" && app.steps.length > 0 ? (
           <p className="p-3 text-(length:--text) text-muted">Nothing needs you. Agents will ask here.</p>
         ) : null}
       </div>

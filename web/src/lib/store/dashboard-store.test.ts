@@ -266,6 +266,54 @@ describe("how much is refetched", () => {
     store.stop();
   });
 
+  it("reads state in a hidden tab when a session starts asking, so it can notify", async () => {
+    vi.useFakeTimers();
+    let stateReads = 0;
+    const event = JSON.stringify({ time: "2026-12-18T12:00:00Z", ticket: "session-join", name: "session-join", kind: "activity", from: "working", to: "waiting_input" });
+    let send: (() => void) | null = null;
+    const fetchImpl: typeof fetch = async (url) => {
+      if (String(url) === "/api/events") {
+        return new Response(new ReadableStream({ start: (c) => { send = () => c.enqueue(new TextEncoder().encode(`data: ${event}\n\n`)); } }), { status: 200 });
+      }
+      if (String(url) === "/api/state") stateReads += 1;
+      return new Response(String(url) === "/api/state" ? stateBody : graphBody, { status: 200 });
+    };
+    setVisibility("hidden");
+    const store = createDashboardStore({ fetchImpl });
+    store.start();
+    await vi.advanceTimersByTimeAsync(1);
+    const before = stateReads;
+    send!();
+    await vi.advanceTimersByTimeAsync(REFETCH_DEBOUNCE_MS + 1);
+    expect(stateReads).toBe(before + 1);
+    store.stop();
+    setVisibility("visible");
+  });
+
+  it("reads state in a hidden tab when a session stops asking, so the next question notifies again", async () => {
+    vi.useFakeTimers();
+    let stateReads = 0;
+    const event = JSON.stringify({ time: "2026-12-18T12:00:00Z", ticket: "session-join", name: "session-join", kind: "activity", from: "waiting_input", to: "working" });
+    let send: (() => void) | null = null;
+    const fetchImpl: typeof fetch = async (url) => {
+      if (String(url) === "/api/events") {
+        return new Response(new ReadableStream({ start: (c) => { send = () => c.enqueue(new TextEncoder().encode(`data: ${event}\n\n`)); } }), { status: 200 });
+      }
+      if (String(url) === "/api/state") stateReads += 1;
+      return new Response(String(url) === "/api/state" ? stateBody : graphBody, { status: 200 });
+    };
+    setVisibility("hidden");
+    const store = createDashboardStore({ fetchImpl });
+    store.start();
+    await vi.advanceTimersByTimeAsync(1);
+    const before = stateReads;
+    send!();
+    await vi.advanceTimersByTimeAsync(REFETCH_DEBOUNCE_MS + 1);
+    expect(stateReads).toBe(before + 1);
+    store.stop();
+    setVisibility("visible");
+  });
+
   it("stays quiet in a hidden tab but still follows state changes, for notifications", async () => {
     const { store, log, emit } = await boot();
     setVisibility("hidden");

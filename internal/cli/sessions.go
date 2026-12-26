@@ -33,15 +33,15 @@ func agentNames(a *app.App) map[string][]string {
 	return names
 }
 
-func runningAgents(a *app.App, scan session.Scanner, obs []terminal.Observation, obsErr error, ss []store.Session, ts []task.Ticket) int {
+func runningAgents(a *app.App, scan session.Scanner, obs []terminal.Observation, obsErr error, ss []store.Session, ts []task.Ticket) []types.Agent {
 	var running []session.Running
 	if scan != nil && obsErr == nil {
 		running, _ = a.Sess.Agents(scan, agentNames(a), obs)
 	}
-	return countRunning(session.ProcFS{}, obs, obsErr, ss, ts, running)
+	return liveAgents(session.ProcFS{}, obs, obsErr, ss, ts, running)
 }
 
-func countRunning(p session.Proc, obs []terminal.Observation, obsErr error, ss []store.Session, ts []task.Ticket, running []session.Running) int {
+func liveAgents(p session.Proc, obs []terminal.Observation, obsErr error, ss []store.Session, ts []task.Ticket, running []session.Running) []types.Agent {
 	attempts, ids := map[string]bool{}, map[string]bool{}
 	for _, t := range ts {
 		if t.Attempt != "" {
@@ -49,19 +49,37 @@ func countRunning(p session.Proc, obs []terminal.Observation, obsErr error, ss [
 		}
 		ids[task.SessionID(t.ID)] = true
 	}
-	enrolled, n := map[string]bool{}, 0
+	apps := map[string]string{}
+	for _, r := range running {
+		apps[r.Birth] = r.App
+	}
+	enrolled, out := map[string]bool{}, []types.Agent{}
 	for _, s := range ss {
 		enrolled[s.Birth] = true
 		if !attempts[s.Attempt] && !ids[s.ID] && session.Liveness(p, obs, obsErr, s) == "live" {
-			n++
+			out = append(out, types.Agent{Birth: s.Birth, Provider: apps[s.Birth], State: constants.ACTIVITY_UNKNOWN})
 		}
 	}
 	for _, r := range running {
 		if !enrolled[r.Birth] {
-			n++
+			out = append(out, types.Agent{Birth: r.Birth, Provider: r.App, State: constants.ACTIVITY_UNKNOWN})
 		}
 	}
-	return n
+	return out
+}
+
+func describeAgents(agents []types.Agent, rows map[string]store.AgentRow) []types.Agent {
+	for i, a := range agents {
+		r, ok := rows[a.Birth]
+		if !ok {
+			continue
+		}
+		agents[i].State, agents[i].Folder, agents[i].Tool, agents[i].Since = r.State, r.Folder, r.Tool, r.TS
+		if a.Provider == "" {
+			agents[i].Provider = r.Provider
+		}
+	}
+	return agents
 }
 
 func usageReadings(cfg config.UsageConfig) []types.UsageReading {

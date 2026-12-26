@@ -102,7 +102,7 @@ If the spawn outcome is unknown the ticket is Uncertain and keeps its reservatio
 |---|---|
 | `task` | Types and rules for tickets, states, briefs, dependencies and leases; stores nothing |
 | `config` | The parsed ruleset, routes and generation (from `config.yml` and the embedded default); reads files, writes none |
-| `store` | The ledger: tickets, attempts, leases, events, enrolled sessions, quota readings, native subagent events, the latest hook activity reading per ticket, and orchestrator messages with their delivery state (schema v7) |
+| `store` | The ledger: tickets, attempts, leases, events, enrolled sessions, quota readings, native subagent events, the latest hook activity reading per ticket and per unticketed agent process, and orchestrator messages with their delivery state (schema v13) |
 | `scheduler` | No data of its own; moves tickets through states by writing the ledger |
 | `session` | Process-evidence identities of enrolled callers (kept in the ledger) |
 | `terminal` | Live panes and their identity (pane, process birth, attempt ID); nothing durable |
@@ -150,7 +150,7 @@ Still planned: a command registry in `cli` that also drives dispatch (ADR-1; the
 | Skills `acp-orchestrator`, `acp-worker` | `~/.claude/skills/` | `~/.agents/skills/` (shared) | `~/.agents/skills/` (shared) | `~/.agents/skills/` (shared) |
 | Command rules | none | none | none | `~/.codex/rules/acp.rules` |
 | Hooks file | `~/.claude/settings.json` | none | `~/.cursor/hooks.json` | `~/.codex/hooks.json` |
-| Hook events | `SessionStart`, `SubagentStart`, `SubagentStop`, `UserPromptSubmit`, `Stop`, `PermissionRequest` | none (no documented subagent hook) | `subagentStart`, `subagentStop` | `SubagentStart`, `SubagentStop` |
+| Hook events | `SessionStart`, `SubagentStart`, `SubagentStop`, `UserPromptSubmit`, `Stop`, `PermissionRequest`, `PostToolUse` | none (no documented subagent hook) | `subagentStart`, `subagentStop` | `SubagentStart`, `SubagentStop` |
 
 - The Claude Code band (`krafterlabs-core`) is a plugin in the `skills` marketplace, not part of ACP; `acp setup -g` installs it, and the `acp` plugin with the ACP skills, through `claude plugin` (ADR-3). It reads `acp state --json`, `acp quota status --json` and runs `acp tui`.
 - Hook entries are merged, never replaced: foreign hooks are kept and rollback restores them. Hook commands call `$HOME/.local/bin/acp`, not `acp` from `PATH`.
@@ -234,7 +234,7 @@ To work on the page with hot reload, keep a dashboard running and run `ACP_DASHB
 - `GET /api/state`: stdout of `acp state --json`: counts, tickets (with `activity` for live ones), quota pools, running agents, terminals, ruleset generation. Phase 2 adds `held` per ticket, `queue_paused`, and tokens and cost per ticket.
 - `GET /api/graph`: stdout of `acp graph --json`.
 - `GET /api/config`: stdout of `acp config show --effective --json`; `GET /api/config/keys`: stdout of `acp config keys --json` (phase 5).
-- `GET /api/tail?ticket=NAME`: stdout of `acp tail NAME --json` (phase 4).
+- `POST /api/detail`: body `{"ticket": "..."}`, needs the actions code like `/api/do`; stdout of `acp status --detail --json TICKET` (brief and last report).
 - `GET /api/events`: `text/event-stream`. Each line of `acp watch --json --follow` is one `data:` event; a `: ping` comment every 15 seconds. All connections share one child: a late one first gets up to the last 500 events, one that stops reading is disconnected, and the child's process group is killed when the last one leaves.
 - `POST /api/quota`: stdout of `acp quota --json`; the page calls it once a minute. `POST /api/quota/refresh`: stdout of `acp quota --json --refresh`, for the Refresh button.
 - `POST /api/do` (phase 4): body `{"cmd": "stop|pause|resume|hold|release|priority|send|close|rework|queue-pause|queue-resume|config-set", "args": [...]}`. The server holds a fixed table from `cmd` to an argv template; it never runs a free-form command, and user text is passed after `--` as the CLI rules require. The response is the command's own `--json` output.
@@ -381,7 +381,7 @@ Submit a scoped ticket and run one scheduler pass, preview routing without creat
 
 Show one ticket or list all tickets in the ledger.
 
-- **Usage**: `acp status [--json] [TICKET]`
+- **Usage**: `acp status [--json] [TICKET [--detail]]`. `--detail` adds the ticket's `brief` and its last `report`.
 - **Flags**:
   - `--json` (`bool`, default `false`): output JSON (single ticket object if `TICKET` is given, or array of ticket objects).
 - **Required arguments**: none (`TICKET` is optional; if more than one positional argument is passed, all tickets are listed).
@@ -638,7 +638,7 @@ Print a human-readable control-plane summary, or a machine-readable JSON snapsho
 
 - **Usage**: `acp state [--json]`
 - **Flags**:
-  - `--json` (`bool`, default `false`): emit the schema v1 JSON snapshot. Each live ticket (`running`, `reported`, `uncertain`) has an `activity` object: `state` (`working`, `idle`, `waiting_input`, `unknown`), `source` (`hook` or `pane`), `heuristic` (true for a pane-text guess) and `since` (hook readings). The human form prints an `activity:` count line.
+  - `--json` (`bool`, default `false`): emit the schema v1 JSON snapshot. Each live ticket (`running`, `reported`, `uncertain`) has an `activity` object: `state` (`working`, `idle`, `waiting_input`, `unknown`), `source` (`hook` or `pane`), `heuristic` (true for a pane-text guess), `since` (hook readings) and, while asking, `tool`. `agents` lists the agent sessions that are not tickets (`provider`, `folder`, `state`, `tool`, `since`; `unknown` until a hook reports), and `running_agents` is its length. The human form prints an `activity:` count line.
 - **Required arguments**: none positional.
 - **Exit codes**: `0` state printed (including when no ledger exists yet or terminal inventory degraded); `1` config or store error; `2` extra positional argument or invalid flag.
 - **Who may run it**: anyone (operator, orchestrator, worker, external tools).
@@ -663,10 +663,10 @@ Print a human-readable control-plane summary, or a machine-readable JSON snapsho
 
 Ingest a host subagent or advisor hook JSON payload from stdin, or a managed worker's turn activity.
 
-- **Usage**: `acp hook PROVIDER subagent-start|subagent-stop|advisor|turn-start|turn-end|needs-input`
-- **Turn events**: `turn-start` (working), `turn-end` (idle) and `needs-input` (waiting_input) ignore stdin, exit at once when `ACP_TICKET` is unset, and record only when the caller resolves by process evidence to the ticket's own worker session and current attempt.
+- **Usage**: `acp hook PROVIDER subagent-start|subagent-stop|advisor|turn-start|turn-end|needs-input|tool-done`
+- **Turn events**: `turn-start` (working), `turn-end` (idle), `needs-input` (waiting_input) and `tool-done` (working, only if it was waiting). With `ACP_TICKET` they record only when the caller resolves by process evidence to the ticket's own worker session and current attempt. Without it they record the outermost provider process: state, time, the folder name (the last part of `cwd`) and, when asking, the tool name. Prompts, commands and tool input are never stored, and rows older than 24 hours are dropped.
 - **Flags**: none.
-- **Required arguments**: `PROVIDER` (for example `claude`, `cursor`, `codex`; turn events record whatever provider is named) and event (`subagent-start`, `subagent-stop`, `advisor`, `turn-start`, `turn-end` or `needs-input`), plus, for the subagent and advisor events, optional JSON on stdin (up to 1 MiB) with `session_id` (or `conversation_id`), `agent_id` (or `subagent_id`, required except for `advisor`), and optional `event_id` (or `tool_use_id`).
+- **Required arguments**: `PROVIDER` (for example `claude`, `cursor`, `codex`; turn events record whatever provider is named) and event (`subagent-start`, `subagent-stop`, `advisor`, `turn-start`, `turn-end`, `needs-input` or `tool-done`), plus, for the subagent and advisor events, optional JSON on stdin (up to 1 MiB) with `session_id` (or `conversation_id`), `agent_id` (or `subagent_id`, required except for `advisor`), and optional `event_id` (or `tool_use_id`).
 - **Exit codes**: `0` recorded, no ledger exists yet, or soft-ignored payload/store error (prints warning to stderr so host agents are not disrupted); `2` wrong argument count or unknown event name. Exit 2 blocks the action in Claude, so the installed turn hooks end in `|| true`: an older `acp` that does not know `turn-start` cannot block a prompt.
 - **Who may run it**: host agent hooks installed by `acp setup` (not run manually).
 - **Example**:

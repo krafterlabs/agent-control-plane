@@ -22,6 +22,7 @@ const (
 	DASHBOARD_ROUTE_API_ACTIONS   = "/api/actions"
 	DASHBOARD_ROUTE_API_DO        = "/api/do"
 	DASHBOARD_ROUTE_API_CONFIG    = "/api/config"
+	DASHBOARD_ROUTE_API_DETAIL    = "/api/detail"
 	DASHBOARD_ACTION_SETTING      = "setting"
 	DASHBOARD_ACTION_UNSET        = "unset"
 	DASHBOARD_ACTION_UNSCHEDULE   = "schedule-remove"

@@ -5,7 +5,7 @@ import { ProviderMark, StateChip } from "@/components/glyphs";
 import { Gate } from "@/components/views/Gate";
 import { FilterTags } from "@/components/FilterBar";
 import { matches, sortSteps } from "@/lib/domain/view";
-import { elapsedMs, type Step, labelOf, stepLabel } from "@/lib/domain/steps";
+import { activityWords, elapsedMs, type Step, labelOf, stepLabel } from "@/lib/domain/steps";
 import {  duration, stamp } from "@/lib/format";
 
 type Col = "id" | "role" | "provider" | "state" | "started" | "ended" | "took";
@@ -46,6 +46,7 @@ export function LedgerView() {
     });
   }, [app.steps, app.view, sort, now]);
   const events = app.snapshot.events.filter((e) => {
+    if (e.kind === "state" && !e.from) return false;
     const s = app.steps.find((x) => x.id === e.ticket);
     return s === undefined || matches(s, app.view);
   });
@@ -86,7 +87,7 @@ export function LedgerView() {
           {events.slice(0, 80).map((e, i) => (
             <li key={`${e.time}-${e.ticket}-${i}`} className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3 border-b-[0.0625rem] border-line py-2 text-(length:--text)">
               <time className="font-mono text-xs text-muted">{stamp(Date.parse(e.time), now)}</time>
-              <span><span className="mono">{labelOf(app.steps, e.ticket)}</span> {e.kind === "new" ? `was created as ${e.to}` : e.kind === "stalled" ? "stalled" : e.kind === "quota" ? "quota changed" : e.kind === "done" ? "finished" : !e.from ? `is ${e.to}` : `${e.from} to ${e.to}`}</span>
+              <span><span className="mono">{labelOf(app.steps, e.ticket)}</span> {e.kind === "new" ? `was created as ${e.to}` : e.kind === "stalled" ? "stalled" : e.kind === "quota" ? "quota changed" : e.kind === "done" ? "finished" : e.kind === "activity" ? `is ${activityWords(e.to)}` : `${e.from} to ${e.to}`}</span>
             </li>
           ))}
         </ol>

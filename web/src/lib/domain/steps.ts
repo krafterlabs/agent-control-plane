@@ -26,7 +26,26 @@ const ACP_TO_STEP: Record<string, StepState> = {
   stale: "done",
 };
 
-export function stepStateOf(acpState: string, held = false): StepState {
+const LIVE = new Set(["running", "reserved"]);
+
+export function isAsking({ acpState, activity }: Pick<Step, "acpState" | "activity">): boolean {
+  return LIVE.has(acpState) && activity?.state === "waiting_input";
+}
+
+export function needsAttention(step: Pick<Step, "state" | "acpState">): boolean {
+  return step.state === "needs" || (step.state === "blocked" && step.acpState !== "failed");
+}
+
+export function activityWords(state: string, tool?: string, guess = false): string {
+  if (state === "waiting_input") {
+    if (guess) return tool ? `asking? (${tool})` : "asking?";
+    return tool ? `asks to use ${tool}` : "asking for permission";
+  }
+  return state === "unknown" ? "no activity yet" : state;
+}
+
+export function stepStateOf(acpState: string, held = false, activity?: Ticket["activity"]): StepState {
+  if (isAsking({ acpState, activity })) return "needs";
   const state = ACP_TO_STEP[acpState] ?? "queued";
   return held && acpState === "queued" ? "paused" : state;
 }
@@ -108,7 +127,7 @@ export function buildSteps(state: State | null, graph: Graph | null, events: Wat
     const node = nodes.get(t.id);
     const fromEvents = seen.get(t.id);
     const sinceReserved = node?.elapsed_ns ? Math.round(node.elapsed_ns / 1e6) : null;
-    const step = stepStateOf(t.state, t.held);
+    const step = stepStateOf(t.state, t.held, t.activity);
     const ownStart = toMs(t.started_at);
     const ownEnd = toMs(t.ended_at);
     const waiting = step === "queued" || step === "paused";

@@ -1,4 +1,4 @@
-import type { Step } from "./steps";
+import { isAsking, type Step } from "./steps";
 
 export type ActionKind = "accept" | "fail" | "rework" | "send" | "stop" | "review" | "pause" | "resume";
 
@@ -54,7 +54,7 @@ export function actionsFor(step: Step, canAct = false): StepAction[] {
   if (step.acpState === "reported") return [make("accept", "Accept", true, true), ...(canAct ? [make("review", "Request review", false, false)] : []), make("fail", "Close as failed", true, false)];
   if (step.acpState === "failed" || step.acpState === "stale") return [make("rework", "Run again", false, true)];
   if (step.state === "blocked") return [make("fail", "Close as failed", true, true)];
-  if (step.state === "running") return [make("send", "Send message", false, true), ...(canAct ? [make("stop", "Stop", true, false)] : [])];
+  if (step.state === "running" || isAsking(step)) return [make("send", "Send message", false, true), ...(canAct ? [make("stop", "Stop", true, false)] : [])];
   if (step.state === "queued" && canAct) return [make("pause", "Pause", true, false), make("stop", "Stop", true, false)];
   if (step.state === "paused" && canAct) return [make("resume", "Resume", false, true), make("stop", "Stop", true, false)];
   if (step.acpState === "closed") return [make("rework", "Run again", false, false)];

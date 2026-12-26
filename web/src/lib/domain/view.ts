@@ -105,7 +105,7 @@ export function groupSteps(steps: Step[], by: GroupBy): Group[] {
     for (const s of steps) map.set(s.provider, [...(map.get(s.provider) ?? []), s]);
     return [...map.entries()]
       .sort(([a], [b]) => a.localeCompare(b))
-      .map(([provider, list]) => ({ key: provider, title: provider, state: null, steps: list }));
+      .map(([provider, list]) => ({ key: provider, title: provider || "No provider", state: null, steps: list }));
   }
   if (by === "goal") {
     const goals = [...new Set(steps.map((s) => s.goal ?? ""))].sort((a, b) => Number(a === "") - Number(b === "") || a.localeCompare(b));
@@ -128,10 +128,34 @@ export function layoutView(steps: Step[], view: ViewState): Group[] {
 
 export function pinLayout(frozen: Group[] | null, fresh: Group[]): Group[] {
   if (frozen === null) return fresh;
-  const byId = new Map<string, Step>();
-  for (const g of fresh) for (const s of g.steps) byId.set(s.id, s);
-  return frozen.map((g) => ({
-    ...g,
-    steps: g.steps.map((s) => byId.get(s.id) ?? s),
-  }));
+  const byId = new Map(fresh.flatMap((g) => g.steps.map((s) => [s.id, s] as const)));
+  const placed = new Set<string>();
+  const kept = new Map(
+    frozen.map((g) => {
+      const steps = g.steps.flatMap((was) => {
+        const now = byId.get(was.id);
+        if (!now || (now.state !== was.state && (now.state === "needs" || now.state === "blocked"))) return [];
+        placed.add(was.id);
+        return [now];
+      });
+      return [g.key, { ...g, steps }];
+    }),
+  );
+  const order = [...frozen.map((g) => g.key)];
+  fresh.forEach((g, at) => {
+    const target = kept.get(g.key) ?? { ...g, steps: [] };
+    if (!kept.has(g.key)) {
+      const before = fresh.slice(0, at).reverse().find((p) => order.includes(p.key));
+      order.splice(before ? order.indexOf(before.key) + 1 : 0, 0, g.key);
+      kept.set(g.key, target);
+    }
+    target.title = g.title;
+    let after = -1;
+    for (const step of g.steps) {
+      const found = target.steps.findIndex((s) => s.id === step.id);
+      if (found !== -1) after = found;
+      else if (!placed.has(step.id)) target.steps.splice(++after, 0, step);
+    }
+  });
+  return order.map((key) => kept.get(key)!).filter((g) => g.steps.length > 0);
 }

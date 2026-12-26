@@ -141,7 +141,7 @@ func lastReport(ctx context.Context, a *app.App, id string) (string, error) {
 		return "", err
 	}
 	for i := len(evs) - 1; i >= 0; i-- {
-		if evs[i].Kind == "report" {
+		if evs[i].Kind == constants.EVENT_REPORT {
 			return evs[i].Detail, nil
 		}
 	}

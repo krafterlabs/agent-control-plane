@@ -129,6 +129,11 @@ var migrations = []string{
 
 	`ALTER TABLE tickets ADD COLUMN held INTEGER NOT NULL DEFAULT 0;
 	CREATE TABLE control(key TEXT PRIMARY KEY, value TEXT NOT NULL);`,
+
+	`ALTER TABLE activity ADD COLUMN tool TEXT NOT NULL DEFAULT '';
+	CREATE TABLE agent_activity(
+		birth TEXT PRIMARY KEY, provider TEXT NOT NULL, state TEXT NOT NULL,
+		folder TEXT NOT NULL DEFAULT '', tool TEXT NOT NULL DEFAULT '', ts INTEGER NOT NULL);`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { State, Ticket, WatchEvent } from "@/lib/api/types";
-import { buildSteps, costText, countByState, elapsedMs, pendingDeps, providerFamily, queueOf, waitText, seenFromEvents, stepStateOf, stepLabel } from "./steps";
+import { buildSteps, costText, countByState, elapsedMs, pendingDeps, providerFamily, queueOf, waitText, seenFromEvents, stepStateOf, stepLabel, activityWords, needsAttention } from "./steps";
 
 const ticket = (over: Partial<Ticket>): Ticket => ({
   id: "a",
@@ -227,5 +227,30 @@ describe("cost", () => {
   it("reads tokens and cost from the server", () => {
     const [step] = buildSteps(stateOf([ticket({ tokens: 12, cost: 0.5 })]), null, []);
     expect(costText(step!)).toBe("~0.50");
+  });
+});
+
+describe("asking sessions", () => {
+  const asking = { state: "waiting_input", heuristic: false, tool: "Bash" };
+
+  it("puts a live ticket that asks into Needs you, and leaves finished ones alone", () => {
+    expect(stepStateOf("running", false, asking)).toBe("needs");
+    expect(stepStateOf("reserved", false, asking)).toBe("needs");
+    expect(stepStateOf("closed", false, asking)).toBe("done");
+    expect(stepStateOf("running", false, { state: "working", heuristic: false })).toBe("running");
+  });
+
+  it("words what a session is doing, and marks a guess", () => {
+    expect(activityWords("waiting_input", "Bash")).toBe("asks to use Bash");
+    expect(activityWords("waiting_input")).toBe("asking for permission");
+    expect(activityWords("waiting_input", "Bash", true)).toBe("asking? (Bash)");
+    expect(activityWords("working")).toBe("working");
+    expect(activityWords("unknown")).toBe("no activity yet");
+  });
+
+  it("does not count failed tickets as needing attention", () => {
+    const state = { tickets: [ticket({ id: "f", state: "failed" }), ticket({ id: "u", state: "uncertain" }), ticket({ id: "r", state: "reported" })] } as State;
+    const steps = buildSteps(state, null, []);
+    expect(steps.filter(needsAttention).map((s) => s.id)).toEqual(["u", "r"]);
   });
 });

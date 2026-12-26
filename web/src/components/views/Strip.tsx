@@ -1,6 +1,5 @@
 import { useApp } from "@/app/AppContext";
 import { useNow } from "@/app/useNow";
-import { STALE_AFTER_MS } from "@/app/constants";
 import { providerGlyph } from "@/lib/domain/providers";
 import { LEVEL_WORD, quotaByProvider, quotaLevel, type QuotaLevel } from "@/lib/domain/quota";
 import { providerFamily, queueOf, stepLabel, waitText } from "@/lib/domain/steps";
@@ -24,16 +23,18 @@ export function QuotaTile({ wide = true }: { wide?: boolean }) {
   const app = useApp();
   const now = useNow();
   const rows = quotaByProvider(app.snapshot.state?.quota ?? []);
-  const stale = app.lastDataAt !== null && now - app.lastDataAt > STALE_AFTER_MS;
+  const stale = app.health === "stale";
+  const empty = rows.every((r) => r.weekly === null);
+  const configured = rows.length === 0 ? app.ceilings.map(([name, pct]) => `${name} ${pct}%`).join(", ") : "";
   return (
-    <section className={`tile${wide ? " wide" : ""}`} aria-labelledby="t-quota">
+    <section className={`tile${empty ? " self-start" : wide ? " wide" : ""}`} aria-labelledby="t-quota">
       <h2 id="t-quota"><span>Weekly quota</span>{rows.some((r) => r.ceiling !== null) ? <span className="cap">the mark is the ceiling</span> : null}</h2>
-      {rows.every((r) => r.weekly === null) ? <p className="muted" style={{ margin: 0 }}>ACP has not recorded any weekly quota yet.</p> : (
+      {empty ? <p className="muted" style={{ margin: 0 }}>ACP has not recorded any weekly quota yet.{configured ? ` Configured ceilings: ${configured}.` : ""}</p> : (
         <div className="meters">
           {rows.map((r) => r.weekly === null ? null : <Meter key={r.provider} label={r.provider} glyph={providerGlyph(providerFamily(r.provider))} percent={r.weekly} ceiling={r.ceiling} />)}
         </div>
       )}
-      <div className={`foot-note${stale ? " stale" : ""}`}>{stale && app.lastDataAt ? `▲ Updated ${ago(app.lastDataAt, now)}` : (rows.some((r) => r.ceiling !== null) ? "" : "No ceiling is configured, so the warning starts at 70%.")}</div>
+      <div className={`foot-note${stale ? " stale" : ""}`}>{stale && app.lastDataAt ? `▲ Updated ${ago(app.lastDataAt, now)}` : (empty || rows.some((r) => r.ceiling !== null) ? "" : "No ceiling is configured, so the warning starts at 70%.")}</div>
     </section>
   );
 }

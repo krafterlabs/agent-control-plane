@@ -1,6 +1,9 @@
 package cli
 
 import (
+	"acp/internal/app"
+	"acp/internal/config"
+	"acp/internal/store"
 	"encoding/json"
 	"reflect"
 	"testing"
@@ -30,5 +33,14 @@ func TestQuotaAndStateReportTheSameQuotaRows(t *testing.T) {
 	}
 	if len(quota) != 2 || !reflect.DeepEqual(quota, state.Quota) {
 		t.Fatalf("quota %v\nstate %v", quota, state.Quota)
+	}
+}
+
+func TestQuotaJSONLeavesOutDisabledProviders(t *testing.T) {
+	off := false
+	a := &app.App{Rules: &config.Ruleset{Providers: map[string]config.Provider{"codex": {Enabled: &off}}}}
+	got := quotaJSON(a, []store.QuotaRow{{Provider: "codex", Percent: 98}, {Provider: "claude", Percent: 10}})
+	if len(got) != 1 || got[0]["provider"] != "claude" {
+		t.Fatalf("%v", got)
 	}
 }

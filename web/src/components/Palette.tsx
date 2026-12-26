@@ -38,7 +38,7 @@ export function Palette() {
         <DialogTitle className="sr-only">Command palette</DialogTitle>
         <DialogDescription id="pal-desc" className="sr-only">Type a step id, a view or an action. Enter runs the highlighted item.</DialogDescription>
         <Command label="Command palette" loop>
-          <Command.Input ref={input} className="w-full min-h-[2.5rem] border-[0.0625rem] border-line rounded-[var(--radius-md)] bg-surface px-[var(--space-3)]" placeholder="Type a step id, a view or an action" />
+          <Command.Input ref={input} className="w-full min-h-[2.5rem] border-[0.0625rem] rounded-[var(--radius-md)] bg-surface px-[var(--space-3)] border-control" placeholder="Type a step id, a view or an action" />
           <Command.List className={LIST}>
             <Command.Empty className="p-3 text-xs text-muted">No match. Try a step id, or “inbox”.</Command.Empty>
             <Command.Group heading="Recent steps">

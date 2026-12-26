@@ -9,6 +9,7 @@
   --color-surface: var(--color-bg-base);
   --color-raised: var(--color-bg-raised);
   --color-line: var(--color-border-subtle);
+  --color-control: var(--color-border-control);
   --color-accent: var(--color-accent-base);
   --color-on-accent: var(--color-accent-on);
   --color-bad: var(--color-danger);

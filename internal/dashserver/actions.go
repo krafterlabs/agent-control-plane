@@ -28,16 +28,7 @@ func dashActions(w http.ResponseWriter, r *http.Request, cfg types.DashConfig, w
 }
 
 func dashDo(w http.ResponseWriter, r *http.Request, cfg types.DashConfig, run types.Runner, wantHost string) {
-	if r.Method != constants.DASHBOARD_METHOD_POST {
-		dashMethodNotAllowed(w, constants.DASHBOARD_METHOD_POST)
-		return
-	}
-	if ok, reason := Allowed(r.Method, r.Host, r.Header.Get("Origin"), r.Header.Get(constants.DASHBOARD_HEADER_FETCH_SITE), wantHost); !ok {
-		dashWriteJSONError(w, http.StatusForbidden, reason, 0)
-		return
-	}
-	if cfg.Code == "" || subtle.ConstantTimeCompare([]byte(r.Header.Get(constants.DASHBOARD_HEADER_CODE)), []byte(cfg.Code)) != 1 {
-		dashWriteJSONError(w, http.StatusForbidden, constants.DASHBOARD_GUARD_REASON_CODE, 0)
+	if !dashCoded(w, r, cfg, wantHost) {
 		return
 	}
 	var in types.DashAction
@@ -70,6 +61,43 @@ func dashDo(w http.ResponseWriter, r *http.Request, cfg types.DashConfig, run ty
 	default:
 		dashWriteJSON(w, map[string]any{"ok": true, "queued": code == constants.DASHBOARD_EXIT_QUEUED})
 	}
+}
+
+func dashDetail(w http.ResponseWriter, r *http.Request, cfg types.DashConfig, run types.Runner, wantHost string) {
+	if !dashCoded(w, r, cfg, wantHost) {
+		return
+	}
+	var in types.DashAction
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, constants.DASHBOARD_ACTION_MAX_BYTES)).Decode(&in); err != nil || !dashWord.MatchString(in.Ticket) {
+		dashWriteJSONError(w, http.StatusBadRequest, constants.DASHBOARD_ERR_ACTION, 0)
+		return
+	}
+	stdout, stderr, code, err := run.Run(r.Context(), "status", "--detail", "--json", in.Ticket)
+	var row map[string]any
+	switch {
+	case err != nil:
+		dashWriteJSONError(w, http.StatusBadGateway, err.Error(), 0)
+	case json.Unmarshal(stdout, &row) != nil:
+		dashWriteJSONError(w, http.StatusBadGateway, dashFirstLine(stderr), code)
+	default:
+		dashWriteJSON(w, row)
+	}
+}
+
+func dashCoded(w http.ResponseWriter, r *http.Request, cfg types.DashConfig, wantHost string) bool {
+	if r.Method != constants.DASHBOARD_METHOD_POST {
+		dashMethodNotAllowed(w, constants.DASHBOARD_METHOD_POST)
+		return false
+	}
+	if ok, reason := Allowed(r.Method, r.Host, r.Header.Get("Origin"), r.Header.Get(constants.DASHBOARD_HEADER_FETCH_SITE), wantHost); !ok {
+		dashWriteJSONError(w, http.StatusForbidden, reason, 0)
+		return false
+	}
+	if cfg.Code == "" || subtle.ConstantTimeCompare([]byte(r.Header.Get(constants.DASHBOARD_HEADER_CODE)), []byte(cfg.Code)) != 1 {
+		dashWriteJSONError(w, http.StatusForbidden, constants.DASHBOARD_GUARD_REASON_CODE, 0)
+		return false
+	}
+	return true
 }
 
 func dashConfig(w http.ResponseWriter, r *http.Request, run types.Runner, wantHost string) {

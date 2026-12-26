@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"acp/internal/constants"
 	"acp/internal/store"
 	"acp/internal/task"
 	"acp/internal/terminal"
@@ -86,6 +87,6 @@ func (s *Scheduler) Report(ctx context.Context, id, bySession, evidence string, 
 		if err := recordVerdict(tx, id, strings.Join(verdict, "")); err != nil {
 			return err
 		}
-		return tx.Event(id, "report", evidence)
+		return tx.Event(id, constants.EVENT_REPORT, evidence)
 	})
 }

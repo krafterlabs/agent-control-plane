@@ -1,7 +1,7 @@
 import { asBoolean, asNumber, asString, isRecord } from "./guards";
 import { parseTicket } from "./parse-ticket";
 import { buildSummary } from "./summary";
-import type { AdvisorSnapshot, ParseBatch, PowerStatus, QuotaRow, State, StateCounts, TerminalSession } from "./types";
+import type { AdvisorSnapshot, AgentSession, ParseBatch, PowerStatus, QuotaRow, State, StateCounts, TerminalSession } from "./types";
 
 function parseCounts(raw: unknown): StateCounts | null {
   if (!isRecord(raw)) {
@@ -109,6 +109,22 @@ function parseTerminals(raw: unknown): ParseBatch<TerminalSession> {
   return { items, dropped };
 }
 
+const AGENT_STATES: AgentSession["state"][] = ["working", "idle", "waiting_input", "unknown"];
+
+function parseAgents(raw: unknown): AgentSession[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  return raw.flatMap((row) => {
+    if (!isRecord(row)) return [];
+    const provider = asString(row.provider);
+    if (provider === null) return [];
+    const state = AGENT_STATES.find((s) => s === row.state) ?? "unknown";
+    const folder = asString(row.folder);
+    const tool = asString(row.tool);
+    const since = asString(row.since);
+    return [{ provider, state, ...(folder ? { folder } : {}), ...(tool ? { tool } : {}), ...(since ? { since } : {}) }];
+  });
+}
+
 export type StateParseResult = {
   state: State | null;
   droppedRecords: number;
@@ -151,6 +167,7 @@ export function parseState(raw: unknown): StateParseResult {
   const terminals = parseTerminals(raw.terminals);
   const droppedRecords = tickets.dropped + quota.dropped + terminals.dropped;
   const power = parsePower(raw.power);
+  const agents = parseAgents(raw.agents);
   return {
     state: {
       schema,
@@ -165,6 +182,8 @@ export function parseState(raw: unknown): StateParseResult {
       advisor,
       summary: buildSummary(counts),
       ...(power ? { power } : {}),
+      ...(agents ? { agents } : {}),
+      ...(tickets.dropped > 0 ? { unreadTickets: tickets.dropped } : {}),
       ...(raw.queue_paused === true ? { queuePaused: true } : {}),
     },
     droppedRecords,

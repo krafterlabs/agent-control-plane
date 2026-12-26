@@ -89,6 +89,14 @@ describe("pinLayout", () => {
     expect(running?.steps.map((s) => [s.id, s.state])).toEqual([["a", "done"]]);
   });
 
+  it("adds new rows, drops gone ones and moves a row that starts needing you, keeping the rest in place", () => {
+    const step = (id: string, state: "needs" | "running" | "blocked") => ({ id, name: id, state, provider: "grok", startedAt: null }) as unknown as Parameters<typeof layoutView>[0][number];
+    const frozen = layoutView([step("b", "running"), step("c", "running"), step("d", "running")], { ...DEFAULT_VIEW, sort: "id" });
+    const next = [step("a", "running"), step("b", "running"), step("d", "needs"), step("e", "blocked")];
+    const pinned = pinLayout(frozen, layoutView(next, { ...DEFAULT_VIEW, sort: "id" }));
+    expect(pinned.map((g) => [g.key, g.steps.map((s) => s.id)])).toEqual([["needs", ["d"]], ["blocked", ["e"]], ["running", ["a", "b"]]]);
+  });
+
   it("returns the fresh layout when nothing is frozen", () => {
     const fresh = layoutView(steps, DEFAULT_VIEW);
     expect(pinLayout(null, fresh)).toBe(fresh);

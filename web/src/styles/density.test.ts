@@ -26,3 +26,20 @@ describe("density (design pack: compact 2rem rows, sm text; comfortable 2.5rem r
     expect(CSS).not.toContain("font-size: var(--font-size-sm)");
   });
 });
+
+describe("touch, cards and controls", () => {
+  it("keeps 2.75rem targets on touch, after and at least as specific as the small and tab rules", () => {
+    const at = CSS.indexOf("@media (pointer: coarse)");
+    const block = CSS.slice(at, CSS.indexOf("}", CSS.indexOf("}", at) + 1));
+    expect(block).toContain(".btn.sm");
+    expect(block).toContain("min-height: 2.75rem");
+    for (const later of [".btn.sm {", ".tab {", ".qlist .qid {", ".field.search {", ".pal-btn {"]) expect(CSS.indexOf(later)).toBeLessThan(at);
+  });
+  it("clips the role on a run map card, never the time", () => {
+    expect(rule(".rcard .l2 > span")).toContain("flex: none");
+    expect(rule(".rcard .l2 .role")).toContain("text-overflow: ellipsis");
+  });
+  it("gives controls their own border colour", () => {
+    for (const start of [".btn {", ".field {", ".pal-btn {"]) expect(rule(start)).toContain("var(--color-border-control)");
+  });
+});
