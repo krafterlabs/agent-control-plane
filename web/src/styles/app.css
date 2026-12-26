@@ -256,7 +256,7 @@ details.tile summary { cursor: pointer; } details.tile summary h2 { display: inl
 .app[data-sidebar="drawer"] { grid-template-columns: minmax(0, 1fr); }
 
 @media (max-width: 56.1875rem) { .minimap { display: none; } }
-@media (max-width: 56.1875rem) { .topbar { flex-wrap: wrap; column-gap: var(--space-2); } .crumb { display: contents; } .crumb h1 { margin-right: auto; } .status-sentence { order: 1; flex-basis: 100%; white-space: normal; } }
+@media (max-width: 56.1875rem) { .topbar { flex-wrap: wrap; column-gap: var(--space-2); } .crumb { display: contents; } .crumb h1 { margin-right: auto; } .status-sentence { order: 1; flex-basis: 100%; min-height: 1lh; white-space: normal; } }
 
 @media (pointer: coarse) {
   .btn, .btn.sm, .navitem, .tab, .ghead, .pal-btn, .field.search, .qlist .qid { min-height: 2.75rem; }

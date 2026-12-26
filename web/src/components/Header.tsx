@@ -40,7 +40,7 @@ export function Header({ showMenu }: { showMenu: boolean }) {
           <span>Search or run a command…</span><kbd className="kbd">{mac ? "⌘K" : "Ctrl K"}</kbd>
         </button>
       </header>
-      {app.snapshot.state && app.readOnly ? (
+      {app.readOnly ? (
         <div className="banner" role="note">
           <span>Read only: pause, resume, stop, send and new tickets are off. To run them from this page, run <code className="mono">acp dashboard --actions</code> once and open the link it prints.</span>
         </div>
