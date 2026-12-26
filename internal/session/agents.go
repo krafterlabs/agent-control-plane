@@ -35,6 +35,23 @@ func (m *Manager) Agents(p Scanner, names map[string][]string, obs []terminal.Ob
 	return out, nil
 }
 
+func AgentOf(p Proc, pid int, names map[string][]string) (birth, app string, ok bool) {
+	for _, a := range ancestors(p, pid) {
+		argv, err := p.Cmdline(a)
+		if err != nil {
+			continue
+		}
+		name := providerOf(argv, names)
+		if name == "" {
+			continue
+		}
+		if b, err := p.Birth(a); err == nil {
+			birth, app, ok = b, name, true
+		}
+	}
+	return birth, app, ok
+}
+
 func (m *Manager) managedBirths(ctx context.Context) (map[string]bool, error) {
 	obs, err := m.Host.Inventory(ctx)
 	if err != nil {

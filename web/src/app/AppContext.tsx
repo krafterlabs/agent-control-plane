@@ -2,9 +2,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { actionCode, actionsEnabled, runAction, type ActionRequest } from "@/lib/api/actions";
 import { apiGet } from "@/lib/api/client";
 import { readAppearance } from "@/lib/domain/appearance";
+import { configCeilings } from "@/lib/domain/quota";
 import type { Density, ThemeMode } from "@/lib/theme/constants";
 import { type StepAction, actionsFor } from "@/lib/domain/actions";
-import { buildSteps, countByState, type Step } from "@/lib/domain/steps";
+import { buildSteps, countByState, needsAttention, type Step } from "@/lib/domain/steps";
 import { type Group, type ViewState, layoutView, pinLayout, DEFAULT_VIEW } from "@/lib/domain/view";
 import { loadPrefs, parseRoute, savePrefs, type Prefs, type Route } from "@/lib/prefs";
 import { useDashboardStore, getDashboardStore, type DashboardSnapshot } from "@/lib/store/dashboard-store";
@@ -25,6 +26,12 @@ export type AppValue = {
   lastDataAt: number | null;
   lostAt: number | null;
   counts: ReturnType<typeof countByState>;
+  attention: number;
+  asking: number;
+  blocked: number;
+  ceilings: [string, number][];
+  shortcuts: boolean;
+  setShortcuts: (on: boolean) => void;
   route: Route;
   go: (route: Route) => void;
   view: ViewState;
@@ -58,6 +65,7 @@ export type AppValue = {
   closePending: () => void;
   actionsFor: (step: Step) => StepAction[];
   canAct: boolean;
+  readOnly: boolean;
   busy: boolean;
   act: (request: ActionRequest, done: string) => Promise<boolean>;
   newTicketOpen: boolean;
@@ -76,15 +84,26 @@ function useStale(lastDataAt: number | null): boolean {
   const [staleAt, setStaleAt] = useState<number | null>(null);
   useEffect(() => {
     if (lastDataAt === null) return;
-    const id = window.setTimeout(() => setStaleAt(lastDataAt), lastDataAt + STALE_AFTER_MS + 1 - Date.now());
-    return () => window.clearTimeout(id);
+    let id: number | undefined;
+    const arm = (from: number) => {
+      window.clearTimeout(id);
+      setStaleAt(null);
+      if (document.visibilityState !== "hidden") id = window.setTimeout(() => setStaleAt(lastDataAt), from + STALE_AFTER_MS + 1 - Date.now());
+    };
+    const onVisibility = () => arm(Date.now());
+    arm(lastDataAt);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.clearTimeout(id);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [lastDataAt]);
   return lastDataAt !== null && staleAt === lastDataAt;
 }
 
 function isTyping(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
-  return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
+  return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
@@ -99,8 +118,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [pending, setPending] = useState<Pending>(null);
   const [pinned, setPinned] = useState<Group[] | null>(null);
-  const [canAct, setCanAct] = useState(false);
+  const [allowed, setAllowed] = useState<boolean | null>(() => (actionCode() === "" ? false : null));
+  const canAct = allowed === true;
   const [busy, setBusy] = useState(false);
+  const [ceilings, setCeilings] = useState<[string, number][]>([]);
   const [newTicketOpen, setNewTicketOpen] = useState(false);
   const toastId = useRef(0);
   const lastData = useRef<{ at: number | null; ref: unknown }>({ at: null, ref: null });
@@ -116,11 +137,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (actionCode() === "") return;
-    void actionsEnabled().then(setCanAct);
+    void actionsEnabled().then(setAllowed);
   }, []);
 
   useEffect(() => {
     void apiGet("/api/config").then((config) => {
+      setCeilings(configCeilings(config));
       const saved = readAppearance(config);
       if (saved.theme) setMode(saved.theme);
       if (saved.density) setDensity(saved.density);
@@ -164,6 +186,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     () => groups.filter((g) => !prefs.foldedGroups.includes(g.key)).flatMap((g) => g.steps.map((s) => s.id)),
     [groups, prefs.foldedGroups],
   );
+  const attentionSteps = steps.filter(needsAttention);
+  const asking = (snapshot.state?.agents ?? []).filter((a) => a.state === "waiting_input").length;
+  const attention = attentionSteps.length + asking;
+  const blocked = attentionSteps.filter((s) => s.state === "blocked").length;
   const selected = steps.find((s) => s.id === selectedId) ?? null;
 
   const selectedRef = useRef<string | null>(null);
@@ -195,7 +221,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [],
   );
   const toggleSidebar = useCallback(() => setPrefs((p) => ({ ...p, sidebarCollapsed: !p.sidebarCollapsed })), []);
-  const pinList = useCallback((on: boolean) => setPinned(on ? fresh : null), [fresh]);
+  const pinList = useCallback((on: boolean) => setPinned((p) => (on ? (p ?? fresh) : null)), [fresh]);
   const toast = useCallback((message: string, tone: Toast["tone"] = "info") => {
     const id = ++toastId.current;
     setToasts((t) => [...t.slice(-3), { id, message, tone }]);
@@ -230,8 +256,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const chooseDensity = useCallback((density: Density) => { setDensity(density); keep("density", density); }, [setDensity, keep]);
   const stepActions = useCallback((step: Step) => actionsFor(step, canAct), [canAct]);
 
-  const ref = useRef({ visibleIds, selectedId, mode, route });
-  ref.current = { visibleIds, selectedId, mode, route };
+  const ref = useRef({ visibleIds, selectedId, mode, route, shortcuts: prefs.shortcuts });
+  ref.current = { visibleIds, selectedId, mode, route, shortcuts: prefs.shortcuts };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -243,6 +269,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
       if (document.querySelector('[role="dialog"],[role="alertdialog"],[role="menu"]')) return;
       const k = e.key;
+      if (!ref.current.shortcuts && k !== "Escape") return;
       if (gPending.current && Date.now() - gPending.current < 1200) {
         gPending.current = 0;
         const map: Record<string, Route> = { i: "inbox", p: "pipeline", l: "ledger", u: "usage", s: "settings" };
@@ -310,16 +337,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
-    const need = counts.needs + counts.blocked;
-    document.title = need > 0 ? `(${need}) ACP` : "ACP";
-  }, [counts.needs, counts.blocked]);
+    document.title = attention > 0 ? `(${attention}) ACP` : "ACP";
+  }, [attention]);
 
   const value: AppValue = {
-    snapshot, steps, health, lastDataAt, lostAt: lost.current, counts, route, go, view, setView, clearView, groups, visibleIds,
+    snapshot, steps, health, lastDataAt, lostAt: lost.current, counts, attention, asking, blocked, ceilings,
+    shortcuts: prefs.shortcuts, setShortcuts: (on) => setPrefs((p) => ({ ...p, shortcuts: on })), route, go, view, setView, clearView, groups, visibleIds,
     folded: prefs.foldedGroups, toggleFold, pinList, selectedId, selected, select,
     notify: prefs.notify, setNotify, chooseTheme, chooseDensity, sidebarCollapsed: prefs.sidebarCollapsed, toggleSidebar, drawerOpen, setDrawerOpen, paletteOpen, setPaletteOpen,
     shortcutsOpen, setShortcutsOpen, toasts, toast, dismissToast, pending,
-    ask: (step, action) => setPending({ step, action }), closePending: () => setPending(null), actionsFor: stepActions, canAct, busy, act, newTicketOpen, setNewTicketOpen,
+    ask: (step, action) => setPending({ step, action }), closePending: () => setPending(null), actionsFor: stepActions, canAct, readOnly: allowed === false, busy, act, newTicketOpen, setNewTicketOpen,
   };
   return (
     <Ctx.Provider value={value}>

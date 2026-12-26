@@ -7,7 +7,7 @@ import { GROUP_LABELS, GROUP_TITLES, isDefaultView, isFiltered, SORT_LABELS, typ
 
 export function FilterBar({ full }: { full: boolean }) {
   const app = useApp();
-  if (app.health === "loading" || app.health === "error" || app.steps.length === 0) return null;
+  if (app.health === "error" || (app.health !== "loading" && app.steps.length === 0)) return null;
   const v = app.view;
   const families = familiesOf(app.steps.map((s) => s.provider));
   const tabs = [

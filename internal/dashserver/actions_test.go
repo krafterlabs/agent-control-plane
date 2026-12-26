@@ -235,3 +235,34 @@ func TestAnActionFinishesWhenTheBrowserGoesAway(t *testing.T) {
 		t.Fatalf("command context: err=%v deadline=%v", run.err, run.deadline)
 	}
 }
+
+func TestDetailNeedsTheCode(t *testing.T) {
+	cases := []struct {
+		name, code, header, body string
+		want                     int
+	}{
+		{"actions off", "", "", `{"ticket":"T1"}`, http.StatusForbidden},
+		{"wrong code", "right", "wrong", `{"ticket":"T1"}`, http.StatusForbidden},
+		{"a flag is not a ticket", "right", "right", `{"ticket":"--all"}`, http.StatusBadRequest},
+		{"allowed", "right", "right", `{"ticket":"T1"}`, http.StatusOK},
+	}
+	for _, c := range cases {
+		run := &fakeRun{stdout: []byte(`{"id":"T1","brief":"b","report":"r"}`)}
+		h := Handler(types.DashConfig{Port: 6900, Code: c.code}, run, nil, nil)
+		r := httptest.NewRequest(http.MethodPost, "/api/detail", strings.NewReader(c.body))
+		r.Host = wantHostPort()
+		r.Header.Set("Origin", "http://"+wantHostPort())
+		r.Header.Set(constants.DASHBOARD_HEADER_CODE, c.header)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != c.want {
+			t.Errorf("%s: %d %s", c.name, w.Code, w.Body)
+		}
+		if c.want != http.StatusOK && run.lastArgs != nil {
+			t.Errorf("%s: ran %v", c.name, run.lastArgs)
+		}
+		if c.want == http.StatusOK && !slices.Equal(run.lastArgs, []string{"status", "--detail", "--json", "T1"}) {
+			t.Errorf("%s: ran %v", c.name, run.lastArgs)
+		}
+	}
+}

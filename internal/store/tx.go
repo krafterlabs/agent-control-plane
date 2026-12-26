@@ -159,6 +159,27 @@ func (t *Tx) Events(ticket string) ([]Event, error) {
 	return out, rows.Err()
 }
 
+func (t *Tx) LastMoves() (map[string]StateMove, error) {
+	rows, err := t.q.QueryContext(t.ctx, `SELECT ticket,ts,detail FROM events WHERE kind='state' ORDER BY seq`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]StateMove{}
+	for rows.Next() {
+		var ticket, detail string
+		var ms int64
+		if err := rows.Scan(&ticket, &ms, &detail); err != nil {
+			return nil, err
+		}
+		change, _, _ := strings.Cut(detail, " ")
+		if from, to, ok := strings.Cut(change, "->"); ok {
+			out[ticket] = StateMove{From: from, To: to, TS: time.UnixMilli(ms)}
+		}
+	}
+	return out, rows.Err()
+}
+
 func (t *Tx) BumpGeneration(id string) (int, error) {
 	if _, err := t.q.ExecContext(t.ctx, `UPDATE tickets SET generation=generation+1 WHERE id=?`, id); err != nil {
 		return 0, err

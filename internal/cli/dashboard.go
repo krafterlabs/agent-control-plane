@@ -96,6 +96,13 @@ func cmdDashboard(ctx context.Context, args []string, io IO) (int, error) {
 	if err != nil {
 		return ExitError, err
 	}
+	if *actions {
+		if st, ok, err := dashproc.Load(statePath); err == nil && ok && st.Port == port && !st.Actions {
+			if _, err := dashproc.Stop(statePath); err != nil {
+				return ExitError, err
+			}
+		}
+	}
 	myPid := dashboardGetpid()
 	defer dashproc.DropIfMine(statePath, myPid)
 	bin, err := dashboardExecutable()

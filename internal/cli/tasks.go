@@ -92,11 +92,12 @@ func ticketRow(t task.Ticket) map[string]any {
 func cmdStatus(ctx context.Context, args []string, io IO) (int, error) {
 	fs := newFlags("status", io)
 	asJSON := fs.Bool("json", false, "JSON output")
+	detail := fs.Bool("detail", false, "add the brief and the report of one ticket")
 	if err := parse(fs, io, args); err != nil {
 		return ExitUsage, err
 	}
-	if fs.NArg() > 1 {
-		return ExitUsage, usageError{"usage: acp status [TICKET] [--json]"}
+	if fs.NArg() > 1 || *detail && fs.NArg() != 1 {
+		return ExitUsage, usageError{"usage: acp status [TICKET [--detail]] [--json]"}
 	}
 	a, err := app.Open(ctx, io.Getenv, app.Options{NoCreate: true})
 	if err != nil {
@@ -117,12 +118,25 @@ func cmdStatus(ctx context.Context, args []string, io IO) (int, error) {
 		}
 		for _, t := range ts {
 			if t.ID == wantT.ID {
+				report := ""
+				if *detail && (t.State == task.Reported || t.State == task.Closed) {
+					if report, err = lastReport(ctx, a, t.ID); err != nil {
+						return ExitError, err
+					}
+				}
 				if *asJSON {
-					printJSON(io, addCost(ticketRow(t), ticketCosts(a, io.Getenv, []task.Ticket{t})[t.ID]))
+					row := addCost(ticketRow(t), ticketCosts(a, io.Getenv, []task.Ticket{t})[t.ID])
+					if *detail {
+						row["brief"], row["report"] = t.Brief.Text, report
+					}
+					printJSON(io, row)
 				} else {
 					fmt.Fprintf(io.Out, "%s %s %s\n", t.Label(), t.State, utils.Safe(t.Reason))
 					fmt.Fprintf(io.Out, "cost: %s\n", costWord(ticketCosts(a, io.Getenv, []task.Ticket{t})[t.ID]))
 					printActivity(ctx, a, io, t)
+					if *detail {
+						fmt.Fprintf(io.Out, "brief: %s\nreport: %s\n", utils.Safe(t.Brief.Text), utils.Safe(report))
+					}
 				}
 				if t.State == task.Queued {
 					return ExitQueued, nil

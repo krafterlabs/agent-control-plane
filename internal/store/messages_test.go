@@ -68,6 +68,8 @@ func TestMigrationFromV6AddsMessages(t *testing.T) {
 	s.db.Exec(`ALTER TABLE tickets DROP COLUMN goal`)
 	s.db.Exec(`ALTER TABLE tickets DROP COLUMN held`)
 	s.db.Exec(`DROP TABLE control`)
+	s.db.Exec(`DROP TABLE agent_activity`)
+	s.db.Exec(`ALTER TABLE activity DROP COLUMN tool`)
 	s.db.Exec(`ALTER TABLE tickets DROP COLUMN wanted_provider`)
 	s.db.Exec(`PRAGMA user_version = 6`)
 	s.Close()
@@ -76,7 +78,7 @@ func TestMigrationFromV6AddsMessages(t *testing.T) {
 		t.Fatalf("v6 -> v7: %v", err)
 	}
 	defer s2.Close()
-	if SchemaVersion() != 12 {
+	if SchemaVersion() != 13 {
 		t.Fatalf("schema %d", SchemaVersion())
 	}
 	if err := s2.Tx(ctx, func(tx *Tx) error {

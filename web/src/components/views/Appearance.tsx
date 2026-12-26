@@ -27,7 +27,11 @@ export function AppearanceCard() {
         <span>Browser notifications</span>
         <input type="checkbox" className="justify-self-start" checked={app.notify} onChange={(e) => app.setNotify(e.target.checked)} />
       </label>
-      <div className="foot-note">{app.canAct ? "Saved to config.yml." : "Kept in this browser. A value saved in config.yml returns on reload."}</div>
+      <label className="setting">
+        <span>Single-key shortcuts</span>
+        <input type="checkbox" className="justify-self-start" checked={app.shortcuts} onChange={(e) => app.setShortcuts(e.target.checked)} />
+      </label>
+      <div className="foot-note">{app.canAct ? "Saved to config.yml. The shortcuts switch stays in this browser." : "Kept in this browser. A value saved in config.yml returns on reload."}</div>
     </section>
   );
 }

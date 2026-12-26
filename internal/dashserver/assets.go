@@ -1,6 +1,7 @@
 package dashserver
 
 import (
+	"compress/gzip"
 	"io/fs"
 	"mime"
 	"net/http"
@@ -37,9 +38,20 @@ func dashWriteAssets(w http.ResponseWriter, r *http.Request, assets fs.FS, wantH
 	w.Header().Set("Content-Type", dashAssetContentType(filePath))
 	w.Header().Set("Cache-Control", constants.DASHBOARD_CACHE_CONTROL_IMMUTABLE)
 	w.Header().Set(constants.DASHBOARD_HEADER_X_CONTENT_TYPE_OPTIONS, constants.DASHBOARD_VALUE_NOSNIFF)
+	w.Header().Set("Vary", "Accept-Encoding")
+	if !strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+		w.WriteHeader(http.StatusOK)
+		if r.Method == constants.DASHBOARD_METHOD_GET {
+			_, _ = w.Write(data)
+		}
+		return
+	}
+	w.Header().Set("Content-Encoding", "gzip")
 	w.WriteHeader(http.StatusOK)
 	if r.Method == constants.DASHBOARD_METHOD_GET {
-		_, _ = w.Write(data)
+		zw := gzip.NewWriter(w)
+		_, _ = zw.Write(data)
+		_ = zw.Close()
 	}
 }
 

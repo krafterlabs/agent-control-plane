@@ -15,6 +15,15 @@ export type TicketActivity = {
   source?: string;
   heuristic: boolean;
   since?: string;
+  tool?: string;
+};
+
+export type AgentSession = {
+  provider: string;
+  folder?: string;
+  state: "working" | "idle" | "waiting_input" | "unknown";
+  tool?: string;
+  since?: string;
 };
 
 export type TicketScope = "read-only" | "unbounded" | string[];
@@ -82,6 +91,8 @@ export type State = {
   counts: StateCounts;
   quota: QuotaRow[];
   running_agents: number;
+  agents?: AgentSession[];
+  unreadTickets?: number;
   terminals: TerminalSession[];
   advisor: AdvisorSnapshot;
   summary: StateSummary;

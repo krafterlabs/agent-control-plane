@@ -48,8 +48,18 @@ type Event struct {
 }
 
 type ActivityRow struct {
-	Ticket, Attempt, State, Event string
-	TS                            time.Time
+	Ticket, Attempt, State, Event, Tool string
+	TS                                  time.Time
+}
+
+type StateMove struct {
+	From, To string
+	TS       time.Time
+}
+
+type AgentRow struct {
+	Birth, Provider, State, Folder, Tool string
+	TS                                   time.Time
 }
 
 type MessageRow struct {

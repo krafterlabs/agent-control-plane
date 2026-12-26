@@ -6,6 +6,22 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.45.0] - 2026-12-26
+
+### Added
+
+- `acp state --json` lists agent sessions that are not tickets, with their folder, state and the tool asking permission. Run `acp setup -g` once so they report it.
+- `acp status TICKET --detail` shows the ticket's brief and last report; the dashboard shows them once you enter the actions code.
+
+### Fixed
+
+- `acp dashboard --actions` now takes over from a dashboard already running in the background, instead of failing with "port in use".
+- A read-only dashboard says so, and running and queued tickets have their buttons on the row.
+- The Ledger history is in time order.
+- A provider you disabled no longer shows old quota in the dashboard or the band.
+- "Asking you" now clears when the tool you allowed finishes, not only at the end of the turn.
+- `acp watch --json` gives each ticket's first event the real time and previous state.
+
 ## [0.44.0] - 2026-12-25
 
 ### Added

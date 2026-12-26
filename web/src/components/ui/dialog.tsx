@@ -9,6 +9,17 @@ const DIALOG = "top-[14vh] w-[min(32.5rem,calc(100vw-2*var(--space-4)))] p-[var(
 const PALETTE = "top-[12vh] w-[min(37.5rem,calc(100vw-2*var(--space-4)))] p-[var(--space-4)]";
 
 export const Dialog = DialogPrimitive.Root;
+
+let lastOutside: HTMLElement | null = null;
+document.addEventListener("focusin", (e) => {
+  const el = e.target as HTMLElement;
+  if (!el.closest('[role="dialog"],[role="alertdialog"],[role="menu"]')) lastOutside = el;
+});
+
+function restoreFocus(e: Event) {
+  e.preventDefault();
+  (lastOutside?.isConnected ? lastOutside : document.getElementById("main"))?.focus();
+}
 const DialogPortal = DialogPrimitive.Portal;
 
 export const DialogOverlay = React.forwardRef<
@@ -25,7 +36,7 @@ export const DialogContent = React.forwardRef<
 >(({ className, children, palette, ...props }, ref) => (
   <DialogPortal>
     <DialogOverlay />
-    <DialogPrimitive.Content ref={ref} className={cn(`${FRAME} ${palette ? PALETTE : DIALOG}`, className)} {...props}>
+    <DialogPrimitive.Content ref={ref} className={cn(`${FRAME} ${palette ? PALETTE : DIALOG}`, className)} onCloseAutoFocus={restoreFocus} {...props}>
       {children}
     </DialogPrimitive.Content>
   </DialogPortal>

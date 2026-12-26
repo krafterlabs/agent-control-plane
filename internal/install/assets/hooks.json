@@ -5,7 +5,8 @@
     "SubagentStop": "subagent-stop",
     "UserPromptSubmit": "turn-start",
     "Stop": "turn-end",
-    "PermissionRequest": "needs-input"
+    "PermissionRequest": "needs-input",
+    "PostToolUse": "tool-done"
   },
   "cursor": {
     "subagentStart": "subagent-start",

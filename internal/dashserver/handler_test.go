@@ -1,6 +1,7 @@
 package dashserver
 
 import (
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"io"
@@ -371,6 +372,33 @@ func TestHandlerForcedQuotaRefreshIsAGuardedPost(t *testing.T) {
 		h.ServeHTTP(rec, req)
 		if rec.Code != tc.code || strings.Join(run.lastArgs, " ") != tc.argv {
 			t.Errorf("%s: %d argv %v", name, rec.Code, run.lastArgs)
+		}
+	}
+}
+
+func TestAssetsAreCompressedOnlyForClientsThatAsk(t *testing.T) {
+	h := Handler(testCfg(), &fakeRun{}, nil, testAssetsFS())
+	for _, accept := range []string{"", "gzip, br"} {
+		r := httptest.NewRequest(http.MethodGet, "/assets/x.js", nil)
+		r.Host = wantHostPort()
+		r.Header.Set("Accept-Encoding", accept)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		body := io.Reader(w.Body)
+		if accept != "" {
+			if w.Header().Get("Content-Encoding") != "gzip" {
+				t.Fatalf("not compressed: %v", w.Header())
+			}
+			zr, err := gzip.NewReader(w.Body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			body = zr
+		} else if w.Header().Get("Content-Encoding") != "" {
+			t.Fatal("compressed for a client that did not ask")
+		}
+		if got, _ := io.ReadAll(body); string(got) != "js-body" {
+			t.Fatalf("%q: %q", accept, got)
 		}
 	}
 }

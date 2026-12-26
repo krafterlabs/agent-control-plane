@@ -12,7 +12,7 @@ func Activity(t task.Ticket, rows map[string]store.ActivityRow, hint string) typ
 		return types.Activity{}
 	}
 	if r, ok := hookRow(t, rows); ok {
-		return types.Activity{State: r.State, Source: constants.ACTIVITY_SOURCE_HOOK, Since: r.TS}
+		return types.Activity{State: r.State, Source: constants.ACTIVITY_SOURCE_HOOK, Since: r.TS, Tool: r.Tool}
 	}
 	switch hint {
 	case constants.ACTIVITY_IDLE, constants.ACTIVITY_WORKING, constants.ACTIVITY_WAITING_INPUT:

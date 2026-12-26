@@ -20,15 +20,17 @@ export function UsageView() {
     <Gate>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,21.25rem),1fr))] gap-4">
         <QuotaTile wide={false} />
-        <section className="tile" aria-labelledby="t-5h">
-          <h2 id="t-5h">Five-hour window</h2>
-          {quota.some((q) => q.fiveHour !== null) ? (
-            <div className="meters">
-              {quota.map((q) => q.fiveHour === null ? null : <Meter key={q.provider} label={q.provider} glyph={providerGlyph(providerFamily(q.provider))} percent={q.fiveHour} ceiling={q.ceiling} pool="five-hour" />)}
-            </div>
-          ) : <p className="muted">No five-hour usage recorded.</p>}
-          {quota.length > 0 ? <div className="foot-note flex items-center justify-between gap-2"><span>Recorded {ago(Math.max(...quota.map((q) => Date.parse(q.recordedAt))), now)}</span><RefreshQuotaButton /></div> : null}
-        </section>
+        {quota.length === 0 ? null : (
+          <section className="tile" aria-labelledby="t-5h">
+            <h2 id="t-5h">Five-hour window</h2>
+            {quota.some((q) => q.fiveHour !== null) ? (
+              <div className="meters">
+                {quota.map((q) => q.fiveHour === null ? null : <Meter key={q.provider} label={q.provider} glyph={providerGlyph(providerFamily(q.provider))} percent={q.fiveHour} ceiling={q.ceiling} pool="five-hour" />)}
+              </div>
+            ) : <p className="muted">No five-hour usage recorded.</p>}
+            <div className="foot-note flex items-center justify-between gap-2"><span>Recorded {ago(Math.max(...quota.map((q) => Date.parse(q.recordedAt))), now)}</span><RefreshQuotaButton /></div>
+          </section>
+        )}
         {quota.some((q) => q.sonnetWeekly !== null) ? (
           <section className="tile" aria-labelledby="t-sonnet">
             <h2 id="t-sonnet">Sonnet week</h2>
@@ -47,9 +49,9 @@ export function UsageView() {
       {queued.length === 0 ? <p className="muted">Nothing is waiting.</p> : (
         <ul className="flex flex-col gap-4">
           {queued.map((s, i) => (
-            <li key={s.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-b-[0.0625rem] border-line py-2 text-(length:--text)">
+            <li key={s.id} className="flex flex-wrap justify-between gap-2 border-b-[0.0625rem] border-line py-2 text-(length:--text)">
               <span className="flex min-w-0 flex-wrap items-center gap-2"><span className="muted">{i + 1}.</span> <StateGlyph state={s.state} /> <button type="button" className="btn quiet sm mono" onClick={() => app.select(s.id)}>{stepLabel(s)}</button> <ProviderMark family={s.provider} /></span>
-              <span className="flex items-center gap-3">
+              <span className="flex min-w-0 flex-wrap items-center gap-3">
                 <span className="muted">{waitText(s, app.steps)}</span>
                 {app.canAct ? (
                   <select className="field" style={{ width: "auto" }} aria-label={`Priority of ${stepLabel(s)}`} value={s.priority ?? "normal"} disabled={app.busy} onChange={(e) => void app.act({ action: "priority", ticket: s.id, value: e.target.value }, `Priority of ${stepLabel(s)}: ${e.target.value}`)}>

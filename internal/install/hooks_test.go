@@ -18,6 +18,7 @@ func TestClaudeTurnHooksAreInstalledFromDocumentedEvents(t *testing.T) {
 		"UserPromptSubmit":  constants.HOOK_TURN_START,
 		"Stop":              constants.HOOK_TURN_END,
 		"PermissionRequest": constants.HOOK_NEEDS_INPUT,
+		"PostToolUse":       constants.HOOK_TOOL_DONE,
 		"SubagentStart":     "subagent-start",
 		"SubagentStop":      "subagent-stop",
 	}

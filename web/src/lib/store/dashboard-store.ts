@@ -180,7 +180,7 @@ export function createDashboardStore(deps: StoreDeps = {}): DashboardStore {
   const onStreamEvent = (event: WatchEvent) => {
     if (GRAPH_EVENT_KINDS.has(event.kind)) {
       scheduleRefetch("all");
-    } else if (!isHidden()) {
+    } else if (!isHidden() || event.to === "waiting_input" || event.from === "waiting_input") {
       scheduleRefetch("state");
     }
     setSnapshot({ events: prependEventRing(snapshot.events, event) });

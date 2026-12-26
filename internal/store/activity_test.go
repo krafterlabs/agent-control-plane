@@ -60,6 +60,8 @@ func TestMigrationFromV5AddsActivityAndStaysPrivate(t *testing.T) {
 	s.db.Exec(`ALTER TABLE tickets DROP COLUMN goal`)
 	s.db.Exec(`ALTER TABLE tickets DROP COLUMN held`)
 	s.db.Exec(`DROP TABLE control`)
+	s.db.Exec(`DROP TABLE agent_activity`)
+	s.db.Exec(`ALTER TABLE activity DROP COLUMN tool`)
 	s.db.Exec(`ALTER TABLE tickets DROP COLUMN wanted_provider`)
 	s.db.Exec(`PRAGMA user_version = 5`)
 	s.Close()
@@ -124,5 +126,60 @@ func TestActivityIgnoresAReadingOlderThanTheStoredOne(t *testing.T) {
 	s.View(ctx, func(tx *Tx) (err error) { got, err = tx.Activities(); return })
 	if got["T1"].State != "idle" {
 		t.Fatalf("a late, older reading replaced a newer one: %+v", got["T1"])
+	}
+}
+
+func TestAgentActivityKeepsTheNewestAndPrunesOld(t *testing.T) {
+	ctx := context.Background()
+	s, err := Open(ctx, filepath.Join(t.TempDir(), "l.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	now := time.Now()
+	for _, r := range []AgentRow{
+		{Birth: "old", State: "idle", TS: now.Add(-48 * time.Hour)},
+		{Birth: "a", State: "working", Folder: "shop", TS: now.Add(-time.Minute)},
+		{Birth: "a", State: "idle", TS: now},
+		{Birth: "a", State: "working", TS: now.Add(-time.Second)},
+	} {
+		if err := s.Tx(ctx, func(tx *Tx) error { return tx.PutAgentActivity(r) }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.Tx(ctx, func(tx *Tx) error { return tx.PutAgentActivity(AgentRow{Birth: "x", State: "asleep", TS: now}) }); err == nil {
+		t.Fatal("an unknown state was stored")
+	}
+	var got map[string]AgentRow
+	if err := s.View(ctx, func(tx *Tx) (err error) { got, err = tx.AgentActivities(); return }); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got["a"].State != "idle" || got["a"].Folder != "shop" {
+		t.Fatalf("%+v", got)
+	}
+}
+
+func TestAnOpenQuestionOutlivesTheDayOldRows(t *testing.T) {
+	ctx := context.Background()
+	s, err := Open(ctx, filepath.Join(t.TempDir(), "l.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	now := time.Now()
+	for _, r := range []AgentRow{
+		{Birth: "friday", State: "waiting_input", TS: now.Add(-60 * time.Hour)},
+		{Birth: "new", State: "working", TS: now},
+	} {
+		if err := s.Tx(ctx, func(tx *Tx) error { return tx.PutAgentActivity(r) }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var got map[string]AgentRow
+	if err := s.View(ctx, func(tx *Tx) (err error) { got, err = tx.AgentActivities(); return }); err != nil {
+		t.Fatal(err)
+	}
+	if got["friday"].State != "waiting_input" {
+		t.Fatalf("%+v", got)
 	}
 }

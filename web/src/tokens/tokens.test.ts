@@ -37,7 +37,7 @@ describe("tokens", () => {
 
   const pairs = contrastPairs(file);
   it("declares the contrast pairs", () => {
-    expect(pairs.length).toBe(10);
+    expect(pairs.length).toBe(12);
   });
 
   for (const mode of ["light", "dark"] as const) {
@@ -45,6 +45,18 @@ describe("tokens", () => {
       it(`${mode}: ${fg} on ${bg} is at least ${min}:1`, () => {
         const ratio = contrastRatio(semanticColor(file, mode, fg), semanticColor(file, mode, bg));
         expect(ratio).toBeGreaterThanOrEqual(min);
+      });
+    }
+  }
+
+  const mix = (fg: string, bg: string, share: number) =>
+    "#" + [1, 3, 5].map((i) => Math.round(parseInt(fg.slice(i, i + 2), 16) * share + parseInt(bg.slice(i, i + 2), 16) * (1 - share)).toString(16).padStart(2, "0")).join("");
+  const tints: [string, number][] = [["warning", 0.09], ["warning", 0.18], ["danger", 0.09], ["success", 0.08], ["accent.base", 0.09]];
+  for (const mode of ["light", "dark"] as const) {
+    for (const [name, share] of tints) {
+      it(`${mode}: ${name} text stays 4.5:1 on its own ${share * 100}% tint`, () => {
+        const fg = semanticColor(file, mode, name);
+        expect(contrastRatio(fg, mix(fg, semanticColor(file, mode, "bg.raised"), share))).toBeGreaterThanOrEqual(4.5);
       });
     }
   }

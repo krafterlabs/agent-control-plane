@@ -147,13 +147,135 @@ func TestALateHookWithAnEarlierStampDoesNotWin(t *testing.T) {
 	st := seedWorker(t, h, "T1", "a1", "200:5000")
 	s := store.Session{ID: "run-T1", Attempt: "a1"}
 	t0 := time.Now()
-	if err := recordActivity(context.Background(), st, s, "turn-end", t0.Add(time.Second)); err != nil {
+	if err := recordActivity(context.Background(), st, s, "turn-end", "", t0.Add(time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	if err := recordActivity(context.Background(), st, s, "turn-start", t0); err != nil {
+	if err := recordActivity(context.Background(), st, s, "turn-start", "", t0); err != nil {
 		t.Fatal(err)
 	}
 	if r := activities(t, st)["T1"]; r.State != "idle" {
 		t.Fatalf("the hook that fired first but committed last won: %+v", r)
+	}
+}
+
+func hookPayload(h *harness, ticket, payload string, args ...string) (int, string) {
+	var out strings.Builder
+	io := IO{Out: &out, Err: &out, In: strings.NewReader(payload), Pid: h.pid, Proc: h.proc,
+		Getenv: func(k string) string {
+			if k == "ACP_TICKET" {
+				return ticket
+			}
+			return h.env[k]
+		}}
+	return Run(append([]string{"hook"}, args...), io), out.String()
+}
+
+func agentRows(t *testing.T, st *store.Store) map[string]store.AgentRow {
+	t.Helper()
+	var got map[string]store.AgentRow
+	if err := st.View(context.Background(), func(tx *store.Tx) (err error) { got, err = tx.AgentActivities(); return }); err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+func TestHooksRecordASessionThatHasNoTicket(t *testing.T) {
+	h := newHarness(t)
+	st := seedWorker(t, h, "T1", "a1", "999:1")
+	payload := `{"cwd":"/home/me/shop","tool_name":"Bash","tool_input":{"command":"secret"}}`
+	for _, c := range []struct{ event, state, tool string }{
+		{"tool-done", "", ""},
+		{"turn-start", "working", ""},
+		{"needs-input", "waiting_input", "Bash"},
+		{"tool-done", "working", ""},
+		{"turn-end", "idle", ""},
+		{"tool-done", "idle", ""},
+	} {
+		if code, out := hookPayload(h, "", payload, "claude", c.event); code != ExitOK || out != "" {
+			t.Fatalf("%s: %d %q", c.event, code, out)
+		}
+		r := agentRows(t, st)["200:5000"]
+		if r.State != c.state || r.Tool != c.tool || c.state != "" && (r.Folder != "shop" || r.Provider != "claude") {
+			t.Fatalf("after %s: %+v", c.event, r)
+		}
+	}
+	if got := activities(t, st); len(got) != 0 {
+		t.Fatalf("a session without a ticket wrote ticket activity: %+v", got)
+	}
+}
+
+func TestToolDoneClearsAWorkersQuestion(t *testing.T) {
+	h := newHarness(t)
+	st := seedWorker(t, h, "T1", "a1", "200:5000")
+	hookPayload(h, "T1", `{"tool_name":"Edit"}`, "claude", "needs-input")
+	if r := activities(t, st)["T1"]; r.State != "waiting_input" || r.Tool != "Edit" {
+		t.Fatalf("asking: %+v", r)
+	}
+	hookPayload(h, "T1", `{"tool_name":"Edit"}`, "claude", "tool-done")
+	if r := activities(t, st)["T1"]; r.State != "working" || r.Tool != "" {
+		t.Fatalf("after the tool ran: %+v", r)
+	}
+}
+
+func TestStatusDetailShowsTheBriefAndLastReport(t *testing.T) {
+	h := newHarness(t)
+	st := seedWorker(t, h, "T1", "a1", "200:5000")
+	err := st.Tx(context.Background(), func(tx *store.Tx) error {
+		if err := tx.Event("T1", "report", "first"); err != nil {
+			return err
+		}
+		if err := tx.Event("T1", "report", "second"); err != nil {
+			return err
+		}
+		return tx.Move("T1", task.Running, task.Reported, "")
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, out, _ := h.run("status", "--detail", "--json", "T1")
+	if code != ExitOK || !strings.Contains(out, `"brief": "x"`) || !strings.Contains(out, `"report": "second"`) {
+		t.Fatalf("%d %s", code, out)
+	}
+	if _, out, _ = h.run("status", "--json", "T1"); strings.Contains(out, "brief") {
+		t.Fatalf("the brief leaked without --detail: %s", out)
+	}
+	if code, _, _ = h.run("status", "--detail"); code != ExitUsage {
+		t.Fatalf("--detail without a ticket: %d", code)
+	}
+}
+
+func TestInitialWatchEventsCarryTheRealMove(t *testing.T) {
+	h := newHarness(t)
+	seedWorker(t, h, "T1", "a1", "200:5000")
+	code, out, _ := h.run("watch", "--json", "--timeout", "1ms", "--interval", "1ms")
+	if !strings.Contains(out, `"from":"reserved"`) || !strings.Contains(out, `"to":"running"`) {
+		t.Fatalf("%d %s", code, out)
+	}
+}
+
+func TestOnlyTheAskedToolClearsTheQuestion(t *testing.T) {
+	h := newHarness(t)
+	st := seedWorker(t, h, "T1", "a1", "200:5000")
+	for _, ticket := range []string{"", "T1"} {
+		hookPayload(h, ticket, `{"tool_name":"Bash"}`, "claude", "needs-input")
+		hookPayload(h, ticket, `{"tool_name":"Read"}`, "claude", "tool-done")
+		state := agentRows(t, st)["200:5000"].State
+		if ticket != "" {
+			state = activities(t, st)["T1"].State
+		}
+		if state != "waiting_input" {
+			t.Fatalf("ticket %q: another tool cleared the question: %s", ticket, state)
+		}
+	}
+}
+
+func TestDetailHidesAnOlderAttemptsReport(t *testing.T) {
+	h := newHarness(t)
+	st := seedWorker(t, h, "T1", "a1", "200:5000")
+	if err := st.Tx(context.Background(), func(tx *store.Tx) error { return tx.Event("T1", "report", "old evidence") }); err != nil {
+		t.Fatal(err)
+	}
+	if _, out, _ := h.run("status", "--detail", "--json", "T1"); !strings.Contains(out, `"report": ""`) {
+		t.Fatalf("a running attempt showed an old report: %s", out)
 	}
 }

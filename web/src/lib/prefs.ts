@@ -10,9 +10,10 @@ export type Prefs = {
   sidebarCollapsed: boolean;
   foldedGroups: string[];
   notify: boolean;
+  shortcuts: boolean;
 };
 
-export const DEFAULT_PREFS: Prefs = { view: DEFAULT_VIEW, sidebarCollapsed: false, foldedGroups: ["done"], notify: true };
+export const DEFAULT_PREFS: Prefs = { view: DEFAULT_VIEW, sidebarCollapsed: false, foldedGroups: ["done"], notify: true, shortcuts: true };
 
 const TABS = ["all", "needs", "blocked", "running", "queued", "paused", "done"];
 const SORTS = ["attention", "id", "provider", "role", "started"];
@@ -35,6 +36,7 @@ export function sanitize(raw: unknown): Prefs {
     },
     sidebarCollapsed: r.sidebarCollapsed === true,
     notify: r.notify !== false,
+    shortcuts: r.shortcuts !== false,
     foldedGroups: Array.isArray(r.foldedGroups) ? r.foldedGroups.filter((g): g is string => typeof g === "string") : DEFAULT_PREFS.foldedGroups,
   };
 }

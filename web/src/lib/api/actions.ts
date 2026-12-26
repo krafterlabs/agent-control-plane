@@ -1,6 +1,6 @@
-import { QUOTA_TIMEOUT_MS } from "./constants";
+import { API_TIMEOUT_MS, QUOTA_TIMEOUT_MS } from "./constants";
 import { apiGet } from "./client";
-import { isRecord } from "./guards";
+import { asString, isRecord } from "./guards";
 
 const CODE_KEY = "acp.actionCode";
 
@@ -60,4 +60,18 @@ export async function runAction(request: ActionRequest): Promise<{ queued: boole
   } finally {
     clearTimeout(timeout);
   }
+}
+
+export async function ticketDetail(ticket: string): Promise<{ brief: string; report: string }> {
+  const response = await fetch("/api/detail", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Acp-Code": actionCode() },
+    body: JSON.stringify({ ticket }),
+    signal: AbortSignal.timeout(API_TIMEOUT_MS),
+  });
+  const body: unknown = await response.json().catch(() => null);
+  if (!response.ok || !isRecord(body)) {
+    throw new Error(isRecord(body) && typeof body.error === "string" ? body.error : `HTTP ${response.status}`);
+  }
+  return { brief: asString(body.brief) ?? "", report: asString(body.report) ?? "" };
 }

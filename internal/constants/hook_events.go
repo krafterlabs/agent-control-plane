@@ -11,6 +11,7 @@ const (
 	HOOK_TURN_START  = "turn-start"
 	HOOK_TURN_END    = "turn-end"
 	HOOK_NEEDS_INPUT = "needs-input"
+	HOOK_TOOL_DONE   = "tool-done"
 )
 
 const HOOK_SESSION_NOTE = "ACP: this session is enrolled as orchestrator. Delegate with acp launch (acp-orchestrator skill). Subagents do not enroll."

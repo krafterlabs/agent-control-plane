@@ -142,7 +142,7 @@ Status: Accepted. Cost per ticket is built for Claude workers.
 
 **Activity state**
 - Live tickets (Running, Reported, Uncertain) are `working`, `idle`, `waiting_input` or `unknown`, shown in `acp state` (`activity`: `state`, `source`, `heuristic`, `since`) and the web console (`~` marks a heuristic).
-- The source is the provider's hook events. Setup installs Claude `UserPromptSubmit` (working), `Stop` (idle) and `PermissionRequest` (waiting_input); `acp hook claude turn-*` records the latest reading in the `activity` table. Hooks end in `|| true` because exit 2 blocks Claude. The hook exits at once without `ACP_TICKET`, gives up after 2 seconds, and attributes an event only when the caller resolves to the ticket's `run-` session with the current attempt.
+- The source is the provider's hook events. Setup installs Claude `UserPromptSubmit` (working), `Stop` (idle), `PermissionRequest` (waiting_input) and `PostToolUse` (clears waiting_input); `acp hook claude` records the latest reading in the `activity` table. Hooks end in `|| true` because exit 2 blocks Claude. The hook gives up after 2 seconds and attributes a worker's event only when the caller resolves to the ticket's `run-` session with the current attempt. A session with no ticket is recorded in `agent_activity` by its process: state, time, folder name and tool name only, kept 24 hours.
 - With no hook reading, and only for Claude, ACP reads the pane (`Host.Read`: screen plus 40 lines, at most 16 panes, cleaned, capped at 8 KB, never stored or logged). The guess is labelled `heuristic` and can only be `waiting_input` (the `↑/↓ to navigate` footer and a `❯ 1.` choice, from Claude 2.1.348). Activity never moves a ticket's state or kills anything.
 
 **Messages**
@@ -192,7 +192,7 @@ Status: Accepted. Cost per ticket is built for Claude workers.
 - **Scopes.** Paths are compared as text (symlinks unresolved). A worktree inside a repository still sits under it. Tickets recorded without a working directory block anchored scopes until closed.
 - **Permissions.** A state path with an excluded character still gets a prompt for the brief. A ticket routed to an `orchestrator` role that skips `acp role worker` stops on `launch`, `close`, `send` and `watch`. Allow rules and flags follow vendor docs and were not verified on a live worker. Gemini flags are provisional.
 - **Briefs** sit in the ledger in plain text, secrets included. The brief file is removed at close but may linger after a failed launch.
-- **Activity.** Only Claude reports hooks; others show `unknown`. Existing installs need `acp setup -g`. Hooks fire in every Claude session, costing one short process per turn. Not run with a logged-in Claude. `waiting_input` stays until the next turn event; an interrupted turn stays `working` (`Interrupt`, v2.1.335+, and `StopFailure` are left out because an older Claude shows a dialog for an unknown hook event). A `claude` started inside a worker counts as the worker. A second `--wait` on an unanswered prompt runs to timeout. `--wait` prints evidence only for Reported or Closed, since report events carry no attempt.
+- **Activity.** Only Claude reports hooks; others show `unknown`. Existing installs need `acp setup -g`. Hooks fire in every Claude session, costing one short process per turn and per tool call (about 8 ms). Not run with a logged-in Claude. `waiting_input` stays until a tool finishes or the next turn event (a denied or failed tool fires neither, so it waits for the turn to end; a second call of the same tool finishing clears it early); an interrupted turn stays `working` (`Interrupt`, v2.1.335+, and `StopFailure` are left out because an older Claude shows a dialog for an unknown hook event). A `claude` started inside a worker counts as the worker. A second `--wait` on an unanswered prompt runs to timeout. `--wait` prints evidence only for Reported or Closed, since report events carry no attempt.
 - **Messages.** An idle worker waits until the orchestrator acts. A process killed mid-delivery leaves `sending` for good, not retried. The bracketed paste and 200 ms Enter are unverified with a logged-in Claude; a swallowed Enter shows only as `working`. Workers without turn hooks never receive messages.
 - **Quota.** None of the formats is a documented interface; a change shows as a missing or old reading. `claude -p /usage` is human text. The Codex reader is tested on fixtures only; a session resumed from a folder older than 14 days is not seen. Status line age is the file's, so an idle session can make old figures look new; while it is fresh `/usage` is skipped. A model name without `sonnet` escapes the Sonnet week. `acp watch` quota events compare the overall week only. ACP makes no request itself and reads no credentials, but the tools it starts do.
 - **Ceilings** are per model but compared against the provider's one weekly figure; a vendor cap on one model is not seen. No reading means no limit. Running work is not stopped; only new admissions are held (stop a worker with `acp stop`). `max_sessions` does not limit account-wide load.
@@ -242,6 +242,7 @@ Status: Accepted. Cost per ticket is built for Claude workers.
 - 2026-12-24: built-in roles are implementer, researcher, code-reviewer, arc-reviewer, ui-designer and general; `reviewer`, `designer`, `writer` and `explorer` removed.
 - 2026-12-24: a role can be removed and restored (a `NAME.off` marker in the roles folder); nothing is deleted from the binary or the user's own files.
 - 2026-12-25: Codex rework resumes the recorded session.
+- 2026-12-26: activity is also recorded for sessions with no ticket, and a finished tool clears "asking".
 
 ## ADR-3 Install, setup and update
 
@@ -325,7 +326,8 @@ Status: Accepted. The web console reads; `--actions` lets its owner act from it.
 - The page renders server text as text, after the server strips it as `safe()` does.
 
 **Actions**
-- `acp dashboard --actions` needs an interactive terminal, refuses a managed worker, and does not combine with `--open` or `--ensure`. It prints a link ending in `#code=` followed by 128 random bits. The code is never written to disk or put on a command line; the page moves it from the address bar into the tab's `sessionStorage`.
+- `acp dashboard --actions` needs an interactive terminal, refuses a managed worker, and does not combine with `--open` or `--ensure`. It first stops a background dashboard holding the same port. It prints a link ending in `#code=` followed by 128 random bits. The code is never written to disk or put on a command line; the page moves it from the address bar into the tab's `sessionStorage`.
+- Reading needs no token, so a ticket's brief and report, which can hold anything, are served only by `POST /api/detail` with the actions code.
 - `POST /api/do` needs a matching Origin and the code in `X-Acp-Code`. It runs one of six fixed commands (accept, fail, stop, rework, send, launch) with validated ids; a brief travels in a 0600 file that is removed afterwards.
 - The page acts through `--operator`, which `close`, `rework`, `send` and `launch` accept only when the caller's parent is the running actions dashboard (`dashboard.json` pid and birth). It acts as the ticket's owner and records an `operator-<command>` event. Tickets launched from the page belong to `operator`.
 
@@ -402,6 +404,7 @@ Status: Accepted. The web console reads; `--actions` lets its owner act from it.
 - 2026-12-24: actions in the page behind a one-time code (`--actions`).
 - 2026-12-24: settings page; the dashboard configures ACP through `acp config`.
 - 2026-12-25: appearance settings, roles and profiles on the settings page.
+- 2026-12-26: a ticket's brief and report need the actions code; a waiting worker counts as needing you; other agent sessions are listed.
 
 ## ADR-5 Delivery
 
