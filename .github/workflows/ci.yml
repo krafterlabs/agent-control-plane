@@ -133,22 +133,8 @@ jobs:
     runs-on: ubuntu-slim
     timeout-minutes: 2
     permissions:
-      pull-requests: write
       contents: read
     steps:
       - name: verdict
         if: needs.ci.result != 'success' && needs.ci.result != 'skipped'
         run: exit 1
-      - name: approve
-        if: >-
-          github.event_name == 'pull_request' &&
-          github.event.pull_request.head.repo.full_name == github.repository &&
-          !github.event.pull_request.draft &&
-          github.actor != 'dependabot[bot]' &&
-          needs.ci.result == 'success'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          GH_REPO: ${{ github.repository }}
-        run: gh pr review "$PR_NUMBER" --approve --body "ci-ok passed"

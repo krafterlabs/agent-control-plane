@@ -422,7 +422,7 @@ Status: Accepted.
 ### Decision
 
 **Repository**
-- `master` is protected by `.github/rulesets/master.json`: pull request required, squash only, up-to-date branch, `ci-ok` required, one approval from the CI bot, stale approvals dismissed, last push approved, linear history, no force push, deletion or bypass. `scripts/apply-settings.sh` sets squash-only merging, branch deletion, Actions permissions and Dependabot security updates; `scripts/apply-ruleset.sh --yes` applies the ruleset.
+- `master` is protected by `.github/rulesets/master.json`: pull request required, squash only, up-to-date branch, `ci-ok` required, one approval from a person, stale approvals dismissed, last push approved, linear history, no force push or deletion. Repository admins may bypass on a pull request, because a sole owner cannot approve their own. `scripts/apply-settings.sh` sets squash-only merging, branch deletion, Actions permissions and Dependabot security updates; `scripts/apply-ruleset.sh --yes` applies the ruleset.
 - The repository was recreated with one clean first commit; that commit is the only direct push.
 
 **Local checks**
@@ -430,7 +430,7 @@ Status: Accepted.
 - `make verify` (`make ci`) runs the named stages from one table in `scripts/verify.sh`, stops at the first failure and prints PASS or FAIL with seconds. `make ship` verifies and pushes the current branch, never master, dirty or forced.
 
 **CI**
-- Two jobs. `ci` (2-core, `ubuntu-latest`, 15 minute timeout) runs the conflict marker check, path filter, Go, release and web steps. `ci-ok` (1-core, `ubuntu-slim`) gives the verdict, then approves as the Actions bot when it passed and the pull request is from this repository, not a draft, not Dependabot; a failed approval never fails the check.
+- Two jobs. `ci` (2-core, `ubuntu-latest`, 15 minute timeout) runs the conflict marker check, path filter, Go, release and web steps. `ci-ok` (1-core, `ubuntu-slim`) gives the verdict. No workflow approves pull requests.
 - Runs on non-draft pull requests only; no run on push to `master`; a nightly run and manual runs add `cmd-race` (`go test -race -count=3 ./cmd/...`). Superseded runs are cancelled. No macOS or Windows runner.
 - The Go gate is a deny-list: it skips only `README.md`, `CHANGELOG.md`, `AGENTS.md`, `CLAUDE.md`, `docs/**`, `.claude/**`, `.cursor/**`, `LICENSE`, `CODEOWNERS` and `dependabot.yml`. `vuln`, `scripts` and `setup-dry-run` are not gated.
 - Caching is the built-in caching of `setup-go` and `setup-node`. `actions/checkout` uses `persist-credentials: false`.
@@ -450,7 +450,7 @@ Status: Accepted.
 
 ### Why
 
-- A green CI run is the review gate on a one-owner repository.
+- An approval should come from a person. On a one-owner repository the owner uses the admin bypass once CI is green.
 - Each job bills a rounded-up minute: five jobs cost about 6 minutes for 130 seconds of work (December 2026: 375 Linux and 362 slim minutes). The merge run repeated the pull request on the same tree. Both repositories are public, so the real cost is waiting and free-tier headroom.
 - `ubuntu-slim` took 6m10s for vet (5s on 2 cores) and never finished race within 15 minutes, so tests stay on 2 cores.
 - A token-created tag starts no workflow, so tagging and building are jobs in one workflow. The version is cut in the pull request because no bot may push to `master`, and a bot-opened pull request starts no checks.
@@ -459,7 +459,7 @@ Status: Accepted.
 
 ### Limits and accepted risks
 
-- The bot approval is not a human review. The owner must enable "Allow GitHub Actions to create and approve pull requests" and apply the ruleset.
+- The admin bypass also skips the required check, so the owner confirms `ci-ok` is green before merging. The owner applies the ruleset.
 - Old commit hashes, pull requests and issues are gone.
 - Hooks are opt-in per clone; race and cmd-race stay out of the fast set.
 - A flaky timing test can first fail on `master` or the nightly run. Push once, as a draft, then mark ready.
@@ -475,7 +475,7 @@ Status: Accepted.
 ### History
 
 - 0021: tag-driven releases, `install.sh`, one CI job; amended by 0041 and 0063.
-- 0026 (2026-12-15): bot approval.
+- 0026 (2026-12-15): bot approval; removed 2026-12-27.
 - 0029 (2026-12-15): hooks and the verify pipeline.
 - 0030 (2026-12-15): clean history, protected master.
 - 0035 (2026-12-15): release hardening; 0035 (2026-12-18): tags, not SHAs.
