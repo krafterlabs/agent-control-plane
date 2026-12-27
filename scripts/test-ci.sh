@@ -53,9 +53,11 @@ grep -q 'id-token' "$ci" && fail "ci.yml needs no id-token permission"
 grep -q 'codecov' "$ci" && fail "ci.yml must not use the Codecov action: the organization does not allow it, and an action that cannot start leaves ci-ok unreported"
 [ -f "$root/.github/workflows/coverage.yml" ] && fail "coverage.yml needs codecov/codecov-action, which the organization does not allow; the floor is enforced in ci.yml"
 
-step_block approve | grep -q 'continue-on-error: true' || fail "approving must never turn the required check red: the approve step needs continue-on-error"
-awk '/name: verdict/{v=NR} /name: approve/{a=NR} END{exit !(v && a && v < a)}' "$ci" || fail "ci-ok must decide its verdict before it tries to approve"
-job_block ci | grep -q 'pull-requests: write' && fail "only ci-ok may hold pull-requests: write; the ci job runs pull request code"
+grep -qE 'pr review|--approve' "$ci" && fail "no workflow may approve a pull request: the approval comes from a person"
+grep -q 'pull-requests: write' "$ci" && fail "ci.yml needs no pull-requests: write"
+
+unpinned=$(grep -hE '^[^#]*uses:' "$root"/.github/workflows/*.yml | grep -vE 'uses: +(\./|[^ ]+@[0-9a-f]{40})' || true)
+[ -z "$unpinned" ] || fail "every action must be pinned to a full commit SHA: $unpinned"
 
 step_block conflict-markers | grep -q '^        if:' && fail "the conflict marker check needs no toolchain and must run on every change, docs included"
 step_block conflict-markers | grep -q 'git grep' || fail "ci must check for merge conflict markers without a toolchain"
