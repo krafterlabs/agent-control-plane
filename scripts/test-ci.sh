@@ -64,6 +64,7 @@ grep -q "'!\*\*/\*.md'" "$ci" && fail "the go filter skips only named documentat
 grep -q "'!docs/\*\*'" "$ci" || fail "the go filter must skip docs/**"
 grep -q -e "- '\*\*'" "$ci" || fail "the go filter must start from every path and subtract documentation"
 
+grep -q '^          predicate-quantifier: some-with-excludes$' "$ci" || fail "without predicate-quantifier: some-with-excludes, '**' matches every file and the '!' lines exclude nothing"
 grep -q 'cache: true' "$ci" || fail "setup-go's own cache is the Go cache; do not hand-build one"
 grep -q 'actions/cache' "$ci" && fail "use the caching built into setup-go and setup-node, not a hand-built actions/cache layer"
 grep -q 'cmd-race' "$ci" || fail "ci must run the cmd tests three times somewhere"

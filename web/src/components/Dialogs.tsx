@@ -21,9 +21,10 @@ export function CommandDialog() {
   const now = useNow();
   const p = app.pending;
   const [text, setText] = useState("");
-  useEffect(() => setText(""), [p?.step.id, p?.action.kind]);
+  const [running, setRunning] = useState(false);
+  useEffect(() => { setText(""); setRunning(false); }, [p?.step.id, p?.action.kind]);
   const live = p ? app.steps.find((x) => x.id === p.step.id) : undefined;
-  const moved = p !== null && live?.acpState !== p.step.acpState;
+  const moved = !running && p !== null && live?.acpState !== p.step.acpState;
   useEffect(() => {
     if (!moved) return;
     app.closePending();
@@ -33,8 +34,10 @@ export function CommandDialog() {
   const { step, action } = p;
   const needsText = action.kind === "send" || action.kind === "fail" || action.kind === "stop";
   const run = async () => {
+    setRunning(true);
     const ok = await app.act({ action: action.kind, ticket: step.id, text }, `${action.label}: ${stepLabel(step)}`);
     if (ok) app.closePending();
+    else setRunning(false);
   };
   const command = commandFor(action.kind, step.id, text);
   const ran = elapsedMs(step, now);

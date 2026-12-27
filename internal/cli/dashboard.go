@@ -135,7 +135,7 @@ func cmdDashboard(ctx context.Context, args []string, io IO) (int, error) {
 		}
 		url := fmt.Sprintf("http://%s:%d/", constants.DASHBOARD_WANT_HOST_PREFIX, boundPort)
 		birth, _ := dashproc.Birth(myPid)
-		_ = dashproc.Save(statePath, types.DashboardState{PID: myPid, Port: boundPort, URL: url, Build: dashCurrentBuild(), Birth: birth, Actions: *actions})
+		_ = dashproc.SaveUnlessLive(statePath, types.DashboardState{PID: myPid, Port: boundPort, URL: url, Build: dashCurrentBuild(), Birth: birth, Actions: *actions})
 		url += fragment
 		if *asJSON {
 			printJSON(io, map[string]any{"url": url, "port": boundPort})

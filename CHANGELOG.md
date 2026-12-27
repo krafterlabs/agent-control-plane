@@ -6,6 +6,25 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.46.0] - 2026-12-27
+
+### Changed
+
+- `acp setup` keeps no backup of the `acp` binary it owns, so a rollback no longer downgrades it. This release also upgrades the ledger, so an older `acp` cannot open it.
+- `uninstall.sh --purge` now refuses while worker worktrees exist, and lists them.
+
+### Fixed
+
+- `uninstall.sh --purge` no longer deletes uncommitted work in worker worktrees.
+- `acp launch --allow` now applies to the real launch and to repeats, not only the preview.
+- A refused or partial `acp setup -g --rollback` no longer removes the Claude plugins.
+- `acp setup -g` writes to `CLAUDE_CONFIG_DIR` when you set it. One Claude folder is managed, chosen by the shell that runs setup: run it from the same shell each time.
+- A second foreground dashboard no longer orphans the background one.
+- A failing plugin install no longer adds setup generations on every run.
+- The Pipeline map works when it was opened before the first ticket.
+- Your own action no longer shows "the ticket changed state".
+- The dashboard says when data is missing, notifies for other sessions that ask while the tab is visible, and no longer reports "None" when schedules fail to load.
+
 ## [0.45.0] - 2026-12-26
 
 ### Added

@@ -76,7 +76,7 @@ func BenchmarkPreview(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		if _, err := s.Preview(ctx, br, nil); err != nil {
+		if _, err := s.Preview(ctx, br); err != nil {
 			b.Fatal(err)
 		}
 	}

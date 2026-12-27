@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"slices"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -74,5 +75,28 @@ func TestExitedProcessIsAnErrorNeverAZeroValue(t *testing.T) {
 		t.Errorf("Cmdline of an exited pid returned %q, nil", a)
 	} else if !errors.Is(err, constants.ERR_PROC_GONE) {
 		t.Errorf("want constants.ERR_PROC_GONE, got %v", err)
+	}
+}
+
+func TestGroupRunningIgnoresZombies(t *testing.T) {
+	cmd := exec.Command("sleep", "30")
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	pid := cmd.Process.Pid
+	t.Cleanup(func() { cmd.Process.Kill(); cmd.Wait() })
+	if !GroupRunning(pid) {
+		t.Fatal("a live group reported as gone")
+	}
+	cmd.Process.Kill()
+	for i := 0; i < 500 && GroupRunning(pid); i++ {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if GroupRunning(pid) {
+		t.Fatal("an unreaped zombie counted as running")
+	}
+	if err := syscall.Kill(-pid, 0); err != nil {
+		t.Fatalf("zombie was already reaped: %v", err)
 	}
 }

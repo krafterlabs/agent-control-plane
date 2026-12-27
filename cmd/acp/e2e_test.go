@@ -7,9 +7,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"acp/internal/proc"
 )
 
 const ruleset = `version: 1
@@ -49,12 +52,19 @@ func newRig(t *testing.T) *rig {
 	home := filepath.Join(dir, "home")
 	os.MkdirAll(home, 0o755)
 	os.WriteFile(filepath.Join(home, "config.yml"), []byte(ruleset), 0o644)
-	sock := "acp-e2e-" + filepath.Base(dir)
+	sock := fmt.Sprintf("acp-e2e-%d-%d", os.Getpid(), time.Now().UnixNano())
 	r := &rig{t: t, bin: bin, home: home, sck: sock}
 	r.env = append(os.Environ(), "ACP_HOME="+home, "ACP_TMUX_SOCKET="+sock, "ACP_BIN="+bin, "HOME="+filepath.Join(dir, "realhome"), "TMUX=", "PATH=/usr/bin:/bin:"+filepath.Dir(tmuxPath)+":"+filepath.Dir(bin))
 	t.Cleanup(func() {
-		c := exec.Command("tmux", "-L", sock, "kill-server")
-		c.Run()
+		panes, _ := exec.Command("tmux", "-L", sock, "list-panes", "-a", "-F", "#{pane_pid}").Output()
+		exec.Command("tmux", "-L", sock, "kill-server").Run()
+		deadline := time.Now().Add(5 * time.Second)
+		for _, f := range strings.Fields(string(panes)) {
+			pid, _ := strconv.Atoi(f)
+			for pid > 1 && proc.GroupRunning(pid) && time.Now().Before(deadline) {
+				time.Sleep(10 * time.Millisecond)
+			}
+		}
 	})
 	return r
 }
@@ -232,7 +242,6 @@ func TestDoctorAndUsage(t *testing.T) {
 	if _, code := r.sh(`"$ACP_BIN" launch`); code != 2 {
 		t.Errorf("usage exit %d", code)
 	}
-	_ = time.Second
 }
 
 func TestSetupRefusesLiveHome(t *testing.T) {

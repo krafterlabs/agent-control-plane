@@ -43,6 +43,15 @@ sh "$root/scripts/verify.sh" charlie >/dev/null 2>&1 || fail "naming one stage f
 if sh "$root/scripts/verify.sh" nosuchstage >/dev/null 2>"$tmp/err"; then fail "an unknown stage was accepted"; fi
 grep -q 'unknown stage' "$tmp/err" || fail "unknown stage message missing"
 
+# shellcheck disable=SC2016
+printf 'unit|fast|echo unit >>"$LOG"\nrace|all|echo race >>"$LOG"\n' >"$tmp/table"
+: >"$log"
+sh "$root/scripts/verify.sh" >/dev/null 2>&1 || fail "all mode failed"
+[ "$(cat "$log")" = "race" ] || fail "all mode must not run the tests twice: $(cat "$log")"
+: >"$log"
+sh "$root/scripts/verify.sh" fast >/dev/null 2>&1 || fail "fast mode failed with unit and race"
+[ "$(cat "$log")" = "unit" ] || fail "fast mode must run unit: $(cat "$log")"
+
 unset VERIFY_TABLE
 list=$(sh "$root/scripts/verify.sh" list 2>&1) || fail "list failed"
 for s in fmt vet check-generated tidy build unit race cover cmd-race scripts no-python goreleaser-check goreleaser-snapshot; do

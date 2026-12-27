@@ -28,7 +28,7 @@ func TestScoresTotalAndBriefFile(t *testing.T) {
 	}
 }
 
-func TestStateAndDispositionPredicates(t *testing.T) {
+func TestStatePredicates(t *testing.T) {
 	for _, s := range []State{Closed, Failed, Dropped} {
 		if !s.Terminal() {
 			t.Errorf("%s should be terminal", s)
@@ -36,13 +36,5 @@ func TestStateAndDispositionPredicates(t *testing.T) {
 	}
 	if Running.Terminal() {
 		t.Error("running is not terminal")
-	}
-	for _, d := range []Disposition{Accepted, FailedD, DroppedD} {
-		if !d.Valid() {
-			t.Errorf("%v should be valid", d)
-		}
-	}
-	if Disposition("bogus").Valid() {
-		t.Error("unknown disposition is valid")
 	}
 }

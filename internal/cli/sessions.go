@@ -87,5 +87,5 @@ func usageReadings(cfg config.UsageConfig) []types.UsageReading {
 	if !cfg.Enabled || err != nil {
 		return nil
 	}
-	return usage.Collect(home, cfg, time.Now())
+	return usage.Collect(home, os.Getenv(constants.ENV_CLAUDE_CONFIG_DIR), cfg, time.Now())
 }

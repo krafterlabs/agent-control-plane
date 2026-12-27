@@ -6,10 +6,13 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
+	"acp/internal/proc"
 	"acp/internal/terminal"
 	"acp/internal/terminal/terminaltest"
 )
@@ -162,6 +165,127 @@ func TestSplitPaneIsOneObservation(t *testing.T) {
 	}
 }
 
+func TestKillOutlivesPaneThatIgnoresHangup(t *testing.T) {
+	h := newHost(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	out := t.TempDir() + "/out"
+	script := `trap "" HUP; while :; do echo x >>"$1"; sleep 0.05; done`
+	hd, err := h.Launch(ctx, terminal.LaunchSpec{AttemptID: "att-hup", CWD: t.TempDir(), Argv: []string{"sh", "-c", script, "sh", out}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid, _ := strconv.Atoi(strings.Split(hd.Birth, ":")[0])
+	if pid <= 1 {
+		t.Fatalf("pane pid from %q", hd.Birth)
+	}
+	t.Cleanup(func() { syscall.Kill(-pid, syscall.SIGKILL) })
+	for i := 0; i < 100; i++ {
+		if _, err := os.Stat(out); err == nil {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if err := h.Kill(ctx, hd); err != nil {
+		t.Fatal(err)
+	}
+	if proc.GroupRunning(pid) {
+		t.Fatal("pane process group survived Kill")
+	}
+}
+
+func TestReapNeverSignalsSystemOrOwnGroups(t *testing.T) {
+	if err := reap([]int{-1, 0, 1, syscall.Getpgrp()}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLaunchRefusesUnusableCWD(t *testing.T) {
+	h := newHost(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	file := t.TempDir() + "/file"
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, cwd := range []string{file, t.TempDir() + "/missing"} {
+		if _, err := h.Launch(ctx, terminal.LaunchSpec{AttemptID: "att-cwd", CWD: cwd, Argv: []string{"cat"}}); err == nil {
+			t.Errorf("%s: launched", cwd)
+		}
+	}
+	if obs, _ := h.Inventory(ctx); len(obs) != 0 {
+		t.Errorf("panes left behind: %+v", obs)
+	}
+}
+
+func TestWorkerGetsTheCallersHomeAndSocket(t *testing.T) {
+	for name, want := range map[string][2]string{"set": {"/tmp/acp-home-b", "sock-b"}, "unset": {"", ""}} {
+		t.Run(name, func(t *testing.T) {
+			h := newHost(t)
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			defer cancel()
+			t.Setenv("ACP_HOME", "/tmp/acp-home-a")
+			t.Setenv("ACP_TMUX_SOCKET", "sock-a")
+			if _, err := h.Launch(ctx, terminal.LaunchSpec{AttemptID: "first", Argv: []string{"cat"}}); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("ACP_HOME", want[0])
+			t.Setenv("ACP_TMUX_SOCKET", want[1])
+			out := t.TempDir() + "/env"
+			script := `printf '%s|%s\n' "$ACP_HOME" "$ACP_TMUX_SOCKET" >"$1"`
+			if _, err := h.Launch(ctx, terminal.LaunchSpec{AttemptID: "second", Argv: []string{"sh", "-c", script, "sh", out}}); err != nil {
+				t.Fatal(err)
+			}
+			var got []byte
+			for i := 0; i < 100 && !strings.HasSuffix(string(got), "\n"); i++ {
+				time.Sleep(20 * time.Millisecond)
+				got, _ = os.ReadFile(out)
+			}
+			if string(got) != want[0]+"|"+want[1]+"\n" {
+				t.Fatalf("worker saw %q", got)
+			}
+		})
+	}
+}
+
+func TestPaneSplitBeforeIsStillKillable(t *testing.T) {
+	h := newHost(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	hd, err := h.Launch(ctx, terminal.LaunchSpec{AttemptID: "att-before", CWD: t.TempDir(), Argv: []string{"cat"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.run(ctx, "split-window", "-b", "-d", "-t", hd.Locator, "cat"); err != nil {
+		t.Fatal(err)
+	}
+	obs, err := h.Inventory(ctx)
+	if err != nil || len(obs) != 1 || obs[0].Handle != hd {
+		t.Fatalf("inventory %+v %v (handle %+v)", obs, err, hd)
+	}
+	if err := h.Kill(ctx, hd); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestServerWithNoSessionsIsEmptyInventory(t *testing.T) {
+	h := newHost(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	if _, err := h.run(ctx, "new-session", "-d", "-s", "tmp", "cat"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.run(ctx, "set", "-s", "exit-empty", "off"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.run(ctx, "kill-session", "-t", "tmp"); err != nil {
+		t.Fatal(err)
+	}
+	if obs, err := h.Inventory(ctx); err != nil || len(obs) != 0 {
+		t.Fatalf("inventory %+v %v", obs, err)
+	}
+}
+
 func TestFindsTmuxOutsideMinimalPath(t *testing.T) {
 	dir := t.TempDir()
 	fake := dir + "/tmux"
@@ -248,5 +372,34 @@ func TestFailedPasteLeavesNoBufferBehind(t *testing.T) {
 	bufs, _ := h.run(ctx, "list-buffers", "-F", "#{buffer_name}")
 	if strings.Contains(bufs, pasteBufferPrefix) {
 		t.Fatalf("message text left in a tmux buffer: %q", bufs)
+	}
+}
+
+func TestKillSparesASessionThatLinksTheWorkerWindow(t *testing.T) {
+	h := newHost(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	hd, err := h.Launch(ctx, terminal.LaunchSpec{AttemptID: "att-link", CWD: t.TempDir(), Argv: []string{"cat"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := h.run(ctx, "new-session", "-d", "-P", "-F", "#{pane_pid}", "-s", "mine", "sh", "-c", `trap "" HUP; exec sleep 60`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mine, _ := strconv.Atoi(strings.TrimSpace(out))
+	if mine <= 1 {
+		t.Fatalf("pid from %q", out)
+	}
+	t.Cleanup(func() { syscall.Kill(-mine, syscall.SIGKILL) })
+	if _, err := h.run(ctx, "link-window", "-s", "acp-att-link:", "-t", "mine:9"); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(200 * time.Millisecond)
+	if err := h.Kill(ctx, hd); err != nil {
+		t.Fatal(err)
+	}
+	if !proc.GroupRunning(mine) {
+		t.Fatal("Kill took down a process of another session")
 	}
 }

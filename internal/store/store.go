@@ -3,13 +3,17 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
+	"time"
 
-	_ "modernc.org/sqlite"
+	"acp/internal/constants"
+	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 )
 
 func SchemaVersion() int { return len(migrations) }
@@ -39,7 +43,7 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	}
 	db.SetMaxOpenConns(8)
 	s := &Store{db: db}
-	if err := s.migrate(ctx); err != nil {
+	if err := retryBusy(ctx, s.migrate); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -134,6 +138,8 @@ var migrations = []string{
 	CREATE TABLE agent_activity(
 		birth TEXT PRIMARY KEY, provider TEXT NOT NULL, state TEXT NOT NULL,
 		folder TEXT NOT NULL DEFAULT '', tool TEXT NOT NULL DEFAULT '', ts INTEGER NOT NULL);`,
+
+	`ALTER TABLE tickets ADD COLUMN allow TEXT NOT NULL DEFAULT '';`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
@@ -164,4 +170,16 @@ func (s *Store) migrate(ctx context.Context) error {
 		_, err := tx.q.ExecContext(ctx, `PRAGMA user_version = `+strconv.Itoa(len(migrations)))
 		return err
 	})
+}
+
+func retryBusy(ctx context.Context, fn func(context.Context) error) error {
+	deadline := time.Now().Add(constants.STORE_BUSY_WAIT)
+	for {
+		err := fn(ctx)
+		var se *sqlite.Error
+		if !errors.As(err, &se) || se.Code()&0xff != sqlite3.SQLITE_BUSY || ctx.Err() != nil || time.Now().After(deadline) {
+			return err
+		}
+		time.Sleep(constants.STORE_BUSY_RETRY)
+	}
 }

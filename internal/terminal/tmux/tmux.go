@@ -9,10 +9,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
+	"acp/internal/constants"
 	"acp/internal/proc"
 	"acp/internal/terminal"
 )
@@ -27,7 +30,13 @@ func (h *Host) Launch(ctx context.Context, s terminal.LaunchSpec) (terminal.Hand
 	}
 	args := []string{"new-session", "-d", "-s", sessionPrefix + s.AttemptID, "-P", "-F", "#{pane_id}|#{pane_pid}"}
 	if s.CWD != "" {
+		if fi, err := os.Stat(s.CWD); err != nil || !fi.IsDir() {
+			return terminal.Handle{}, fmt.Errorf("tmux: working directory %q is not an existing directory", s.CWD)
+		}
 		args = append(args, "-c", s.CWD)
+	}
+	for _, k := range []string{constants.ENV_ACP_HOME, constants.ENV_ACP_TMUX_SOCKET} {
+		args = append(args, "-e", k+"="+os.Getenv(k))
 	}
 	for _, e := range s.Env {
 		args = append(args, "-e", e)
@@ -49,24 +58,33 @@ func (h *Host) Inventory(ctx context.Context) ([]terminal.Observation, error) {
 	out, err := h.run(ctx, "list-panes", "-a", "-F", "#{pane_id}|#{pane_pid}|#{session_name}|#{pane_dead}")
 	if err != nil {
 		var ee *execError
-		if errors.As(err, &ee) && (strings.Contains(ee.stderr, "no server running") || strings.Contains(ee.stderr, "No such file")) {
+		if errors.As(err, &ee) && (strings.Contains(ee.stderr, "no server running") || strings.Contains(ee.stderr, "No such file") || strings.Contains(ee.stderr, "no current target")) {
 			return nil, nil
 		}
 		return nil, err
 	}
 	var obs []terminal.Observation
-	seen := map[string]bool{}
+	first := map[string]int{}
 	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
 		p := strings.Split(line, "|")
-		if len(p) != 4 || !strings.HasPrefix(p[2], sessionPrefix) || seen[p[2]] {
+		if len(p) != 4 || !strings.HasPrefix(p[2], sessionPrefix) {
 			continue
 		}
-		seen[p[2]] = true
+		i, seen := first[p[2]]
+		if seen && paneNumber(p[0]) >= paneNumber(obs[i].Locator) {
+			continue
+		}
 		pid, _ := strconv.Atoi(p[1])
-		obs = append(obs, terminal.Observation{
+		o := terminal.Observation{
 			Handle: terminal.Handle{Locator: p[0], Birth: birth(pid), AttemptID: strings.TrimPrefix(p[2], sessionPrefix)},
 			Alive:  p[3] != "1",
-		})
+		}
+		if seen {
+			obs[i] = o
+			continue
+		}
+		first[p[2]] = len(obs)
+		obs = append(obs, o)
 	}
 	return obs, nil
 }
@@ -106,8 +124,50 @@ func (h *Host) Kill(ctx context.Context, t terminal.Handle) error {
 	if err := h.verify(ctx, t); err != nil {
 		return err
 	}
-	_, err := h.run(ctx, "kill-session", "-t", sessionPrefix+t.AttemptID)
-	return err
+	out, err := h.run(ctx, "list-panes", "-s", "-t", "="+sessionPrefix+t.AttemptID+":", "-F", "#{window_linked} #{pane_pid}")
+	if err != nil {
+		return err
+	}
+	own, _, _ := strings.Cut(t.Birth, ":")
+	worker, _ := strconv.Atoi(own)
+	groups := []int{worker}
+	for _, line := range strings.Split(out, "\n") {
+		if linked, pane, _ := strings.Cut(strings.TrimSpace(line), " "); linked == "0" {
+			pid, _ := strconv.Atoi(pane)
+			groups = append(groups, pid)
+		}
+	}
+	if _, err := h.run(ctx, "kill-session", "-t", sessionPrefix+t.AttemptID); err != nil {
+		return err
+	}
+	return reap(groups)
+}
+
+func reap(groups []int) error {
+	own := syscall.Getpgrp()
+	groups = slices.DeleteFunc(groups, func(g int) bool { return g <= 1 || g == own })
+	gone := func(g int) bool { return errors.Is(syscall.Kill(-g, 0), syscall.ESRCH) || !proc.GroupRunning(g) }
+	deadline, killed := time.Now().Add(constants.TMUX_HANGUP_WAIT), false
+	for {
+		if groups = slices.DeleteFunc(groups, gone); len(groups) == 0 {
+			return nil
+		}
+		if time.Now().After(deadline) {
+			if killed {
+				return fmt.Errorf("%w: process groups %v", constants.ERR_PANE_ALIVE, groups)
+			}
+			for _, g := range groups {
+				syscall.Kill(-g, syscall.SIGKILL)
+			}
+			deadline, killed = time.Now().Add(constants.TMUX_KILL_WAIT), true
+		}
+		time.Sleep(constants.TMUX_EXIT_POLL)
+	}
+}
+
+func paneNumber(id string) int {
+	n, _ := strconv.Atoi(strings.TrimPrefix(id, "%"))
+	return n
 }
 
 func (h *Host) run(ctx context.Context, args ...string) (string, error) {

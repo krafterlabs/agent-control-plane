@@ -2,6 +2,7 @@ package cli
 
 import (
 	"io"
+	"slices"
 	"testing"
 	"time"
 )
@@ -30,7 +31,7 @@ func TestParseLaunchCarriesTheRequest(t *testing.T) {
 		t.Fatal(code, err)
 	}
 	b := o.brief
-	if b.Role != "implementer" || b.Kind != "test" || b.Text != "do it" || len(b.Scope.Paths) != 2 || len(b.After) != 1 || !o.opted["codex"] || !o.wait || !o.asJSON || o.timeout != 2*time.Minute {
+	if b.Role != "implementer" || b.Kind != "test" || b.Text != "do it" || len(b.Scope.Paths) != 2 || len(b.After) != 1 || !slices.Contains(b.Allow, "codex") || !o.wait || !o.asJSON || o.timeout != 2*time.Minute {
 		t.Fatalf("%+v %+v", o, b)
 	}
 }

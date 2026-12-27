@@ -114,5 +114,4 @@ type launchOptions struct {
 	timeout, every                                                              time.Duration
 	scores                                                                      scoreFlags
 	brief                                                                       task.Brief
-	opted                                                                       map[string]bool
 }

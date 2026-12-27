@@ -50,7 +50,7 @@ export function PipelineView() {
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [app.health]);
+  }, [app.health, app.steps.length === 0]);
 
   useEffect(() => {
     if (auto && size.w > 0) setVp(fit());
@@ -74,7 +74,7 @@ export function PipelineView() {
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [app.health]);
+  }, [app.health, app.steps.length === 0]);
   const reveal = (id: string) => {
     const n = layout.nodes.find((x) => x.id === id);
     if (!n) return;

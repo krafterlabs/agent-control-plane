@@ -129,6 +129,7 @@ Status: Accepted. Cost per ticket is built for Claude workers.
 - `read_only` launches in `default` mode with `--disallowedTools Edit Write NotebookEdit` (listed in `RequiredFlags`); `scoped_write` uses acceptEdits.
 - Profiles with an unresolved `model_ref` or no launcher are skipped with a reason. `acp doctor` runs a flag canary against each enabled provider CLI. Codex has a built-in launcher: `codex --no-daemon` with a `read-only` or `workspace-write` sandbox and on-request approval; the model is Codex's own default unless a profile names one. Without `--no-daemon` commands would run under Codex's shared background server, outside the pane ACP identifies the worker by. Every default route ends on Codex. A profile with a built-in launcher is skipped when its CLI (`claude`, `gemini` or `codex`) is not installed. Setup adds `~/.codex/rules/acp.rules`, which lets `acp role`, `report`, `status`, `help` and `doctor` run outside that sandbox. Cursor and agy run through a configured `command`.
 - The host contract is `internal/terminal/terminaltest.Contract` (a launched terminal is in the inventory with its birth, sent text appears in a read, a forged birth gets `ErrIdentity`, a killed one gets `ErrGone`); the fake and tmux hosts pass it, and any new backend must.
+- Consent from `launch --allow` is stored with the ticket and its schedule, so admission honours it.
 
 **Agent roles**
 - A role file may list `tools` from a fixed allowlist; a `read` role cannot list `Edit` or `Write`. Omitted, the tools are as before, except Claude's read-only shell is plain `Bash` (`Bash(acp *)` is not a documented form in a tool list). Gemini keeps `run_shell_command(acp)` for read roles.
@@ -191,6 +192,7 @@ Status: Accepted. Cost per ticket is built for Claude workers.
 - **The worker guard is not a sandbox.** It covers `acp` commands only. A worker with shell access can edit files, leave the process tree (`setsid`, double fork) or use another terminal server with `ACP_TICKET` cleared. A Claude read-only agent can run any shell command its permission mode allows. Orchestrator and researcher roles keep `access: write` without edit tools so Cursor and Codex do not treat them as read-only.
 - **Scopes.** Paths are compared as text (symlinks unresolved). A worktree inside a repository still sits under it. Tickets recorded without a working directory block anchored scopes until closed.
 - **Permissions.** A state path with an excluded character still gets a prompt for the brief. A ticket routed to an `orchestrator` role that skips `acp role worker` stops on `launch`, `close`, `send` and `watch`. Allow rules and flags follow vendor docs and were not verified on a live worker. Gemini flags are provisional.
+- **Stopping a worker** waits for each pane's process group, with SIGKILL after 2 seconds. A subprocess that moved to its own group (`setsid`, shell job control) escapes and may keep writing after its scope is freed. So does one left behind by a pane that had already exited, or whose `acp close` was interrupted or failed: the next close finds no terminal and succeeds.
 - **Briefs** sit in the ledger in plain text, secrets included. The brief file is removed at close but may linger after a failed launch.
 - **Activity.** Only Claude reports hooks; others show `unknown`. Existing installs need `acp setup -g`. Hooks fire in every Claude session, costing one short process per turn and per tool call (about 8 ms). Not run with a logged-in Claude. `waiting_input` stays until a tool finishes or the next turn event (a denied or failed tool fires neither, so it waits for the turn to end; a second call of the same tool finishing clears it early); an interrupted turn stays `working` (`Interrupt`, v2.1.335+, and `StopFailure` are left out because an older Claude shows a dialog for an unknown hook event). A `claude` started inside a worker counts as the worker. A second `--wait` on an unanswered prompt runs to timeout. `--wait` prints evidence only for Reported or Closed, since report events carry no attempt.
 - **Messages.** An idle worker waits until the orchestrator acts. A process killed mid-delivery leaves `sending` for good, not retried. The bracketed paste and 200 ms Enter are unverified with a logged-in Claude; a swallowed Enter shows only as `working`. Workers without turn hooks never receive messages.
@@ -243,6 +245,8 @@ Status: Accepted. Cost per ticket is built for Claude workers.
 - 2026-12-24: a role can be removed and restored (a `NAME.off` marker in the roles folder); nothing is deleted from the binary or the user's own files.
 - 2026-12-25: Codex rework resumes the recorded session.
 - 2026-12-26: activity is also recorded for sessions with no ticket, and a finished tool clears "asking".
+- 2026-12-27: `--allow` consent is stored with the ticket.
+- 2026-12-27: stopping a worker waits for its process group and kills it if it ignores the hangup.
 
 ## ADR-3 Install, setup and update
 
@@ -252,12 +256,14 @@ Status: Accepted.
 
 **Writing the real home**
 - `acp setup -g` (`--global`) is the only way to write the real home: agents, ACP skills and hooks for every supported host. `--plan` previews, `--rollback` undoes. `--apply` without `-g` or `--home DIR` refuses; `-g` with `--home` is a usage error. `-g` honours `ACP_INSTALL_HOME`, so tests and `make setup DRY_RUN=1` write to a scratch folder. `make setup` builds and runs `acp setup -g`. Agents never run it against the real home unless the owner asks in the session.
+- A live (`-g`) install writes Claude Code's files to an absolute `CLAUDE_CONFIG_DIR` when it is set; `--home` installs ignore it.
 
 **Installer**
 - State is in `<state>/install/go/` (manifest, generation backups, journal, lock). Plan never writes. Apply backs up, journals, writes atomically and updates the manifest; an interrupted apply is recovered from exact backups; a no-op does not bump the generation. One exclusive lock per state folder.
 - Conflicts (unowned file, edited owned file, symlinked root, invalid JSON) stop before any write. Hooks merge into host settings by marker; rollback re-merges so others' edits survive, and refuses on drift.
 - Setup and update are idempotent: owned files are compared by SHA-256; ACP finds its hooks by the program name `acp` followed by `hook` whatever the path, removes every copy (also from a shared group), writes one entry per event and keeps every other key and hook.
 - The Setup screen reads installed files per host (`install.Layout.Apps`) and only reports, naming the command to run.
+- Setup keeps no backup of an `acp` binary it already owns, so a rollback does not downgrade it: an older release cannot open a ledger a newer one upgraded.
 
 **Skills and plugins**
 - Two skills: `acp-worker` (do a ticket) and `acp-orchestrator` (delegate). Setup removes the `acp-driver` files it owns and empty folders.
@@ -277,6 +283,7 @@ Status: Accepted.
 - Rollback exempts `.local/bin/acp` from drift checks and removes or restores it only while its hash matches what setup recorded, because `install.sh` replaces it. `setup -g` refreshes an updated binary, and rollback at generation 0 is a no-op.
 - `install.sh` and `uninstall.sh` run everything from a `main` function called on the last line, so a cut download runs nothing (`scripts/test-truncation.sh`).
 - `acp completion SHELL` installs when stdout is a terminal, otherwise (or with `--print`) prints. zsh and bash get the script under the state root plus one marked rc block; fish gets `fish/completions/acp.fish`. Uninstall removes files and terminated blocks and leaves a fish file without ACP's header.
+- `uninstall.sh --purge` refuses while any worker worktree exists, because it may hold uncommitted work.
 
 ### Why
 
@@ -312,6 +319,7 @@ Status: Accepted.
 - 0067 (2026-12-21): idempotent setup and update.
 - 0075 (2026-12-21): `acp-driver` split into two skills.
 - 2026-12-23: Homebrew is the main install; `acp update` upgrades through it.
+- 2026-12-27: `CLAUDE_CONFIG_DIR` is honoured, binary backups are gone, and purge refuses while worktrees exist.
 
 ## ADR-4 Dashboards
 
@@ -349,7 +357,7 @@ Status: Accepted. The web console reads; `--actions` lets its owner act from it.
 - The Settings page writes `config.yml` through `acp config set` and `acp config unset` (profiles only), one key per request, from an allowlist of keys in the server, and adds or removes roles through `acp roles`. Provider `command` and `adapter` are not on it and `command` is not sent to the page: whoever held the link could otherwise run any program.
 - It shows only what `acp ... --json` provides. Row actions open a dialog with the exact command (`acp close ID`, `acp close ID --failed --reason TEXT`, `acp rework ID`, `acp send ID TEXT`); there is no Undo, Pause or Resume. With `--actions` the dialog runs the action instead, and the page adds Stop and a New ticket form.
 - Design states: reported is Needs you; blocked, uncertain and failed are Blocked; running; queued and reserved are Waiting; closed, dropped and stale are Done.
-- Tickets carry `started_at` (reserved) and `ended_at` (closed, failed or dropped; the ledger's `closed_at`). For an older `acp` the map falls back to the graph's `elapsed_ns` and a closing event seen since the page opened; `activity.since` is never a start. A step with no time is dashed and labelled "time unknown", after what it waited on. Queued steps sit after the now line. A blocked or reported step counts as running until now.
+- Tickets carry `started_at` (reserved) and `ended_at` (closed, failed or dropped; the ledger's `closed_at`). Without `started_at`, a start or end comes from a state event seen since the page opened; `activity.since` is never a start. A step with no time is dashed and labelled "time unknown", after what it waited on. Queued steps sit after the now line. A blocked or reported step counts as running until now.
 - Cost, context use, model, brief file, working directory, last message and changed files have no source and are left out. Quota rows carry `ceiling_pct` when set; without it the page warns from 70% and claims no ceiling.
 
 **No terminal dashboard**
@@ -405,6 +413,7 @@ Status: Accepted. The web console reads; `--actions` lets its owner act from it.
 - 2026-12-24: settings page; the dashboard configures ACP through `acp config`.
 - 2026-12-25: appearance settings, roles and profiles on the settings page.
 - 2026-12-26: a ticket's brief and report need the actions code; a waiting worker counts as needing you; other agent sessions are listed.
+- 2026-12-27: the page no longer reads the graph; launch times come from `started_at` in the state.
 
 ## ADR-5 Delivery
 

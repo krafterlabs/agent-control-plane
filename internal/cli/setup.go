@@ -107,8 +107,16 @@ func setupRollback(ctx context.Context, l install.Layout, o setupOptions, io IO)
 		}
 		target = &n
 	}
+	before, err := l.Status("")
+	if err != nil {
+		return ExitError, setupHint(err)
+	}
+	to := before.Generation - 1
+	if target != nil {
+		to = *target
+	}
 	did, err := l.Rollback(target, o.dry)
-	if o.global && o.home == "" {
+	if err == nil && to == 0 && o.global && o.home == "" {
 		if o.dry {
 			for _, line := range marketplace.RollbackDryLines() {
 				fmt.Fprintf(io.Out, "%s\n", line)
@@ -139,8 +147,14 @@ func setupInstall(ctx context.Context, l install.Layout, o setupOptions, io IO) 
 	if err != nil {
 		return ExitError, err
 	}
-	marketplaceActive := marketplace.Active(o.global, o.home != "", o.noMarketplace)
-	wanted, err := items(marketplaceActive)
+	omitSkill := marketplace.Active(o.global, o.home != "", o.noMarketplace)
+	var plugins types.MarketplaceSetup
+	if o.global && o.apply {
+		if plugins, omitSkill, err = setupMarketplace(ctx, l, o, io, omitSkill, items); err != nil {
+			return ExitError, err
+		}
+	}
+	wanted, err := items(omitSkill)
 	if err != nil {
 		return ExitError, err
 	}
@@ -151,12 +165,6 @@ func setupInstall(ctx context.Context, l install.Layout, o setupOptions, io IO) 
 		acts, err = l.Apply(wanted, install.Options{Version: Version})
 	}
 	changed := printSetupActions(io, o, acts)
-	var plugins types.MarketplaceSetup
-	if err == nil && o.global && o.apply {
-		var more []string
-		plugins, more, err = setupMarketplace(ctx, l, o, io, marketplaceActive, items)
-		changed = append(changed, more...)
-	}
 	if err == nil && o.global && o.apply {
 		dashRestartAfterSetup(filepath.Join(l.Home, constants.INSTALL_BINARY_REL), slices.Contains(changed, constants.INSTALL_BINARY_REL), o.asJSON, io)
 		if !o.asJSON {
@@ -188,22 +196,29 @@ func setupInstall(ctx context.Context, l install.Layout, o setupOptions, io IO) 
 	return ExitOK, nil
 }
 
-func setupMarketplace(ctx context.Context, l install.Layout, o setupOptions, io IO, active bool, items func(bool) ([]install.Item, error)) (types.MarketplaceSetup, []string, error) {
+func setupMarketplace(ctx context.Context, l install.Layout, o setupOptions, io IO, active bool, items func(bool) ([]install.Item, error)) (types.MarketplaceSetup, bool, error) {
+	var none types.MarketplaceSetup
+	wanted, err := items(active)
+	if err != nil {
+		return none, false, err
+	}
+	if acts, err := l.Plan(wanted); err != nil || len(install.Conflicts(acts)) > 0 {
+		return none, false, err
+	}
 	m := marketplace.Apply(ctx, io.Err, io.Getenv, o.noMarketplace, o.home != "")
 	m.ClaudeSkill = constants.MARKETPLACE_CLAUDE_SKILL_EMBEDDED
 	acpPlugin := constants.MARKETPLACE_PLUGINS[0]
 	if !active {
-		return m, nil, nil
+		return m, false, nil
 	}
 	if marketplace.Installed(m, acpPlugin) {
 		m.ClaudeSkill = constants.MARKETPLACE_CLAUDE_SKILL_PLUGIN
-		return m, nil, nil
+		return m, true, nil
 	}
 	w := fmt.Sprintf(constants.MARKETPLACE_WARN_ACP_FALLBACK_FMT, marketplace.ArgvLine(marketplace.InstallArgv(acpPlugin)))
 	fmt.Fprintln(io.Err, w)
 	m.Warnings = append(m.Warnings, w)
-	changed, err := applyEmbeddedSkill(l, o, io, items)
-	return m, changed, err
+	return m, false, nil
 }
 
 func setupItems(o setupOptions, io IO) (func(omitClaudeSkill bool) ([]install.Item, error), error) {
@@ -228,21 +243,30 @@ func setupItems(o setupOptions, io IO) (func(omitClaudeSkill bool) ([]install.It
 			return nil, err
 		}
 	}
+	claudeDir := ""
+	if o.home == "" {
+		claudeDir = claudeInstallDir(io.Getenv)
+	}
 	return func(omitClaudeSkill bool) ([]install.Item, error) {
-		return install.DesiredWithVersionOpts(exe, Version, install.DesiredOpts{OmitClaudeEmbeddedSkill: omitClaudeSkill, Removed: removed}, extra...)
+		return install.DesiredWithVersionOpts(exe, Version, install.DesiredOpts{OmitClaudeEmbeddedSkill: omitClaudeSkill, Removed: removed, ClaudeDir: claudeDir}, extra...)
 	}, nil
 }
 
-func applyEmbeddedSkill(l install.Layout, o setupOptions, io IO, items func(bool) ([]install.Item, error)) ([]string, error) {
-	full, err := items(false)
-	if err != nil {
-		return nil, err
+func claudeInstallDir(getenv func(string) string) string {
+	dir := getenv(constants.ENV_CLAUDE_CONFIG_DIR)
+	home, err := os.UserHomeDir()
+	if !filepath.IsAbs(dir) || err != nil || filepath.Clean(dir) == filepath.Join(home, constants.CLAUDE_DIR) {
+		return ""
 	}
-	acts, err := l.Apply(full, install.Options{Version: Version})
-	if err != nil {
-		return nil, err
+	rest := ""
+	for d := filepath.Clean(dir); ; d, rest = filepath.Dir(d), filepath.Join(filepath.Base(d), rest) {
+		if real, err := filepath.EvalSymlinks(d); err == nil {
+			return filepath.Join(real, rest)
+		}
+		if d == filepath.Dir(d) {
+			return filepath.Clean(dir)
+		}
 	}
-	return printSetupActions(io, o, acts), nil
 }
 
 func printSetupActions(io IO, o setupOptions, acts []install.Action) []string {
