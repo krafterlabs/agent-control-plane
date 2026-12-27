@@ -43,6 +43,7 @@ sh "$root/scripts/verify.sh" charlie >/dev/null 2>&1 || fail "naming one stage f
 if sh "$root/scripts/verify.sh" nosuchstage >/dev/null 2>"$tmp/err"; then fail "an unknown stage was accepted"; fi
 grep -q 'unknown stage' "$tmp/err" || fail "unknown stage message missing"
 
+# shellcheck disable=SC2016
 printf 'unit|fast|echo unit >>"$LOG"\nrace|all|echo race >>"$LOG"\n' >"$tmp/table"
 : >"$log"
 sh "$root/scripts/verify.sh" >/dev/null 2>&1 || fail "all mode failed"
