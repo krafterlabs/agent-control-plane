@@ -62,61 +62,37 @@ describe("buildSteps", () => {
   const now = Date.parse("2026-12-18T13:00:00Z");
 
   it("returns nothing without state", () => {
-    expect(buildSteps(null, null, [])).toEqual([]);
+    expect(buildSteps(null, [])).toEqual([]);
   });
 
   it("links dependents from deps", () => {
-    const steps = buildSteps(stateOf([ticket({ id: "a" }), ticket({ id: "b", deps: ["a"] })]), null, [], now);
+    const steps = buildSteps(stateOf([ticket({ id: "a" }), ticket({ id: "b", deps: ["a"] })]), []);
     expect(steps.find((s) => s.id === "a")?.dependents).toEqual(["b"]);
-  });
-
-  it("takes the launch time from the graph's time since reservation, measured at the fetch", () => {
-    const state = stateOf([ticket({ id: "a", state: "running" })]);
-    const graph = {
-      nodes: [{ id: "a", name: "a", role: "r", state: "running", layer: 0, elapsed_ns: 60_000_000_000 }],
-      edges: [],
-      layers: [],
-    };
-    const [step] = buildSteps(state, graph, [], now);
-    expect(step?.startedAt).toBe(now - 60_000);
-    expect(elapsedMs(step!, now + 30_000)).toBe(90_000);
-  });
-
-  it("never reads a finished step's growing time since reservation as how long it took", () => {
-    const graph = {
-      nodes: [{ id: "a", name: "a", role: "r", state: "closed", layer: 0, elapsed_ns: 3_600_000_000_000 }],
-      edges: [],
-      layers: [],
-    };
-    const [step] = buildSteps(stateOf([ticket({ id: "a", state: "closed" })]), graph, [], now);
-    expect(step?.startedAt).toBe(now - 3_600_000);
-    expect(elapsedMs(step!, now)).toBeNull();
   });
 
   it("does not use the activity timestamp as a start", () => {
     const t = ticket({ id: "a", state: "running", activity: { state: "working", heuristic: false, since: "2026-12-18T12:59:00Z" } });
-    expect(buildSteps(stateOf([t]), null, [], now)[0]?.startedAt).toBeNull();
+    expect(buildSteps(stateOf([t]), [])[0]?.startedAt).toBeNull();
   });
 
   it("uses the ticket's own started_at and ended_at when ACP sends them", () => {
     const t = ticket({ id: "a", state: "closed", started_at: "2026-12-18T12:10:00Z", ended_at: "2026-12-18T12:25:00Z" });
-    const graph = { nodes: [{ id: "a", name: "a", role: "r", state: "closed", layer: 0, elapsed_ns: 9_000_000_000_000 }], edges: [], layers: [] };
-    const [step] = buildSteps(stateOf([t]), graph, [], now);
+    const [step] = buildSteps(stateOf([t]), []);
     expect(step?.startedAt).toBe(Date.parse("2026-12-18T12:10:00Z"));
     expect(step?.endedAt).toBe(Date.parse("2026-12-18T12:25:00Z"));
     expect(elapsedMs(step!, now)).toBe(15 * 60_000);
   });
 
-  it("falls back to the first running event when the graph has no time", () => {
+  it("falls back to the first running event when the ticket has no started_at", () => {
     const events: WatchEvent[] = [
       { time: "2026-12-18T12:40:00Z", ticket: "a", name: "a", kind: "state", from: "queued", to: "running" },
     ];
-    const [step] = buildSteps(stateOf([ticket({ id: "a", state: "running" })]), null, events, now);
+    const [step] = buildSteps(stateOf([ticket({ id: "a", state: "running" })]), events);
     expect(step?.startedAt).toBe(Date.parse("2026-12-18T12:40:00Z"));
   });
 
   it("leaves a queued step without a start", () => {
-    const [step] = buildSteps(stateOf([ticket({ id: "a" })]), null, [], now);
+    const [step] = buildSteps(stateOf([ticket({ id: "a" })]), []);
     expect(step?.startedAt).toBeNull();
     expect(elapsedMs(step!, now)).toBeNull();
   });
@@ -126,7 +102,7 @@ describe("buildSteps", () => {
       { time: "2026-12-18T12:10:00Z", ticket: "a", name: "a", kind: "state", from: "queued", to: "running" },
       { time: "2026-12-18T12:20:00Z", ticket: "a", name: "a", kind: "state", from: "reported", to: "closed" },
     ];
-    const [step] = buildSteps(stateOf([ticket({ id: "a", state: "closed" })]), null, events, now);
+    const [step] = buildSteps(stateOf([ticket({ id: "a", state: "closed" })]), events);
     expect(step?.endedAt).toBe(Date.parse("2026-12-18T12:20:00Z"));
     expect(elapsedMs(step!, now)).toBe(10 * 60_000);
   });
@@ -146,9 +122,7 @@ describe("countByState", () => {
   it("counts each design state", () => {
     const steps = buildSteps(
       stateOf([ticket({ id: "a", state: "reported" }), ticket({ id: "b", state: "closed" }), ticket({ id: "c", state: "closed" })]),
-      null,
       [],
-      0,
     );
     expect(countByState(steps)).toMatchObject({ needs: 1, done: 2, running: 0 });
   });
@@ -158,9 +132,7 @@ describe("pendingDeps", () => {
   it("lists only dependencies that exist and are not done", () => {
     const steps = buildSteps(
       stateOf([ticket({ id: "a", state: "closed" }), ticket({ id: "b", state: "running" }), ticket({ id: "c", deps: ["a", "b", "gone"] })]),
-      null,
       [],
-      0,
     );
     const c = steps.find((s) => s.id === "c")!;
     expect(pendingDeps(c, steps)).toEqual(["b"]);
@@ -191,7 +163,6 @@ describe("the queue", () => {
         ticket({ id: "top", name: "top", position: 1 }),
         ticket({ id: "after", position: 4, deps: ["top"] }),
       ]),
-      null,
       [],
     );
 
@@ -226,7 +197,7 @@ describe("cost", () => {
   });
 
   it("reads tokens and cost from the server", () => {
-    const [step] = buildSteps(stateOf([ticket({ tokens: 12, cost: 0.5 })]), null, []);
+    const [step] = buildSteps(stateOf([ticket({ tokens: 12, cost: 0.5 })]), []);
     expect(costText(step!)).toBe("~0.50");
   });
 });
@@ -251,7 +222,7 @@ describe("asking sessions", () => {
 
   it("does not count failed tickets as needing attention", () => {
     const state = { tickets: [ticket({ id: "f", state: "failed" }), ticket({ id: "u", state: "uncertain" }), ticket({ id: "r", state: "reported" })] } as State;
-    const steps = buildSteps(state, null, []);
+    const steps = buildSteps(state, []);
     expect(steps.filter(needsAttention).map((s) => s.id)).toEqual(["u", "r"]);
   });
 });

@@ -245,3 +245,12 @@ func TestArgvResumesACodexTicketOnceItsSessionIsRecorded(t *testing.T) {
 		t.Fatalf("rework does not resume: %q", got)
 	}
 }
+
+func TestVersionSkipsWarningLines(t *testing.T) {
+	run := func(context.Context, string, ...string) (string, error) {
+		return "WARNING: could not create PATH aliases\ncodex-cli 0.180.0\n", nil
+	}
+	if res, _ := Canary(context.Background(), "codex", run); res.Version != "codex-cli 0.180.0" {
+		t.Fatalf("canary version = %q", res.Version)
+	}
+}

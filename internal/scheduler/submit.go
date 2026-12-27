@@ -12,20 +12,20 @@ import (
 	"acp/internal/task"
 )
 
-func (s *Scheduler) Preview(ctx context.Context, b task.Brief, optedIn map[string]bool) (config.Explanation, error) {
+func (s *Scheduler) Preview(ctx context.Context, b task.Brief) (config.Explanation, error) {
 	if err := b.Validate(); err != nil {
 		return config.Explanation{}, err
 	}
-	in, err := s.routeInput(ctx, optedIn)
+	in, err := s.routeInput(ctx)
 	if err != nil {
 		return config.Explanation{}, err
 	}
-	in.Role, in.Scores, in.Provider = b.Role, b.Scores, b.Provider
+	in.Role, in.Scores, in.Provider, in.OptedIn = b.Role, b.Scores, b.Provider, optedIn(b.Allow)
 	return s.Rules.Route(in)
 }
 
 func (s *Scheduler) Picks(ctx context.Context, role string) (map[string]config.Explanation, error) {
-	in, err := s.routeInput(ctx, nil)
+	in, err := s.routeInput(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -157,7 +157,15 @@ func slug(s string) string {
 	return b.String()
 }
 
-func (s *Scheduler) routeInput(ctx context.Context, optedIn map[string]bool) (config.RouteInput, error) {
+func optedIn(allow []string) map[string]bool {
+	out := map[string]bool{}
+	for _, p := range allow {
+		out[p] = true
+	}
+	return out
+}
+
+func (s *Scheduler) routeInput(ctx context.Context) (config.RouteInput, error) {
 	live := map[string]int{}
 	var in config.RouteInput
 	if s.Store != nil {
@@ -174,6 +182,6 @@ func (s *Scheduler) routeInput(ctx context.Context, optedIn map[string]bool) (co
 			return in, err
 		}
 	}
-	in.Live, in.OptedIn, in.Launchable = live, optedIn, s.Launchable
+	in.Live, in.Launchable = live, s.Launchable
 	return in, nil
 }

@@ -27,6 +27,11 @@ func startToken(pid int) (string, error) {
 	return f[19], nil
 }
 
+func running(pid, pgid int) bool {
+	f, err := statFields(pid)
+	return err == nil && len(f) > 2 && f[2] == strconv.Itoa(pgid) && f[0] != "Z" && f[0] != "X"
+}
+
 func cmdline(pid int) ([]string, error) {
 	b, err := os.ReadFile(fmt.Sprintf("/proc/%d/cmdline", pid))
 	if err != nil {

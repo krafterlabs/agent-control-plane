@@ -166,6 +166,19 @@ if [ -n "$old_state" ] && { [ -e "$old_state" ] || [ -L "$old_state" ]; }; then
 	printf '  %-10s%s (old state)\n' "$plan_word:" "$old_state"
 fi
 
+if [ "$purge" -eq 1 ]; then
+	worktrees=""
+	for d in "$root_dir/worktrees" "$root_dir/state/worktrees" ${old_state:+"$old_state/worktrees"}; do
+		for w in "$d"/* "$d"/.[!.]*; do
+			[ -e "$w" ] || [ -L "$w" ] || continue
+			worktrees="$worktrees
+  $w"
+		done
+	done
+	[ -z "$worktrees" ] || die "refusing to purge, these worktrees may hold uncommitted work, so nothing was removed:$worktrees
+Commit or move the work, delete them, and run this again."
+fi
+
 if [ "$dry_run" -eq 1 ]; then
 	printf 'uninstall: dry run, nothing changed\n'
 	exit 0
@@ -200,36 +213,13 @@ add_failure() {
 	fi
 }
 
-run_rollback() {
-	rb_rc=0
-	rb_err=$({ "$bin_path" setup --rollback -g --generation 0 2>&1 1>&3; } 3>&1) || rb_rc=$?
-	if [ "$rb_rc" -eq 0 ]; then
-		[ -z "$rb_err" ] || printf '%s\n' "$rb_err" >&2
-		return 0
-	fi
-	case "$rb_err" in
-	*"flag provided but not defined: -g"*)
-		printf 'uninstall: binary does not support -g; retrying rollback without -g\n'
-		if [ -n "${ACP_INSTALL_HOME:-}" ]; then
-			"$bin_path" setup --rollback --home "$ACP_INSTALL_HOME" --generation 0
-		else
-			ACP_SETUP_LIVE=1 "$bin_path" setup --rollback --generation 0
-		fi
-		;;
-	*)
-		[ -z "$rb_err" ] || printf '%s\n' "$rb_err" >&2
-		return "$rb_rc"
-		;;
-	esac
-}
-
 if [ -x "$bin_path" ]; then
 	if ! stop_err=$("$bin_path" dashboard --stop 2>&1 >/dev/null); then
 		printf 'uninstall: warning: the dashboard may still be running: %s\n' "$stop_err" >&2
 		printf 'uninstall: stop it with: kill \044(lsof -ti tcp:6900 -sTCP:LISTEN) (use your dashboard.port)\n' >&2
 	fi
 	printf 'uninstall: rolling back host setup (%s setup --rollback -g --generation 0)\n' "$bin_path"
-	if run_rollback; then
+	if "$bin_path" setup --rollback -g --generation 0; then
 		printf 'uninstall: host setup rolled back\n'
 	else
 		rc=$?
@@ -380,7 +370,8 @@ safe_rm_rf() {
 			add_failure "ACP_HOME does not look like ACP data ($target)"
 			return 1
 		fi
-		for name in config.yml roles acp.db acp.db-wal acp.db-shm briefs install update-check.json config state; do
+		for name in config.yml config.yml.lock roles acp.db acp.db-wal acp.db-shm briefs install update-check.json config state \
+			quota cost-cache.json dashboard.json dashboard.json.lock worktrees; do
 			if [ -e "$target/$name" ] || [ -L "$target/$name" ]; then
 				rm -rf -- "${target:?}/$name"
 			fi

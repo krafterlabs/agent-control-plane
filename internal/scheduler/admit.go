@@ -99,6 +99,7 @@ func (s *Scheduler) reserve(ctx context.Context) ([]task.Ticket, error) {
 				continue
 			}
 			in.Role, in.Scores, in.Provider, in.Live, in.Launchable = t.Brief.Role, t.Brief.Scores, t.Brief.Provider, live, s.Launchable
+			in.OptedIn = optedIn(t.Brief.Allow)
 			ex, err := s.Rules.Route(in)
 			if err != nil {
 				if err := note(err.Error()); err != nil {

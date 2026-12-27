@@ -39,6 +39,16 @@ func Save(path string, st types.DashboardState) error {
 	return utils.WriteFileAtomic(path, b, 0o600, 0o700)
 }
 
+func SaveUnlessLive(path string, st types.DashboardState) error {
+	old, ok, err := Load(path)
+	if err == nil && ok && old.PID != st.PID && PidAlive(old.PID) {
+		if birth, err := Birth(old.PID); err == nil && birth == old.Birth {
+			return nil
+		}
+	}
+	return Save(path, st)
+}
+
 func DropIfMine(path string, pid int) {
 	st, ok, err := Load(path)
 	if err != nil || !ok || st.PID != pid {

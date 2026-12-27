@@ -14,16 +14,19 @@ import (
 	"acp/internal/types"
 )
 
-func Collect(home string, cfg config.UsageConfig, now time.Time) []types.UsageReading {
+func Collect(home, claudeDir string, cfg config.UsageConfig, now time.Time) []types.UsageReading {
 	if !cfg.Enabled || home == "" {
 		return nil
 	}
 	if now.IsZero() {
 		now = time.Now()
 	}
+	if !filepath.IsAbs(claudeDir) {
+		claudeDir = filepath.Join(home, constants.CLAUDE_DIR)
+	}
 	cutoff := now.Add(-24 * time.Hour)
 	var out []types.UsageReading
-	claudeTok, claudeFound := collectClaude(filepath.Join(home, ".claude", "projects"), cutoff)
+	claudeTok, claudeFound := collectClaude(filepath.Join(claudeDir, "projects"), cutoff)
 	out = append(out, toReading("claude", "local transcripts", claudeTok, claudeFound, cfg.Providers["claude"].WindowTokens))
 	geminiTok, geminiFound := collectGemini(filepath.Join(home, ".gemini", "tmp"), cutoff)
 	out = append(out, toReading("gemini", "local chats", geminiTok, geminiFound, cfg.Providers["gemini"].WindowTokens))

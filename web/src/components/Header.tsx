@@ -51,6 +51,12 @@ export function Header({ showMenu }: { showMenu: boolean }) {
           <span>{unread} {unread === 1 ? "ticket" : "tickets"} could not be read.</span> <span className="muted">Run acp state --json to see them.</span>
         </div>
       ) : null}
+      {app.snapshot.state?.degraded ? (
+        <div className="banner" role="alert">
+          <Icon name="warn" className="d" />
+          <span>ACP is missing some data: {app.snapshot.state.degraded}</span>
+        </div>
+      ) : null}
       {app.health === "disconnected" ? (
         <div className="banner" role="alert">
           <Icon name="warn" className="d" />

@@ -1,17 +1,16 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { parseGraph } from "@/lib/api/parse-graph";
 import { parseState } from "@/lib/api/parse-state";
 import { TESTDATA } from "@/lib/api/testdata-path";
+import { loadPrefs, savePrefs } from "@/lib/prefs";
 import type { DashboardSnapshot } from "@/lib/store/dashboard-store";
 
 const read = (f: string) => JSON.parse(readFileSync(path.join(TESTDATA, f), "utf8"));
 const base: DashboardSnapshot = {
   state: parseState(read("state.json")).state,
-  graph: parseGraph(read("graph.json")).graph,
   events: [],
   connection: { kind: "live" },
   error: null,
@@ -178,7 +177,7 @@ describe("Inbox", () => {
 
 describe("states", () => {
   it("shows skeletons while loading", () => {
-    snapshot = { ...base, state: null, graph: null };
+    snapshot = { ...base, state: null };
     render(<App />);
     expect(screen.getByLabelText("Loading")).toBeInTheDocument();
   });
@@ -199,7 +198,7 @@ describe("states", () => {
   });
 
   it("shows a plain error with a retry when nothing loaded", () => {
-    snapshot = { ...base, state: null, graph: null, error: new Error("x") };
+    snapshot = { ...base, state: null, error: new Error("x") };
     render(<App />);
     expect(screen.getByRole("alert")).toHaveTextContent("ACP is not answering.");
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
@@ -209,7 +208,7 @@ describe("states", () => {
 describe("ledger history with no active run", () => {
   const finished = () => {
     const tickets = base.state!.tickets.filter((t) => t.state === "closed" || t.state === "dropped");
-    snapshot = { ...base, graph: null, state: { ...base.state!, tickets, counts: { closed: 1, dropped: 1 } } };
+    snapshot = { ...base, state: { ...base.state!, tickets, counts: { closed: 1, dropped: 1 } } };
   };
 
   it("keeps finished steps in the inbox behind the Done group", async () => {
@@ -365,7 +364,7 @@ describe("web fixes", () => {
     const tickets = base.state!.tickets
       .filter((t) => t.state === "closed" || t.state === "dropped")
       .map((t) => ({ ...t, started_at: "2026-12-01T10:00:00Z", ended_at: "2026-12-01T10:05:00Z" }));
-    snapshot = { ...base, graph: null, state: { ...base.state!, tickets } };
+    snapshot = { ...base, state: { ...base.state!, tickets } };
     window.location.hash = "#/pipeline";
     const { container } = render(<App />);
     expect(screen.getByText("Run", { selector: "span" })).toHaveTextContent(/^Run 5 min$/);
@@ -421,9 +420,89 @@ describe("Pipeline", () => {
   });
 });
 
+describe("a canvas that appears with the first ticket", () => {
+  it("still handles the wheel", () => {
+    window.location.hash = "#/pipeline";
+    withState({ tickets: [] });
+    const view = render(<App />);
+    snapshot = { ...base };
+    view.rerender(<App />);
+    expect(fireEvent.wheel(screen.getByRole("application"), { deltaY: 10 })).toBe(false);
+  });
+});
+
+describe("an action in flight", () => {
+  afterEach(() => {
+    window.sessionStorage.clear();
+    vi.unstubAllGlobals();
+  });
+
+  it("does not warn about its own change, and warns again after a failure", async () => {
+    const user = userEvent.setup();
+    let fail: (() => void) | null = null;
+    window.sessionStorage.setItem("acp.actionCode", "c0de");
+    vi.stubGlobal("fetch", vi.fn((url: string) => String(url) === "/api/do"
+      ? new Promise<Response>((resolve) => { fail = () => resolve(new Response(JSON.stringify({ error: "boom" }), { status: 502 })); })
+      : Promise.resolve(new Response(JSON.stringify({ ok: true, enabled: true }), { status: 200 }))));
+    const view = render(<App />);
+    await screen.findAllByRole("button", { name: "New ticket" });
+    await user.click(screen.getByRole("button", { name: "Accept" }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Accept" }));
+    withState({ tickets: tweak("pricing-config", { state: "closed" }) });
+    view.rerender(<App />);
+    expect(screen.queryByText(/The ticket changed state/)).not.toBeInTheDocument();
+    fail!();
+    expect(await screen.findByText(/The ticket changed state/)).toBeInTheDocument();
+  });
+});
+
+describe("missing data", () => {
+  it("shows what ACP could not read", () => {
+    withState({ degraded: "activity unavailable: locked" });
+    render(<App />);
+    expect(screen.getByText("ACP is missing some data: activity unavailable: locked")).toBeInTheDocument();
+  });
+});
+
+describe("notifications", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("fires once for a session that starts asking", () => {
+    const shown: [string, string][] = [];
+    vi.stubGlobal("Notification", class { static permission = "granted"; constructor(title: string, options: { body: string }) { shown.push([title, options.body]); } });
+    savePrefs({ ...loadPrefs(), notify: true });
+    const view = render(<App />);
+    const session = { provider: "claude", folder: "site", state: "waiting_input" as const, tool: "Edit", since: "2026-12-21T10:00:00Z" };
+    withState({ agents: [session] });
+    view.rerender(<App />);
+    expect(shown).toEqual([["ACP: site needs you", "It asks to use Edit."]]);
+    withState({ agents: [{ ...session }] });
+    view.rerender(<App />);
+    expect(shown).toHaveLength(1);
+  });
+});
+
+describe("schedules", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("says the read failed instead of None, and retries", async () => {
+    const user = userEvent.setup();
+    let down = true;
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response("[]", { status: down && String(url) === "/api/schedules" ? 502 : 200 })));
+    window.location.hash = "#/settings";
+    render(<App />);
+    const card = () => screen.getByRole("region", { name: /Recurring tickets/ });
+    expect(await within(card()).findByText("Could not read the schedules.", { exact: false })).toBeInTheDocument();
+    expect(within(card()).queryByText(/^None\./)).not.toBeInTheDocument();
+    down = false;
+    await user.click(within(card()).getByRole("button", { name: "Try again" }));
+    expect(await within(card()).findByText(/^None\./)).toBeInTheDocument();
+  });
+});
+
 describe("usability", () => {
   it("offers a command that works from a fresh terminal on an empty run", () => {
-    snapshot = { ...base, state: { ...base.state!, tickets: [] }, graph: { ...base.graph!, nodes: [] } };
+    snapshot = { ...base, state: { ...base.state!, tickets: [] } };
     render(<App />);
     expect(screen.getAllByText('acp role orchestrator && acp launch code-reviewer --text "Review the latest change"').length).toBeGreaterThan(0);
   });

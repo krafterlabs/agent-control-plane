@@ -31,6 +31,7 @@ type Options struct {
 type DesiredOpts struct {
 	OmitClaudeEmbeddedSkill bool
 	Removed                 map[string]bool
+	ClaudeDir               string
 }
 
 type Layout struct {
@@ -78,6 +79,7 @@ type change struct {
 	Rel    string `json:"rel"`
 	Had    bool   `json:"had"`
 	Hooked bool   `json:"hooked"`
+	Kept   bool   `json:"kept,omitempty"`
 }
 
 type genRecord struct {

@@ -196,10 +196,6 @@ func cmdDoctor(ctx context.Context, args []string, io IO) (int, error) {
 		add(constants.POWER_DOCTOR_CHECK, true, detail)
 	}
 	if a != nil {
-		verByName := map[string]provider.CLIVersion{}
-		for _, cv := range provider.HostVersions(ctx, a.Rules, provider.ExecRunner) {
-			verByName[cv.Name] = cv
-		}
 		for _, n := range sortedProviders(a) {
 			p := a.Rules.Providers[n]
 			if !p.IsEnabled() {
@@ -213,16 +209,6 @@ func cmdDoctor(ctx context.Context, args []string, io IO) (int, error) {
 					add("provider "+n, true, p.Adapter+" "+res.Version+": required flags present")
 				default:
 					add("provider "+n, false, fmt.Sprintf("%s %s lacks %v", p.Adapter, res.Version, res.Missing))
-				}
-				continue
-			}
-			if cv, ok := verByName[n]; ok {
-				if !cv.Installed {
-					add("provider "+n, true, p.Adapter+" CLI not installed (optional)")
-				} else if cv.Version != "" {
-					add("provider "+n, true, p.Adapter+" "+cv.Version)
-				} else {
-					add("provider "+n, true, p.Adapter+" CLI found")
 				}
 			}
 		}

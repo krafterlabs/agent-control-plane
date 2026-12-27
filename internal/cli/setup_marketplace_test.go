@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"acp/internal/constants"
+	"acp/internal/install"
 	"acp/internal/marketplace"
 )
 
@@ -397,5 +398,103 @@ func TestSetupApplyGlobalTurnsPluginAutoUpdateOn(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join(h.home, ".claude", "settings.json"))
 	if err != nil || !strings.Contains(string(b), `"autoUpdate": true`) || !strings.Contains(string(b), `"hooks"`) {
 		t.Fatalf("%v %s", err, b)
+	}
+}
+
+func globalSetupHarness(t *testing.T, rec *recordingSetupExec) (*harness, func(content string) string) {
+	t.Helper()
+	h := newHarness(t)
+	h.env["HOME"] = h.home
+	delete(h.env, "ACP_INSTALL_HOME")
+	t.Setenv("HOME", h.home)
+	rec.claudeFound = true
+	return h, func(content string) string {
+		bin := filepath.Join(t.TempDir(), "acp-fake")
+		if err := os.WriteFile(bin, []byte("#!/bin/sh\n# "+content+"\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		return bin
+	}
+}
+
+func generation(t *testing.T, home string) int {
+	t.Helper()
+	l := install.Layout{Home: home, StateDir: filepath.Join(home, "install", "go")}
+	st, err := l.Status("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return st.Generation
+}
+
+func TestSetupRollbackKeepsPluginsUnlessItReachesGenerationZero(t *testing.T) {
+	rec := installRecordingSetupExec(t)
+	h, bin := globalSetupHarness(t, rec)
+	rec.failInstallPlugin = constants.MARKETPLACE_PLUGINS[0]
+	if code, _, errs := h.run("setup", "--rollback", "-g"); code != ExitOK || len(rec.argv) != 0 {
+		t.Fatalf("no-op rollback ran %v (%d %q)", rec.argv, code, errs)
+	}
+	for _, v := range []string{"one", "two"} {
+		if code, _, errs := h.run("setup", "-g", "--binary", bin(v)); code != ExitOK {
+			t.Fatal(code, errs)
+		}
+		if err := os.Remove(filepath.Join(h.home, ".claude", "agents", "acp-code-reviewer.md")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rec.argv = nil
+	if code, _, _ := h.run("setup", "--rollback", "-g", "--generation", "9"); code == ExitOK || len(rec.argv) != 0 {
+		t.Fatalf("refused rollback ran %v", rec.argv)
+	}
+	if code, _, errs := h.run("setup", "-g", "--binary", bin("three")); code != ExitOK {
+		t.Fatal(code, errs)
+	}
+	rec.argv = nil
+	if generation(t, h.home) < 2 {
+		t.Fatalf("generation %d", generation(t, h.home))
+	}
+	if code, _, errs := h.run("setup", "--rollback", "-g"); code != ExitOK || len(rec.argv) != 0 {
+		t.Fatalf("one-step rollback ran %v (%d %q)", rec.argv, code, errs)
+	}
+}
+
+func TestSetupWithAFailingPluginAddsOneGeneration(t *testing.T) {
+	rec := installRecordingSetupExec(t)
+	h, bin := globalSetupHarness(t, rec)
+	rec.failInstallPlugin = constants.MARKETPLACE_PLUGINS[0]
+	exe := bin("one")
+	for range 2 {
+		if code, _, errs := h.run("setup", "-g", "--binary", exe); code != ExitOK {
+			t.Fatal(code, errs)
+		}
+		if got := generation(t, h.home); got != 1 {
+			t.Fatalf("generation %d, want 1", got)
+		}
+	}
+}
+
+func TestSetupGlobalWritesClaudeFilesToTheConfigDir(t *testing.T) {
+	rec := installRecordingSetupExec(t)
+	h, bin := globalSetupHarness(t, rec)
+	rec.claudeFound = false
+	dir := filepath.Join(t.TempDir(), "claude-config")
+	h.env["CLAUDE_CONFIG_DIR"] = dir
+	if code, _, errs := h.run("setup", "-g", "--binary", bin("one")); code != ExitOK {
+		t.Fatal(code, errs)
+	}
+	for _, rel := range []string{"settings.json", "agents/acp-code-reviewer.md", "skills/acp-worker/SKILL.md"} {
+		if _, err := os.Stat(filepath.Join(dir, rel)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(h.home, ".claude")); !os.IsNotExist(err) {
+		t.Fatalf("~/.claude was written: %v", err)
+	}
+	delete(h.env, "CLAUDE_CONFIG_DIR")
+	if code, _, errs := h.run("setup", "--rollback", "-g", "--generation", "0"); code != ExitOK {
+		t.Fatal(code, errs)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "agents", "acp-code-reviewer.md")); !os.IsNotExist(err) {
+		t.Fatalf("rollback without the variable left the agent: %v", err)
 	}
 }

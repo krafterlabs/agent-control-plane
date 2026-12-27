@@ -71,6 +71,11 @@ unit" ] || fail "pre-push must run only the fast stages: $(cat "$SHIM_LOG")"
 case "$out" in *"CI runs -race"*) ;; *) fail "pre-push did not mention that CI runs -race" ;; esac
 
 : >"$SHIM_LOG"
+unknown=1111111111111111111111111111111111111111
+printf 'refs/heads/x %s refs/heads/x %s\n' "$code_sha" "$unknown" | (cd "$repo" && env PATH="$tmp/shim:$PATH" sh .githooks/pre-push origin url) >/dev/null 2>&1 || fail "pre-push failed on an unknown remote commit"
+[ -s "$SHIM_LOG" ] || fail "pre-push skipped the checks when the remote commit is not known locally"
+
+: >"$SHIM_LOG"
 printf 'refs/heads/x (delete) %s refs/heads/x %s\n' "$zero" "$code_sha" | (cd "$repo" && env PATH="$tmp/shim:$PATH" sh .githooks/pre-push origin url) >/dev/null 2>&1 || fail "pre-push failed on a branch delete"
 [ ! -s "$SHIM_LOG" ] || fail "pre-push ran checks for a branch delete"
 

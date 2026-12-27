@@ -62,6 +62,7 @@ while IFS='|' read -r stage tier cmd; do
 	case "$mode" in
 	fast) [ "$tier" = fast ] || continue ;;
 	named) named "$@" || continue ;;
+	all) [ "$stage" != unit ] || continue ;;
 	esac
 	echo "==> $stage"
 	start=$(date +%s)

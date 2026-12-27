@@ -278,8 +278,11 @@ func TestRollbackExecutableAndGenerationZero(t *testing.T) {
 	if _, err := l.Rollback(nil, false); err != nil {
 		t.Fatal(err)
 	}
-	if b, _ := os.ReadFile(l.abs(".local/bin/acp")); string(b) != "v1" {
-		t.Fatalf("previous executable not restored: %q", b)
+	if b, _ := os.ReadFile(l.abs(".local/bin/acp")); string(b) != "v2" {
+		t.Fatalf("an executable setup owns is not backed up, so it stays: %q", b)
+	}
+	if found, _ := filepath.Glob(filepath.Join(l.StateDir, "gen-*", "backup", ".local", "bin", "acp")); len(found) != 0 {
+		t.Fatalf("backed up: %v", found)
 	}
 	os.WriteFile(l.abs(".claude/mine.txt"), []byte("foreign"), 0o644)
 	zero := 0
@@ -688,5 +691,117 @@ func TestApplyNeverReplacesASymlinkedSettingsFile(t *testing.T) {
 	}
 	if fi, err := os.Lstat(l.abs(rel)); err != nil || fi.Mode()&fs.ModeSymlink == 0 {
 		t.Fatalf("symlink was replaced: %v", err)
+	}
+}
+
+func TestRollbackAfterSeveralBinaryUpdatesStillRemovesIt(t *testing.T) {
+	l := scratch(t)
+	for _, v := range []string{"v1", "v2", "v3"} {
+		if _, err := l.Apply(items(t, v), Options{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	zero := 0
+	if _, err := l.Rollback(&zero, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(l.abs(".local/bin/acp")); !os.IsNotExist(err) {
+		t.Fatalf("executable left behind: %v", err)
+	}
+}
+
+func TestClaudeDirMovesOnlyTheClaudeFiles(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "cc")
+	got, err := DesiredWithVersionOpts(nil, "", DesiredOpts{ClaudeDir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	moved := 0
+	for _, it := range got {
+		if strings.HasPrefix(it.Rel, ".claude/") {
+			t.Fatalf("still under .claude: %s", it.Rel)
+		}
+		if strings.HasPrefix(it.Rel, dir+"/") {
+			moved++
+		}
+	}
+	if moved == 0 || moved == len(got) {
+		t.Fatalf("%d of %d moved", moved, len(got))
+	}
+}
+
+func TestRollbackNeverDowngradesFromAnOldBackup(t *testing.T) {
+	l := scratch(t)
+	for _, v := range []string{"v1", "v2"} {
+		if _, err := l.Apply(items(t, v), Options{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	changes := filepath.Join(l.genDir(2), "changes.json")
+	b, err := os.ReadFile(changes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(changes, []byte(oldBinaryRecord(t, b)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	old := filepath.Join(l.genDir(2), "backup", ".local", "bin")
+	if err := os.MkdirAll(old, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(old, "acp"), []byte("old binary"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := os.ReadFile(l.abs(binaryRel))
+	one := 1
+	if _, err := l.Rollback(&one, false); err != nil {
+		t.Fatal(err)
+	}
+	if after, _ := os.ReadFile(l.abs(binaryRel)); string(after) != string(before) {
+		t.Fatalf("binary downgraded to %q", after)
+	}
+}
+
+func oldBinaryRecord(t *testing.T, b []byte) []byte {
+	t.Helper()
+	var rec genRecord
+	if err := json.Unmarshal(b, &rec); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for i := range rec.Changes {
+		if rec.Changes[i].Rel == binaryRel {
+			rec.Changes[i].Kept, rec.Changes[i].Had, found = false, true, true
+		}
+	}
+	if !found {
+		t.Fatal("generation 2 has no binary change")
+	}
+	out, err := json.Marshal(rec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func TestNoopSetupRefreshesAStaleBinaryHash(t *testing.T) {
+	l := scratch(t)
+	if _, err := l.Apply(items(t, "v1"), Options{}); err != nil {
+		t.Fatal(err)
+	}
+	m, err := l.loadManifest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := m.Files[binaryRel]
+	m.Files[binaryRel] = fileEntry{SHA: "stale", Mode: want.Mode}
+	if err := l.saveManifest(m); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.Apply(items(t, "v1"), Options{}); err != nil {
+		t.Fatal(err)
+	}
+	if m, _ = l.loadManifest(); m.Files[binaryRel].SHA != want.SHA {
+		t.Fatalf("binary hash stayed %q", m.Files[binaryRel].SHA)
 	}
 }

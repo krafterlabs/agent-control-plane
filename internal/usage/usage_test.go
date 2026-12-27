@@ -13,7 +13,7 @@ import (
 func TestCollectOptInAndParsers(t *testing.T) {
 	home := t.TempDir()
 	now := time.Now()
-	if got := Collect(home, config.UsageConfig{Enabled: false}, now); got != nil {
+	if got := Collect(home, "", config.UsageConfig{Enabled: false}, now); got != nil {
 		t.Fatalf("disabled collector must return nil: %+v", got)
 	}
 	cdir := filepath.Join(home, ".claude", "projects", "proj")
@@ -36,7 +36,7 @@ func TestCollectOptInAndParsers(t *testing.T) {
 			"gemini": {WindowTokens: 0},
 		},
 	}
-	got := Collect(home, cfg, now)
+	got := Collect(home, "", cfg, now)
 	if len(got) != 2 {
 		t.Fatalf("got %d readings: %+v", len(got), got)
 	}
@@ -60,7 +60,7 @@ func TestClaudeCountsOnlyRecentLinesOnceByMessageID(t *testing.T) {
 		`{"timestamp":"` + recent + `","requestId":"r1","message":{"id":"m1","usage":{"input_tokens":100}}}` + "\n" +
 		`{"timestamp":"` + recent + `","requestId":"r2","message":{"id":"m2","usage":{"input_tokens":50}}}` + "\n"
 	os.WriteFile(filepath.Join(dir, "s.jsonl"), []byte(lines), 0o600)
-	got := Collect(home, config.UsageConfig{Enabled: true}, now)
+	got := Collect(home, "", config.UsageConfig{Enabled: true}, now)
 	if got[0].Tokens != 150 {
 		t.Fatalf("tokens = %d, want 150 (old line skipped, duplicate counted once)", got[0].Tokens)
 	}
@@ -73,7 +73,7 @@ func TestLongLinesAreSkippedNotFatal(t *testing.T) {
 	long := `{"usage":{"input_tokens":1},"pad":"` + string(make([]byte, 5<<20)) + `"}` + "\n"
 	body := `{"usage":{"input_tokens":7}}` + "\n" + long + `{"usage":{"input_tokens":5}}` + "\n"
 	os.WriteFile(filepath.Join(dir, "s.jsonl"), []byte(body), 0o600)
-	got := Collect(home, config.UsageConfig{Enabled: true}, time.Now())
+	got := Collect(home, "", config.UsageConfig{Enabled: true}, time.Now())
 	if got[0].Tokens != 12 {
 		t.Fatalf("tokens = %d, want 12 (long line skipped, later lines kept)", got[0].Tokens)
 	}
@@ -87,7 +87,7 @@ func TestOversizedGeminiFilesAreSkipped(t *testing.T) {
 	copy(big, `{"messages":[{"tokens":{"total":5}}]}`)
 	os.WriteFile(filepath.Join(dir, "big.json"), big, 0o600)
 	os.WriteFile(filepath.Join(dir, "ok.json"), []byte(`{"messages":[{"tokens":{"total":3}}]}`), 0o600)
-	got := Collect(home, config.UsageConfig{Enabled: true}, time.Now())
+	got := Collect(home, "", config.UsageConfig{Enabled: true}, time.Now())
 	if got[1].Tokens != 3 {
 		t.Fatalf("gemini tokens = %d, want 3", got[1].Tokens)
 	}
@@ -105,7 +105,7 @@ func TestGeminiMessagesOlderThanTheWindowAreNotCounted(t *testing.T) {
 		dir := filepath.Join(home, ".gemini", "tmp", "chats")
 		os.MkdirAll(dir, 0o755)
 		os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600)
-		if got := Collect(home, config.UsageConfig{Enabled: true}, now)[1].Tokens; got != 7 {
+		if got := Collect(home, "", config.UsageConfig{Enabled: true}, now)[1].Tokens; got != 7 {
 			t.Errorf("%s: gemini tokens = %d, want 7", name, got)
 		}
 	}
@@ -122,7 +122,17 @@ func TestGeminiChatFilesCountEachMessageOnce(t *testing.T) {
 	dir := filepath.Join(home, ".gemini", "tmp", "p", "chats")
 	os.MkdirAll(dir, 0o755)
 	os.WriteFile(filepath.Join(dir, "session-1.jsonl"), []byte(body), 0o600)
-	if got := Collect(home, config.UsageConfig{Enabled: true}, now)[1].Tokens; got != 15 {
+	if got := Collect(home, "", config.UsageConfig{Enabled: true}, now)[1].Tokens; got != 15 {
 		t.Fatalf("gemini tokens = %d, want 15", got)
+	}
+}
+
+func TestCollectReadsTheClaudeConfigDir(t *testing.T) {
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "projects", "p"), 0o755)
+	os.WriteFile(filepath.Join(dir, "projects", "p", "s.jsonl"), []byte("{\"usage\":{\"input_tokens\":7}}\n"), 0o600)
+	got := Collect(t.TempDir(), dir, config.UsageConfig{Enabled: true}, time.Now())
+	if got[0].Tokens != 7 {
+		t.Fatalf("%+v", got)
 	}
 }
