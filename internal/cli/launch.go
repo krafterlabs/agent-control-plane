@@ -152,17 +152,13 @@ func buildBrief(o *launchOptions, roleArg, priorityArg string) (int, error) {
 	case o.paths != "":
 		br.Scope = task.Scope{Paths: splitList(o.paths)}
 	}
-	br.After = splitList(o.after)
-	o.opted = map[string]bool{}
-	for _, p := range splitList(o.allow) {
-		o.opted[p] = true
-	}
+	br.After, br.Allow = splitList(o.after), splitList(o.allow)
 	o.brief = br
 	return ExitOK, nil
 }
 
 func previewLaunch(ctx context.Context, a *app.App, io IO, o launchOptions) (int, error) {
-	ex, err := a.Sched.Preview(ctx, o.brief, o.opted)
+	ex, err := a.Sched.Preview(ctx, o.brief)
 	if err != nil {
 		return ExitError, err
 	}
@@ -242,7 +238,7 @@ func warnNearLimit(ctx context.Context, a *app.App, io IO, br task.Brief) error 
 	if br.Provider == "" {
 		return nil
 	}
-	ex, err := a.Sched.Preview(ctx, br, nil)
+	ex, err := a.Sched.Preview(ctx, br)
 	if err != nil {
 		return err
 	}

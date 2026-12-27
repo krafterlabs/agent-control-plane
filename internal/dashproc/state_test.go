@@ -41,3 +41,32 @@ func TestBuildIDChangesWithThePage(t *testing.T) {
 		t.Fatal("build id must change with the version and the page")
 	}
 }
+
+func TestSaveNeverOverwritesAnotherLiveDashboard(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "dashboard.json")
+	me := os.Getpid()
+	birth, err := Birth(me)
+	if err != nil {
+		t.Fatal(err)
+	}
+	live := types.DashboardState{PID: me, Port: 1, Birth: birth}
+	if err := SaveUnlessLive(p, live); err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveUnlessLive(p, types.DashboardState{PID: me + 1, Port: 2}); err != nil {
+		t.Fatal(err)
+	}
+	if st, _, _ := Load(p); st.PID != me {
+		t.Fatalf("live record overwritten: %+v", st)
+	}
+	live.Birth = "recycled"
+	if err := Save(p, live); err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveUnlessLive(p, types.DashboardState{PID: me + 1, Port: 2}); err != nil {
+		t.Fatal(err)
+	}
+	if st, _, _ := Load(p); st.PID != me+1 {
+		t.Fatalf("dead record kept: %+v", st)
+	}
+}

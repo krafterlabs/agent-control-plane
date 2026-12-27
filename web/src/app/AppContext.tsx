@@ -10,7 +10,7 @@ import { type Group, type ViewState, layoutView, pinLayout, DEFAULT_VIEW } from 
 import { loadPrefs, parseRoute, savePrefs, type Prefs, type Route } from "@/lib/prefs";
 import { useDashboardStore, getDashboardStore, type DashboardSnapshot } from "@/lib/store/dashboard-store";
 import { useTheme } from "@/lib/theme/ThemeProvider";
-import { attentionIds, newAttention, notificationText } from "@/lib/notify";
+import { agentNotificationText, askingKey, attentionIds, newAttention, notificationText } from "@/lib/notify";
 import { STALE_AFTER_MS } from "./constants";
 import { NowProvider } from "./useNow";
 
@@ -126,7 +126,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const toastId = useRef(0);
   const lastData = useRef<{ at: number | null; ref: unknown }>({ at: null, ref: null });
   const lost = useRef<number | null>(null);
-  const graphSeen = useRef<{ at: number; ref: unknown }>({ at: Date.now(), ref: null });
   const opener = useRef<HTMLElement | null>(null);
   const gPending = useRef(0);
 
@@ -162,8 +161,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   if (snapshot.state !== lastData.current.ref) lastData.current = { at: Date.now(), ref: snapshot.state };
   const lastDataAt = snapshot.state ? lastData.current.at : null;
 
-  if (snapshot.graph !== graphSeen.current.ref) graphSeen.current = { at: Date.now(), ref: snapshot.graph };
-
   const stale = useStale(lastDataAt);
   const connected = snapshot.connection.kind === "live" && snapshot.error === null;
   if (!connected && snapshot.state && lost.current === null) lost.current = Date.now();
@@ -174,10 +171,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   else if (!connected) health = "disconnected";
   else if (stale) health = "stale";
 
-  const steps = useMemo(
-    () => buildSteps(snapshot.state, snapshot.graph, snapshot.events, graphSeen.current.at),
-    [snapshot.state, snapshot.graph, snapshot.events],
-  );
+  const steps = useMemo(() => buildSteps(snapshot.state, snapshot.events), [snapshot.state, snapshot.events]);
   const counts = useMemo(() => countByState(steps), [steps]);
   const view = prefs.view;
   const fresh = useMemo(() => layoutView(steps, view), [steps, view]);
@@ -299,21 +293,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [go, select, chooseTheme, toggleSidebar]);
 
   const seenAttention = useRef<string[] | null>(null);
+  const seenAsking = useRef<Set<string> | null>(null);
   useEffect(() => {
     if (!snapshot.state) return;
+    const waiting = (snapshot.state.agents ?? []).filter((a) => a.state === "waiting_input");
+    const newAsking = seenAsking.current === null ? [] : waiting.filter((a) => !seenAsking.current!.has(askingKey(a)));
+    seenAsking.current = new Set(waiting.map(askingKey));
     const fresh = newAttention(seenAttention.current, steps);
     seenAttention.current = attentionIds(steps);
-    if (!prefs.notify || fresh.length === 0 || typeof Notification === "undefined" || Notification.permission !== "granted") return;
-    for (const step of fresh.slice(0, 3)) {
-      const { title, body } = notificationText(step);
+    const notices = [
+      ...fresh.map((s) => ({ ...notificationText(s), tag: `acp-${s.id}-${s.state}` })),
+      ...newAsking.map((a) => ({ ...agentNotificationText(a), tag: `acp-${askingKey(a)}` })),
+    ];
+    if (!prefs.notify || notices.length === 0 || typeof Notification === "undefined" || Notification.permission !== "granted") return;
+    for (const { title, body, tag } of notices.slice(0, 3)) {
       try {
-        new Notification(title, { body, tag: `acp-${step.id}-${step.state}` });
+        new Notification(title, { body, tag });
       } catch {
         toast("This browser could not show a notification.", "warn");
         break;
       }
     }
-    if (fresh.length > 3) toast(`${fresh.length - 3} more steps need attention. Open the inbox.`, "warn");
+    if (notices.length > 3) toast(`${notices.length - 3} more need attention. Open the inbox.`, "warn");
   }, [steps, snapshot.state, prefs.notify, toast]);
 
   const setNotify = useCallback(

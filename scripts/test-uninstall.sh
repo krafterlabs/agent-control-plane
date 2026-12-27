@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-unset ZDOTDIR XDG_CONFIG_HOME XDG_STATE_HOME ACP_HOME ACP_INSTALL_HOME ACP_INSTALL_DIR
+unset CLAUDE_CONFIG_DIR ZDOTDIR XDG_CONFIG_HOME XDG_STATE_HOME ACP_HOME ACP_INSTALL_HOME ACP_INSTALL_DIR
 
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/.." && pwd)
@@ -224,6 +224,12 @@ mkdir -p "$ah_root/briefs"
 : >"$ah_root/acp.db"
 : >"$ah_root/briefs/T4.md"
 : >"$ah_root/not-ours"
+mkdir -p "$ah_root/quota" "$ah_root/worktrees"
+: >"$ah_root/quota/claude-statusline.json"
+: >"$ah_root/cost-cache.json"
+: >"$ah_root/config.yml.lock"
+: >"$ah_root/dashboard.json"
+: >"$ah_root/dashboard.json.lock"
 
 PATH="$ah_dir/fakebin:$PATH" \
 HOME="$ah_home" \
@@ -231,7 +237,7 @@ ACP_INSTALL_DIR="$ah_bin" \
 ACP_HOME="$ah_root" \
 sh "$uninstaller" --yes --purge </dev/null >/dev/null || fail "--purge (ACP_HOME) failed"
 
-for gone in config state config.yml acp.db briefs; do
+for gone in config state config.yml acp.db briefs quota worktrees cost-cache.json config.yml.lock dashboard.json dashboard.json.lock; do
 	[ ! -e "$ah_root/$gone" ] || fail "--purge did not remove ACP_HOME/$gone"
 done
 [ -e "$ah_root/not-ours" ] || fail "--purge removed a file ACP does not own from ACP_HOME"
@@ -406,65 +412,54 @@ env -u ACP_HOME \
 [ "$sym_rc" -eq 1 ] || fail "symlinked config_dir returned $sym_rc, want 1"
 [ -e "$sym_outside/precious" ] || fail "symlink target was removed"
 
-leg_dir="$tmp/legacy-no-g"
-leg_home="$leg_dir/home"
-leg_bin="$leg_dir/bin"
-leg_acp_log="$leg_dir/acp.log"
-leg_tmux_log="$leg_dir/tmux.log"
-mkdir -p "$leg_home" "$leg_bin" "$leg_dir/fakebin"
-make_fake_tmux "$leg_dir/fakebin/tmux" "$leg_tmux_log" 1
-cat >"$leg_bin/acp" <<EOF
+old_dir="$tmp/no-g"
+mkdir -p "$old_dir/home" "$old_dir/fakebin"
+make_fake_tmux "$old_dir/fakebin/tmux" "$old_dir/tmux.log" 1
+make_fake_acp "$old_dir/bin/acp" "$old_dir/acp.log" 0
+cat >"$old_dir/bin/acp" <<EOF
 #!/bin/sh
-printf '%s live=%s\n' "\$*" "\${ACP_SETUP_LIVE:-}" >>"$leg_acp_log"
-for arg in "\$@"; do
-	if [ "\$arg" = "-g" ]; then
-		printf 'flag provided but not defined: -g\n' >&2
-		exit 2
-	fi
-done
-exit 0
+printf '%s\n' "\$*" >>"$old_dir/acp.log"
+case "\$*" in
+*-g*)
+	printf 'flag provided but not defined: -g\n' >&2
+	exit 2
+	;;
+esac
 EOF
-chmod 0755 "$leg_bin/acp"
+old_rc=0
+PATH="$old_dir/fakebin:$PATH" HOME="$old_dir/home" ACP_INSTALL_DIR="$old_dir/bin" \
+	sh "$uninstaller" --yes </dev/null >/dev/null 2>&1 || old_rc=$?
+[ "$old_rc" -eq 1 ] || fail "a failed rollback returned $old_rc, want 1"
+[ -x "$old_dir/bin/acp" ] || fail "a failed rollback removed the binary"
+if grep -q -- "^setup --rollback --generation" "$old_dir/acp.log"; then
+	fail "rollback was retried without -g"
+fi
 
-env -u ACP_HOME -u ACP_INSTALL_HOME \
-	PATH="$leg_dir/fakebin:$PATH" \
-	HOME="$leg_home" \
-	ACP_INSTALL_DIR="$leg_bin" \
-	XDG_CONFIG_HOME="$leg_dir/xdg-cfg" \
-	XDG_STATE_HOME="$leg_dir/xdg-state" \
-	sh "$uninstaller" --yes </dev/null >/dev/null || fail "legacy binary without -g failed"
-[ ! -e "$leg_bin/acp" ] || fail "legacy binary was not removed"
-grep -q -- "^setup --rollback --generation 0 live=1$" "$leg_acp_log" || fail "legacy fallback missing ACP_SETUP_LIVE=1: $(cat "$leg_acp_log")"
-
-leg2_dir="$tmp/legacy-install-home"
-leg2_home="$leg2_dir/home"
-leg2_install_home="$leg2_dir/install-home"
-leg2_bin="$leg2_dir/bin"
-leg2_acp_log="$leg2_dir/acp.log"
-mkdir -p "$leg2_home" "$leg2_install_home" "$leg2_bin" "$leg2_dir/fakebin"
-make_fake_tmux "$leg2_dir/fakebin/tmux" "$leg2_dir/tmux.log" 1
-cat >"$leg2_bin/acp" <<EOF
-#!/bin/sh
-printf '%s\n' "\$*" >>"$leg2_acp_log"
-for arg in "\$@"; do
-	if [ "\$arg" = "-g" ]; then
-		printf 'flag provided but not defined: -g\n' >&2
-		exit 2
-	fi
+for wt_case in default acphome legacy-state; do
+	wt_dir="$tmp/worktree-$wt_case"
+	mkdir -p "$wt_dir/home" "$wt_dir/fakebin"
+	make_fake_acp "$wt_dir/bin/acp" "$wt_dir/acp.log" 0
+	make_fake_tmux "$wt_dir/fakebin/tmux" "$wt_dir/tmux.log" 1
+	case "$wt_case" in
+	default) data="$wt_dir/home/.acp" ;;
+	acphome) data="$wt_dir/data" ;;
+	legacy-state) data="$wt_dir/home/.local/state/acp" ;;
+	esac
+	mkdir -p "$data/worktrees/repo-task-1"
+	: >"$data/acp.db"
+	: >"$data/worktrees/repo-task-1/work.go"
+	wt_rc=0
+	(
+		[ "$wt_case" != acphome ] || export ACP_HOME="$data"
+		PATH="$wt_dir/fakebin:$PATH" HOME="$wt_dir/home" ACP_INSTALL_DIR="$wt_dir/bin" \
+			sh "$uninstaller" --yes --purge </dev/null >/dev/null 2>"$wt_dir/err"
+	) || wt_rc=$?
+	[ "$wt_rc" -eq 1 ] || fail "$wt_case: purge over a worktree returned $wt_rc, want 1"
+	grep -q "$data/worktrees/repo-task-1" "$wt_dir/err" || fail "$wt_case: worktree path not listed: $(cat "$wt_dir/err")"
+	[ -e "$data/worktrees/repo-task-1/work.go" ] || fail "$wt_case: purge removed uncommitted work"
+	[ -x "$wt_dir/bin/acp" ] || fail "$wt_case: refused purge removed the binary"
+	[ ! -e "$wt_dir/acp.log" ] || fail "$wt_case: refused purge ran acp"
 done
-exit 0
-EOF
-chmod 0755 "$leg2_bin/acp"
-
-env -u ACP_HOME \
-	PATH="$leg2_dir/fakebin:$PATH" \
-	HOME="$leg2_home" \
-	ACP_INSTALL_DIR="$leg2_bin" \
-	ACP_INSTALL_HOME="$leg2_install_home" \
-	XDG_CONFIG_HOME="$leg2_dir/xdg-cfg" \
-	XDG_STATE_HOME="$leg2_dir/xdg-state" \
-	sh "$uninstaller" --yes </dev/null >/dev/null || fail "legacy binary with ACP_INSTALL_HOME failed"
-grep -q -- "^setup --rollback --home $leg2_install_home --generation 0$" "$leg2_acp_log" || fail "legacy fallback did not pass --home: $(cat "$leg2_acp_log")"
 
 real_dir="$tmp/real-scratch"
 real_home="$real_dir/home"

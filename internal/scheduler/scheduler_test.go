@@ -155,7 +155,7 @@ func TestRetryReusesReceiptOneSpawn(t *testing.T) {
 
 func TestPreviewWritesNothing(t *testing.T) {
 	e := newEnv(t)
-	ex, err := e.s.Preview(ctx, brief("implementer", task.PriorityNormal, "a/**"), nil)
+	ex, err := e.s.Preview(ctx, brief("implementer", task.PriorityNormal, "a/**"))
 	if err != nil || ex.Chosen == "" {
 		t.Fatal(ex, err)
 	}
@@ -444,7 +444,7 @@ func TestRulesetNeverReservesAnUnlaunchableProfile(t *testing.T) {
 	e.s.Launchable = provider.Launchable(e.s.Rules, func(string) (string, error) { return "", errors.New("absent") })
 	e.s.Argv = provider.Argv(e.s.Rules, "/b", "")
 	b := brief("code-reviewer", task.PriorityNormal)
-	ex, err := e.s.Preview(ctx, b, nil)
+	ex, err := e.s.Preview(ctx, b)
 	if err != nil || ex.Chosen != "" || !strings.Contains(ex.String(), "operator_review_model") {
 		t.Fatalf("preview must not call the unlaunchable profile eligible:\n%s %v", ex.String(), err)
 	}
@@ -462,7 +462,7 @@ func TestRecordedQuotaIsEnforced(t *testing.T) {
 		return tx.PutQuota("claude", "seven_day", 95, e.clk.Add(-time.Minute), e.clk.Add(time.Hour))
 	})
 	b := brief("implementer", task.PriorityNormal, "a/**")
-	ex, _ := e.s.Preview(ctx, b, nil)
+	ex, _ := e.s.Preview(ctx, b)
 	if ex.Chosen != "" || !strings.Contains(ex.String(), "quota 95%") {
 		t.Fatalf("preview ignored recorded quota:\n%s", ex)
 	}
@@ -485,7 +485,7 @@ func TestRecordedSonnetWeekSkipsOnlySonnetProfiles(t *testing.T) {
 	})
 	sonnet := 0
 	for _, role := range []string{"implementer", "code-reviewer", "arc-reviewer", "researcher", "ui-designer"} {
-		ex, err := e.s.Preview(ctx, brief(role, task.PriorityNormal, "a/**"), nil)
+		ex, err := e.s.Preview(ctx, brief(role, task.PriorityNormal, "a/**"))
 		if err != nil {
 			continue
 		}
@@ -961,7 +961,7 @@ func TestWeeklyCeilingOfTheModelHoldsAdmission(t *testing.T) {
 		return tx.PutQuota("claude", "seven_day", 72, e.clk.Add(-time.Minute), e.clk.Add(time.Hour))
 	})
 	b := brief("implementer", task.PriorityNormal, "a/**")
-	ex, err := e.s.Preview(ctx, b, nil)
+	ex, err := e.s.Preview(ctx, b)
 	if err != nil || ex.Chosen != "" || !strings.Contains(ex.String(), "weekly quota 72% at or above ceiling 70%") {
 		t.Fatalf("preview ignored the weekly ceiling: %v\n%s", err, ex)
 	}

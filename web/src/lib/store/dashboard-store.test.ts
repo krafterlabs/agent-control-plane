@@ -7,21 +7,17 @@ import { TESTDATA } from "@/lib/api/testdata-path";
 import { createDashboardStore } from "./dashboard-store";
 
 const stateBody = readFileSync(path.join(TESTDATA, "state.json"), "utf8");
-const graphBody = readFileSync(path.join(TESTDATA, "graph.json"), "utf8");
 
 describe("createDashboardStore", () => {
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  it("loads state and graph and caps events", async () => {
+  it("loads state and caps events", async () => {
     vi.useFakeTimers();
     const fetchImpl: typeof fetch = async (url) => {
       if (String(url).includes("state")) {
         return new Response(stateBody, { status: 200 });
-      }
-      if (String(url).includes("graph")) {
-        return new Response(graphBody, { status: 200 });
       }
       return new Response("", { status: 404 });
     };
@@ -32,7 +28,6 @@ describe("createDashboardStore", () => {
     await vi.runOnlyPendingTimersAsync();
     const snap = store.getSnapshot();
     expect(snap.state?.tickets.length).toBe(8);
-    expect(snap.graph?.nodes.length).toBe(6);
     store.stop();
   });
 
@@ -43,9 +38,6 @@ describe("createDashboardStore", () => {
       if (String(url).includes("state")) {
         stateFetches += 1;
         return new Response(stateBody, { status: 200 });
-      }
-      if (String(url).includes("graph")) {
-        return new Response(graphBody, { status: 200 });
       }
       if (String(url).includes("events")) {
         const body = new ReadableStream({
@@ -75,9 +67,9 @@ describe("createDashboardStore", () => {
 describe("a plain URL", () => {
   it("loads after a reload with no token and sends no token header", async () => {
     const headers: Headers[] = [];
-    const fetchImpl: typeof fetch = async (url, init) => {
+    const fetchImpl: typeof fetch = async (_url, init) => {
       headers.push(new Headers(init?.headers));
-      return new Response(String(url).includes("graph") ? graphBody : stateBody, { status: 200 });
+      return new Response(stateBody, { status: 200 });
     };
     const store = createDashboardStore({ fetchImpl });
     await store.retry();
@@ -97,7 +89,6 @@ describe("retry and quota refresh", () => {
     log.push(`${init?.method ?? "GET"} ${u}`);
     if (u.includes("quota")) return new Response("[]", { status: 200 });
     if (u.includes("state")) return failState.on ? new Response(JSON.stringify({ error: "boom" }), { status: 502 }) : new Response(stateBody, { status: 200 });
-    if (u.includes("graph")) return new Response(graphBody, { status: 200 });
     return new Response("", { status: 404 });
   };
 
@@ -154,18 +145,17 @@ describe("a payload the parser rejects", () => {
   const serve = (bad: { route: string | null }): typeof fetch => async (url) => {
     const u = String(url);
     if (bad.route && u.includes(bad.route)) return new Response('{"schema":"nope"}', { status: 200 });
-    return new Response(u.includes("graph") ? graphBody : stateBody, { status: 200 });
+    return new Response(stateBody, { status: 200 });
   };
 
-  it.each(["state", "graph"])("keeps the last good %s and reports the error", async (route) => {
+  it("keeps the last good state and reports the error", async () => {
     const bad = { route: null as string | null };
     const store = createDashboardStore({ fetchImpl: serve(bad) });
     await store.retry();
-    bad.route = route;
+    bad.route = "state";
     await store.retry();
     const snap = store.getSnapshot();
     expect(snap.state?.tickets.length).toBe(8);
-    expect(snap.graph?.nodes.length).toBe(6);
     expect(snap.error?.name).toBe("ApiParseError");
   });
 });
@@ -182,7 +172,7 @@ describe("a slow quota reading", () => {
     const fetchImpl: typeof fetch = (url, init) => {
       const u = String(url);
       if (u.includes("events")) return new Promise(() => {});
-      if (!u.includes("quota")) return Promise.resolve(new Response(u.includes("graph") ? graphBody : stateBody, { status: 200 }));
+      if (!u.includes("quota")) return Promise.resolve(new Response(stateBody, { status: 200 }));
       posts += 1;
       return new Promise((resolve, reject) => {
         init?.signal?.addEventListener("abort", () => {
@@ -235,7 +225,7 @@ describe("how much is refetched", () => {
       }
       log.push(u);
       if (u.includes("quota")) return new Response("[]", { status: 200 });
-      return new Response(u.includes("graph") ? graphBody : stateBody, { status: 200 });
+      return new Response(stateBody, { status: 200 });
     };
     const store = createDashboardStore({ fetchImpl });
     store.start();
@@ -248,13 +238,13 @@ describe("how much is refetched", () => {
     return { store, log, emit };
   };
 
-  it("fetches only the state for activity, and the graph too for a state change", async () => {
+  it("fetches the state once for activity and for a state change", async () => {
     const { store, log, emit } = await boot();
     await emit("activity");
     expect(log).toEqual(["/api/state"]);
     log.length = 0;
     await emit("state");
-    expect(log).toEqual(["/api/state", "/api/graph"]);
+    expect(log).toEqual(["/api/state"]);
     store.stop();
   });
 
@@ -276,7 +266,7 @@ describe("how much is refetched", () => {
         return new Response(new ReadableStream({ start: (c) => { send = () => c.enqueue(new TextEncoder().encode(`data: ${event}\n\n`)); } }), { status: 200 });
       }
       if (String(url) === "/api/state") stateReads += 1;
-      return new Response(String(url) === "/api/state" ? stateBody : graphBody, { status: 200 });
+      return new Response(stateBody, { status: 200 });
     };
     setVisibility("hidden");
     const store = createDashboardStore({ fetchImpl });
@@ -300,7 +290,7 @@ describe("how much is refetched", () => {
         return new Response(new ReadableStream({ start: (c) => { send = () => c.enqueue(new TextEncoder().encode(`data: ${event}\n\n`)); } }), { status: 200 });
       }
       if (String(url) === "/api/state") stateReads += 1;
-      return new Response(String(url) === "/api/state" ? stateBody : graphBody, { status: 200 });
+      return new Response(stateBody, { status: 200 });
     };
     setVisibility("hidden");
     const store = createDashboardStore({ fetchImpl });
@@ -321,11 +311,11 @@ describe("how much is refetched", () => {
     await vi.advanceTimersByTimeAsync(QUOTA_REFRESH_MS * 3);
     expect(log).toEqual([]);
     await emit("state");
-    expect(log).toEqual(["/api/state", "/api/graph"]);
+    expect(log).toEqual(["/api/state"]);
     log.length = 0;
     setVisibility("visible");
     await vi.advanceTimersByTimeAsync(10);
-    expect(log).toEqual(["/api/state", "/api/graph"]);
+    expect(log).toEqual(["/api/state"]);
     store.stop();
     log.length = 0;
     setVisibility("visible");

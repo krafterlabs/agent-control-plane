@@ -189,6 +189,7 @@ func TestNativeDedupeAndMigrationFromV1(t *testing.T) {
 	s.db.Exec(`ALTER TABLE activity DROP COLUMN tool`)
 	s.db.Exec(`ALTER TABLE tickets DROP COLUMN closed_at`)
 	s.db.Exec(`ALTER TABLE tickets DROP COLUMN wanted_provider`)
+	s.db.Exec(`ALTER TABLE tickets DROP COLUMN allow`)
 	s.db.Exec(`PRAGMA user_version = 1`)
 	s.Close()
 	s, err = Open(ctx, p)
@@ -383,5 +384,32 @@ func TestOpenFailsWhenTheLedgerModeCannotBeSet(t *testing.T) {
 	var pe *os.PathError
 	if !errors.As(err, &pe) || pe.Op != "chmod" {
 		t.Fatalf("got %v", err)
+	}
+}
+
+func TestConcurrentFirstOpens(t *testing.T) {
+	for round := 0; round < 20; round++ {
+		path := filepath.Join(t.TempDir(), "acp.db")
+		start := make(chan struct{})
+		errs := make(chan error, 8)
+		for i := 0; i < cap(errs); i++ {
+			go func() {
+				<-start
+				s, err := Open(context.Background(), path)
+				if err == nil {
+					s.Close()
+				}
+				errs <- err
+			}()
+		}
+		close(start)
+		for i := 0; i < cap(errs); i++ {
+			if err := <-errs; err != nil {
+				t.Errorf("round %d: %v", round, err)
+			}
+		}
+		if t.Failed() {
+			return
+		}
 	}
 }

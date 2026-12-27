@@ -33,10 +33,6 @@ func Transition(from, to State) (State, error) {
 	return to, nil
 }
 
-func (d Disposition) Valid() bool {
-	return d == Accepted || d == FailedD || d == DroppedD
-}
-
 func (d Disposition) Target() (State, error) {
 	switch d {
 	case Accepted:

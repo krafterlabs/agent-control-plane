@@ -8,19 +8,18 @@ type Scores struct {
 }
 
 type Brief struct {
-	Role        string
-	Kind        string
-	Name        string
-	Priority    Priority
-	CWD         string
-	Text        string
-	Scope       Scope
-	Scores      Scores
-	After       []string
-	Rework      string
-	AllowClaude bool
-	Provider    string
-	Goal        string
+	Role     string
+	Kind     string
+	Name     string
+	Priority Priority
+	CWD      string
+	Text     string
+	Scope    Scope
+	Scores   Scores
+	After    []string
+	Allow    []string
+	Provider string
+	Goal     string
 }
 
 type Graph map[string][]string

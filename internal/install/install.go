@@ -10,10 +10,13 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
+
+	"acp/internal/constants"
 )
 
 func DesiredWithVersionOpts(binary []byte, version string, opt DesiredOpts, extra ...Role) ([]Item, error) {
@@ -66,6 +69,13 @@ func DesiredWithVersionOpts(binary []byte, version string, opt DesiredOpts, extr
 	for _, h := range Hosts {
 		if h.HooksFile != "" {
 			items = append(items, Item{Rel: h.HooksFile, IsHooks: true, Hooks: h.Hooks, Mode: 0o600})
+		}
+	}
+	if opt.ClaudeDir != "" {
+		for i := range items {
+			if rest, ok := strings.CutPrefix(items[i].Rel, constants.CLAUDE_DIR+"/"); ok {
+				items[i].Rel = filepath.ToSlash(filepath.Join(opt.ClaudeDir, rest))
+			}
 		}
 	}
 	return items, nil
@@ -182,7 +192,12 @@ func newManifest() *Manifest {
 
 func sha(b []byte) string { s := sha256.Sum256(b); return hex.EncodeToString(s[:]) }
 
-func (l Layout) abs(rel string) string { return filepath.Join(l.Home, filepath.FromSlash(rel)) }
+func (l Layout) abs(rel string) string {
+	if path.IsAbs(rel) {
+		return filepath.FromSlash(rel)
+	}
+	return filepath.Join(l.Home, filepath.FromSlash(rel))
+}
 
 func (l Layout) loadManifest() (*Manifest, error) {
 	b, err := os.ReadFile(filepath.Join(l.StateDir, "manifest.json"))
@@ -205,6 +220,9 @@ func (l Layout) loadManifest() (*Manifest, error) {
 func (l Layout) symlinkedAncestor(rel string) string {
 	parts := strings.Split(rel, "/")
 	cur := l.Home
+	if path.IsAbs(rel) {
+		cur = "/"
+	}
 	for _, p := range parts[:len(parts)-1] {
 		cur = filepath.Join(cur, p)
 		if fi, err := os.Lstat(cur); err == nil && fi.Mode()&fs.ModeSymlink != 0 {

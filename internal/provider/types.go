@@ -17,13 +17,6 @@ type CanaryResult struct {
 	Missing   []string
 }
 
-type CLIVersion struct {
-	Name      string
-	Binary    string
-	Version   string
-	Installed bool
-}
-
 type Runner func(ctx context.Context, name string, args ...string) (string, error)
 
 type resolved struct {

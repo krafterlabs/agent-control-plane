@@ -81,7 +81,7 @@ func removeSchedule(ctx context.Context, a *app.App, io IO, name string, operato
 }
 
 func addSchedule(ctx context.Context, a *app.App, io IO, br task.Brief, owner string, every time.Duration, asJSON bool) (int, error) {
-	if _, err := a.Sched.Preview(ctx, br, nil); err != nil {
+	if _, err := a.Sched.Preview(ctx, br); err != nil {
 		return ExitError, err
 	}
 	next := time.Now().Add(every)

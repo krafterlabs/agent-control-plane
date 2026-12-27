@@ -37,7 +37,7 @@ func (l Layout) Apply(items []Item, opt Options) ([]Action, error) {
 		}
 	}
 	if len(todo) == 0 {
-		return acts, nil
+		return acts, l.refreshBinary(acts)
 	}
 	m, err := l.loadManifest()
 	if err != nil {
@@ -50,7 +50,9 @@ func (l Layout) Apply(items []Item, opt Options) ([]Action, error) {
 
 	for _, a := range todo {
 		ch := change{Rel: a.Rel, Hooked: a.item != nil && a.item.IsHooks}
-		if b, err := os.ReadFile(l.abs(a.Rel)); err == nil {
+		if _, owned := m.Files[a.Rel]; owned && a.Rel == binaryRel && a.Op == "update" {
+			ch.Kept = true
+		} else if b, err := os.ReadFile(l.abs(a.Rel)); err == nil {
 			ch.Had = true
 			if err := utils.WriteFileAtomic(filepath.Join(dir, "backup", filepath.FromSlash(a.Rel)), b, 0o600, 0o700); err != nil {
 				return nil, err
@@ -176,6 +178,7 @@ func (l Layout) Rollback(target *int, dryRun bool) ([]string, error) {
 			if err != nil {
 				return did, err
 			}
+			l.carryBinary(prev, cur)
 			if err := l.saveManifest(prev); err != nil {
 				return did, err
 			}
@@ -183,6 +186,31 @@ func (l Layout) Rollback(target *int, dryRun bool) ([]string, error) {
 		cur = prev
 	}
 	return did, nil
+}
+
+func (l Layout) refreshBinary(acts []Action) error {
+	m, err := l.loadManifest()
+	if err != nil {
+		return err
+	}
+	for _, a := range acts {
+		if e, owned := m.Files[a.Rel]; owned && a.Rel == binaryRel && a.item != nil && e.SHA != sha(a.item.Content) {
+			e.SHA = sha(a.item.Content)
+			m.Files[a.Rel] = e
+			return l.saveManifest(m)
+		}
+	}
+	return nil
+}
+
+func (l Layout) carryBinary(prev, cur *Manifest) {
+	e, owned := cur.Files[binaryRel]
+	if _, had := prev.Files[binaryRel]; !owned || !had {
+		return
+	}
+	if disk, err := os.ReadFile(l.abs(binaryRel)); err == nil && sha(disk) == e.SHA {
+		prev.Files[binaryRel] = e
+	}
 }
 
 func (l Layout) genDir(g int) string { return filepath.Join(l.StateDir, fmt.Sprintf("gen-%d", g)) }
@@ -211,6 +239,14 @@ func (l Layout) restoreGeneration(g int, prev, cur *Manifest, exact bool) ([]str
 	}
 	var notes []string
 	for _, ch := range rec.Changes {
+		if ch.Kept {
+			notes = append(notes, fmt.Sprintf("left %s alone: setup keeps no backup of it", ch.Rel))
+			continue
+		}
+		if _, owned := prev.Files[binaryRel]; owned && ch.Rel == binaryRel && !exact && ch.Had {
+			notes = append(notes, fmt.Sprintf("left %s alone: rollback never downgrades it", ch.Rel))
+			continue
+		}
 		path := l.abs(ch.Rel)
 		linked := l.behindSymlink(ch.Rel)
 		if linked {

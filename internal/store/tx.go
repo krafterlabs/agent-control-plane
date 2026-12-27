@@ -30,10 +30,10 @@ func (t *Tx) Submit(tk task.Ticket) (out task.Ticket, created bool, err error) {
 		tk.Generation = 1
 	}
 	b := tk.Brief
-	_, err = t.q.ExecContext(t.ctx, `INSERT INTO tickets(`+insertCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+	_, err = t.q.ExecContext(t.ctx, `INSERT INTO tickets(`+insertCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		tk.ID, b.Role, b.Kind, b.Name, int(b.Priority), b.CWD, b.Text, marshal(b.Scope.Paths), marshal(b.Scores),
 		marshal(b.After), string(tk.State), tk.Reason, tk.Attempt, tk.Generation, tk.Arrival, tk.Owner,
-		tk.Provider, tk.Profile, tk.Receipt, b.Provider, b.Goal)
+		tk.Provider, tk.Profile, tk.Receipt, b.Provider, b.Goal, marshal(b.Allow))
 	if err != nil {
 		return tk, false, err
 	}
@@ -194,10 +194,10 @@ func marshal(v any) string { b, _ := json.Marshal(v); return string(b) }
 func scanTicket(r scanner) (task.Ticket, error) {
 	var tk task.Ticket
 	var pri int
-	var scope, scores, after, state string
+	var scope, scores, after, allow, state string
 	err := r.Scan(&tk.ID, &tk.Brief.Role, &tk.Brief.Kind, &tk.Brief.Name, &pri, &tk.Brief.CWD, &tk.Brief.Text,
 		&scope, &scores, &after, &state, &tk.Reason, &tk.Attempt, &tk.Generation, &tk.Arrival, &tk.Owner,
-		&tk.Provider, &tk.Profile, &tk.Receipt, &tk.Brief.Provider, &tk.Brief.Goal, &tk.ReservedAt, &tk.ClosedAt, &tk.Held)
+		&tk.Provider, &tk.Profile, &tk.Receipt, &tk.Brief.Provider, &tk.Brief.Goal, &allow, &tk.ReservedAt, &tk.ClosedAt, &tk.Held)
 	if errors.Is(err, sql.ErrNoRows) {
 		return tk, ErrNotFound
 	}
@@ -209,7 +209,7 @@ func scanTicket(r scanner) (task.Ticket, error) {
 	for _, c := range []struct {
 		raw  string
 		into any
-	}{{scope, &tk.Brief.Scope.Paths}, {scores, &tk.Brief.Scores}, {after, &tk.Brief.After}} {
+	}{{scope, &tk.Brief.Scope.Paths}, {scores, &tk.Brief.Scores}, {after, &tk.Brief.After}, {allow, &tk.Brief.Allow}} {
 		if c.raw == "" {
 			continue
 		}

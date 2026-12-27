@@ -10,7 +10,6 @@ import { STALE_AFTER_MS } from "./constants";
 
 const snapshot = {
   state: parseState(JSON.parse(readFileSync(path.join(TESTDATA, "state.json"), "utf8"))).state,
-  graph: null,
   events: [],
   connection: { kind: "live" },
   error: null,

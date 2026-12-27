@@ -571,3 +571,36 @@ func TestActionsReplacesTheBackgroundDashboard(t *testing.T) {
 		t.Fatal("the read-only dashboard still holds the port")
 	}
 }
+
+func TestASecondForegroundDashboardKeepsTheLiveRecord(t *testing.T) {
+	h := newHarness(t)
+	old := exec.Command("sleep", "30")
+	if err := old.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = old.Process.Kill(); _ = old.Wait() })
+	birth, err := dashproc.Birth(old.Process.Pid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	statePath, err := dashStateFilePath(func(k string) string { return h.env[k] })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := dashproc.Save(statePath, types.DashboardState{PID: old.Process.Pid, Port: 6911, Birth: birth}); err != nil {
+		t.Fatal(err)
+	}
+	restore, _ := patchDashboard(t, 6912, &dashTestRunner{})
+	defer restore()
+	dashboardServe = func(_ context.Context, _ string, _ http.Handler, onListen func(net.Addr)) error {
+		onListen(&net.TCPAddr{Port: 6912})
+		return nil
+	}
+	if code, _, errs := h.run("dashboard", "--port", "6912"); code != ExitOK {
+		t.Fatalf("%d %s", code, errs)
+	}
+	st, ok, err := dashproc.Load(statePath)
+	if err != nil || !ok || st.PID != old.Process.Pid {
+		t.Fatalf("background record lost: %+v %v %v", st, ok, err)
+	}
+}

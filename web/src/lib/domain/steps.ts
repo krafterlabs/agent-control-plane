@@ -1,4 +1,4 @@
-import type { Graph, GraphNode, State, Ticket, WatchEvent } from "@/lib/api/types";
+import type { State, Ticket, WatchEvent } from "@/lib/api/types";
 
 export type StepState = "needs" | "blocked" | "running" | "queued" | "paused" | "done";
 
@@ -113,9 +113,8 @@ export function seenFromEvents(events: WatchEvent[]): Map<string, Seen> {
   return out;
 }
 
-export function buildSteps(state: State | null, graph: Graph | null, events: WatchEvent[], graphAt: number = Date.now()): Step[] {
+export function buildSteps(state: State | null, events: WatchEvent[]): Step[] {
   if (!state) return [];
-  const nodes = new Map<string, GraphNode>((graph?.nodes ?? []).map((n) => [n.id, n]));
   const seen = seenFromEvents(events);
   const dependents = new Map<string, string[]>();
   for (const t of state.tickets) {
@@ -124,14 +123,12 @@ export function buildSteps(state: State | null, graph: Graph | null, events: Wat
     }
   }
   return state.tickets.map((t) => {
-    const node = nodes.get(t.id);
     const fromEvents = seen.get(t.id);
-    const sinceReserved = node?.elapsed_ns ? Math.round(node.elapsed_ns / 1e6) : null;
     const step = stepStateOf(t.state, t.held, t.activity);
     const ownStart = toMs(t.started_at);
     const ownEnd = toMs(t.ended_at);
     const waiting = step === "queued" || step === "paused";
-    const startedAt = waiting ? null : ownStart ?? (sinceReserved !== null ? graphAt - sinceReserved : (fromEvents?.startedAt ?? null));
+    const startedAt = waiting ? null : ownStart ?? fromEvents?.startedAt ?? null;
     const endedAt = step === "done" ? (ownEnd ?? fromEvents?.endedAt ?? null) : null;
     return {
       id: t.id,

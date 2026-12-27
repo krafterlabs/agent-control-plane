@@ -4,7 +4,6 @@ import "context"
 
 type LaunchSpec struct {
 	AttemptID string
-	Title     string
 	CWD       string
 	Argv      []string
 	Env       []string

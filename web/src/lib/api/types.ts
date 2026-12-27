@@ -106,31 +106,6 @@ export type PowerStatus = {
   detail: string;
 };
 
-export type GraphNode = {
-  id: string;
-  name: string;
-  role: string;
-  state: string;
-  provider?: string;
-  layer: number;
-  blocked?: boolean;
-  elapsed_ns?: number;
-  deps?: string[];
-  dependents?: string[];
-};
-
-export type GraphEdge = {
-  from: string;
-  to: string;
-  broken?: boolean;
-};
-
-export type Graph = {
-  nodes: GraphNode[];
-  edges: GraphEdge[];
-  layers: string[][];
-};
-
 export type WatchEventKind =
   | "state"
   | "activity"

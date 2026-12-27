@@ -35,6 +35,11 @@ func startToken(pid int) (string, error) {
 	return fmt.Sprintf("%d.%06d", t.Sec, t.Usec), nil
 }
 
+func running(pid, pgid int) bool {
+	k, err := record(pid)
+	return err == nil && int(k.Eproc.Pgid) == pgid && k.Proc.P_stat != constants.PROC_DARWIN_ZOMBIE
+}
+
 func cmdline(pid int) ([]string, error) {
 	b, err := unix.SysctlRaw("kern.procargs2", pid)
 	if err != nil {

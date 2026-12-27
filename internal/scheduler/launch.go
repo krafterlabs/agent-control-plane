@@ -72,7 +72,7 @@ func (s *Scheduler) launch(ctx context.Context, t task.Ticket) (bool, error) {
 	if briefFile != "" {
 		env = append(env, constants.ENV_ACP_BRIEF_FILE+"="+briefFile)
 	}
-	h, err := s.Host.Launch(lctx, terminal.LaunchSpec{AttemptID: t.Attempt, Title: t.ID + " " + t.Brief.Name, CWD: t.Brief.CWD, Argv: argv, Env: env})
+	h, err := s.Host.Launch(lctx, terminal.LaunchSpec{AttemptID: t.Attempt, CWD: t.Brief.CWD, Argv: argv, Env: env})
 	switch {
 	case err == nil:
 		return s.adopt(ctx, t, h)
