@@ -26,7 +26,7 @@ fi
 gh api -X PATCH "repos/$repo" \
 	-F allow_squash_merge=true -F allow_merge_commit=false -F allow_rebase_merge=false \
 	-F delete_branch_on_merge=true -f squash_merge_commit_title=PR_TITLE -f squash_merge_commit_message=PR_BODY >/dev/null
-gh api -X PUT "repos/$repo/actions/permissions" -F enabled=true -f allowed_actions=all >/dev/null
+gh api -X PUT "repos/$repo/actions/permissions" -F enabled=true -f allowed_actions=all -F sha_pinning_required=true >/dev/null
 gh api -X PUT "repos/$repo/actions/permissions/workflow" -f default_workflow_permissions=read -F can_approve_pull_request_reviews=false >/dev/null
 gh api -X PUT "repos/$repo/vulnerability-alerts" >/dev/null
 gh api -X PUT "repos/$repo/automated-security-fixes" >/dev/null

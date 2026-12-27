@@ -434,7 +434,7 @@ Status: Accepted.
 - Runs on non-draft pull requests only; no run on push to `master`; a nightly run and manual runs add `cmd-race` (`go test -race -count=3 ./cmd/...`). Superseded runs are cancelled. No macOS or Windows runner.
 - The Go gate is a deny-list: it skips only `README.md`, `CHANGELOG.md`, `AGENTS.md`, `CLAUDE.md`, `docs/**`, `.claude/**`, `.cursor/**`, `LICENSE`, `CODEOWNERS` and `dependabot.yml`. `vuln`, `scripts` and `setup-dry-run` are not gated.
 - Caching is the built-in caching of `setup-go` and `setup-node`. `actions/checkout` uses `persist-credentials: false`.
-- Third-party actions use major tags and must be on the organization's allowed list (`dorny/paths-filter`, `goreleaser/goreleaser-action`, `raven-actions/actionlint`). `scripts/test-ci.sh` fails when these rules are undone.
+- Every action is pinned to a full commit SHA with the version in a comment, and the repository setting requires it. Third-party actions must be on the organization's allowed list (`dorny/paths-filter`, `goreleaser/goreleaser-action`, `raven-actions/actionlint`). `scripts/test-ci.sh` fails when these rules are undone.
 
 **Coverage**
 - The `race` stage writes `bin/cover.out` (`-covermode=atomic`); `scripts/cover-check.sh` sums it without `*mock/` and `wire_gen.go` and fails below the `target` in `codecov.yml` (77%; 85.7% when set). There is no coverage upload.
@@ -464,7 +464,7 @@ Status: Accepted.
 - Hooks are opt-in per clone; race and cmd-race stay out of the fast set.
 - A flaky timing test can first fail on `master` or the nightly run. Push once, as a draft, then mark ready.
 - The Go build cache is keyed on `go.sum` alone, so it refreshes only when dependencies change.
-- Major tags can move; the owner chose not to pin SHAs (2026-12-18).
+- SHA pins do not move by themselves; Dependabot proposes updates. The owner chose SHAs over major tags (2026-12-27).
 - A workflow with a disallowed action fails with `startup_failure` and no jobs. Coverage history and comments need an organization owner to allow `codecov/codecov-action`.
 - Running end-to-end tests with `t.Parallel` cut them to 10 s but `TestFullFlowWithGenericProvider` failed two of three passes; they stay sequential until that is understood.
 - Darwin binaries are not run natively in CI. Releasing needs a public repository for one-line install, attestations and rulesets on this plan. A rollback means deleting the release and tag and tagging a higher version.

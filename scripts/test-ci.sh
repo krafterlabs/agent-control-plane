@@ -56,6 +56,9 @@ grep -q 'codecov' "$ci" && fail "ci.yml must not use the Codecov action: the org
 grep -qE 'pr review|--approve' "$ci" && fail "no workflow may approve a pull request: the approval comes from a person"
 grep -q 'pull-requests: write' "$ci" && fail "ci.yml needs no pull-requests: write"
 
+unpinned=$(grep -hE '^[^#]*uses:' "$root"/.github/workflows/*.yml | grep -vE 'uses: +(\./|[^ ]+@[0-9a-f]{40})' || true)
+[ -z "$unpinned" ] || fail "every action must be pinned to a full commit SHA: $unpinned"
+
 step_block conflict-markers | grep -q '^        if:' && fail "the conflict marker check needs no toolchain and must run on every change, docs included"
 step_block conflict-markers | grep -q 'git grep' || fail "ci must check for merge conflict markers without a toolchain"
 
