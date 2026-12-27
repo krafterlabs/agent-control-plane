@@ -139,7 +139,7 @@ Project skills live in `.claude/skills/` (index: `.claude/skills/README.md`): `a
 
 - Do not commit unless asked. If a commit is asked for, follow the attribution lines the session gives.
 - Ask before outward-facing or hard-to-reverse actions.
-- Pull requests use `.github/pull_request_template.md` (What, Why, How, Impact; at most 4 bullets per section). **Checked by:** `scripts/test-ci.sh`.
+- Pull requests use the shared template from `krafterlabs/.github` (What, Why, Impact, Release notes; at most 4 bullets per section). **Reviewer judgment.**
 - Stop only processes you started.
 - ACP is Go only (ADR-1 in `docs/ADR.md`); do not add Python, Textual or compatibility shims for them.
 
