@@ -41,7 +41,7 @@ export function CommandDialog() {
   };
   const command = commandFor(action.kind, step.id, text);
   const ran = elapsedMs(step, now);
-  const ranFor = ran !== null ? ` It has run for ${duration(ran)}.` : "";
+  const ranFor = action.confirm && action.kind !== "accept" && ran !== null ? ` It has run for ${duration(ran)}.` : "";
   const copy = async () => {
     const ok = await copyText(command);
     app.toast(ok ? `Copied: ${command}` : `Copy failed. Select the command and copy it by hand.`, ok ? "info" : "warn");
@@ -55,11 +55,11 @@ export function CommandDialog() {
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription id="cmd-desc">
             {app.canAct
-              ? `This runs as you, the operator.${action.confirm ? ranFor : ""}`
-              : `This console is read-only, so it cannot run the command for you.${action.confirm ? ranFor : ""} Run this in a terminal where you are enrolled as orchestrator, or restart it with acp dashboard --actions:`}
+              ? `This runs as you, the operator.${ranFor}`
+              : `This console is read-only, so it cannot run the command for you.${ranFor} Run this in a terminal where you are enrolled as orchestrator, or restart it with acp dashboard --actions:`}
           </DialogDescription>
         </DialogHeader>
-        <div className="flex flex-col gap-3 text-(length:--text)">
+        <form className="flex flex-col gap-3 text-(length:--text)" onSubmit={(e) => { e.preventDefault(); void (app.canAct ? run() : copy()); }}>
           {needsText ? (
             <label>
               <span className="muted">{action.kind === "send" ? "Message" : "Reason"}</span>
@@ -69,9 +69,9 @@ export function CommandDialog() {
           {app.canAct ? null : <CmdLine command={command} />}
           <div className="flex justify-end gap-2">
             <button type="button" className="btn" onClick={app.closePending}>Cancel</button>
-            <button type="button" className={`btn ${buttonTone({ kind: action.kind, primary: true })}`} onClick={app.canAct ? () => void run() : copy} disabled={app.busy || (action.kind === "send" && text.trim() === "")} autoFocus={action.confirm && !needsText}>{app.canAct ? action.label : "Copy command"}</button>
+            <button type="submit" className={`btn ${buttonTone({ kind: action.kind, primary: true })}`} disabled={app.busy || (action.kind === "send" && text.trim() === "")} autoFocus={action.confirm && !needsText && action.kind !== "accept"}>{app.canAct ? action.label : "Copy command"}</button>
           </div>
-        </div>
+        </form>
       </DialogContent>
     </Dialog>
   );
@@ -80,7 +80,7 @@ export function CommandDialog() {
 const SHORTCUTS: [string, [string, string][]][] = [
   ["Anywhere", [["Command palette", "Ctrl K  or  /"], ["Shortcut list", "?"], ["Sidebar", "["], ["Theme", "t"], ["Close top layer", "Esc"]]],
   ["Go to", [["Inbox", "g i"], ["Pipeline", "g p"], ["Ledger", "g l"], ["Usage", "g u"], ["Settings", "g s"]]],
-  ["In the inbox", [["Next or previous step", "j  k"], ["Open details", "Enter"]]],
+  ["In the inbox", [["Next or previous ticket", "j  k"], ["Open details", "Enter"]]],
   ["In the run map", [["Pan", "Arrows"], ["Zoom in or out", "+  -"], ["Fit the whole run", "0"]]],
 ];
 
@@ -93,7 +93,7 @@ export function ShortcutsDialog() {
         <div className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-(length:--text)">
           {SHORTCUTS.map(([title, rows]) => (
             <div key={title} className="contents">
-              <h3 className="col-span-full mt-2 text-xs tracking-[.04em] text-muted uppercase">{title}</h3>
+              <h3 className="col-span-full mt-2 text-xs text-muted">{title}</h3>
               {rows.map(([name, keys]) => (<div key={name} className="contents"><span>{name}</span><span className="kbd">{keys}</span></div>))}
             </div>
           ))}

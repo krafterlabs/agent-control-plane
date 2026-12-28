@@ -62,3 +62,12 @@ describe("rulerTicks", () => {
     expect(out[1]!.label).toBe("16 Dec 21:09");
   });
 });
+
+describe("ruler end", () => {
+  it("draws no tick past the last card", () => {
+    const segment = { startMs: T0, endMs: T0 + HOUR, x0: PAD, x1: PAD + 1440 };
+    const out = rulerTicks([segment], 24, 1, 4000, 0, HOUR, 600);
+    expect(out.length).toBeGreaterThan(0);
+    expect(out.every((t) => t.x <= 600)).toBe(true);
+  });
+});

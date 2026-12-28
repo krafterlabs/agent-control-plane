@@ -15,8 +15,6 @@ In order. Done already: dashboard actions and settings, a worktree per ticket, s
 - [ ] Update to the latest release where you use the console (`acp update` or `brew upgrade acp`), then stop a dashboard from before 0.15 by hand once: it recorded no process birth, so ACP will not signal it.
 - [ ] Run the real-ACP, screen-reader and macOS pass on the web console.
 - [ ] **Codecov upload is off** (ADR-5). To bring it back, an organization owner allows `codecov/codecov-action@*` in the organization's Actions settings and installs the Codecov GitHub App, then `coverage.yml` is restored from git history (it needs `id-token: write`, no secret).
-- [ ] A second ruleset `protect-master` (id 29615511) sits beside `master-protection` and is not in `.github/rulesets/`; keep one: `gh api -X DELETE repos/krafterlabs/agent-control-plane/rulesets/29615511`.
-- [ ] Secret scanning and push protection are off: `sh scripts/apply-settings.sh --yes` (includes them).
 - [ ] Turn off "Allow GitHub Actions to create and approve pull requests" and apply the ruleset: `sh scripts/apply-settings.sh --yes`, `sh scripts/apply-ruleset.sh --yes`.
 - [ ] Decide: `config set` drops YAML comments (ADR-1); usage readings do not feed quota severity (ADR-2); pre-release tags sort as text (`rc10` before `rc9`, use `rc.10`).
 
@@ -36,7 +34,6 @@ Out of scope for version 1: freezing a running process (it would keep its scope 
 - [ ] **Resume on rework for Gemini:** unchecked.
 - [ ] **Same consolidation for the `skills` repository** (6 jobs, a two-version Python matrix for a suite that runs in under a second).
 - [ ] **Habit:** open pull requests as drafts (the `ci` job skips drafts), push once, then mark ready; many pushes were a large share of the minutes.
-- [ ] Parallel e2e tests: with `t.Parallel`, `TestFullFlowWithGenericProvider` failed two of three passes. Find out whether load explains it or reconcile can block a live worker, then parallelize (10 s instead of 31 s).
 - [ ] Registry-driven CLI dispatch (ADR-1) would let `help --json`, dispatch and completion share one table; owner decision on the e2e tests is pending.
 - [~] Rules rollout ([ADR-1](ADR.md#adr-1-product-and-code)): `buildinfo`, `graph`, `update`, `usage` are migrated. Remaining: `task`, `config`, `store`, `scheduler`, `session`, `terminal`, `provider`, `install`, `cli`, `app`; one package per pull request, in dependency order.
 - [ ] CLI registry and test strategy ([ADR-1](ADR.md#adr-1-product-and-code)): the help table exists; the registry that also drives dispatch, role and app mode, and completion does not. Owner decision pending on replacing e2e and PTY tests.
@@ -78,7 +75,6 @@ Out of scope for version 1: freezing a running process (it would keep its scope 
 - [ ] Cursor: no usage command in `cursor-agent`, and it is not logged in here (`cursor-agent login` is the owner's step), so there is no reading.
 - [ ] Gemini CLI (not installed here) and Codex: confirm the readings on a real account. Needs the CLIs.
 - [ ] Estimate for providers with no reading (ledger counts over 7 days against an operator `weekly_budget`), labelled as an estimate. Waiting on the owner's answer: may an estimate hold work, or only warn?
-- [ ] Show the source (`tool` or `estimate`) and reset time in `acp quota --json` and `acp state --json`.
 - [ ] Verify the Codex quota reader against a real Codex session (fixtures only so far).
 - [ ] Gemini CLI and Antigravity have no hooks ACP can use, so their sub-agents and busy/idle state are not tracked.
 

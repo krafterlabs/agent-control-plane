@@ -11,7 +11,7 @@ import {  duration, stamp } from "@/lib/format";
 type Col = "id" | "role" | "provider" | "state" | "started" | "ended" | "took";
 
 const COLS: { key: Col; label: string; narrow?: boolean }[] = [
-  { key: "id", label: "Step" },
+  { key: "id", label: "Ticket" },
   { key: "role", label: "Role", narrow: true },
   { key: "provider", label: "Provider", narrow: true },
   { key: "state", label: "State" },
@@ -19,6 +19,10 @@ const COLS: { key: Col; label: string; narrow?: boolean }[] = [
   { key: "ended", label: "Ended", narrow: true },
   { key: "took", label: "Took" },
 ];
+
+function quotaWords(detail: string, provider = ""): string {
+  return `— ${provider} ${detail.replace(/^seven_day /, "weekly use ").replace(">= weekly", "reached the weekly")}`;
+}
 
 function value(s: Step, c: Col, now: number): string | number {
   switch (c) {
@@ -55,7 +59,7 @@ export function LedgerView() {
       <FilterTags />
       <div className="overflow-x-auto">
         <table className="table">
-          <caption className="sr-only">Every step. Click a column heading to sort.</caption>
+          <caption className="sr-only">Every ticket. Click a column heading to sort.</caption>
           <thead>
             <tr>
               {COLS.map((c) => (
@@ -68,7 +72,7 @@ export function LedgerView() {
           <tbody>
             {rows.map((s) => (
               <tr key={s.id} data-selected={app.selectedId === s.id} onClick={() => app.select(s.id)}>
-                <td><button type="button" className="btn quiet sm mono" style={{ padding: 0 }} onClick={(e) => { e.stopPropagation(); app.select(s.id); }}>{stepLabel(s)}</button></td>
+                <td><button type="button" className="btn quiet sm mono name" style={{ padding: 0 }} onClick={(e) => { e.stopPropagation(); app.select(s.id); }}>{stepLabel(s)}</button></td>
                 <td className="hide-narrow">{s.role}</td>
                 <td className="hide-narrow"><ProviderMark family={s.provider} /></td>
                 <td><StateChip state={s.state} /></td>
@@ -79,7 +83,7 @@ export function LedgerView() {
             ))}
           </tbody>
         </table>
-        {rows.length === 0 ? <p className="p-3 text-(length:--text) text-muted">No step matches these filters.</p> : null}
+        {rows.length === 0 ? <p className="p-3 text-(length:--text) text-muted">No ticket matches these filters.</p> : null}
       </div>
       <h2 className="mt-6 mb-3 text-md">What happened</h2>
       {events.length === 0 ? <p className="muted">No events since this page opened. New changes will appear here.</p> : (
@@ -87,7 +91,7 @@ export function LedgerView() {
           {[...events].sort((a, b) => Date.parse(b.time) - Date.parse(a.time)).slice(0, 80).map((e, i) => (
             <li key={`${e.time}-${e.ticket}-${i}`} className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3 border-b-[0.0625rem] border-line py-2 text-(length:--text)">
               <time className="font-mono text-xs text-muted">{stamp(Date.parse(e.time), now)}</time>
-              <span><span className="mono">{labelOf(app.steps, e.ticket)}</span> {e.kind === "new" ? `was created as ${e.to}` : e.kind === "stalled" ? "stalled" : e.kind === "quota" ? "quota changed" : e.kind === "done" ? "finished" : e.kind === "activity" ? `is ${activityWords(e.to)}` : `${e.from} to ${e.to}`}</span>
+              <span><span className="mono">{labelOf(app.steps, e.ticket)}</span> {e.kind === "new" ? `was created as ${e.to}` : e.kind === "stalled" ? "stalled" : e.kind === "quota" ? quotaWords(e.to, app.steps.find((s) => s.id === e.ticket)?.provider) : e.kind === "done" ? "finished" : e.kind === "activity" ? `is ${activityWords(e.to)}` : `${e.from} to ${e.to}`}</span>
             </li>
           ))}
         </ol>

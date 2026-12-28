@@ -35,12 +35,24 @@ export function SettingsView() {
       {sections ? (
         <>
           <p className="muted">{app.canAct ? "Saved to config.yml and used by the next ticket. Provider commands are edited with acp config edit." : "Read only. Run acp dashboard --actions to change settings."}</p>
+          {query === "" ? (
+            <nav className="flex flex-wrap gap-2" aria-label="Settings sections">
+              {[...shown.map((s) => [s.title, `set-${s.title}`] as const), ["Recurring tickets", "t-schedules"] as const, ["Roles", "t-roles"] as const].map(([title, id]) => (
+                <button key={id} type="button" className="btn sm" onClick={() => jump(id)}>{title}</button>
+              ))}
+            </nav>
+          ) : null}
           <input type="search" className="field" placeholder="Find a setting" aria-label="Find a setting" value={query} onChange={(e) => setQuery(e.target.value)} />
           {shown.length === 0 ? <p className="muted">No setting matches.</p> : null}
           {shown.map((s) => (
-            <details className="tile" key={`${s.title}:${query !== ""}`} open={query !== "" || s.title === "General" || s.title === "Providers"}>
+            <details className="tile" key={`${s.title}:${query !== ""}`} id={`set-${s.title}`} open={query !== "" || s.title === "General"}>
               <summary><h2>{s.title}<span className="cap">{s.rows.length}</span></h2></summary>
-              {s.rows.map((r) => <Setting key={`${r.key}=${r.value}`} row={r} saved={load} />)}
+              {grouped(s).map(([name, rows]) => (
+                <div key={name}>
+                  {name ? <h3 className="setting-group">{name}</h3> : null}
+                  {rows.map((r) => <Setting key={`${r.key}=${r.value}`} row={r} name={name ? r.label.slice(name.length + 3) : r.label} saved={load} />)}
+                </div>
+              ))}
             </details>
           ))}
         </>
@@ -52,7 +64,22 @@ export function SettingsView() {
   );
 }
 
-function Setting({ row, saved }: { row: SettingRow; saved: () => Promise<void> }) {
+function grouped({ title, rows }: SettingSection): [string, SettingRow[]][] {
+  const groups = new Map<string, SettingRow[]>();
+  for (const row of rows) {
+    const name = title !== "General" && title !== "Advanced" && row.label.includes(" · ") ? row.label.split(" · ")[0]! : "";
+    groups.set(name, [...(groups.get(name) ?? []), row]);
+  }
+  return [...groups];
+}
+
+function jump(id: string) {
+  const el = document.getElementById(id);
+  if (el instanceof HTMLDetailsElement) el.open = true;
+  el?.scrollIntoView?.();
+}
+
+function Setting({ row, name, saved }: { row: SettingRow; name: string; saved: () => Promise<void> }) {
   const app = useApp();
   const [draft, setDraft] = useState(row.value);
   const locked = !app.canAct || app.busy;
@@ -63,7 +90,7 @@ function Setting({ row, saved }: { row: SettingRow; saved: () => Promise<void> }
   const field = { className: "field", value: draft, disabled: locked, "aria-label": row.label };
   return (
     <form className="setting" onSubmit={(e) => { e.preventDefault(); void save(draft); }}>
-      <span>{row.label}</span>
+      <span>{name}</span>
       {row.kind === "bool" ? (
         <input type="checkbox" className="justify-self-start" aria-label={row.label} checked={draft === "true"} disabled={locked} onChange={(e) => void save(String(e.target.checked))} />
       ) : row.choices ? (

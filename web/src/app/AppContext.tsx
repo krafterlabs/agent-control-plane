@@ -28,7 +28,6 @@ export type AppValue = {
   counts: ReturnType<typeof countByState>;
   attention: number;
   asking: number;
-  blocked: number;
   ceilings: [string, number][];
   shortcuts: boolean;
   setShortcuts: (on: boolean) => void;
@@ -45,6 +44,7 @@ export type AppValue = {
   selectedId: string | null;
   selected: Step | null;
   select: (id: string | null) => void;
+  peek: boolean;
   notify: boolean;
   setNotify: (on: boolean) => void;
   chooseTheme: (theme: ThemeMode) => void;
@@ -183,14 +183,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const attentionSteps = steps.filter(needsAttention);
   const asking = (snapshot.state?.agents ?? []).filter((a) => a.state === "waiting_input").length;
   const attention = attentionSteps.length + asking;
-  const blocked = attentionSteps.filter((s) => s.state === "blocked").length;
   const selected = steps.find((s) => s.id === selectedId) ?? null;
 
+  const [peek, setPeek] = useState(false);
   const selectedRef = useRef<string | null>(null);
-  const select = useCallback((id: string | null) => {
+  const select = useCallback((id: string | null, keepFocus = false) => {
     const prev = selectedRef.current;
     selectedRef.current = id;
-    if (prev === null && id !== null) opener.current = document.activeElement as HTMLElement | null;
+    setPeek(keepFocus);
+    if ((prev === null || keepFocus) && id !== null) opener.current = document.activeElement as HTMLElement | null;
     if (prev !== null && id === null) {
       const el = opener.current;
       opener.current = null;
@@ -285,7 +286,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (ids.length === 0) return;
         const i = ids.indexOf(ref.current.selectedId ?? "");
         const next = k === "j" ? Math.min(ids.length - 1, i + 1) : Math.max(0, i === -1 ? 0 : i - 1);
-        select(ids[next] ?? null);
+        const id = ids[next]!;
+        document.querySelector<HTMLElement>(`[data-row="${CSS.escape(id)}"] button.id`)?.focus();
+        select(id, true);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -342,9 +345,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [attention]);
 
   const value: AppValue = {
-    snapshot, steps, health, lastDataAt, lostAt: lost.current, counts, attention, asking, blocked, ceilings,
+    snapshot, steps, health, lastDataAt, lostAt: lost.current, counts, attention, asking, ceilings,
     shortcuts: prefs.shortcuts, setShortcuts: (on) => setPrefs((p) => ({ ...p, shortcuts: on })), route, go, view, setView, clearView, groups, visibleIds,
-    folded: prefs.foldedGroups, toggleFold, pinList, selectedId, selected, select,
+    folded: prefs.foldedGroups, toggleFold, pinList, selectedId, selected, select, peek,
     notify: prefs.notify, setNotify, chooseTheme, chooseDensity, sidebarCollapsed: prefs.sidebarCollapsed, toggleSidebar, drawerOpen, setDrawerOpen, paletteOpen, setPaletteOpen,
     shortcutsOpen, setShortcutsOpen, toasts, toast, dismissToast, pending,
     ask: (step, action) => setPending({ step, action }), closePending: () => setPending(null), actionsFor: stepActions, canAct, readOnly: allowed === false, busy, act, newTicketOpen, setNewTicketOpen,

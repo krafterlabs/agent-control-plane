@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "@/app/AppContext";
+import { BREAKPOINT_RAIL } from "@/app/constants";
+import { useWidth } from "@/app/useWidth";
 import { useNow } from "@/app/useNow";
 import { StateGlyph } from "@/components/glyphs";
 import { Gate } from "@/components/views/Gate";
@@ -112,10 +114,29 @@ export function PipelineView() {
   const start = layout.hasData ? layout.t0 : now;
   const counts = app.counts;
   const view = visibleRect(vp, size);
+  const narrow = useWidth() < BREAKPOINT_RAIL;
+  const lastCard = Math.max(0, ...layout.nodes.map((n) => n.x + n.w));
   const mm = { w: 160, h: 72 };
   const k = layout.width > 0 && layout.height > 0 ? Math.min(mm.w / layout.width, mm.h / layout.height) : 1;
   const runElapsed = app.steps.some((s) => s.startedAt !== null) ? layout.runEndMs - start : null;
   const unknown = layout.nodes.filter((n) => !n.timeKnown).length;
+
+  const zoomControls = (
+    <div className="zoomctl" role="group" aria-label="Zoom">
+      <button type="button" className="btn sm icon" aria-label="Zoom out" onClick={() => zoom(1 / 1.2)}>−</button>
+      <button type="button" className="btn sm" aria-label="Zoom 1 to 1" onClick={() => manual({ ...centerOn({ ...vp, scale: 1 }, size, toContent(vp, size.w / 2, size.h / 2).x, toContent(vp, size.w / 2, size.h / 2).y) })}>1:1</button>
+      <button type="button" className="btn sm icon" aria-label="Zoom in" onClick={() => zoom(1.2)}>+</button>
+      <button type="button" className={`btn sm${auto ? " primary" : ""}`} aria-pressed={auto} onClick={() => { setAuto(true); setVp(fit()); }}>Fit</button>
+    </div>
+  );
+  const legend = (
+    <>
+      <span className="flex flex-wrap items-center gap-3" aria-label="States">{STEP_STATES.map((s) => (<span key={s} className="chip" data-s={s}><StateGlyph state={s} pulse={false} />{STATE_WORD[s]}</span>))}</span>
+      <span className="flex flex-wrap items-center gap-3" aria-label="Providers">{familiesOf(app.steps.map((s) => s.provider)).map((f) => (<span key={f}>{providerGlyph(f)} {f}</span>))}</span>
+      <span className="flex flex-wrap items-center gap-3"><span>Card: state, name, provider mark, role, time taken. The bar along the foot is its duration.</span></span>
+      <span className="flex flex-wrap items-center gap-3"><span>— waits on</span><span>╌ not started yet</span>{layout.breaks.length > 0 ? <span>┊ idle time left out</span> : null}{layout.finished ? null : <span>┆ now</span>}{unknown > 0 ? <span>Dashed card: ACP recorded no time for it, so it sits after what it waited on.</span> : null}</span>
+    </>
+  );
 
   return (
     <Gate needsSteps>
@@ -126,7 +147,7 @@ export function PipelineView() {
           <span>Cost so far <b className="muted font-semibold">not reported</b></span>
           {STEP_STATES.filter((s) => counts[s] > 0).map((s) => (<span key={s} className="chip" data-s={s}><StateGlyph state={s} pulse={false} />{counts[s]} {STATE_WORD[s]}</span>))}
         </div>
-        <div className="canvas" ref={host} tabIndex={0} role="application" aria-label="Run map. Arrow keys pan; on a step they move to the step it waits on or that waits on it, plus and minus zoom, 0 fits the run to the window. The Ledger lists the same steps as a table." data-drag={drag !== null}
+        <div className="canvas" ref={host} tabIndex={0} role="application" aria-label="Run map. Arrow keys pan; on a ticket they move to the ticket it waits on or that waits on it, plus and minus zoom, 0 fits the run to the window. The Ledger lists the same tickets as a table." data-drag={drag !== null}
           onKeyDown={onKey}
           onPointerDown={(e) => { if ((e.target as HTMLElement).closest(".rcard,.zoomctl,.minimap")) return; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); setDrag({ x: e.clientX, y: e.clientY }); }}
           onPointerMove={(e) => { if (drag) { manual(panBy(vp, e.clientX - drag.x, e.clientY - drag.y)); setDrag({ x: e.clientX, y: e.clientY }); } }}
@@ -155,26 +176,26 @@ export function PipelineView() {
             })}
           </div>
           <div className="ruler" aria-hidden="true">
-            {layout.hasData ? rulerTicks(layout.segments, layout.pxPerMinute, vp.scale, size.w, vp.tx, layout.runEndMs - start).map((t) => (<span key={t.x} className="tick" style={{ left: vp.tx + t.x * vp.scale }}>{t.label}</span>)) : null}
+            {layout.hasData ? rulerTicks(layout.segments, layout.pxPerMinute, vp.scale, size.w, vp.tx, layout.runEndMs - start, lastCard).map((t) => (<span key={t.x} className="tick" style={{ left: vp.tx + t.x * vp.scale }}>{t.label}</span>)) : null}
           </div>
           {layout.finished ? null : <span className="nowmark" style={{ left: vp.tx + layout.nowX * vp.scale }} aria-hidden="true">now</span>}
           <div className="minimap" aria-hidden="true" onPointerDown={(e) => { const r = e.currentTarget.getBoundingClientRect(); manual(centerOn(vp, size, (e.clientX - r.left) / k, (e.clientY - r.top) / k)); }}>
             {layout.nodes.map((n) => (<i key={n.id} data-s={byId.get(n.id)!.state} style={{ left: n.x * k, top: n.y * k, width: Math.max(2, n.w * k), height: Math.max(2, n.h * k) }} />))}
             <span className="vp" style={{ left: view.x * k, top: view.y * k, width: view.w * k, height: view.h * k }} />
           </div>
-          <div className="zoomctl" role="group" aria-label="Zoom">
-            <button type="button" className="btn sm icon" aria-label="Zoom out" onClick={() => zoom(1 / 1.2)}>−</button>
-            <button type="button" className="btn sm" aria-label="Zoom 1 to 1" onClick={() => manual({ ...centerOn({ ...vp, scale: 1 }, size, toContent(vp, size.w / 2, size.h / 2).x, toContent(vp, size.w / 2, size.h / 2).y) })}>1:1</button>
-            <button type="button" className="btn sm icon" aria-label="Zoom in" onClick={() => zoom(1.2)}>+</button>
-            <button type="button" className={`btn sm${auto ? " primary" : ""}`} aria-pressed={auto} onClick={() => { setAuto(true); setVp(fit()); }}>Fit</button>
+          {narrow ? null : zoomControls}
+        </div>
+        {narrow ? (
+          <div className="flex items-start gap-3 border-t-[0.0625rem] border-line px-4 py-2">
+            <details className="min-w-0 flex-1 text-xs text-muted">
+              <summary className="legend-toggle">Legend</summary>
+              <div className="flex max-h-[30vh] flex-wrap gap-x-6 gap-y-2 overflow-auto pt-2">{legend}</div>
+            </details>
+            {zoomControls}
           </div>
-        </div>
-        <div className="flex flex-wrap gap-x-6 gap-y-2 border-t-[0.0625rem] border-line px-4 py-3 text-xs text-muted">
-          <span className="flex flex-wrap items-center gap-3" aria-label="States">{STEP_STATES.map((s) => (<span key={s} className="chip" data-s={s}><StateGlyph state={s} pulse={false} />{STATE_WORD[s]}</span>))}</span>
-          <span className="flex flex-wrap items-center gap-3" aria-label="Providers">{familiesOf(app.steps.map((s) => s.provider)).map((f) => (<span key={f}>{providerGlyph(f)} {f}</span>))}</span>
-          <span className="flex flex-wrap items-center gap-3"><span>Card: state, name, provider mark, role, time taken. The bar along the foot is its duration.</span></span>
-          <span className="flex flex-wrap items-center gap-3"><span>— waits on</span><span>╌ not started yet</span>{layout.breaks.length > 0 ? <span>┊ idle time left out</span> : null}{layout.finished ? null : <span>┆ now</span>}{unknown > 0 ? <span>Dashed card: ACP recorded no time for it, so it sits after what it waited on.</span> : null}</span>
-        </div>
+        ) : (
+          <div className="flex flex-wrap gap-x-6 gap-y-2 border-t-[0.0625rem] border-line px-4 py-3 text-xs text-muted">{legend}</div>
+        )}
       </div>
     </Gate>
   );

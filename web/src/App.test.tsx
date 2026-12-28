@@ -39,7 +39,7 @@ describe("Inbox", () => {
     const groups = screen.getAllByRole("button", { expanded: true }).map((h) => h.textContent ?? "");
     expect(groups[0]).toContain("Needs you");
     expect(groups[1]).toContain("Blocked");
-    expect(screen.getByText("1 step needs you, 1 blocked. 2 running.")).toBeInTheDocument();
+    expect(screen.getByText("1 ticket needs you, 1 blocked. 2 running.")).toBeInTheDocument();
   });
 
   it("does not say nothing needs you while a step is blocked", () => {
@@ -57,7 +57,7 @@ describe("Inbox", () => {
   it("offers the row action and shows the real acp command instead of acting", async () => {
     const user = userEvent.setup();
     render(<App />);
-    await user.click(screen.getByRole("button", { name: "Accept" }));
+    await user.click(screen.getByRole("button", { name: "Accept…" }));
     const dialog = await screen.findByRole("alertdialog");
     expect(within(dialog).getByText("acp close pricing-config")).toBeInTheDocument();
     expect(within(dialog).getByText(/read-only/)).toBeInTheDocument();
@@ -75,7 +75,7 @@ describe("Inbox", () => {
   it("drops a confirm when the ticket has moved on", async () => {
     const user = userEvent.setup();
     const view = render(<App />);
-    await user.click(screen.getByRole("button", { name: "Accept" }));
+    await user.click(screen.getByRole("button", { name: "Accept…" }));
     await screen.findByRole("alertdialog");
     withState({ tickets: tweak("pricing-config", { state: "closed" }) });
     view.rerender(<App />);
@@ -84,7 +84,7 @@ describe("Inbox", () => {
 
   it("says it is read only and how to turn the buttons on", async () => {
     render(<App />);
-    expect(await screen.findByRole("note")).toHaveTextContent("Read only: pause, resume, stop, send and new tickets are off.");
+    expect(await screen.findByRole("note")).toHaveTextContent("Read only: accept, pause, resume, stop, send and new tickets are off.");
     expect(screen.getByRole("note")).toHaveTextContent("acp dashboard --actions");
   });
 
@@ -108,7 +108,8 @@ describe("Inbox", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
     await screen.findByRole("button", { name: "New ticket" });
-    await user.click(screen.getByRole("button", { name: "Accept" }));
+    await user.click(screen.getByRole("button", { name: "Review" }));
+    await user.click(within(screen.getByRole("complementary", { name: /^Details of/ })).getByRole("button", { name: "Accept" }));
     const dialog = await screen.findByRole("alertdialog");
     await user.click(within(dialog).getByRole("button", { name: "Accept" }));
     expect(fetchMock).toHaveBeenLastCalledWith("/api/do", expect.objectContaining({ body: JSON.stringify({ action: "accept", ticket: "pricing-config", text: "" }) }));
@@ -193,7 +194,7 @@ describe("states", () => {
     snapshot = { ...base, connection: { kind: "offline" } };
     render(<App />);
     expect(screen.getByRole("alert")).toHaveTextContent(/Lost connection to ACP/);
-    expect(screen.getByRole("button", { name: "Accept" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Accept…" })).toBeDisabled();
     expect(screen.getByText("pricing-config")).toBeInTheDocument();
   });
 
@@ -243,7 +244,7 @@ describe("keyboard and palette", () => {
     render(<App />);
     await user.keyboard("{Control>}k{/Control}");
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText("Recent steps")).toBeInTheDocument();
+    expect(within(dialog).getByText("Recent tickets")).toBeInTheDocument();
     expect(within(dialog).getByText("Go to Pipeline")).toBeInTheDocument();
   });
 
@@ -335,7 +336,7 @@ describe("review fixes", () => {
     const user = userEvent.setup();
     render(<App />);
     await user.click(screen.getByRole("button", { name: /^session-join, Running/ }));
-    await user.click(screen.getByRole("button", { name: "Send message" }));
+    await user.click(screen.getByRole("button", { name: "Send message…" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByRole("button", { name: "Copy command" })).toBeDisabled();
     await user.type(within(dialog).getByRole("textbox"), "hello");
@@ -446,7 +447,8 @@ describe("an action in flight", () => {
       : Promise.resolve(new Response(JSON.stringify({ ok: true, enabled: true }), { status: 200 }))));
     const view = render(<App />);
     await screen.findAllByRole("button", { name: "New ticket" });
-    await user.click(screen.getByRole("button", { name: "Accept" }));
+    await user.click(screen.getByRole("button", { name: "Review" }));
+    await user.click(within(screen.getByRole("complementary", { name: /^Details of/ })).getByRole("button", { name: "Accept" }));
     await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Accept" }));
     withState({ tickets: tweak("pricing-config", { state: "closed" }) });
     view.rerender(<App />);
@@ -589,14 +591,14 @@ describe("a ticket that asks", () => {
     const user = userEvent.setup();
     withState({ tickets: tweak("session-join", { activity: asking }) });
     render(<App />);
-    expect(screen.getByText("2 steps need you, 1 blocked. 1 running.")).toBeInTheDocument();
+    expect(screen.getByText("2 tickets need you, 1 blocked. 1 running.")).toBeInTheDocument();
     expect(screen.getByLabelText("3 need attention")).toBeInTheDocument();
     expect(document.title).toBe("(3) ACP");
     await user.click(screen.getByRole("button", { name: /^session-join, Needs you/ }));
     const insp = screen.getByRole("complementary", { name: "Details of session-join" });
     expect(insp).toHaveTextContent("session-join asks to use Bash. Answer it in the worker's terminal.");
     expect(within(insp).queryByRole("button", { name: "Accept" })).not.toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Accept" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Accept…" })).toHaveLength(1);
     expect(screen.queryByText("waiting_input")).not.toBeInTheDocument();
   });
 });
@@ -613,7 +615,7 @@ describe("honest reading", () => {
     withState({ tickets: tweak("cost-column", { state: "failed" }) });
     render(<App />);
     expect(screen.getByLabelText("1 need attention")).toBeInTheDocument();
-    expect(screen.getByText("1 step needs you. 2 running.")).toBeInTheDocument();
+    expect(screen.getByText("1 ticket needs you, 1 blocked. 2 running.")).toBeInTheDocument();
     expect(screen.getByText("cost-column")).toBeInTheDocument();
   });
 
@@ -713,7 +715,7 @@ describe("keyboard safety", () => {
     it(`returns focus after the ${name} dialog closes`, async () => {
       const user = userEvent.setup();
       render(<App />);
-      const accept = screen.getByRole("button", { name: "Accept" });
+      const accept = screen.getByRole("button", { name: "Accept…" });
       accept.focus();
       await user.keyboard(name === "Accept" ? "{Enter}" : open);
       await screen.findByRole(name === "Accept" ? "alertdialog" : "dialog");
@@ -738,9 +740,139 @@ describe("a list in use", () => {
     const user = userEvent.setup();
     render(<App />);
     await user.keyboard("{Control>}k{/Control}");
-    await user.click(await screen.findByRole("option", { name: /^Accept pricing-config/ }));
+    await user.click(await screen.findByRole("option", { name: /^Accept… pricing-config/ }));
     const dialog = await screen.findByRole("alertdialog");
     await new Promise((r) => setTimeout(r, 30));
     expect(dialog.contains(document.activeElement)).toBe(true);
+  });
+});
+
+describe("console ux", () => {
+  afterEach(() => {
+    window.sessionStorage.clear();
+    vi.unstubAllGlobals();
+  });
+  const allow = () => {
+    window.sessionStorage.setItem("acp.actionCode", "c0de");
+    const fetchMock = vi.fn(async (url: string) => new Response(JSON.stringify(url === "/api/detail" ? { brief: "b", report: "r" } : { ok: true, enabled: true })));
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  };
+  const follows = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  it("puts the tickets before the quota and queue tiles on a phone, and after them on a desktop", () => {
+    const row = () => screen.getByRole("button", { name: /^pricing-config, / });
+    const view = render(<App />);
+    expect(follows(screen.getByRole("region", { name: /^Queue(?!d)/ }), row())).toBe(true);
+    view.unmount();
+    Object.defineProperty(window, "innerWidth", { value: 390, configurable: true });
+    render(<App />);
+    expect(follows(row(), screen.getByRole("region", { name: /^Queue(?!d)/ }))).toBe(true);
+  });
+
+  it("puts the decision box above the brief, the report and the properties", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole("button", { name: /^pricing-config, Needs you/ }));
+    const insp = screen.getByRole("complementary", { name: /^Details of/ });
+    expect(follows(insp.querySelector(".needbox")!, within(insp).getByRole("heading", { name: "Properties" }))).toBe(true);
+    expect(follows(insp.querySelector(".needbox")!, within(insp).getByText(/To read the brief/))).toBe(true);
+  });
+
+  it("opens the report from the row and does not let Enter accept", async () => {
+    const user = userEvent.setup();
+    allow();
+    render(<App />);
+    await screen.findByRole("button", { name: "New ticket" });
+    expect(screen.queryByRole("button", { name: "Accept" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Review" }));
+    await user.click(within(screen.getByRole("complementary", { name: /^Details of/ })).getByRole("button", { name: "Accept" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).not.toHaveTextContent("It has run for");
+    expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Cancel" }));
+  });
+
+  it("styles read-only actions as secondary and marks them as opening a dialog", () => {
+    render(<App />);
+    expect(screen.getByRole("button", { name: "Accept…" })).not.toHaveClass("primary");
+  });
+
+  it("says in the palette what an action does when actions are on", async () => {
+    const user = userEvent.setup();
+    allow();
+    render(<App />);
+    await screen.findByRole("button", { name: "New ticket" });
+    await user.keyboard("{Control>}k{/Control}");
+    expect(within(await screen.findByRole("dialog")).queryByText("shows the acp command")).not.toBeInTheDocument();
+  });
+
+  it("sends a message with Enter", async () => {
+    const user = userEvent.setup();
+    const fetchMock = allow();
+    render(<App />);
+    await screen.findByRole("button", { name: "New ticket" });
+    await user.click(screen.getAllByRole("button", { name: "Send message" })[0]!);
+    await user.type(within(await screen.findByRole("dialog")).getByRole("textbox"), "hello{Enter}");
+    expect(fetchMock).toHaveBeenCalledWith("/api/do", expect.objectContaining({ body: JSON.stringify({ action: "send", ticket: "grok-session-usage", text: "hello" }) }));
+  });
+
+  it("keeps focus on the list when j selects, and on Close when a click opens", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.keyboard("j");
+    expect(screen.getByRole("complementary", { name: /^Details of/ })).toBeInTheDocument();
+    expect(document.activeElement).toHaveAccessibleName(/^pricing-config, /);
+    await user.keyboard("j{Enter}");
+    expect(screen.getByRole("complementary", { name: /^Details of/ })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: /^pricing-config, / }));
+    expect(document.activeElement).toHaveAccessibleName("Close details");
+  });
+
+  it("says ticket and Queued, never step or Waiting", () => {
+    window.location.hash = "#/ledger";
+    render(<App />);
+    expect(screen.getByRole("columnheader", { name: /^Ticket/ })).toBeInTheDocument();
+    expect(screen.queryByText("Waiting")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Queued").length).toBeGreaterThan(0);
+  });
+
+  it("says which provider crossed which line in a quota event", () => {
+    window.location.hash = "#/ledger";
+    snapshot = { ...base, events: [{ time: "2026-12-18T12:44:00Z", ticket: "session-join", name: "session-join", kind: "quota", from: "", to: "seven_day 76% >= weekly ceiling 70% (profile deep)" }] };
+    render(<App />);
+    expect(screen.getByText(/grok weekly use 76% reached the weekly ceiling 70% \(profile deep\)/)).toBeInTheDocument();
+  });
+
+  it("lets long names wrap in the ledger and usage", () => {
+    window.location.hash = "#/ledger";
+    const ledger = render(<App />);
+    expect(screen.getByRole("button", { name: "docs-dashboard" })).toHaveClass("name");
+    ledger.unmount();
+    window.location.hash = "#/usage";
+    render(<App />);
+    expect(screen.getByRole("button", { name: "docs-dashboard" })).toHaveClass("name");
+  });
+
+  it("opens General only, groups rows under each provider and links to the sections", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(url === "/api/config" ? { default_role: "ask", providers: { claude: { quota_ceiling_pct: 90 } } } : []))));
+    window.location.hash = "#/settings";
+    render(<App />);
+    const heading = await screen.findByRole("heading", { level: 3, name: "claude" });
+    expect(heading.closest("details")).not.toHaveAttribute("open");
+    const links = screen.getByRole("navigation", { name: "Settings sections" });
+    await userEvent.setup().click(within(links).getByRole("button", { name: "Providers" }));
+    expect(heading.closest("details")).toHaveAttribute("open");
+    expect(within(links).getByRole("button", { name: "Roles" })).toBeInTheDocument();
+    expect(screen.getByLabelText("claude · quota ceiling pct")).toBeInTheDocument();
+  });
+
+  it("folds the run map legend on a phone and keeps the zoom buttons off the cards", () => {
+    Object.defineProperty(window, "innerWidth", { value: 390, configurable: true });
+    window.location.hash = "#/pipeline";
+    render(<App />);
+    expect(screen.getByText("Legend").closest("details")).not.toHaveAttribute("open");
+    expect(screen.getByRole("application").querySelector(".zoomctl")).toBeNull();
+    expect(screen.getByRole("group", { name: "Zoom" })).toBeInTheDocument();
   });
 });

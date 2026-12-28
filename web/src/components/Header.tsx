@@ -11,7 +11,7 @@ export function statusSentence(needs: number, blocked: number, running: number, 
   if (total === 0) return others ? `No tickets. ${others}.` : "No ACP run is active.";
   if (needs + blocked + asking === 0) return running > 0 ? `Nothing needs you. ${running} running.` : "Nothing needs you.";
   const parts = [];
-  if (needs > 0) parts.push(`${needs} ${needs === 1 ? "step needs" : "steps need"} you`);
+  if (needs > 0) parts.push(`${needs} ${needs === 1 ? "ticket needs" : "tickets need"} you`);
   if (blocked > 0) parts.push(`${blocked} blocked`);
   if (others) parts.push(others);
   return `${parts.join(", ")}. ${running} running.`;
@@ -19,7 +19,7 @@ export function statusSentence(needs: number, blocked: number, running: number, 
 
 export function Header({ showMenu }: { showMenu: boolean }) {
   const app = useApp();
-  const sentence = statusSentence(app.counts.needs, app.blocked, app.counts.running, app.steps.length, app.asking);
+  const sentence = statusSentence(app.counts.needs, app.counts.blocked, app.counts.running, app.steps.length, app.asking);
   const unread = app.snapshot.state?.unreadTickets ?? 0;
   const mac = /Mac|iPhone/.test(navigator.platform);
   return (
@@ -42,7 +42,7 @@ export function Header({ showMenu }: { showMenu: boolean }) {
       </header>
       {app.readOnly ? (
         <div className="banner" role="note">
-          <span>Read only: pause, resume, stop, send and new tickets are off. To run them from this page, run <code className="mono">acp dashboard --actions</code> once and open the link it prints.</span>
+          <span>Read only<span className="wide-only">: accept, pause, resume, stop, send and new tickets are off</span>. Run <code className="mono">acp dashboard --actions</code><span className="wide-only"> once and open the link it prints to run them here</span>.</span>
         </div>
       ) : null}
       {unread > 0 ? (

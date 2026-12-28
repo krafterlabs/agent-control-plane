@@ -15,7 +15,7 @@ export function FilterBar({ full }: { full: boolean }) {
     { key: "all", label: "All", n: app.steps.length },
   ];
   return (
-    <div className="subbar" role="toolbar" aria-label="Filter steps">
+    <div className="subbar" role="toolbar" aria-label="Filter tickets">
       <div className="tabs" role="group" aria-label="State">
         {tabs.map((t) => (
           <button key={t.key} type="button" className="tab" aria-pressed={v.tab === t.key} onClick={(e) => { if (t.n === 0) (e.currentTarget.parentElement?.lastElementChild as HTMLElement | null)?.focus(); app.setView({ tab: v.tab === t.key ? "all" : (t.key as typeof v.tab) }); }}>{t.label} <span className="n">{t.n}</span></button>
@@ -30,7 +30,7 @@ export function FilterBar({ full }: { full: boolean }) {
             <RadioMenu label="Group" value={v.group} display={GROUP_LABELS[v.group]} options={(Object.keys(GROUP_LABELS) as GroupBy[]).map((k) => ({ value: k, label: GROUP_LABELS[k] }))} onChange={(x) => app.setView({ group: x as GroupBy })} />
           </>
         ) : null}
-        <input className="field search" type="search" aria-label="Search step names and ids" placeholder="Filter by name or id" value={v.query} onChange={(e) => app.setView({ query: e.target.value })} />
+        <input className="field search" type="search" aria-label="Search ticket names and ids" placeholder="Filter by name or id" value={v.query} onChange={(e) => app.setView({ query: e.target.value })} />
         {!isDefaultView(v) ? <button type="button" className="btn quiet" onClick={app.clearView}>Clear</button> : null}
       </div>
     </div>
@@ -47,7 +47,7 @@ export function FilterTags() {
   );
   return (
     <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-muted" role="status">
-      <span>{shown} of {app.steps.length} steps</span>
+      <span>{shown} of {app.steps.length} tickets</span>
       {v.tab !== "all" ? tag(STATE_WORD[v.tab], () => app.setView({ tab: "all" })) : null}
       {v.provider ? tag(v.provider, () => app.setView({ provider: null })) : null}
       {v.query.trim() ? tag(`“${v.query.trim()}”`, () => app.setView({ query: "" })) : null}
