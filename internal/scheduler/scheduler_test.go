@@ -358,6 +358,60 @@ func TestReportRequiresOwnSession(t *testing.T) {
 	}
 }
 
+type earlyHost struct {
+	*fake.Host
+	during func(terminal.LaunchSpec)
+	err    error
+}
+
+func (h earlyHost) Launch(c context.Context, spec terminal.LaunchSpec) (terminal.Handle, error) {
+	handle, err := h.Host.Launch(c, spec)
+	h.during(spec)
+	if h.err != nil {
+		return terminal.Handle{}, h.err
+	}
+	return handle, err
+}
+
+func TestReportBeforeTheLaunchIsRecorded(t *testing.T) {
+	for name, launchErr := range map[string]error{"reserved": nil, "uncertain": terminal.ErrUncertain} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t)
+			tk := submit(t, e, brief("implementer", task.PriorityNormal, "a/**"), "o")
+			who := task.SessionID(tk.ID)
+			report := func() error { return e.s.Report(ctx, tk.ID, who, "done") }
+			enroll := func(attempt string) {
+				if err := e.s.Store.Tx(ctx, func(tx *store.Tx) error {
+					return tx.PutSession(store.Session{ID: who, Role: "worker", Birth: "1:" + attempt, Attempt: attempt})
+				}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var early error
+			e.s.Host = earlyHost{Host: e.host, err: launchErr, during: func(spec terminal.LaunchSpec) {
+				enroll("earlier-attempt")
+				if err := report(); !errors.Is(err, ErrNotOwner) {
+					t.Errorf("a session of another attempt reported: %v", err)
+				}
+				enroll(spec.AttemptID)
+				if launchErr == nil {
+					early = report()
+				}
+			}}
+			e.s.Tick(ctx)
+			if launchErr != nil {
+				early = report()
+			}
+			if early != nil {
+				t.Fatal(early)
+			}
+			if got := get(t, e, tk.ID); got.State != task.Reported {
+				t.Fatalf("%s %q", got.State, got.Reason)
+			}
+		})
+	}
+}
+
 func TestNoEligibleCandidateStaysQueuedWithReason(t *testing.T) {
 	e := newEnv(t)
 	e.s.Store.Tx(ctx, func(tx *store.Tx) error {

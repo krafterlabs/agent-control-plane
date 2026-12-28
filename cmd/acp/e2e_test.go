@@ -83,6 +83,7 @@ func (r *rig) sh(script string) (string, int) {
 }
 
 func TestFullFlowWithGenericProvider(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	if out, code := r.sh(`"$ACP_BIN" launch implementer --text hi`); code == 0 {
 		t.Fatalf("launch without enrollment succeeded: %s", out)
@@ -191,6 +192,7 @@ func runAgentHelper(cmds []string) {
 }
 
 func TestSeparateCallsShareAgentIdentity(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	res := r.agent(
 		`"$ACP_BIN" role orchestrator`,
@@ -206,6 +208,7 @@ func TestSeparateCallsShareAgentIdentity(t *testing.T) {
 }
 
 func TestOtherAgentCannotCloseOrLaunch(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	res := r.agent(`"$ACP_BIN" role orchestrator`, `"$ACP_BIN" launch implementer --text one --json`)
 	var tk struct{ Ticket string }
@@ -231,6 +234,7 @@ func TestOtherAgentCannotCloseOrLaunch(t *testing.T) {
 }
 
 func TestDoctorAndUsage(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	out, code := r.sh(`"$ACP_BIN" doctor`)
 	if code != 0 || !strings.Contains(out, "ruleset") {
@@ -245,6 +249,7 @@ func TestDoctorAndUsage(t *testing.T) {
 }
 
 func TestSetupRefusesLiveHome(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	out, code := r.sh(`"$ACP_BIN" setup --apply`)
 	if code == 0 || !strings.Contains(out, "acp setup -g") {
@@ -256,6 +261,7 @@ func TestSetupRefusesLiveHome(t *testing.T) {
 }
 
 func TestNativeHooksDedupeAndAdvisorIsInert(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 
 	out, code := r.sh(`echo '{"session_id":"s1","agent_id":"a1"}' | "$ACP_BIN" hook claude subagent-start`)
@@ -309,6 +315,7 @@ func TestNativeHooksDedupeAndAdvisorIsInert(t *testing.T) {
 }
 
 func TestDocumentedClaudeHookPayloads(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	r.agent(`"$ACP_BIN" role orchestrator`, `"$ACP_BIN" launch implementer --text x --json`)
 	for _, c := range [][2]string{{"subagent-start", "claude_subagent_start.json"}, {"subagent-stop", "claude_subagent_stop.json"}} {
@@ -335,6 +342,7 @@ func TestDocumentedClaudeHookPayloads(t *testing.T) {
 }
 
 func TestOnlyOrchestratorsLaunchAndClose(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	res := r.agent(`"$ACP_BIN" role driver`, `"$ACP_BIN" launch implementer --text x`)
 	if !strings.HasPrefix(res[0], "0") || strings.HasPrefix(res[1], "0") || !strings.Contains(res[1], "orchestrator") {
@@ -347,6 +355,7 @@ func TestOnlyOrchestratorsLaunchAndClose(t *testing.T) {
 }
 
 func TestTickFindsLostTerminalsAndDoctorChecks(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	rs := strings.Replace(ruleset, `command: ["sh", "-c", "$ACP_BIN role driver >/dev/null && $ACP_BIN report --evidence 'driver joined via generic path'; sleep 60"]`, `command: ["sh", "-c", "exit 0"]`, 1)
 	os.WriteFile(filepath.Join(r.home, "config.yml"), []byte(rs), 0o644)
@@ -371,6 +380,7 @@ func TestTickFindsLostTerminalsAndDoctorChecks(t *testing.T) {
 }
 
 func TestQuotaReadFromClaudeAppliesTheCeiling(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	stub := t.TempDir()
 	os.WriteFile(filepath.Join(stub, "claude"), []byte("#!/bin/sh\nexit 0\n"), 0o755)
@@ -398,6 +408,7 @@ func TestQuotaReadFromClaudeAppliesTheCeiling(t *testing.T) {
 }
 
 func TestLargeBriefLaunchesThroughTmux(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	out := filepath.Join(t.TempDir(), "size")
 	rs := strings.Replace(ruleset, `command: ["sh", "-c", "$ACP_BIN role driver >/dev/null && $ACP_BIN report --evidence 'driver joined via generic path'; sleep 60"]`,
