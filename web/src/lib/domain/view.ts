@@ -24,7 +24,7 @@ export const DEFAULT_VIEW: ViewState = {
 
 export const SORT_LABELS: Record<SortKey, string> = {
   attention: "Attention",
-  id: "Step id",
+  id: "Ticket id",
   provider: "Provider",
   role: "Role",
   started: "Started",
@@ -99,7 +99,7 @@ export function sortSteps(steps: Step[], view: Pick<ViewState, "sort" | "dir">):
 export type Group = { key: string; title: string; state: StepState | null; steps: Step[] };
 
 export function groupSteps(steps: Step[], by: GroupBy): Group[] {
-  if (by === "none") return [{ key: "all", title: "All steps", state: null, steps }];
+  if (by === "none") return [{ key: "all", title: "All tickets", state: null, steps }];
   if (by === "provider") {
     const map = new Map<string, Step[]>();
     for (const s of steps) map.set(s.provider, [...(map.get(s.provider) ?? []), s]);

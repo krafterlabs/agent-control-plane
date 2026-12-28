@@ -8,7 +8,7 @@ export const STATE_WORD: Record<StepState, string> = {
   needs: "Needs you",
   blocked: "Blocked",
   running: "Running",
-  queued: "Waiting",
+  queued: "Queued",
   paused: "Paused",
   done: "Done",
 };

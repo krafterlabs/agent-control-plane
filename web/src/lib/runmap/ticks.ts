@@ -24,7 +24,11 @@ export function ticks(t0: number, ppm: number, scale: number, width: number, tx:
   return out;
 }
 
-export function rulerTicks(segments: Segment[], ppm: number, scale: number, width: number, tx: number, spanMs: number): Tick[] {
+export function rulerTicks(segments: Segment[], ppm: number, scale: number, width: number, tx: number, spanMs: number, endX = Infinity): Tick[] {
+  return allRulerTicks(segments, ppm, scale, width, tx, spanMs).filter((t) => t.x <= endX);
+}
+
+function allRulerTicks(segments: Segment[], ppm: number, scale: number, width: number, tx: number, spanMs: number): Tick[] {
   if (segments.length < 2) return ticks(segments[0]!.startMs, ppm, scale, width, tx, spanMs);
   const manyDays = spanMs >= DAY_MIN * 60_000;
   const gap = MIN_DATED_GAP_PX / scale;

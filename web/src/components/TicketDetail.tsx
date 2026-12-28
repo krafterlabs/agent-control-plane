@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useApp } from "@/app/AppContext";
 import { ticketDetail } from "@/lib/api/actions";
 
-const HEAD = "mt-4 mb-2 text-xs font-semibold tracking-[.04em] text-muted uppercase";
+const HEAD = "mt-4 mb-2 text-xs font-semibold text-muted";
 
 export function TicketDetail({ ticket }: { ticket: string }) {
   const { canAct } = useApp();

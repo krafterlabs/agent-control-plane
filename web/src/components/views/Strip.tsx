@@ -44,8 +44,8 @@ export function QueueTile() {
   const q = queueOf(app.steps);
   return (
     <section className="tile" aria-labelledby="t-queue">
-      <h2 id="t-queue"><span>Queue</span><span className="cap">{app.snapshot.state?.queuePaused ? "paused · " : ""}{q.length} waiting</span></h2>
-      {q.length === 0 ? <p className="muted" style={{ margin: 0 }}>Nothing is waiting.</p> : (
+      <h2 id="t-queue"><span>Queue</span><span className="cap">{app.snapshot.state?.queuePaused ? "paused · " : ""}{q.length} queued</span></h2>
+      {q.length === 0 ? <p className="muted" style={{ margin: 0 }}>Nothing is queued.</p> : (
         <ul className="qlist">
           {q.slice(0, 3).map((s) => (
             <li key={s.id}>

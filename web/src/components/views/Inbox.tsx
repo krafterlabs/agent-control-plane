@@ -1,4 +1,6 @@
 import { useApp } from "@/app/AppContext";
+import { BREAKPOINT_RAIL } from "@/app/constants";
+import { useWidth } from "@/app/useWidth";
 import { useNow } from "@/app/useNow";
 import { ProviderMark, StateGlyph } from "@/components/glyphs";
 import { FilterTags } from "@/components/FilterBar";
@@ -9,7 +11,7 @@ import { quotaByProvider, quotaLevel } from "@/lib/domain/quota";
 import { activityWords, elapsedMs, isAsking, namedReason, providerFamily, STATE_WORD, type Step, stepLabel, waitText } from "@/lib/domain/steps";
 import type { AgentSession } from "@/lib/api/types";
 import { duration } from "@/lib/format";
-import { buttonTone } from "@/lib/domain/actions";
+import { buttonText, buttonTone } from "@/lib/domain/actions";
 
 type High = { provider: string; weekly: number | null; ceiling: number | null };
 
@@ -81,16 +83,19 @@ function Row({ step }: { step: Step }) {
   const took = duration(elapsedMs(step, now));
   const off = app.health === "disconnected";
   return (
-    <li className="irow" data-s={step.state} data-selected={app.selectedId === step.id} onClick={() => app.select(step.id)}>
+    <li className="irow" data-row={step.id} data-s={step.state} data-selected={app.selectedId === step.id} onClick={() => app.select(step.id)}>
       <StateGlyph state={step.state} />
       <button type="button" className="id btn quiet sm mono" style={{ justifyContent: "flex-start", padding: 0 }} onClick={(e) => { e.stopPropagation(); app.select(step.id); }} aria-label={`${stepLabel(step)}, ${STATE_WORD[step.state]}. Open details`}>{stepLabel(step)}</button>
       <span className="what">{latest(step, app.steps)}</span>
       <ProviderMark family={step.provider} />
       <span className="took">{took}</span>
       <span className="acts">
-        {actions.map((a) => (
-          <button key={a.kind} type="button" className={`btn sm ${buttonTone(a)}`} disabled={off} title={off ? "Lost connection to ACP" : undefined} onClick={(e) => { e.stopPropagation(); app.ask(step, a); }}>{a.label}</button>
-        ))}
+        {actions.map((a) => {
+          const review = app.canAct && a.kind === "accept";
+          return (
+            <button key={a.kind} type="button" className={`btn sm ${buttonTone(a, app.canAct)}`} disabled={off} title={off ? "Lost connection to ACP" : undefined} onClick={(e) => { e.stopPropagation(); if (review) app.select(step.id); else app.ask(step, a); }}>{review ? "Review" : buttonText(a, app.canAct)}</button>
+          );
+        })}
       </span>
       <span className="sub">{[STATE_WORD[step.state], latest(step, app.steps), took].filter(Boolean).join(" · ")}</span>
     </li>
@@ -102,6 +107,8 @@ export function InboxView() {
   const high = quotaByProvider(app.snapshot.state?.quota ?? []).filter((q) => q.weekly !== null && quotaLevel(q.weekly, q.ceiling) !== "under");
   const total = app.groups.reduce((n, g) => n + g.steps.length, 0);
   const power = app.snapshot.state?.power;
+  const narrow = useWidth() < BREAKPOINT_RAIL;
+  const strip = <div className="strip"><QuotaTile /><QueueTile /></div>;
   return (
     <Gate needsSteps={!app.snapshot.state?.agents?.length}>
       {high.map((h) => (
@@ -117,11 +124,11 @@ export function InboxView() {
           <span className="t"><b>This computer is on battery.</b> <span className="muted">{power.detail}</span></span>
         </div>
       ) : null}
-      <div className="strip"><QuotaTile /><QueueTile /></div>
+      {narrow ? null : strip}
       <FilterTags />
       <div onPointerEnter={() => app.pinList(true)} onPointerLeave={() => app.pinList(false)} onFocus={() => app.pinList(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) app.pinList(false); }}>
         {app.asking > 0 ? <OtherSessions /> : null}
-        {total === 0 && app.steps.length > 0 ? <p className="p-3 text-(length:--text) text-muted">No step matches these filters. <button type="button" className="btn sm" onClick={app.clearView}>Clear filters</button></p> : null}
+        {total === 0 && app.steps.length > 0 ? <p className="p-3 text-(length:--text) text-muted">No ticket matches these filters. <button type="button" className="btn sm" onClick={app.clearView}>Clear filters</button></p> : null}
         {app.groups.map((g) => {
           const open = !app.folded.includes(g.key);
           return (
@@ -143,6 +150,7 @@ export function InboxView() {
           <p className="p-3 text-(length:--text) text-muted">Nothing needs you. Agents will ask here.</p>
         ) : null}
       </div>
+      {narrow ? strip : null}
     </Gate>
   );
 }

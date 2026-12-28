@@ -46,11 +46,11 @@ export function UsageView() {
         {app.canAct ? <button type="button" className="btn sm" disabled={app.busy} onClick={() => void app.act({ action: paused ? "queue-resume" : "queue-pause" }, paused ? "Queue resumed" : "Queue paused")}>{paused ? "Resume queue" : "Pause queue"}</button> : null}
       </div>
       {paused ? <p className="muted" role="status">The queue is paused. Nothing new starts; running work carries on.</p> : null}
-      {queued.length === 0 ? <p className="muted">Nothing is waiting.</p> : (
+      {queued.length === 0 ? <p className="muted">Nothing is queued.</p> : (
         <ul className="flex flex-col gap-4">
           {queued.map((s, i) => (
             <li key={s.id} className="flex flex-wrap justify-between gap-2 border-b-[0.0625rem] border-line py-2 text-(length:--text)">
-              <span className="flex min-w-0 flex-wrap items-center gap-2"><span className="muted">{i + 1}.</span> <StateGlyph state={s.state} /> <button type="button" className="btn quiet sm mono" onClick={() => app.select(s.id)}>{stepLabel(s)}</button> <ProviderMark family={s.provider} /></span>
+              <span className="flex min-w-0 flex-wrap items-center gap-2"><span className="muted">{i + 1}.</span> <StateGlyph state={s.state} /> <button type="button" className="btn quiet sm mono name" onClick={() => app.select(s.id)}>{stepLabel(s)}</button> <ProviderMark family={s.provider} /></span>
               <span className="flex min-w-0 flex-wrap items-center gap-3">
                 <span className="muted">{waitText(s, app.steps)}</span>
                 {app.canAct ? (
@@ -70,7 +70,7 @@ export function UsageView() {
         <ul className="flex flex-col">
           {used.map((s) => (
             <li key={s.id} className="flex items-center justify-between gap-2 border-b-[0.0625rem] border-line py-2 text-(length:--text)">
-              <button type="button" className="btn quiet sm mono" onClick={() => app.select(s.id)}>{stepLabel(s)}</button>
+              <button type="button" className="btn quiet sm mono name" onClick={() => app.select(s.id)}>{stepLabel(s)}</button>
               <span className="mono">{costText(s)}</span>
             </li>
           ))}

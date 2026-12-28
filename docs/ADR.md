@@ -355,8 +355,8 @@ Status: Accepted. The web console reads; `--actions` lets its owner act from it.
 
 **Data rules for the page**
 - The Settings page writes `config.yml` through `acp config set` and `acp config unset` (profiles only), one key per request, from an allowlist of keys in the server, and adds or removes roles through `acp roles`. Provider `command` and `adapter` are not on it and `command` is not sent to the page: whoever held the link could otherwise run any program.
-- It shows only what `acp ... --json` provides. Row actions open a dialog with the exact command (`acp close ID`, `acp close ID --failed --reason TEXT`, `acp rework ID`, `acp send ID TEXT`); there is no Undo, Pause or Resume. With `--actions` the dialog runs the action instead, and the page adds Stop and a New ticket form.
-- Design states: reported is Needs you; blocked, uncertain and failed are Blocked; running; queued and reserved are Waiting; closed, dropped and stale are Done.
+- It shows only what `acp ... --json` provides. Row actions open a dialog with the exact command (`acp close ID`, `acp close ID --failed --reason TEXT`, `acp rework ID`, `acp send ID TEXT`); there is no Undo. With `--actions` the dialog runs the action instead, and the page adds Stop, Pause and Resume for queued work, pausing the whole queue, and a New ticket form.
+- Design states: reported is Needs you; blocked, uncertain and failed are Blocked; running; queued and reserved are Queued, or Paused when held; closed, dropped and stale are Done.
 - Tickets carry `started_at` (reserved) and `ended_at` (closed, failed or dropped; the ledger's `closed_at`). Without `started_at`, a start or end comes from a state event seen since the page opened; `activity.since` is never a start. A step with no time is dashed and labelled "time unknown", after what it waited on. Queued steps sit after the now line. A blocked or reported step counts as running until now.
 - Cost, context use, model, brief file, working directory, last message and changed files have no source and are left out. Quota rows carry `ceiling_pct` when set; without it the page warns from 70% and claims no ceiling.
 
@@ -380,8 +380,8 @@ Status: Accepted. The web console reads; `--actions` lets its owner act from it.
 
 - **No authentication.** Any local user or process that reaches the port can read the API and, forging Host and Origin, call the quota refresh. A browser without `Sec-Fetch-Site` can be made to send a GET it cannot read. Actions need the code, so reaching the port is not enough.
 - **Actions are not a sandbox.** A process running as the same user can read the terminal that printed the link, or forge `dashboard.json` to pass as the dashboard. A worker under `acp` is still refused by the managed-worker guard.
-- **Planned, not built** (see TODO): agent detail with terminal tail, events, queue and config screens, and `pause`, `resume`, `queue`, `tail` and `config get --json` in the CLI first.
-- **Pause is not built.** It would hold queued work only; freezing a process could strand a lease and quota slot.
+- **Planned, not built** (see TODO): agent detail with terminal tail, events and config screens, and `tail` and `config get --json` in the CLI first.
+- **Pause holds queued work only.** Freezing a running process could strand a lease and quota slot.
 - Re-running the binary per request is slower than reading the store; events are pushed, not polled.
 - `dashboard --ensure` replaces a dashboard of another build and a worker may run it. A dashboard from before 0.15 recorded no process birth; stop it once by hand.
 - The quota line `claude -p /usage` is human text; a format change falls back to the file.
@@ -414,6 +414,7 @@ Status: Accepted. The web console reads; `--actions` lets its owner act from it.
 - 2026-12-25: appearance settings, roles and profiles on the settings page.
 - 2026-12-26: a ticket's brief and report need the actions code; a waiting worker counts as needing you; other agent sessions are listed.
 - 2026-12-27: the page no longer reads the graph; launch times come from `started_at` in the state.
+- 2026-12-28: the text now says the page has Pause and Resume for queued work; the page says ticket and Queued, not step and Waiting.
 
 ## ADR-5 Delivery
 

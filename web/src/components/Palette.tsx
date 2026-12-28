@@ -4,6 +4,7 @@ import { useRef } from "react";
 import { useApp } from "@/app/AppContext";
 import { StateGlyph } from "@/components/glyphs";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { buttonText } from "@/lib/domain/actions";
 import { STATE_WORD, stepLabel } from "@/lib/domain/steps";
 import type { Route } from "@/lib/prefs";
 import { useTheme } from "@/lib/theme/ThemeProvider";
@@ -36,14 +37,14 @@ export function Palette() {
     <Dialog open={app.paletteOpen} onOpenChange={app.setPaletteOpen}>
       <DialogContent palette aria-describedby="pal-desc" onOpenAutoFocus={(e) => { e.preventDefault(); input.current?.focus(); }}>
         <DialogTitle className="sr-only">Command palette</DialogTitle>
-        <DialogDescription id="pal-desc" className="sr-only">Type a step id, a view or an action. Enter runs the highlighted item.</DialogDescription>
+        <DialogDescription id="pal-desc" className="sr-only">Type a ticket id, a view or an action. Enter runs the highlighted item.</DialogDescription>
         <Command label="Command palette" loop>
-          <Command.Input ref={input} className="w-full min-h-[2.5rem] border-[0.0625rem] rounded-[var(--radius-md)] bg-surface px-[var(--space-3)] border-control" placeholder="Type a step id, a view or an action" />
+          <Command.Input ref={input} className="w-full min-h-[2.5rem] border-[0.0625rem] rounded-[var(--radius-md)] bg-surface px-[var(--space-3)] border-control" placeholder="Type a ticket id, a view or an action" />
           <Command.List className={LIST}>
-            <Command.Empty className="p-3 text-xs text-muted">No match. Try a step id, or “inbox”.</Command.Empty>
-            <Command.Group heading="Recent steps">
+            <Command.Empty className="p-3 text-xs text-muted">No match. Try a ticket id, or “inbox”.</Command.Empty>
+            <Command.Group heading="Recent tickets">
               {recent.map((s) => (
-                <Command.Item key={`s-${s.id}`} value={`step ${stepLabel(s)} ${s.id} ${STATE_WORD[s.state]}`} className={ITEM} onSelect={run(() => { app.go("inbox"); app.select(s.id); })}>
+                <Command.Item key={`s-${s.id}`} value={`ticket ${stepLabel(s)} ${s.id} ${STATE_WORD[s.state]}`} className={ITEM} onSelect={run(() => { app.go("inbox"); app.select(s.id); })}>
                   <StateGlyph state={s.state} pulse={false} /><span className={`${TITLE} mono`}>{stepLabel(s)}</span><span className={DETAIL}>{STATE_WORD[s.state]}</span><span className="kbd">Enter</span>
                 </Command.Item>
               ))}
@@ -51,7 +52,7 @@ export function Palette() {
             <Command.Group heading="Actions">
               {stepActions.map(({ s, a }) => (
                 <Command.Item key={`a-${s.id}-${a.kind}`} value={`${a.label} ${stepLabel(s)} ${s.id} ${a.kind}`} className={ITEM} onSelect={run(() => app.ask(s, a))}>
-                  <span className={TITLE}>{a.label} <span className="mono">{stepLabel(s)}</span></span><span className={DETAIL}>shows the acp command</span>
+                  <span className={TITLE}>{buttonText(a, app.canAct)} <span className="mono">{stepLabel(s)}</span></span><span className={DETAIL}>{!app.canAct ? "shows the acp command" : a.confirm ? "asks first" : "runs now"}</span>
                 </Command.Item>
               ))}
               <Command.Item value="toggle theme dark light" className={ITEM} onSelect={run(() => app.chooseTheme(mode === "dark" ? "light" : "dark"))}><span className={TITLE}>Toggle theme</span><span className="kbd">t</span></Command.Item>
