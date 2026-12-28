@@ -68,7 +68,7 @@ func quotaJSON(a *app.App, rows []store.QuotaRow) []map[string]any {
 		if !a.Rules.Providers[r.Provider].IsEnabled() {
 			continue
 		}
-		row := map[string]any{"provider": r.Provider, "pool": r.Pool, "percent": r.Percent, "recorded_at": r.RecordedAt, "expires_at": r.ExpiresAt}
+		row := map[string]any{"provider": r.Provider, "pool": r.Pool, "percent": r.Percent, "source": constants.QUOTA_SOURCE_TOOL, "recorded_at": r.RecordedAt, "expires_at": r.ExpiresAt}
 		if c := a.Rules.Providers[r.Provider].QuotaCeilingPct; c > 0 {
 			row["ceiling_pct"] = c
 		}
