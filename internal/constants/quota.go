@@ -7,6 +7,7 @@ const (
 	QUOTA_POOL_SEVEN_DAY = "seven_day"
 	QUOTA_ADAPTER_CLAUDE = "claude"
 	QUOTA_REFRESH_AFTER  = time.Minute
+	QUOTA_SOURCE_TOOL    = "tool"
 
 	QUOTA_POOL_SEVEN_DAY_SONNET = "seven_day_sonnet"
 	QUOTA_MODEL_SONNET          = "sonnet"
