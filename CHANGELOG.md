@@ -6,6 +6,21 @@ Each version is `## [X.Y.Z] - YYYY-MM-DD` with **Added**, **Changed**, **Fixed**
 
 ## [Unreleased]
 
+## [0.47.0] - 2026-12-28
+
+### Added
+
+- `acp quota --json` and `acp state --json` report each quota reading's `source`.
+
+### Changed
+
+- The web console puts tickets first on phones, shows the decision box under the ticket title, opens the report before you accept, and says "ticket" and "Queued" throughout.
+
+### Fixed
+
+- A worker that reports before its launch is recorded is no longer refused, so its ticket no longer stays running.
+- Blocked counts agree, Enter works in action dialogs and after `j` or `k`, and Ledger and Usage fit narrow screens.
+
 ## [0.46.0] - 2026-12-27
 
 ### Changed
