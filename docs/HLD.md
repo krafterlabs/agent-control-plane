@@ -511,7 +511,7 @@ Display current non-expired provider quota readings.
 - **Usage**: `acp quota [status] [--json] [--refresh]`
 - **Reading**: a provider command runs at most once per 10 minutes, and again after 1 minute when it failed.
 - **Flags**:
-  - `--json` (`bool`, default `false`): output JSON array of `provider`, `pool`, `percent`, `recorded_at`, `expires_at`.
+  - `--json` (`bool`, default `false`): output JSON array of `provider`, `pool`, `percent`, `source`, `recorded_at`, `expires_at` (when the window resets), and `ceiling_pct` when set. `source` is `tool`: every reading comes from a vendor tool's file or command; ACP estimates none. `acp state --json` reports the same rows as `quota`.
   - `--refresh` (`bool`, default `false`): read every provider now, even if it was read in the last 10 minutes.
 - **Required arguments**: none (`status` is optional; extra positional arguments exit `2`).
 - **Exit codes**: `0` displayed (including when no current readings exist); `1` store/config error; `2` extra positional argument or invalid flag.
