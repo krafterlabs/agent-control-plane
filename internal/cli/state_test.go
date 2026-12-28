@@ -31,6 +31,8 @@ func TestStateJSONQuotaCarriesTheProviderCeiling(t *testing.T) {
 	var got struct {
 		Quota []struct {
 			Provider string `json:"provider"`
+			Source   string `json:"source"`
+			Resets   string `json:"expires_at"`
 			Ceiling  *int   `json:"ceiling_pct"`
 		} `json:"quota"`
 	}
@@ -40,6 +42,12 @@ func TestStateJSONQuotaCarriesTheProviderCeiling(t *testing.T) {
 	byProvider := map[string]*int{}
 	for _, q := range got.Quota {
 		byProvider[q.Provider] = q.Ceiling
+		if q.Source != "tool" || q.Resets == "" {
+			t.Errorf("want source tool and a reset time: %s", out)
+		}
+	}
+	if _, listed, _ := h.run("quota", "--json"); !strings.Contains(listed, `"source": "tool"`) && !strings.Contains(listed, `"source":"tool"`) {
+		t.Errorf("acp quota --json lacks the source: %s", listed)
 	}
 	if c := byProvider["claude"]; c == nil || *c != 90 {
 		t.Fatalf("claude ceiling %v in %s", c, out)
